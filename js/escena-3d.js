@@ -1199,12 +1199,56 @@ registrarDibujo('peligro', (el, ctx) => {
     const ejeGiro = new THREE.Vector3(0, -1, 0).cross(plano).normalize();
     g.userData.animar = t => { const e = E.estadoPeligro(el, t); brazo.quaternion.setFromAxisAngle(ejeGiro, e.giro); };
   } else if (p.clase === 'llamarada') {
+    // Boca de fuego: un anillo de piedras con brasas y un chorro de llamas en capas (como las de la hoguera, pero
+    // altas y estrechas), con chispas. Medio segundo antes de encenderse avisa: las brasas se avivan y asoman lenguas.
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, m = malla(geoRocaForma('canto', k % 3), matPe('lava', { color: '#2a2220', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.08 })); m.scale.setScalar(0.35 + (k % 3) * 0.08); m.position.set(Math.cos(a) * p.radio, 0.1, Math.sin(a) * p.radio); g.add(m); }
-    const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.9, 16).rotateX(-Math.PI / 2), matPe('brasa', { color: '#401008', emissive: '#ff5a10', emissiveIntensity: 1.2 })); brasa.position.y = 0.05; g.add(brasa);
-    const fuego = new THREE.Mesh(new THREE.ConeGeometry(p.radio, 1, 14, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    const nucleo = new THREE.Mesh(new THREE.ConeGeometry(p.radio * 0.55, 1, 10, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#fff2b0', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-    g.add(fuego, nucleo);
-    g.userData.animar = t => { const e = E.estadoPeligro(el, t), h = e.activo ? p.alto * (0.9 + Math.sin(t * 23) * 0.1) : 0.001; fuego.scale.set(1 + Math.sin(t * 17) * 0.06, h, 1); nucleo.scale.set(1, h * 0.7, 1); fuego.visible = nucleo.visible = e.activo; brasa.material.emissiveIntensity = e.activo ? 1.6 : 0.7 + Math.sin(t * 5) * 0.2; };
+    const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.9, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#401008', emissive: '#ff5a10', emissiveIntensity: 1.2 })); brasa.position.y = 0.05; g.add(brasa);
+    const R = p.radio, A = p.alto || 3;
+    const capas = [
+      { r: 0.62, h: 0.82, col: '#c92a06', op: 0.5, x: 0, z: 0, f: 1.0 },
+      { r: 0.5, h: 1.0, col: '#ff6a16', op: 0.7, x: 0.14, z: -0.1, f: 1.35 },
+      { r: 0.44, h: 0.9, col: '#ff8a24', op: 0.7, x: -0.15, z: 0.12, f: 1.7 },
+      { r: 0.36, h: 0.66, col: '#ffc45a', op: 0.85, x: 0.05, z: 0.05, f: 2.0 },
+      { r: 0.24, h: 0.48, col: '#fff2c0', op: 0.95, x: 0, z: 0, f: 2.4 }
+    ].map((cL, k) => {
+      const geo = new THREE.ConeGeometry(cL.r * R, 1, 7, 4, true).translate(0, 0.5, 0);
+      // estrecha la base: el chorro sale de la boca y se abre a media altura
+      const pos = geo.attributes.position;
+      for (let v = 0; v < pos.count; v++) { const y = pos.getY(v), e = 0.45 + 0.55 * Math.sin(Math.min(1, y * 1.6) * Math.PI / 2); pos.setX(v, pos.getX(v) * e); pos.setZ(v, pos.getZ(v) * e); }
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cL.col, transparent: true, opacity: cL.op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      m.position.set(cL.x * R, 0.1, cL.z * R); m.scale.set(1, 0.001, 1); m.visible = false; g.add(m);
+      return Object.assign(cL, { m, fase: k * 1.9 });
+    });
+    const nCh = 26, posCh = new Float32Array(nCh * 3), semCh = Array.from({ length: nCh }, (_, k) => [((k * 2.399) % 6.283), 0.6 + ((k * 0.618) % 1) * 0.8, (k * 0.377) % 1]);
+    const geoCh = new THREE.BufferGeometry(); geoCh.setAttribute('position', new THREE.BufferAttribute(posCh, 3));
+    const chispas = new THREE.Points(geoCh, new THREE.PointsMaterial({ color: '#ffb448', size: 0.13, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    chispas.frustumCulled = false; g.add(chispas);
+    let nivel = 0, tPrev = null;
+    g.userData.animar = t => {
+      const e = E.estadoPeligro(el, t), c = p.ciclo;
+      const dt = tPrev == null ? 0.016 : Math.min(0.1, Math.max(0, t - tPrev)); tPrev = t;
+      // 0 apagada, ~0,25 aviso (lenguas pequeñas), 1 chorro entero; sube y baja deprisa pero sin saltos
+      const f = c ? ((t / c.periodo + (c.fase || 0)) % 1 + 1) % 1 : 0;
+      const aviso = !e.activo && c ? THREE.MathUtils.smoothstep(f, 1 - 0.5 / c.periodo, 1) : 0;
+      const obj = e.activo ? 1 : aviso * 0.22;
+      nivel += (obj - nivel) * Math.min(1, dt * (obj > nivel ? 16 : 9));
+      for (const L of capas) {
+        const sY = 0.86 + 0.16 * Math.sin(t * 9 * L.f + L.fase) + 0.08 * Math.cos(t * 19 + L.fase);
+        const sXZ = 0.92 + 0.12 * Math.cos(t * 7 * L.f + L.fase);
+        L.m.visible = nivel > 0.02;
+        L.m.scale.set(sXZ, Math.max(0.001, A * L.h * nivel * sY), sXZ);
+        L.m.rotation.y = t * (0.8 + L.f * 0.5) + L.fase;
+        L.m.rotation.z = Math.sin(t * 5.3 + L.fase) * 0.06;
+      }
+      brasa.material.emissiveIntensity = 0.7 + Math.sin(t * 5) * 0.2 + aviso * 1.4 + nivel * 1.2;
+      const at = geoCh.attributes.position;
+      for (let k = 0; k < nCh; k++) {
+        const [ang, vel, off] = semCh[k], u = (t * (0.35 + 1.4 * nivel) * vel + off) % 1, rad = R * (0.15 + u * (0.35 + 0.5 * nivel)), a = ang + t * 1.3 + u * 2.2;
+        at.setXYZ(k, Math.cos(a) * rad, 0.15 + u * (0.6 + A * 1.25 * nivel), Math.sin(a) * rad);
+      }
+      at.needsUpdate = true;
+      chispas.material.opacity = 0.35 + 0.6 * Math.max(nivel, aviso);
+    };
   }
   if (g.userData.animar) g.userData.animar(ctx.tiempo ? ctx.tiempo() : 0);
   return g;
