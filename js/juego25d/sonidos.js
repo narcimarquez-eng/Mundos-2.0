@@ -1,4 +1,4 @@
-// Efectos de sonido sintetizados con Web Audio (sin archivos): salto, moneda, pisotón, golpe, gema, control, meta…
+// Efectos de sonido sintetizados con Web Audio (sin archivos): salto, moneda, pisotón, golpe, chapuzón, gema, control, meta…
 export class Sonidos {
   constructor() { this.ctx = null; this.activo = true; this.volumen = 0.35; }
 
@@ -49,6 +49,8 @@ export class Sonidos {
   ataque() { this.ruido(0.18, 0.18, 2600); this.tono(300, 900, 0.18, 'sawtooth', 0.06); }
   picado() { this.tono(900, 200, 0.22, 'sawtooth', 0.12); }
   golpe() { this.tono(120, 40, 0.35, 'sine', 0.6); this.ruido(0.3, 0.35, 500); }
+  chapuzon(f) { const k = f == null ? 1 : f; this.ruido(0.35 + 0.25 * k, 0.32 * k, 900); this.tono(320, 90, 0.25, 'sine', 0.22 * k); }
+  brazada() { this.ruido(0.16, 0.12, 1400); this.tono(180, 260, 0.12, 'sine', 0.05); }
   geiser() { this.ruido(0.7, 0.3, 1800); this.tono(200, 500, 0.5, 'sine', 0.15); }
   gema() { [784, 988, 1175, 1568].forEach((f, k) => this.tono(f, f, 0.18, 'triangle', 0.22, k * 0.08)); }
   control() { [523, 659, 784].forEach((f, k) => this.tono(f, f, 0.16, 'square', 0.12, k * 0.09)); }

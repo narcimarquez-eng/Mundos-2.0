@@ -8,10 +8,20 @@ es un mundo 3D normal del motor (terreno, agua, cielo, árboles, pueblo, platafo
 npm start   # y abre http://localhost:3000/juego-25d.html
 ```
 
+Hay dos niveles de serie, que se eligen en la portada o con `?nivel=`:
+
+| Nivel | Plantilla | Qué tiene |
+| --- | --- | --- |
+| 1 · *Valle del Robot* | `plataformas_25d` (`js/plataformas-25d.js`) | Colinas, fosos, un lago, una meseta con troncos rodantes y péndulos, un cañón con corriente de aire. |
+| 2 · *Río de las Cascadas* | `plataformas_25d_rio` (`js/plataformas-25d-rio.js`) | Pozas y un lago donde se **nada** (con peces), una garganta con **puente colgante** y cascada, una **cueva-túnel** que se recorre por dentro (con un abismo y su puente), la **Gran Cascada** con un géiser bajo el agua, un **río con puente de madera** y cinco cascadas. |
+
+Al completar el nivel 1, el panel final ofrece **▶ Siguiente nivel**.
+
 Parámetros de la URL:
 
 | Parámetro | Efecto |
 | --- | --- |
+| `?nivel=1\|2` | Nivel de serie (1 por defecto). |
 | `?jugar` | Empieza sin la portada. |
 | `?id=<id>` | Juega un nivel guardado en el navegador (lo usa `🎮 Probar` del editor). |
 | `?semilla=<n>` | Semilla de la plantilla (decoración). |
@@ -42,13 +52,34 @@ La idea es separar **lo que se ve** (3D, el motor de siempre) de **lo que se jue
      controles, impulsos y enemigos con las mismas propiedades que usa el editor.
    - El suelo es el propio terreno: `alturaEn(esc, x, 0)`. Es pisable si la pendiente es ≤ 1 (45°); más
      empinado hace de pared.
+   - `agua` que cruza el carril → zona donde se **nada** (salvo con `props.nadable === false`, que es decorado).
+   - `puente_colgante` (atravesando el carril a lo largo de X) y `puente` del catálogo → su tablero, curvo, en
+     tramos pisables de un solo sentido.
+   - `cueva` en el carril → su **techo** (bloques sólidos por arriba), sus **abismos** (el carril se hunde) y los
+     tableros de los **puentes** que el motor pone sobre ellos. Lo calcula `cuevaEnCarril()` a partir de la espina
+     de la cueva del motor (`calcularEspinaCueva`, `calcularPuentesCueva`).
 4. **La física 2D** (`js/juego25d/fisica.mjs`) es pura y no depende de Three.js, así que se prueba en Node
-   (`test/juego25d.test.js`): cajas AABB, salto variable, *coyote time* y salto en búfer, aceleración en
-   pendientes, plataformas móviles, cabezazos a bloques, trampolines, géiseres, corrientes de aire, planeo y picado.
+   (`test/juego25d.test.js` y `test/juego25d-rio.test.js`): cajas AABB, salto variable, *coyote time* y salto en
+   búfer, aceleración en pendientes, plataformas móviles, cabezazos a bloques, trampolines, géiseres, corrientes de
+   aire, planeo, picado y **nado** (flotar, bucear, brazadas, salir del agua de un salto, géiseres bajo el agua).
 5. **El juego** (`js/juego25d/juego.js`) une todo en un bucle: lee la entrada, avanza la física, aplica las
    reglas, mueve el robot 3D y la cámara lateral y llama a `escena.actualizar()` y `escena.render()`. Los peligros
    usan `Escenario.estadoPeligro(el, t)`, el mismo cálculo con el que el motor los anima, así que lo que se ve
    coincide con lo que hace daño.
+
+### Agua y cuevas vistas en corte
+
+Con la cámara de lado, el agua y las cuevas necesitan un corte, como en un dibujo de un hormiguero:
+
+- **Pozas**: delante de cada lámina de agua del carril se dibuja una cara vertical translúcida que sigue el fondo
+  (más oscura cuanto más hondo) y una línea de superficie con oleaje. El robot nadando o buceando, los peces y
+  las monedas sumergidas se ven a través de ella, como en una pecera.
+- **Cueva**: los materiales de la cueva se clonan con un plano de recorte (`clippingPlanes`) en `z = zCorte`, así
+  que su pared de delante desaparece y se ve el interior. Lo pequeño que quedaba delante (antorchas, piedras) se
+  oculta. Encima, un frente de roca con la misma piedra de la cueva tapa el macizo desde el techo hasta una cresta,
+  y una repisa tapa el hueco que el motor abre en el terreno bajo la cueva. Dentro, `Escena3D` oscurece el cielo y
+  el sol con la opción `profundidadCueva` (la cámara está fuera, así que la penumbra la marca el robot) y la cámara
+  baja para mirar de frente bajo el techo.
 
 ### Cámara
 
@@ -61,7 +92,7 @@ agua y se acerca en la victoria. `escena.setFoco()` concentra el detalle (hierba
 
 `js/juego25d/jugador.js` carga el GLB con el `GLTFLoader` del motor (Draco/Meshopt) y elige animación según el
 estado de la física: `idle`, `walk`, `run`, `jump` (controlada a mano: subida, ápice y caída), `crouch`, `swim`
-(planeo con las alas), `aerial_plunge` (picado), `spin_slash` (ataque), `hit` y `victory`. Gira el cuerpo hacia
+(nado y planeo con las alas), `aerial_plunge` (picado), `spin_slash` (ataque), `hit` y `victory`. Gira el cuerpo hacia
 la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 
 ## Reglas
@@ -69,8 +100,12 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 - Pisa a los bichos o derríbalos con el ataque giratorio o un picado.
 - Si te golpean **con monedas**, las pierdes (salen despedidas y puedes recoger algunas) y sigues. **Sin
   monedas**, pierdes una vida. Caer al agua también cuesta una vida.
-- Cada 100 monedas, una vida extra. Hay 3 gemas escondidas: sobre una seta, sobre unos bloques y en lo alto de
-  una corriente de aire.
+- Cada 100 monedas, una vida extra. Hay 3 gemas escondidas en cada nivel. En el 1: sobre una seta, sobre unos
+  bloques y en lo alto de una corriente de aire. En el 2: en el fondo del lago, en una repisa de la cueva y sobre
+  el géiser del fondo de la Gran Poza.
+- **En el agua** no se muere: se flota con el pecho fuera, `↓` bucea, `Espacio` da una brazada y, asomado, salta
+  fuera del agua (hasta una orilla de ~2 m). Cuidado con los peces. Caer al río del fondo de una garganta o a un
+  abismo sí cuesta una vida.
 - Los arcos de control guardan el punto de reaparición. Al llegar a la meta se muestran el tiempo, las monedas,
   las gemas y los enemigos derribados; el mejor tiempo se guarda en el navegador.
 
@@ -82,7 +117,8 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 | Saltar (mantener: más alto) | `Espacio` / `↑` / `W` / `K` | A |
 | Planear (en el aire, mantener) | `Espacio` | A |
 | Correr | `Shift` / `L` | B / gatillos |
-| Agacharse · picado en el aire | `↓` / `S` | Abajo |
+| Agacharse · picado en el aire · bucear | `↓` / `S` | Abajo |
+| En el agua: brazada · salir de un salto (asomado) | `Espacio` | A |
 | Ataque giratorio | `J` / `X` / `F` | X / Y |
 | Pausa · sonido · reintentar | `P` / `Esc` · `M` · `R` | Start |
 
@@ -104,16 +140,19 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
 ## Editar el nivel
 
 - En el juego, **✏️ Abrir el nivel en el editor** lo guarda y lo abre en `index.html`.
-- En el editor, la plantilla aparece en **✨ Nuevo** como *Plataformas 2.5D · Valle del Robot*.
+- En el editor, las plantillas aparecen en **✨ Nuevo** como *Plataformas 2.5D · Valle del Robot* y
+  *Plataformas 2.5D · Río de las Cascadas*.
 - Con un nivel 2.5D abierto, **🎮 Probar** (y el modo Prueba del visor) lo juega en `juego-25d.html`.
 - Para que un elemento cuente en el juego tiene que estar en el carril, cerca de `z = 0`. Lo que pongas fuera
   del carril es solo decoración.
 
 ## Ampliarlo
 
-- **Otro nivel**: copia `aplicarNivel()` en `js/plataformas-25d.js` con otro `PERFIL` y otros `FOSOS`, y
-  registra otra plantilla. Añade sus saltos a `esc.juego.saltos` para que la prueba de Node compruebe que se
-  pueden hacer.
+- **Otro nivel**: toma como modelo `js/plataformas-25d-rio.js` (perfil del suelo con `crearPerfil`, cuencas
+  excavadas en el carril, montañas detrás, elementos del motor encima) y registra otra plantilla con
+  `esc.juego.tipo = 'plataformas_25d'` y su `nivel`; añádela a `NIVELES` en `js/juego25d/juego.js` y su
+  `<script>` en `juego-25d.html`, `index.html` y `visor.html`. Pon sus saltos en `esc.juego.saltos` (y las salidas
+  de las pozas en `esc.juego.salidasAgua`) para que las pruebas de Node comprueben que se pueden hacer.
 - **Ajustar el tacto**: todas las constantes de movimiento están en `AJUSTES` (`js/juego25d/fisica.mjs`):
   gravedad, velocidad de salto, aceleraciones, planeo, picado…
 - **Otro personaje**: cambia `RUTA_ROBOT` en `js/juego25d/jugador.js` y los nombres de las animaciones en

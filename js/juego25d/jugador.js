@@ -79,6 +79,7 @@ export class Jugador {
     if (est.victoria) nombre = 'victory';
     else if (est.muerto || est.herido) nombre = 'hit';
     else if (est.ataque) { nombre = 'spin_slash'; escala = 2.3; }
+    else if (c.nadando) { nombre = 'swim'; escala = clamp(0.7 + vx / 5, 0.7, 1.9) * (c.vy > 1 ? 1.3 : 1); }
     else if (c.picado) { nombre = 'aerial_plunge'; escala = 1.7; }
     else if (c.planeando) { nombre = 'swim'; escala = 1.3; }
     else if (!c.enSuelo) {

@@ -1,6 +1,7 @@
 // Física 2D del juego de plataformas 2.5D. El cuerpo vive en el plano del carril: X (a lo largo) e Y (altura).
 // El mundo es el que devuelve Plataformas25D.extraerMundo2D(): el suelo es el propio terreno del motor (su altura en el
-// carril) y encima van plataformas de un sentido, bloques sólidos, setas-trampolín, géiseres y corrientes de aire.
+// carril) y encima van plataformas de un sentido, bloques sólidos, setas-trampolín, géiseres, corrientes de aire y
+// zonas de agua donde se nada (el robot flota en la superficie, bucea con ↓ y sale del agua de un salto).
 // Sin Three.js ni DOM: la usan el juego (js/juego25d/juego.js) y los tests (test/juego25d.test.js).
 
 export const AJUSTES = {
@@ -12,7 +13,10 @@ export const AJUSTES = {
   vPicado: 26,                                      // golpe en picado
   pendienteAcel: 0.6, pendienteMax: 1.0,            // tangente máxima de una cuesta que se puede pisar (45°)
   ancho: 0.9, alto: 1.9, altoAgachado: 1.15, sensor: 0.3, paso: 0.55,
-  coyote: 0.1, bufferSalto: 0.13
+  coyote: 0.1, bufferSalto: 0.13,
+  // nado: flota con el pecho en la superficie; ↓ bucea; Espacio da una brazada o, asomado, salta fuera del agua
+  vNado: 5, vNadoRapido: 7.5, acelNado: 14, frenoNado: 6, hundir: 14, flotar: 18, frenoVertNado: 3,
+  vBrazada: 6, vSubirMax: 6, vBajarMax: 5, vSaltoAgua: 15.5, margenSalida: 0.75, pecho: 0.55
 };
 
 export const TERRENO = { id: 'terreno', tipo: 'terreno' };
@@ -30,7 +34,8 @@ export function desplazamiento(mov, t) {
 
 export function crearCuerpo(x, y) {
   return { x, y, vx: 0, vy: 0, dir: 1, enSuelo: true, soporte: TERRENO, coyote: 0, buffer: 0, saltando: false,
-    planeando: false, picado: false, agachado: false, vAireMax: 0, vySuelo: 0, enViento: false };
+    planeando: false, picado: false, agachado: false, vAireMax: 0, vySuelo: 0, enViento: false,
+    nadando: false, agua: null, tSalida: 0 };
 }
 
 export class Fisica2D {
@@ -96,6 +101,12 @@ export class Fisica2D {
     return mejor ? { y: yb, p: mejor } : null;
   }
 
+  // Zona de agua en la que está el punto (x, y) (por debajo de su superficie), o null
+  aguaEn(x, y) {
+    for (const a of this.m.aguas || []) if (x >= a.x0 && x <= a.x1 && y < a.y && y > a.y - 60) return a;
+    return null;
+  }
+
   // Al subir: ¿la cabeza da contra la cara de abajo de un bloque sólido?
   techo(x, cabezaPrev, cabezaNew) {
     const hx = this.A.ancho * 0.36;
@@ -151,6 +162,20 @@ export class Fisica2D {
       const p = c.soporte;
       c.x += p.dx - p.pdx; c.y = p.cy1;
     }
+    // 1b. agua: al meter el pecho bajo la superficie se pasa a nadar (salvo justo después de saltar fuera)
+    c.tSalida = Math.max(0, (c.tSalida || 0) - dt);
+    const aw = this.aguaEn(c.x, c.y + A.alto * A.pecho);
+    if (aw && !c.nadando && !(c.tSalida > 0 && c.vy > 0)) {
+      ev.push({ tipo: 'chapuzon', x: c.x, y: aw.y, vy: c.vy });
+      c.nadando = true; c.enSuelo = false; c.soporte = null; c.picado = false; c.planeando = false; c.saltando = false; c.agachado = false;
+      c.vy *= 0.3; c.vx *= 0.7;
+    } else if (!aw && c.nadando) { c.nadando = false; c.agua = null; }
+    if (c.nadando) {
+      this._nadar(c, e, dt, t, aw, ev);
+      if (c.y < m.muerteY) ev.push({ tipo: 'caida', x: c.x, y: c.y });
+      return;
+    }
+    c.agua = null;
     // 2. relojes de salto
     c.coyote = c.enSuelo ? A.coyote : Math.max(0, c.coyote - dt);
     c.buffer = e.saltarPulsado ? A.bufferSalto : Math.max(0, c.buffer - dt);
@@ -208,13 +233,7 @@ export class Fisica2D {
       if (c.picado) c.vy = -A.vPicado;
       c.vy = clamp(c.vy, -A.vCaidaMax, c.enViento ? 9 : 40);
     }
-    for (const g of m.geiseres || []) {
-      const u = ((t / g.periodo + g.fase) % 1 + 1) % 1;
-      if (u * g.periodo >= g.activo || Math.abs(c.x - g.x) > g.radio + 0.2 || c.y > g.y + 1.2 || c.y < g.y - 0.6 || c.vy > 2) continue;
-      c.vy = Math.sqrt(2 * A.gravedad * g.impulso); c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
-      c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
-      ev.push({ tipo: 'geiser', x: c.x, y: c.y });
-    }
+    this._geiseres(c, t, ev);
     // 7. moverse en X y chocar
     const yPrev = c.y;
     c.x += c.vx * dt;
@@ -256,6 +275,64 @@ export class Fisica2D {
       this.resolverParedes(c);
     }
     if (c.y < m.muerteY) ev.push({ tipo: 'caida', x: c.x, y: c.y });
+  }
+
+  // Géiseres activos bajo el cuerpo: lanzan hacia arriba (también desde el fondo de una poza)
+  _geiseres(c, t, ev) {
+    const A = this.A;
+    for (const g of this.m.geiseres || []) {
+      const u = ((t / g.periodo + g.fase) % 1 + 1) % 1;
+      if (u * g.periodo >= g.activo || Math.abs(c.x - g.x) > g.radio + 0.2 || c.y > g.y + 1.2 || c.y < g.y - 0.6 || c.vy > 2) continue;
+      c.vy = Math.sqrt(2 * A.gravedad * g.impulso); c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
+      c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+      if (c.nadando) { c.nadando = false; c.agua = null; c.tSalida = 0.6; }
+      ev.push({ tipo: 'geiser', x: c.x, y: c.y });
+      return true;
+    }
+    return false;
+  }
+
+  // Un paso nadando: flota con el pecho en la superficie, ↓ bucea, Espacio da una brazada o, asomado, salta fuera
+  _nadar(c, e, dt, t, aw, ev) {
+    const A = this.A, m = this.m, hw = A.ancho / 2;
+    c.agua = aw; c.coyote = 0; c.buffer = 0;
+    const dirIn = (e.der ? 1 : 0) - (e.izq ? 1 : 0);
+    if (dirIn) c.dir = dirIn;
+    const obj = dirIn * (e.correr ? A.vNadoRapido : A.vNado), acel = dirIn ? A.acelNado : A.frenoNado;
+    c.vx += clamp(obj - c.vx, -acel * dt, acel * dt);
+    if (aw.corriente) c.vx += aw.corriente * dt;
+    const prof = aw.y - (c.y + A.alto * A.pecho); // > 0: el pecho está bajo el agua
+    if (e.saltarPulsado) {
+      if (prof < A.margenSalida) { // asomado: salto fuera del agua
+        c.vy = A.vSaltoAgua; c.nadando = false; c.agua = null; c.tSalida = 0.35; c.saltando = true;
+        c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+        ev.push({ tipo: 'salto', x: c.x, y: c.y, agua: true });
+      } else {
+        c.vy = Math.min(A.vBrazada, Math.max(c.vy, 0) + A.vBrazada * 0.8);
+        ev.push({ tipo: 'brazada', x: c.x, y: c.y });
+      }
+    }
+    if (c.nadando) {
+      const ay = e.abajo ? -A.hundir - c.vy * 1.5 : clamp(prof * A.flotar, -12, 16) - c.vy * A.frenoVertNado;
+      c.vy = clamp(c.vy + ay * dt, -A.vBajarMax, A.vSubirMax);
+      if (this._geiseres(c, t, ev)) { /* lanzado fuera del agua */ }
+    }
+    c.x += c.vx * dt;
+    const L = m.limites;
+    if (L) {
+      if (c.x < L.x0 + hw) { c.x = L.x0 + hw; if (c.vx < 0) c.vx = 0; }
+      if (c.x > L.x1 - hw) { c.x = L.x1 - hw; if (c.vx > 0) c.vx = 0; }
+    }
+    this.resolverParedes(c);
+    c.y += c.vy * dt;
+    // fondo: el terreno (o una plataforma hundida) no deja bajar más
+    let fondo = -Infinity;
+    for (const xs of [c.x - hw * 0.8, c.x, c.x + hw * 0.8]) fondo = Math.max(fondo, m.suelo(xs));
+    for (const p of m.plataformas) {
+      if (p.inactiva || c.x + hw * 0.84 < p.cx0 || c.x - hw * 0.84 > p.cx1) continue;
+      if (p.cy1 <= c.y + 0.6 && p.cy1 > fondo) fondo = p.cy1;
+    }
+    if (c.y < fondo) { c.y = fondo; if (c.vy < 0) c.vy = 0; }
   }
 
   _rebotar(c, p, e, ev) {

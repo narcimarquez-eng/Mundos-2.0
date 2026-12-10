@@ -41,13 +41,23 @@ export class Efectos {
         vy: Math.sin(b) * v + 1.5, vz: Math.sin(a) * Math.cos(b) * v, g: 6, vida: 0.35 + Math.random() * 0.25, opac: 1, rot: true });
     }
   }
-  salpicadura(x, y, z) {
-    for (let k = 0; k < 26; k++) {
-      const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3;
-      this._part(x, y, z, { color: '#e6f6ff', tam: 0.1 + Math.random() * 0.12, vx: Math.cos(a) * v, vz: Math.sin(a) * v * 0.6, vy: 4 + Math.random() * 6,
+  // fuerza: 1 caída fuerte … 0,4 entrar o salir del agua con suavidad
+  salpicadura(x, y, z, fuerza) {
+    const f = fuerza == null ? 1 : fuerza;
+    for (let k = 0; k < Math.round(26 * f); k++) {
+      const a = Math.random() * Math.PI * 2, v = (1 + Math.random() * 3) * (0.6 + f * 0.4);
+      this._part(x, y, z, { color: '#e6f6ff', tam: 0.1 + Math.random() * 0.12, vx: Math.cos(a) * v, vz: Math.sin(a) * v * 0.6, vy: (4 + Math.random() * 6) * (0.5 + f * 0.5),
         g: 18, vida: 0.7 + Math.random() * 0.4, opac: 0.9 });
     }
-    this.onda(x, y + 0.05, z, '#ffffff', 2.8);
+    this.onda(x, y + 0.05, z, '#ffffff', 1.4 + 1.4 * f);
+  }
+  // Burbujas que suben hasta la superficie (yMax) y se deshacen
+  burbujas(x, y, z, yMax, n) {
+    for (let k = 0; k < (n || 3); k++) {
+      const vy = 1.6 + Math.random() * 1.2, vida = Math.max(0.15, Math.min(1.6, (yMax - y) / (vy + 0.6)));
+      this._part(x + (Math.random() - 0.5) * 0.3, y + Math.random() * 0.2, z + (Math.random() - 0.5) * 0.3, { color: '#d9f4ff', tam: 0.05 + Math.random() * 0.07,
+        vx: (Math.random() - 0.5) * 0.4, vy, vz: 0, g: -0.8, vida, opac: 0.75, crece: 0.4 });
+    }
   }
   onda(x, y, z, color, radio) {
     const mat = this._mat(color || '#ffffff').clone();

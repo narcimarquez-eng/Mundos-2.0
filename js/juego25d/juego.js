@@ -2,7 +2,7 @@
 // El mundo es un escenario normal dibujado por Escena3D (terreno, agua, cielo, árboles, pueblo, plataformas, peligros…).
 // El juego solo añade: el robot (GLB con animaciones), la física 2D del carril, la cámara lateral y las reglas.
 //
-// URL: ?semilla=N (nivel), ?id=<escenario guardado en el editor>, ?calidad=baja|media|alta, ?jugar (sin portada), ?debug
+// URL: ?nivel=1|2, ?semilla=N, ?id=<escenario guardado en el editor>, ?calidad=baja|media|alta, ?jugar (sin portada), ?debug
 import * as THREE from 'three';
 import { Escena3D } from '../escena-3d.js';
 import { Fisica2D, crearCuerpo } from './fisica.mjs';
@@ -18,6 +18,14 @@ const TACTIL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 const CALIDAD = ['baja', 'media', 'alta'].includes(qs.get('calidad')) ? qs.get('calidad') : (TACTIL ? 'baja' : 'media');
 const DEBUG = qs.has('debug');
 const VIDAS = 3;
+// Niveles de serie (cada uno es una plantilla del motor). ?nivel=N elige uno; ?id=… juega un escenario guardado.
+const NIVELES = [
+  { n: 1, plantilla: 'plataformas_25d', nombre: 'Valle del Robot', fin: 'El robot alado ha cruzado el valle.',
+    gemas: 'una seta, unos bloques y una corriente de aire' },
+  { n: 2, plantilla: 'plataformas_25d_rio', nombre: 'Río de las Cascadas', fin: 'El robot alado ha cruzado el río y la Cueva del Eco.',
+    gemas: 'en el fondo del lago, en la cueva y sobre un géiser bajo la Gran Cascada' }
+];
+let NIVEL = NIVELES.find(n => n.n === +qs.get('nivel')) || NIVELES[0];
 
 // ---------------------------------------------------------------------------
 // Three.js
@@ -28,6 +36,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, CALIDAD === 'alta' ? 2 
 renderer.shadowMap.enabled = CALIDAD !== 'baja';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.localClippingEnabled = true; // la cueva se ve en corte (se recorta su pared de delante)
 lienzo.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camara = new THREE.PerspectiveCamera(40, 1, 0.3, 6000);
@@ -49,7 +58,8 @@ let monedas = [], gemas = [], peligros = [], controles = [], bloques = [], setas
 const son = new Sonidos();
 const J = {
   estado: 'cargando', t: 0, tiempo: 0, monedas: 0, vidas: VIDAS, gemas: new Set(), enemigos: 0, control: null,
-  tInv: 0, tAtaque: 0, tEnfriar: 0, tHerido: 0, tMuerto: 0, causa: '', tPolvo: 0, reiniciarAtaque: false, tFinal: 0
+  tInv: 0, tAtaque: 0, tEnfriar: 0, tHerido: 0, tMuerto: 0, causa: '', tPolvo: 0, reiniciarAtaque: false, tFinal: 0,
+  cueva: 0, tBurbuja: 0
 };
 const cam = { x: 0, y: 0, mira: 0, dist: 17.5, sacudida: 0, bajar: 0, iniciada: false };
 const zc = () => (mundo ? mundo.carril.z : 0);
@@ -115,15 +125,19 @@ async function cargarEscenario() {
   if (id && A) {
     try {
       const datos = await A.cargarEscenario(id);
-      if (datos) { const e = E.deserializar(datos).escenario; if (e.juego && e.juego.tipo === 'plataformas_25d') return e; aviso('Ese escenario no es un nivel 2.5D: se juega el de serie'); }
+      if (datos) {
+        const e = E.deserializar(datos).escenario;
+        if (e.juego && e.juego.tipo === 'plataformas_25d') { NIVEL = Object.assign({}, NIVELES.find(n => n.n === e.juego.nivel) || NIVELES[0], { propio: true }); return e; }
+        aviso('Ese escenario no es un nivel 2.5D: se juega el de serie');
+      }
     } catch (err) { console.warn(err); }
   }
-  return E.crear({ plantilla: 'plataformas_25d', semilla: +qs.get('semilla') || 1 });
+  return E.crear({ plantilla: NIVEL.plantilla, semilla: +qs.get('semilla') || 1 });
 }
 
 async function iniciar() {
   if (!E || !P) { textoCarga('Falta el núcleo del motor (js/escenario-core.js / js/plataformas-25d.js)'); return; }
-  textoCarga('Generando el valle…');
+  textoCarga(NIVEL.n === 2 ? 'Llenando el río…' : 'Generando el valle…');
   await new Promise(r => setTimeout(r, 30));
   esc = await cargarEscenario();
   textoCarga('Construyendo el mundo 3D…');
@@ -133,6 +147,7 @@ async function iniciar() {
     arbolesRealistas: true, texturasSuelo: true, pueblosReales: true, pradera: true,
     etiquetas: false, mostrarAreas: false,
     tiempo: () => J.t,
+    profundidadCueva: () => J.cueva, // la cámara está fuera, de lado: la penumbra la marca el robot
     alAviso: t => setTimeout(() => aviso(t), 0)
   });
   escena.construir(esc);
@@ -141,6 +156,9 @@ async function iniciar() {
   fis = new Fisica2D(mundo);
   efectos = new Efectos(scene);
   prepararEntidades();
+  prepararAgua();
+  cortarCuevas();
+  prepararPortada();
   textoCarga('Despertando al robot alado…');
   jugador = new Jugador(scene);
   try { await jugador.cargar(escena.loader); }
@@ -176,6 +194,201 @@ function prepararEntidades() {
   rueda.innerHTML = gemas.map(g => `<i style="--c:${g.color || '#3fb6c8'}"></i>`).join('');
 }
 
+// ---------------------------------------------------------------------------
+// Agua y cuevas vistas en corte
+// ---------------------------------------------------------------------------
+// Cara de delante de cada poza (z = borde de la lámina): el agua se ve de lado, como en una pecera, y el robot nadando
+// o buceando se ve a través de ella. Arriba, una franja clara marca la superficie (con un oleaje suave).
+const aguas3D = [];
+function prepararAgua() {
+  const somero = new THREE.Color('#3f9db2'), hondo = new THREE.Color('#0a2c3d'), col = new THREE.Color();
+  const matCara = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  const matLinea = new THREE.MeshBasicMaterial({ color: '#dff7ff', transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide });
+  for (const a of mundo.aguas || []) {
+    const z = a.frente - 0.02, paso = 0.5, n = Math.max(2, Math.ceil((a.x1 - a.x0) / paso)), filas = 8;
+    const pos = [], color = [], idx = [], linea = [], idxL = [];
+    for (let i = 0; i <= n; i++) {
+      const x = a.x0 + (a.x1 - a.x0) * i / n, fondo = Math.min(a.y, mundo.suelo(x) - 0.08);
+      for (let f = 0; f <= filas; f++) {
+        const y = a.y + (fondo - a.y) * f / filas;
+        pos.push(x, y, z);
+        col.copy(somero).lerp(hondo, clamp((a.y - y) / 5, 0, 1)); color.push(col.r, col.g, col.b);
+      }
+      linea.push(x, a.y + 0.03, z + 0.01, x, a.y - 0.09, z + 0.01);
+      if (i < n) {
+        for (let f = 0; f < filas; f++) { const k = i * (filas + 1) + f, k2 = k + filas + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1); }
+        const l = i * 2; idxL.push(l, l + 2, l + 1, l + 1, l + 2, l + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    geo.setIndex(idx);
+    const cara = new THREE.Mesh(geo, matCara); cara.renderOrder = 3; cara.name = 'agua-frente-' + a.id;
+    const geoL = new THREE.BufferGeometry();
+    geoL.setAttribute('position', new THREE.Float32BufferAttribute(linea, 3));
+    geoL.setIndex(idxL);
+    const sup = new THREE.Mesh(geoL, matLinea); sup.renderOrder = 4;
+    scene.add(cara, sup);
+    aguas3D.push({ a, cara, sup });
+  }
+}
+// Oleaje de la línea de superficie (solo de las pozas cercanas)
+function actualizarAgua() {
+  for (const w of aguas3D) {
+    if (w.a.x1 < cam.x - 45 || w.a.x0 > cam.x + 45) continue;
+    const p = w.sup.geometry.attributes.position;
+    for (let i = 0; i < p.count; i += 2) {
+      const x = p.getX(i), ola = Math.sin(x * 1.25 + J.t * 2.4) * 0.035 + Math.sin(x * 0.53 - J.t * 1.3) * 0.03;
+      p.setY(i, w.a.y + 0.03 + ola); p.setY(i + 1, w.a.y - 0.09 + ola);
+    }
+    p.needsUpdate = true;
+  }
+}
+
+// La cueva del carril se ve en corte: su pared de delante se recorta en z = zCorte (clipping de Three.js) y la roca de
+// encima la tapa un frente de montaña con la misma piedra de la cueva; dentro, penumbra (opción profundidadCueva).
+function cortarCuevas() {
+  for (const cv of mundo.cuevas || []) {
+    const g = obj(cv.id);
+    if (!g) continue;
+    const zCorte = zc() + cv.zCorte;
+    const plano = new THREE.Plane(new THREE.Vector3(0, 0, -1), zCorte);
+    const clones = new Map();
+    const propio = (m, k) => Object.prototype.hasOwnProperty.call(m, k);
+    const recortar = m => {
+      if (!m) return m;
+      if (Array.isArray(m)) return m.map(recortar);
+      let k = clones.get(m);
+      if (!k) {
+        k = m.clone();
+        // el sombreado propio de la piedra (onBeforeCompile) no lo copia clone()
+        if (propio(m, 'onBeforeCompile')) k.onBeforeCompile = m.onBeforeCompile;
+        if (propio(m, 'customProgramCacheKey')) k.customProgramCacheKey = m.customProgramCacheKey;
+        k.clippingPlanes = [plano];
+        clones.set(m, k);
+      }
+      return k;
+    };
+    g.updateMatrixWorld(true);
+    const caja = new THREE.Box3(), tam = new THREE.Vector3();
+    let matPiedra = null;
+    g.traverse(o => {
+      if (!o.material || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+      caja.setFromObject(o); caja.getSize(tam);
+      // lo pequeño que queda delante del corte (antorchas, piedras, hierbas de la pared de delante) se quita
+      if (caja.min.z > zCorte - 0.15 && tam.length() < 7) { o.visible = false; return; }
+      if (!matPiedra && o.isMesh && !Array.isArray(o.material) && o.material.vertexColors && o.material.map && tam.length() > 20) matPiedra = o.material;
+      o.material = recortar(o.material);
+    });
+    const tapa = crearTapaCueva(cv, zCorte, matPiedra);
+    if (tapa) scene.add(tapa);
+    const repisa = crearRepisaCueva(cv, zCorte, matPiedra);
+    if (repisa) scene.add(repisa);
+  }
+}
+// Frente de roca sobre la cueva cortada: del techo de la cueva hasta una cresta irregular, que se afila a los lados
+function crearTapaCueva(cv, zCorte, matPiedra) {
+  const xa = Math.min(cv.x0, cv.x1), xb = Math.max(cv.x0, cv.x1), ala = 9;
+  const techo = x => {
+    let y = null;
+    for (const q of cv.techo) if (x >= q.x0 - 1e-6 && x <= q.x1 + 1e-6) y = y == null ? q.y : Math.min(y, q.y);
+    if (y == null) y = x < (xa + xb) / 2 ? cv.techo[0].y : cv.techo[cv.techo.length - 1].y;
+    return y;
+  };
+  const yIni = techo(xa + 0.01), yFin = techo(xb - 0.01);
+  const cresta = x => cv.suelo + 15.5 + Math.sin(x * 0.13) * 3 + Math.sin(x * 0.31 + 1.7) * 1.8 + Math.sin(x * 0.9 + 0.4) * 0.5;
+  const abajo = x => x < xa ? yIni + (xa - x) * 1.15 : x > xb ? yFin + (x - xb) * 1.15 : techo(x) - 0.05;
+  const arriba = x => {
+    const lado = x < xa ? xa - x : x > xb ? x - xb : 0;
+    return Math.max(abajo(x), cresta(x) - lado * 1.9);
+  };
+  const paso = 0.7, n = Math.ceil((xb - xa + 2 * ala) / paso), filas = 12;
+  const pos = [], color = [], uv = [], idx = [];
+  const N = (x, y) => Math.sin(x * 1.7 + y * 0.9) * 0.5 + Math.sin(x * 0.63 - y * 1.31 + 2) * 0.5;
+  for (let i = 0; i <= n; i++) {
+    const x = xa - ala + (xb - xa + 2 * ala) * i / n, y0 = abajo(x), y1 = arriba(x);
+    for (let f = 0; f <= filas; f++) {
+      const u = f / filas, y = y0 + (y1 - y0) * u;
+      const borde = Math.min(u * 6, 1); // junto al hueco de la cueva, la roca sale menos y es más oscura
+      pos.push(x, y, zCorte + 0.08 + (0.25 + N(x, y) * 0.45) * borde * (1 - Math.max(0, u - 0.85) * 4));
+      const b = (u < 0.04 ? 0.62 : 0.34 + 0.16 * borde) * (0.88 + N(x * 0.4, y * 0.4) * 0.12); // roca de delante, en sombra
+      color.push(b, b * 0.98, b * 0.95);
+      uv.push(x / 3, y / 3);
+    }
+    if (i < n) for (let f = 0; f < filas; f++) { const k = i * (filas + 1) + f, k2 = k + filas + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = matPiedra || new THREE.MeshStandardMaterial({ color: '#8a847c', vertexColors: true, roughness: 0.95 });
+  const m = new THREE.Mesh(geo, mat);
+  m.name = 'tapa-cueva-' + cv.id; m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+// Bajo el suelo cortado de la cueva el motor quita el terreno (dentro del volumen de la cueva): una repisa de roca a
+// la altura del suelo y su caída tapan ese hueco (salvo en los abismos, que se ven abiertos)
+function crearRepisaCueva(cv, zCorte, matPiedra) {
+  const xa = Math.min(cv.x0, cv.x1), xb = Math.max(cv.x0, cv.x1), fondo = 6.5, caida = 14, fuera = 4;
+  const tramos = [];
+  let x = xa - fuera;
+  for (const ab of (cv.abismos || []).slice().sort((p, q) => p.x0 - q.x0)) { if (ab.x0 > x) tramos.push([x, ab.x0]); x = Math.max(x, ab.x1); }
+  if (xb + fuera > x) tramos.push([x, xb + fuera]);
+  const pos = [], color = [], uv = [], idx = [];
+  const y0 = cv.suelo - 0.05, z0 = zCorte - 0.4;
+  // fuera de la cueva (junto a las bocas) sigue el terreno, un pelo por debajo: solo asoma donde el motor lo recorta
+  const yEn = x => (x < xa || x > xb ? Math.min(cv.suelo, mundo.suelo(x)) : cv.suelo) - 0.05 + Math.sin(x * 2.1) * 0.03;
+  const cara = (a, b, c, d, br) => { // cuadrilátero a-b-c-d
+    const k = pos.length / 3;
+    for (const v of [a, b, c, d]) { pos.push(...v); color.push(br, br * 0.97, br * 0.93); uv.push(v[0] / 3, (v[1] + v[2]) / 3); }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  for (const [a, b] of tramos) {
+    const n = Math.max(1, Math.ceil((b - a) / 0.75));
+    for (let i = 0; i < n; i++) {
+      const xa1 = a + (b - a) * i / n, xb1 = a + (b - a) * (i + 1) / n, dentro = (xa1 + xb1) / 2 >= xa && (xa1 + xb1) / 2 <= xb;
+      // (junto a las bocas el recorte del motor también entra hacia el fondo: ahí la repisa empieza más atrás)
+      const ya = yEn(xa1), yb = yEn(xb1), z1 = zCorte + (dentro ? fondo : 3), zi = dentro ? z0 : zc() - 4.6;
+      cara([xa1, ya, z1], [xb1, yb, z1], [xb1, yb, zi], [xa1, ya, zi], 0.55);                 // repisa
+      if (dentro) cara([xa1, ya - caida, z1], [xb1, yb - caida, z1], [xb1, yb, z1], [xa1, ya, z1], 0.4); // caída de delante
+    }
+    const z1 = zCorte + fondo; // costados en los bordes de los abismos
+    if (a > xa - fuera) cara([a, y0 - caida, z0], [a, y0 - caida, z1], [a, y0, z1], [a, y0, z0], 0.35);
+    if (b < xb + fuera) cara([b, y0 - caida, z1], [b, y0 - caida, z0], [b, y0, z0], [b, y0, z1], 0.35);
+  }
+  if (!pos.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, matPiedra || new THREE.MeshStandardMaterial({ color: '#6f6a63', vertexColors: true, roughness: 0.95 }));
+  m.name = 'repisa-cueva-' + cv.id; m.receiveShadow = true;
+  return m;
+}
+
+// Selector de nivel de la portada (y textos del nivel)
+function prepararPortada() {
+  $('nombre-nivel').textContent = NIVEL.nombre;
+  $('pista-gemas').textContent = NIVEL.gemas;
+  document.title = 'Robot Alado · ' + NIVEL.nombre;
+  const caja = $('niveles');
+  caja.hidden = !!NIVEL.propio;
+  caja.innerHTML = NIVELES.map(n => `<button data-nivel="${n.n}" class="${n.n === NIVEL.n ? 'activo' : ''}">${n.n} · ${n.nombre}</button>`).join('');
+  for (const b of caja.querySelectorAll('button')) b.addEventListener('click', () => { const n = +b.dataset.nivel; if (n !== NIVEL.n) irANivel(n, false); });
+}
+function siguienteNivel() { return NIVEL.propio ? null : NIVELES.find(n => n.n === NIVEL.n + 1) || null; }
+function irANivel(n, jugar = true) {
+  const q = new URLSearchParams(location.search);
+  q.delete('id'); q.delete('semilla'); q.delete('jugar'); q.set('nivel', n);
+  location.href = location.pathname + '?' + q.toString() + (jugar ? '&jugar' : '');
+}
+
 // Emblema de los bloques de suministros: estrella de luz en la cara de delante (se apaga al vaciarse)
 function crearEmblema() {
   const f = new THREE.Shape();
@@ -209,9 +422,20 @@ function reiniciarNivel() {
 function revivirEnemigos() { for (const p of peligros) { p.vivo = true; const o = obj(p.id); if (o) o.visible = true; } }
 function colocarJugador(x) {
   c = crearCuerpo(x, mundo.suelo(x));
-  const sp = fis.soporte(x, -1e4, 1e4); // el apoyo más alto en esa x (suelo, plataforma o bloque)
+  const sp = fis.soporte(x, -1e4, techoEn(x) - 2); // el apoyo más alto en esa x (suelo, plataforma o bloque) bajo techo
   if (sp) { c.y = sp.y; c.soporte = sp.p; }
   cam.iniciada = false;
+}
+// Altura del techo de cueva en x (o Infinity)
+function techoEn(x) {
+  let y = Infinity;
+  for (const cv of mundo.cuevas || []) for (const q of cv.techo) if (x >= q.x0 && x <= q.x1) y = Math.min(y, q.y);
+  return y;
+}
+// ¿Está x dentro de una cueva? Devuelve la cueva o null
+function cuevaEn(x) {
+  for (const cv of mundo.cuevas || []) if (x > Math.min(cv.x0, cv.x1) && x < Math.max(cv.x0, cv.x1)) return cv;
+  return null;
 }
 function empezar() {
   for (const id of ['portada', 'final', 'pausa']) $(id).hidden = true;
@@ -249,6 +473,7 @@ function morir(causa) {
   if (J.estado !== 'jugando') return;
   J.vidas--; J.estado = 'muerto'; J.tMuerto = 1.9; J.causa = causa;
   if (causa === 'agua') { efectos.salpicadura(c.x, mundo.agua, zc()); son.caida(); c.vy = Math.min(c.vy, -3); }
+  else if (causa === 'abismo') { son.caida(); c.vy = Math.min(c.vy, -3); }
   else { son.dano(); c.vy = 13; c.vx = 0; cam.sacudida = 0.3; }
   quitarSueltas();
 }
@@ -264,7 +489,8 @@ function finPartida(gano) {
   J.estado = gano ? 'victoria' : 'fin';
   const f = $('final');
   $('final-titulo').textContent = gano ? '¡Nivel completado!' : 'Fin de la partida';
-  $('final-sub').textContent = gano ? 'El robot alado ha cruzado el valle.' : 'Te has quedado sin vidas. ¡Otra vez!';
+  $('final-sub').textContent = gano ? NIVEL.fin : 'Te has quedado sin vidas. ¡Otra vez!';
+  $('btn-siguiente').hidden = !(gano && siguienteNivel());
   const tiempo = fmtTiempo(J.tiempo);
   let record = '';
   if (gano) {
@@ -324,12 +550,25 @@ function actualizarJuego(dt, e) {
   J.tPolvo -= dt;
   if (c.enSuelo && Math.abs(c.vx) > 9 && J.tPolvo <= 0) { J.tPolvo = 0.07; efectos.polvo(c.x - c.dir * 0.3, c.y, zc(), 1, '#cdbd98', 1.2); }
   if (c.planeando && J.tPolvo <= 0) { J.tPolvo = 0.09; efectos.chispas(c.x - c.dir * 0.6, c.y + 1.2, zc() - 0.3, '#bfefff', 1); }
+  // bajo el agua salen burbujas
+  J.tBurbuja -= dt;
+  if (c.nadando && c.agua && c.y + 1.6 < c.agua.y && J.tBurbuja <= 0) { J.tBurbuja = 0.16 + Math.random() * 0.2; efectos.burbujas(c.x + c.dir * 0.3, c.y + 1.5, zc() + 0.4, c.agua.y, 2); }
   interacciones();
 }
 
 function suceso(s) {
   switch (s.tipo) {
-    case 'salto': son.salto(); jugador.aplastar = -0.25; efectos.polvo(s.x, s.y, zc(), 4, '#d8c8a8', 1.2); break;
+    case 'salto':
+      son.salto(); jugador.aplastar = -0.25;
+      if (s.agua) { const a = c.agua || fis.aguaEn(s.x, s.y + 1); efectos.salpicadura(s.x, a ? a.y : s.y + 1, zc(), 0.6); son.chapuzon(0.5); }
+      else efectos.polvo(s.x, s.y, zc(), 4, '#d8c8a8', 1.2);
+      break;
+    case 'chapuzon': {
+      const fuerte = s.vy < -6;
+      efectos.salpicadura(s.x, s.y, zc(), fuerte ? 1 : 0.45); son.chapuzon(fuerte ? 1 : 0.5);
+      break;
+    }
+    case 'brazada': son.brazada(); if (c.agua) efectos.onda(s.x, c.agua.y + 0.03, zc(), '#e6f6ff', 1.3); break;
     case 'aterrizar':
       if (s.vy < -13) { efectos.polvo(s.x, s.y, zc(), 8, '#d8c8a8', 2.2); jugador.golpeAterrizaje(Math.min(1, -s.vy / 40)); }
       break;
@@ -351,7 +590,7 @@ function suceso(s) {
       break;
     }
     case 'geiser': son.geiser(); break;
-    case 'caida': morir('agua'); break;
+    case 'caida': morir(cuevaEn(s.x) ? 'abismo' : 'agua'); break;
     default: break;
   }
 }
@@ -434,10 +673,18 @@ function interacciones() {
   }
 }
 
+// Penumbra dentro de la cueva (0 fuera … 0,8 a unos metros de la boca y de la salida)
+function actualizarCueva(dt) {
+  const cv = c && cuevaEn(c.x);
+  const obj = cv ? 0.8 * THREE.MathUtils.smoothstep(Math.min(Math.abs(c.x - cv.x0), Math.abs(cv.x1 - c.x)), 0, 9) : 0;
+  J.cueva += (obj - J.cueva) * Math.min(1, dt * 3);
+}
+
 function actualizarMuerto(dt) {
   J.t += dt;
   J.tMuerto -= dt;
   if (J.causa === 'agua') { c.y -= 2 * dt; c.vy = 0; }
+  else if (J.causa === 'abismo') { c.vy = Math.max(c.vy - 20 * dt, -12); c.y += c.vy * dt; }
   else { c.vy -= 32 * dt; c.y += c.vy * dt; }
   if (J.tMuerto <= 0) reaparecer();
 }
@@ -464,7 +711,7 @@ function actualizarCamara(dt) {
   const victoria = J.estado === 'victoria';
   cam.mira += (clamp(c.vx * 0.42, -6, 7) - cam.mira) * Math.min(1, dt * 1.5);
   let objY = cam.y;
-  if (J.estado === 'muerto') objY = cam.y; // no se hunde con el robot
+  if (J.estado === 'muerto') objY = cam.y; // no se hunde con el robot (ni cae con él al abismo)
   else if (c.enSuelo || J.estado !== 'jugando') objY = c.y;
   else if (c.y > cam.y + 3) objY = c.y - 3;
   else if (c.y < cam.y - 0.8) objY = c.y + 0.8;
@@ -479,9 +726,11 @@ function actualizarCamara(dt) {
   // sobre un hueco (foso, lago, cañón) la cámara baja la vista para que se vea el agua
   const hueco = !victoria && mundo.suelo(c.x) < cam.y - 5;
   cam.bajar += ((hueco ? 2.6 : 0) - cam.bajar) * Math.min(1, dt * 1.6);
-  const alto = victoria ? 2.6 : 4.6 - cam.bajar * 0.4;
+  // dentro de una cueva la cámara baja para mirar de frente bajo el techo
+  const kc = clamp(J.cueva / 0.8, 0, 1);
+  const alto = victoria ? 2.6 : 4.6 - cam.bajar * 0.4 - 1.9 * kc;
   camara.position.set(cam.x + sx, cam.y + alto + sy, z + cam.dist);
-  camara.lookAt(cam.x + sx * 0.5, cam.y + (victoria ? 1.4 : 3.1 - cam.bajar), z);
+  camara.lookAt(cam.x + sx * 0.5, cam.y + (victoria ? 1.4 : 3.1 - cam.bajar - 0.7 * kc), z);
 }
 
 // ---------------------------------------------------------------------------
@@ -523,6 +772,7 @@ $('btn-jugar').addEventListener('click', () => { son.despertar(); pantallaComple
 $('btn-seguir').addEventListener('click', () => { pantallaCompleta(); alternarPausa(); });
 $('btn-reiniciar-pausa').addEventListener('click', () => { reiniciarNivel(); empezar(); });
 $('btn-otra').addEventListener('click', () => { reiniciarNivel(); empezar(); });
+$('btn-siguiente').addEventListener('click', () => { const n = siguienteNivel(); if (n) irANivel(n.n); });
 $('btn-pausa').addEventListener('click', () => { son.despertar(); if (J.estado === 'jugando' || J.estado === 'pausa') alternarPausa(); });
 $('btn-sonido').addEventListener('click', () => alternarSonido());
 for (const id of ['btn-editor', 'btn-editor-final', 'btn-editor-pausa']) { const b = $(id); if (b) b.addEventListener('click', abrirEnEditor); }
@@ -547,7 +797,10 @@ function bucle(ahora) {
   if (e.sonido) alternarSonido();
   if (e.pausaPulsada) alternarPausa();
   if (J.estado === 'portada' && e.aceptar) empezar();
-  else if ((J.estado === 'victoria' || J.estado === 'fin') && e.aceptar && !$('final').hidden) { reiniciarNivel(); empezar(); }
+  else if ((J.estado === 'victoria' || J.estado === 'fin') && e.aceptar && !$('final').hidden) {
+    const n = J.estado === 'victoria' && siguienteNivel();
+    if (n) irANivel(n.n); else { reiniciarNivel(); empezar(); }
+  }
   else if (e.reintentar && J.estado === 'jugando') morir('golpe');
   const dt = J.estado === 'pausa' ? 0 : dtReal;
   if (J.estado === 'jugando') actualizarJuego(dt, e);
@@ -555,13 +808,15 @@ function bucle(ahora) {
   else if (J.estado === 'victoria' || J.estado === 'portada' || J.estado === 'fin') { J.t += dt; fis.avanzar(c, {}, dt, J.t); }
   if (dt > 0) {
     jugador.actualizar(dt, c, {
-      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua', herido: J.tHerido > 0,
+      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo', herido: J.tHerido > 0,
       ataque: J.tAtaque > 0, invulnerable: J.tInv > 0 && J.estado === 'jugando', reiniciar: J.reiniciarAtaque, t: J.t
     }, zc());
     J.reiniciarAtaque = false;
     efectos.actualizar(dt);
     actualizarSueltas(dt);
     actualizarBloques(dt);
+    actualizarCueva(dt);
+    actualizarAgua(dt);
   }
   actualizarCamara(dtReal);
   tFoco += dtReal;
@@ -581,7 +836,7 @@ iniciar().catch(err => { console.error(err); textoCarga('Error al iniciar: ' + e
 // Para depurar y para las pruebas automáticas
 window.__juego25d = {
   get J() { return J; }, get c() { return c; }, get mundo() { return mundo; }, get esc() { return esc; }, get escena() { return escena; },
-  get fis() { return fis; }, camara, THREE, empezar,
+  get fis() { return fis; }, camara, THREE, empezar, NIVELES, get NIVEL() { return NIVEL; },
   teletransportar(x) { colocarJugador(x); },
   pulsar(accion, ms) { activas.add(accion); pulsadas.add(accion); setTimeout(() => activas.delete(accion), ms || 120); }
 };

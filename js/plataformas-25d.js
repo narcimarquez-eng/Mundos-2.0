@@ -8,7 +8,9 @@
  * - registrar(E): añade la plantilla 'plataformas_25d' al núcleo (window.Escenario o require('./escenario-core.js')).
  *   Así el nivel aparece en el editor y el visor como cualquier otra plantilla, y se puede editar y guardar.
  * - extraerMundo2D(esc, E): lee cualquier escenario y devuelve lo que pisa y toca el juego en el carril
- *   (suelo del terreno, plataformas, bloques, setas, monedas, gemas, peligros, géiseres, viento, controles y meta).
+ *   (suelo del terreno, plataformas, bloques, setas, monedas, gemas, peligros, géiseres, viento, controles, meta,
+ *   agua donde se nada, tableros de puentes colgantes y de piedra, y el techo y los abismos de las cuevas).
+ * - Otros niveles (js/plataformas-25d-rio.js) usan las utilidades de aquí: crearPerfil, suave, clamp…
  *
  * Funciona en el navegador (window.Plataformas25D) y en Node (module.exports), sin Three.js.
  */
@@ -50,6 +52,23 @@
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const suave = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+  // Perfil lateral a partir de puntos [x, altura, modo]: 's' curva suave, 'l' recta (para otros niveles)
+  function crearPerfil(puntos) {
+    return function (x) {
+      if (x <= puntos[0][0]) return puntos[0][1];
+      for (let k = 1; k < puntos.length; k++) {
+        const [x1, h1, modo] = puntos[k];
+        if (x <= x1) {
+          const [x0, h0] = puntos[k - 1];
+          let t = (x - x0) / Math.max(1e-6, x1 - x0);
+          if (modo === 's') t = (1 - Math.cos(Math.PI * t)) / 2;
+          return h0 + (h1 - h0) * t;
+        }
+      }
+      return puntos[puntos.length - 1][1];
+    };
+  }
 
   function perfilBase(x) {
     if (x <= PERFIL[0][0]) return PERFIL[0][1];
@@ -292,7 +311,17 @@
       const a = (el.rotY || 0) * Math.PI / 180, s = el.escala || 1;
       return (Math.abs(Math.sin(a)) * ancho + Math.abs(Math.cos(a)) * fondo) * 0.5 * s;
     };
-    const out = { carril, plataformas: [], monedas: [], gemas: [], peligros: [], geiseres: [], vientos: [], controles: [], meta: null, inicio: null, carteles: [] };
+    const out = { carril, plataformas: [], monedas: [], gemas: [], peligros: [], geiseres: [], vientos: [], controles: [], meta: null, inicio: null, carteles: [],
+      aguas: [], cuevas: [] };
+    // Tablero curvo (puentes): tramos cortos de un solo sentido que siguen y(u), u ∈ [0, 1] de xa a xb
+    const tablero = (id, xa, xb, yDe, el, paso) => {
+      const n = Math.max(2, Math.ceil(Math.abs(xb - xa) / (paso || 0.6)));
+      for (let k = 0; k < n; k++) {
+        const u0 = k / n, u1 = (k + 1) / n, y = yDe((u0 + u1) / 2);
+        const a = xa + (xb - xa) * u0, b = xa + (xb - xa) * u1;
+        out.plataformas.push({ id: id + '#' + k, tipo: 'unaVia', x0: Math.min(a, b), x1: Math.max(a, b), y0: y - 0.35, y1: y, mov: null, puente: id, el });
+      }
+    };
     for (const el of esc.elementos) {
       const p = el.props || {}, s = el.escala || 1;
       switch (el.tipo) {
@@ -335,6 +364,35 @@
           break;
         }
         case 'cartel': if (enCarril(el, 4)) out.carteles.push({ x: el.x, texto: p.texto }); break;
+        case 'agua': { // lámina de agua que cruza el carril: se nada en ella (salvo props.nadable === false)
+          if (p.nadable === false || p.lava || !enCarril(el, medioZ(el, p.ancho, p.largo))) break;
+          const hx = medioX(el, p.ancho, p.largo), hz = medioZ(el, p.ancho, p.largo);
+          out.aguas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), corriente: p.empuje || 0, frente: el.z + hz, el });
+          break;
+        }
+        case 'puente_colgante': { // tablero a lo largo de su Z local, con flecha; cuenta si cruza el carril a lo largo de X
+          const a = (el.rotY || 0) * Math.PI / 180, ex = Math.sin(a);
+          if (Math.abs(ex) < 0.9 || !enCarril(el, 3)) break;
+          const L = clamp(p.largo || 22, 6, 120), f = flechaPuente(p.estilo, L, p.flecha), y0 = base(el), hl = L / 2 * s;
+          tablero(el.id, el.x - ex * hl, el.x + ex * hl, u => y0 + (-4 * f * u * (1 - u) + 0.1) * s, el);
+          break;
+        }
+        case 'puente': { // puente .glb (E.PUENTES): cruza a lo largo de su X local; tablero de 'extremo' a 'centro'
+          const def = E.PUENTES && (E.PUENTES[p.modelo] || E.PUENTES.romano);
+          const a = (el.rotY || 0) * Math.PI / 180, ex = Math.cos(a);
+          if (!def || Math.abs(ex) < 0.9 || !enCarril(el, 3)) break;
+          const hl = (p.largo || def.vano) / 2 * s, y0 = base(el);
+          tablero(el.id, el.x - ex * hl, el.x + ex * hl, u => y0 + (def.extremo + (def.centro - def.extremo) * Math.sin(Math.PI * u)) * s, el);
+          break;
+        }
+        case 'cueva': { // túnel a lo largo del carril: techo (bloques sólidos), abismos y sus puentes
+          const cv = cuevaEnCarril(el, E, base(el), zc);
+          if (!cv) break;
+          out.cuevas.push(cv);
+          cv.techo.forEach((q, k) => out.plataformas.push({ id: el.id + '#techo' + k, tipo: 'solido', x0: q.x0, x1: q.x1, y0: q.y, y1: q.y + 80, mov: null, techo: true, el }));
+          for (const pb of cv.puentes) tablero(el.id + '#puente' + pb.idx, pb.xa, pb.xb, u => cv.suelo + (-4 * pb.flecha * u * (1 - u) + 0.1), el);
+          break;
+        }
         default: break;
       }
     }
@@ -348,6 +406,48 @@
     out.muerteY = agua != null ? Math.max(agua - 0.4, minH - 4) : minH - 6;
     out.suelo = x => E.alturaEn(esc, x, zc);
     return out;
+  }
+
+  // Flecha real del tablero de un puente colgante (la misma regla que su dibujo en js/accidentes-geo.js)
+  function flechaPuente(estilo, largo, flecha) {
+    const L = clamp(largo || 22, 6, 120);
+    if (estilo === 'piedra_enana') return -clamp(Math.abs(flecha == null ? 1.2 : flecha), 0.1, Math.min(3.2, L * 0.12)) * 0.55;
+    return clamp(flecha == null ? 1.8 : Math.abs(flecha), 0.15, Math.min(6.5, L * 0.22));
+  }
+
+  // Una cueva cuyo túnel va a lo largo del carril, vista en corte desde delante:
+  // { id, x0 (boca), x1 (salida), suelo, zCorte, techo: [{ x0, x1, y }] (borde del corte, que es lo que se ve y lo que
+  //   frena la cabeza), abismos: [{ x0, x1 }], puentes: [{ idx, xa, xb, flecha }], el }
+  const FACTOR_TECHO = 0.8; // el corte se ve a esta fracción de la altura de la bóveda (y el techo de la física coincide)
+  function cuevaEnCarril(el, E, suelo, zc) {
+    if (!E.calcularEspinaCueva) return null;
+    const esp = E.calcularEspinaCueva(el, { conEscala: true });
+    if (!esp || !esp.muestras || esp.muestras.length < 3) return null;
+    const a = (el.rotY || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+    const mundo = q => ({ x: el.x + q.x * cs + q.z * sn, z: el.z - q.x * sn + q.z * cs });
+    const ms = esp.muestras.map(q => Object.assign({}, q, mundo(q)));
+    if (ms.some(q => Math.abs(q.z - zc) > 1.5)) return null; // no va a lo largo del carril
+    const sentido = ms[ms.length - 1].x > ms[0].x ? 1 : -1;
+    const minHw = Math.min(...ms.map(q => q.halfW));
+    const zCorte = clamp(minHw * 0.42, 1.1, 2.4);
+    const techo = [];
+    for (let k = 0; k < ms.length - 1; k++) {
+      const A = ms[k], B = ms[k + 1];
+      techo.push({ x0: Math.min(A.x, B.x), x1: Math.max(A.x, B.x), y: suelo + Math.min(A.alto, B.alto) * FACTOR_TECHO });
+    }
+    const xDe = d => { // x del mundo a una distancia d a lo largo de la espina
+      for (let k = 0; k < ms.length - 1; k++) if (ms[k + 1].dist >= d) { const A = ms[k], B = ms[k + 1], t = clamp((d - A.dist) / Math.max(1e-4, B.dist - A.dist), 0, 1); return A.x + (B.x - A.x) * t; }
+      return ms[ms.length - 1].x;
+    };
+    const puentes = [], abismos = [];
+    const lista = E.calcularPuentesCueva ? E.calcularPuentesCueva(el, esp) : [];
+    lista.forEach((pb, idx) => {
+      const xa = xDe(pb.dIni), xb = xDe(pb.dFin);
+      puentes.push({ idx, xa, xb, flecha: flechaPuente(pb.estilo, pb.largo, pb.flecha), estilo: pb.estilo });
+      const r0 = xDe(pb.dIni + 0.25 + Math.min(1.85, (pb.dFin - pb.dIni) * 0.22)), r1 = xDe(pb.dFin - 0.25 - Math.min(1.85, (pb.dFin - pb.dIni) * 0.22));
+      abismos.push({ x0: Math.min(r0, r1), x1: Math.max(r0, r1) });
+    });
+    return { id: el.id, x0: ms[0].x, x1: ms[ms.length - 1].x, sentido, suelo, zCorte, techo, abismos, puentes, muestras: ms, el };
   }
 
   // Posición de una plataforma móvil en el instante t (misma fórmula que el dibujo del motor y docs/FORMATO-ESCENARIO.md)
@@ -371,5 +471,6 @@
     });
   }
 
-  return { registrar, aplicarNivel, extraerMundo2D, desplazamiento, perfil, perfilBase, enFoso, alturaDiseno, TAM, RES, CARRIL, AGUA, FOSO, FOSOS, LIMITES, PERFIL };
+  return { registrar, aplicarNivel, extraerMundo2D, desplazamiento, perfil, perfilBase, enFoso, alturaDiseno, TAM, RES, CARRIL, AGUA, FOSO, FOSOS, LIMITES, PERFIL,
+    crearPerfil, cuevaEnCarril, flechaPuente, FACTOR_TECHO, clamp, suave };
 });

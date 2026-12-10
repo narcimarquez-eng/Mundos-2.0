@@ -82,14 +82,15 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 - 🕳 **`gruta_santuario`** y ⛏ **`minas_moria`**: escenarios subterráneos monumentales.
 - 🏎 **Rally**: Circuito de rally (con pueblo andaluz e Iglesia de Moguer), Sierra Nevada, Desierto, Otoño, Costa Tropical y 6 circuitos diseñados a mano (`js/rally-disenado.js`: Castilla, Pinsapar, Bosque Boreal, Tabernas, Costa de Acantilados y Cañón de los Riscos).
 - 🍄 **Plataformas**: `plataformas`, `mundo-plataformas` (con biomas, gemas, peligros, tejados y validación estricta de saltos) y `plataformas_lago`.
-- 🤖 **Plataformas 2.5D**: `plataformas_25d` · *Valle del Robot*, el nivel del juego de scroll lateral `juego-25d.html` (`js/plataformas-25d.js`).
+- 🤖 **Plataformas 2.5D**: `plataformas_25d` · *Valle del Robot* y 💦 `plataformas_25d_rio` · *Río de las Cascadas*, los niveles del juego de scroll lateral `juego-25d.html` (`js/plataformas-25d.js`, `js/plataformas-25d-rio.js`).
 - 🗺 **Geografía y RPG**: `rpg`, `islas`, `montanas`, `desierto`, `volcan`, `gran_canon`, `costa_acantilados`, `desfiladeros`, `valle_mesas`, `tepuis` y `vacio`.
 - 🏘 **Casas y Pueblos integrados**: **Estudio de Pueblos** integrado directamente en el editor (edición en vivo de los 8 estilos, urbanismo, trazado, murallas y modal a pantalla completa de `creador-de-pueblos.html` sin recargar la página) y paleta directa de **15 modelos de casas** (`casa_pueblo`: entramado, cabañas, casas andaluzas, cabañas de madera artesanales y arquitectura de piedra) elegibles en 1 clic desde `Colocar`, zonas de combate, entradas de mazmorra y catálogo de 342 modelos `.glb` + importación local de `.glb`.
 
 ### 8. Juego de Plataformas 2.5D · *Robot Alado* (`juego-25d.html`)
 - Plataformas de scroll lateral en el que el mundo 3D completo del motor (terreno, agua, cielo, árboles EZ-Tree, pueblo, plataformas y peligros) es el escenario y el robot alado `glb/personajes/robot_alado.glb` es el protagonista, con sus animaciones (andar, correr, saltar, planear con las alas, picado, ataque giratorio, daño y victoria).
 - El nivel es un escenario normal (`plantilla: 'plataformas_25d'`): se abre y edita en el editor y **`🎮 Probar` lo juega en el juego 2.5D**.
-- Física 2D propia (salto variable, *coyote time*, pendientes, plataformas de un solo sentido y móviles, bloques con estrella, setas trampolín, géiseres, corrientes de aire, planeo y picado) con pruebas en `test/juego25d.test.js`.
+- Dos niveles: *Valle del Robot* y *Río de las Cascadas* (pozas donde se nada, peces, cascadas, puentes colgante y de madera, y una cueva-túnel vista en corte con un abismo y su puente).
+- Física 2D propia (salto variable, *coyote time*, pendientes, plataformas de un solo sentido y móviles, bloques con estrella, setas trampolín, géiseres, corrientes de aire, planeo, picado y nado) con pruebas en `test/juego25d.test.js` y `test/juego25d-rio.test.js`.
 - Controles: `←/→` o `A/D` moverse · `Espacio` saltar (mantener en el aire: planear) · `Shift` correr · `↓` agacharse / picado · `J` ataque giratorio · `P` pausa · `R` reintentar. También mando y controles táctiles.
 - Guía completa en **[`docs/JUEGO-25D.md`](docs/JUEGO-25D.md)**.
 
@@ -116,7 +117,8 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | `js/agua.js`, `js/cielo-dinamico.js`, `js/clima.js`, `js/audio-mundo.js` | Agua reflectante, cielo dinámico HDR, partículas climáticas y sonido procedural. |
 | `js/almacen.js` | Persistencia local en IndexedDB (escenarios y modelos `.glb`). |
 | `juego-25d.html` + `js/juego25d/juego.js` | Juego de plataformas 2.5D: bucle, reglas, cámara lateral, HUD y entrada (teclado, táctil y mando). |
-| `js/plataformas-25d.js` | Plantilla `plataformas_25d` (nivel *Valle del Robot*) y `extraerMundo2D()`, que convierte el escenario en el mundo 2D del juego. |
+| `js/plataformas-25d.js` | Plantilla `plataformas_25d` (nivel *Valle del Robot*) y `extraerMundo2D()`, que convierte el escenario en el mundo 2D del juego (suelo, plataformas, agua, puentes y cuevas). |
+| `js/plataformas-25d-rio.js` | Plantilla `plataformas_25d_rio` (nivel 2, *Río de las Cascadas*). |
 | `js/juego25d/fisica.mjs` | Física 2D de plataformas, pura y probada en Node. |
 | `js/juego25d/jugador.js`, `efectos.js`, `sonidos.js` | Robot GLB con sus animaciones, partículas y sonido sintetizado. |
 | `docs/API.md` | Documentación completa de `window.MundoAPI`, `Escenario`, `MundoSDK`, `EZ-Tree` y endpoints REST. |

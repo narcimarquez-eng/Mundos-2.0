@@ -1114,8 +1114,25 @@ registrarDibujo('apilado', (el, ctx) => {
 // Peligros y enemigos (mundo pequeño): se mueven con Escenario.estadoPeligro(el, t), la misma función que usa el juego
 const MAT_PE = {};
 const matPe = (k, o) => MAT_PE[k] || (MAT_PE[k] = new THREE.MeshStandardMaterial(o));
-const COLOR_BICHO = { escarabajo: ['#2f4a2a', '#7a9a3a'], erizo: ['#6a4a2c', '#3a2a1a'], escorpion: ['#b8874a', '#6a4a24'], escarabajo_hielo: ['#7ab0d0', '#e8f4ff'], salamandra: ['#3a1a14', '#ff6a1a'] };
+const COLOR_BICHO = { escarabajo: ['#2f4a2a', '#7a9a3a'], erizo: ['#6a4a2c', '#3a2a1a'], escorpion: ['#b8874a', '#6a4a24'], escarabajo_hielo: ['#7ab0d0', '#e8f4ff'], salamandra: ['#3a1a14', '#ff6a1a'], pez: ['#3d6e8c', '#e0553a'] };
+// Pez que patrulla bajo el agua (aspecto 'pez' de un peligro 'patrulla'): cuerpo alargado hacia +z, cola y aletas
+function pez(p) {
+  const g = new THREE.Group(), [c1, c2] = COLOR_BICHO.pez, R = p.radio, H = p.alto;
+  const cuerpo = matPe('pez1', { color: c1, roughness: 0.3, metalness: 0.35 }), aleta = matPe('pez2', { color: c2, roughness: 0.55, side: THREE.DoubleSide });
+  const b = malla(new THREE.SphereGeometry(1, 18, 12), cuerpo); b.scale.set(R * 0.42, H * 0.42, R * 1.05); b.position.y = H * 0.5; g.add(b);
+  const vientre = malla(new THREE.SphereGeometry(1, 14, 8), aleta); vientre.scale.set(R * 0.36, H * 0.26, R * 0.8); vientre.position.set(0, H * 0.36, R * 0.12); g.add(vientre);
+  const cola = malla(new THREE.ConeGeometry(H * 0.42, R * 0.75, 4), aleta); cola.rotation.x = Math.PI / 2; cola.scale.set(0.22, 1, 1); cola.position.set(0, H * 0.5, -R * 1.25); g.add(cola);
+  const dorsal = malla(new THREE.ConeGeometry(R * 0.32, H * 0.42, 4), aleta); dorsal.scale.set(0.2, 1, 1); dorsal.position.set(0, H * 0.95, -R * 0.1); g.add(dorsal);
+  for (const sx of [-1, 1]) {
+    const o = malla(new THREE.SphereGeometry(R * 0.11, 8, 6), matPe('ojoPez', { color: '#f4f0d8', roughness: 0.2 })); o.position.set(sx * R * 0.3, H * 0.62, R * 0.72); g.add(o);
+    const n = malla(new THREE.SphereGeometry(R * 0.06, 8, 6), matPe('ojo', { color: '#111111', roughness: 0.2 })); n.position.set(sx * R * 0.37, H * 0.63, R * 0.78); g.add(n);
+    const lat = malla(new THREE.ConeGeometry(R * 0.2, R * 0.45, 4), aleta); lat.scale.set(1, 1, 0.2); lat.rotation.set(0.6, 0, sx * 1.9); lat.position.set(sx * R * 0.42, H * 0.38, R * 0.25); g.add(lat);
+  }
+  g.userData.cola = cola;
+  return g;
+}
 function bicho(p) {
+  if (p.aspecto === 'pez') return pez(p);
   const g = new THREE.Group(), [c1, c2] = COLOR_BICHO[p.aspecto] || COLOR_BICHO.escarabajo, R = p.radio, H = p.alto;
   const cuerpo = matPe('b1' + c1, { color: c1, roughness: 0.35, metalness: 0.15 }), detalle = matPe('b2' + c2, { color: c2, roughness: 0.6, emissive: p.aspecto === 'salamandra' ? c2 : '#000000', emissiveIntensity: p.aspecto === 'salamandra' ? 0.8 : 0 });
   const b = malla(new THREE.SphereGeometry(1, 16, 10), cuerpo); b.scale.set(R * 0.85, H * 0.42, R); b.position.y = H * 0.45; g.add(b);
@@ -1143,7 +1160,12 @@ registrarDibujo('peligro', (el, ctx) => {
   if (p.clase === 'patrulla') {
     const b = bicho(p); g.add(b);
     const ang = Math.atan2(p.movimiento.eje[0], p.movimiento.eje[2]);
-    g.userData.animar = t => { const e = E.estadoPeligro(el, t); b.position.copy(rel(e.x, e.y - p.alto / 2, e.z)); b.rotation.y = ang + e.giro; b.position.y += Math.abs(Math.sin(t * 9)) * 0.04; };
+    const cola = b.userData.cola;
+    g.userData.animar = t => {
+      const e = E.estadoPeligro(el, t); b.position.copy(rel(e.x, e.y - p.alto / 2, e.z)); b.rotation.y = ang + e.giro;
+      if (cola) { cola.rotation.y = Math.sin(t * 11) * 0.45; b.position.y += Math.sin(t * 2.3) * 0.12; } // el pez nada: cola y vaivén
+      else b.position.y += Math.abs(Math.sin(t * 9)) * 0.04;
+    };
   } else if (p.clase === 'rodante') {
     const A = p.puntos[0], Z = p.puntos[p.puntos.length - 1], dir = new THREE.Vector3(Z.x - A.x, 0, Z.z - A.z).normalize(), eje = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
     let b;
@@ -2032,7 +2054,10 @@ export class Escena3D {
 
   _actualizarOclusionCueva(camara, dt) {
     let profObj = 0;
-    if (camara && this.sdk && typeof this.sdk.estaEnCueva === 'function') {
+    // Un juego puede decir él mismo cuánto se está dentro de una cueva (0 fuera … 1 al fondo): p. ej. con la cámara
+    // fuera, de lado, y el personaje dentro (opción profundidadCueva: () => número)
+    if (typeof this.o.profundidadCueva === 'function') profObj = THREE.MathUtils.clamp(+this.o.profundidadCueva() || 0, 0, 1);
+    else if (camara && this.sdk && typeof this.sdk.estaEnCueva === 'function') {
       const en = this.sdk.estaEnCueva(camara.position.x, camara.position.y, camara.position.z, 0.9);
       if (en && en.q) {
         let dBoca = Math.max(0, en.q.sDist || 0);

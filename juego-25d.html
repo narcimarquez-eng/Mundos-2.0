@@ -41,29 +41,32 @@
   <section id="portada" class="panel" hidden>
     <div class="caja">
       <h1>Robot Alado</h1>
-      <p class="sub">Plataformas 2.5D sobre el motor de <b>Mundos 3D</b> · Valle del Robot</p>
+      <p class="sub">Plataformas 2.5D sobre el motor de <b>Mundos 3D</b> · <span id="nombre-nivel">Valle del Robot</span></p>
+      <div class="niveles" id="niveles" role="group" aria-label="Nivel"></div>
       <div class="columnas">
         <ul class="controles solo-tactil">
           <li><i class="bt">◀</i><i class="bt">▶</i> <span>moverse</span></li>
           <li><i class="bt grande">⤒</i> <span>saltar · mantén para saltar más; en el aire, mantén: <b>planear</b></span></li>
-          <li><i class="bt">▼</i> <span>agacharse · en el aire: <b>picado</b></span></li>
+          <li><i class="bt">▼</i> <span>agacharse · en el aire: <b>picado</b> · en el agua: <b>bucear</b></span></li>
           <li><i class="bt">🌀</i> <span>ataque giratorio</span></li>
           <li><i class="bt">💨</i> <span>correr siempre (actívalo o desactívalo)</span></li>
+          <li><i class="bt grande">⤒</i> <span>en el agua: brazada; asomado, <b>salta fuera</b></span></li>
         </ul>
         <ul class="controles solo-teclado">
           <li><kbd>←</kbd><kbd>→</kbd> <span>moverse</span> <em>(A / D)</em></li>
           <li><kbd>Espacio</kbd> <span>saltar · mantén para saltar más</span></li>
           <li><kbd>Espacio</kbd> <span>en el aire, mantén: <b>planear</b> con las alas</span></li>
           <li><kbd>Shift</kbd> <span>correr</span> <em>(L)</em></li>
-          <li><kbd>↓</kbd> <span>agacharse · en el aire: <b>picado</b></span></li>
+          <li><kbd>↓</kbd> <span>agacharse · en el aire: <b>picado</b> · en el agua: <b>bucear</b></span></li>
           <li><kbd>J</kbd> <span>ataque giratorio</span> <em>(X / F)</em></li>
+          <li><kbd>Espacio</kbd> <span>en el agua: brazada; asomado, <b>salta fuera</b></span></li>
           <li><kbd>P</kbd> <span>pausa · <kbd>M</kbd> sonido · <kbd>R</kbd> reintentar</span></li>
         </ul>
         <ul class="reglas">
           <li>Pisa a los bichos, o derríbalos girando o con un picado.</li>
           <li>Si te golpean <b>con monedas</b>, las pierdes y sigues; <b>sin monedas</b>, pierdes una vida.</li>
           <li>Cada 100 monedas, una vida extra.</li>
-          <li>Hay <b>3 gemas</b> escondidas: una seta, unos bloques y una corriente de aire.</li>
+          <li>Hay <b>3 gemas</b> escondidas: <span id="pista-gemas">una seta, unos bloques y una corriente de aire</span>.</li>
           <li>Golpea desde abajo los bloques con estrella.</li>
         </ul>
       </div>
@@ -93,6 +96,7 @@
       <p class="sub" id="final-sub"></p>
       <div id="final-datos" class="datos"></div>
       <div class="acciones columna">
+        <button id="btn-siguiente" class="primario" hidden>▶ Siguiente nivel</button>
         <button id="btn-otra" class="primario">↺ Jugar otra vez</button>
         <button id="btn-editor-final">✏️ Abrir el nivel en el editor</button>
       </div>
@@ -113,6 +117,7 @@
   <script src="js/catalogo-rpg.js"></script>
   <script src="js/almacen.js"></script>
   <script src="js/plataformas-25d.js"></script>
+  <script src="js/plataformas-25d-rio.js"></script>
   <script type="module" src="js/juego25d/juego.js"></script>
 </body>
 </html>
