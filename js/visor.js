@@ -142,6 +142,10 @@ function usarModo(m) {
   $('joystick').hidden = !(tactil && (m === 'vuelo' || m === 'paseo'));
   $('botones-altura').hidden = !(tactil && m === 'vuelo');
   $('ayuda-modo').textContent = m === 'prueba' ? '' : (tactil ? AYUDAS_TACTIL[m] : AYUDAS[m]);
+  if (m === 'prueba' && esc && esc.juego && esc.juego.tipo === 'plataformas_25d') { // nivel 2.5D: se juega en su propio juego
+    location.href = 'juego-25d.html?jugar&id=' + encodeURIComponent(esc.id || '');
+    return;
+  }
   if (m === 'prueba' && prueba && !prueba.activo) {
     prueba.iniciar(esc && esc.plantilla === 'rally' ? 'vehiculo' : 'personaje');
     return;

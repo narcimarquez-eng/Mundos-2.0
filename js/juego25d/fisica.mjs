@@ -1,0 +1,278 @@
+// Física 2D del juego de plataformas 2.5D. El cuerpo vive en el plano del carril: X (a lo largo) e Y (altura).
+// El mundo es el que devuelve Plataformas25D.extraerMundo2D(): el suelo es el propio terreno del motor (su altura en el
+// carril) y encima van plataformas de un sentido, bloques sólidos, setas-trampolín, géiseres y corrientes de aire.
+// Sin Three.js ni DOM: la usan el juego (js/juego25d/juego.js) y los tests (test/juego25d.test.js).
+
+export const AJUSTES = {
+  gravedad: 38, multCaida: 1.3, vCaidaMax: 30,     // m/s² y m/s; al caer pesa un poco más (saltos más firmes)
+  vSalto: 17.4, cortarSalto: 0.45, bonusSalto: 0.1, // salto de ~4 m; soltar pronto lo corta; correr da algo más
+  vAndar: 7.5, vCorrer: 13, vMax: 19,               // en las cuestas abajo se pasa de vCorrer hasta vMax
+  acelAndar: 30, acelCorrer: 20, frenoSuelo: 38, giroSuelo: 70, frenoExceso: 6, acelAire: 24, frenoAire: 7,
+  vPlaneo: 2.6, vPlaneoX: 10,                       // planeo con las alas: cae despacio
+  vPicado: 26,                                      // golpe en picado
+  pendienteAcel: 0.6, pendienteMax: 1.0,            // tangente máxima de una cuesta que se puede pisar (45°)
+  ancho: 0.9, alto: 1.9, altoAgachado: 1.15, sensor: 0.3, paso: 0.55,
+  coyote: 0.1, bufferSalto: 0.13
+};
+
+export const TERRENO = { id: 'terreno', tipo: 'terreno' };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const PASO_FIJO = 1 / 120;
+
+// Desplazamiento de una plataforma móvil en el instante t (misma fórmula que el dibujo del motor)
+export function desplazamiento(mov, t) {
+  if (!mov) return [0, 0, 0];
+  const w = 2 * Math.PI * (t / mov.periodo + (mov.fase || 0));
+  if (mov.tipo === 'circular') return [mov.amplitud * Math.cos(w), 0, mov.amplitud * Math.sin(w)];
+  const e = mov.eje || [1, 0, 0], k = mov.amplitud * Math.sin(w);
+  return [e[0] * k, e[1] * k, e[2] * k];
+}
+
+export function crearCuerpo(x, y) {
+  return { x, y, vx: 0, vy: 0, dir: 1, enSuelo: true, soporte: TERRENO, coyote: 0, buffer: 0, saltando: false,
+    planeando: false, picado: false, agachado: false, vAireMax: 0, vySuelo: 0, enViento: false };
+}
+
+export class Fisica2D {
+  constructor(mundo, ajustes) {
+    this.m = mundo;
+    this.A = Object.assign({}, AJUSTES, ajustes || {});
+    this.t = 0;
+    this.actualizarPlataformas(0, true);
+  }
+
+  // Coloca las plataformas móviles en el instante t (guarda dónde estaban para arrastrar al que va encima)
+  actualizarPlataformas(t, inicial) {
+    this.t = t;
+    for (const p of this.m.plataformas) {
+      const o = desplazamiento(p.mov, t);
+      if (inicial) { p.dx = o[0]; p.dy = o[1]; }
+      p.pdx = p.dx; p.pdy = p.dy; p.py1 = p.y1 + p.dy;
+      p.dx = o[0]; p.dy = o[1];
+      p.cx0 = p.x0 + p.dx; p.cx1 = p.x1 + p.dx; p.cy0 = p.y0 + p.dy; p.cy1 = p.y1 + p.dy;
+    }
+  }
+
+  // Altura del terreno pisable en x (si la cuesta es más empinada que pendienteMax, es pared: no sostiene)
+  pisable(x) {
+    const s = this.m.suelo, e = 0.02;
+    const pend = Math.abs(s(x + e) - s(x - e)) / (2 * e);
+    return pend <= this.A.pendienteMax ? s(x) : -Infinity;
+  }
+  pendiente(x) {
+    const s = this.m.suelo;
+    return clamp((s(x + 0.25) - s(x - 0.25)) / 0.5, -this.A.pendienteMax, this.A.pendienteMax);
+  }
+
+  // Apoyo más alto bajo el cuerpo con la cara de arriba entre yMin e yMax
+  soporte(x, yMin, yMax) {
+    let mejor = null, yb = -Infinity;
+    const s = this.A.sensor;
+    for (const xs of [x - s, x, x + s]) {
+      const h = this.pisable(xs);
+      if (h >= yMin && h <= yMax && h > yb) { yb = h; mejor = TERRENO; }
+    }
+    const hx = this.A.ancho * 0.42;
+    for (const p of this.m.plataformas) {
+      if (p.inactiva || x + hx < p.cx0 || x - hx > p.cx1) continue;
+      if (p.cy1 >= yMin && p.cy1 <= yMax && p.cy1 > yb) { yb = p.cy1; mejor = p; }
+    }
+    return mejor ? { y: yb, p: mejor } : null;
+  }
+
+  // Al caer de yPrev a yNew: ¿dónde se aterriza?
+  aterrizaje(x, yPrev, yNew) {
+    let mejor = null, yb = -Infinity;
+    const s = this.A.sensor;
+    for (const xs of [x - s, x, x + s]) {
+      const h = this.pisable(xs);
+      if (h >= yNew && h <= yPrev + this.A.paso && h > yb) { yb = h; mejor = TERRENO; }
+    }
+    const hx = this.A.ancho * 0.42;
+    for (const p of this.m.plataformas) {
+      if (p.inactiva || x + hx < p.cx0 || x - hx > p.cx1) continue;
+      if (p.cy1 >= yNew && yPrev >= p.py1 - 0.03 && p.cy1 > yb) { yb = p.cy1; mejor = p; }
+    }
+    return mejor ? { y: yb, p: mejor } : null;
+  }
+
+  // Al subir: ¿la cabeza da contra la cara de abajo de un bloque sólido?
+  techo(x, cabezaPrev, cabezaNew) {
+    const hx = this.A.ancho * 0.36;
+    let mejor = null;
+    for (const p of this.m.plataformas) {
+      if (p.tipo !== 'solido' || p.inactiva || x + hx < p.cx0 || x - hx > p.cx1) continue;
+      if (p.cy0 >= cabezaPrev - 0.03 && p.cy0 < cabezaNew && (!mejor || p.cy0 < mejor.cy0)) mejor = p;
+    }
+    return mejor;
+  }
+
+  // Saca el cuerpo de los bloques sólidos y de las paredes del terreno empujando en X
+  resolverParedes(c) {
+    const A = this.A, hw = A.ancho / 2, alto = c.agachado ? A.altoAgachado : A.alto;
+    let choco = false;
+    for (const p of this.m.plataformas) {
+      if (p.tipo !== 'solido' || p.inactiva) continue;
+      if (c.y >= p.cy1 - 0.05 || c.y + alto <= p.cy0 + 0.03) continue;
+      if (c.x + hw <= p.cx0 || c.x - hw >= p.cx1) continue;
+      if (c.x + hw - p.cx0 < p.cx1 - (c.x - hw)) { c.x = p.cx0 - hw; if (c.vx > 0) c.vx = 0; }
+      else { c.x = p.cx1 + hw; if (c.vx < 0) c.vx = 0; }
+      choco = true;
+    }
+    const s = this.m.suelo, lim = c.y + A.paso;
+    if (s(c.x + hw) > lim) {
+      let d = 0; while (d < 3 && s(c.x + hw - d) > lim) d += 0.02;
+      c.x -= d; if (c.vx > 0) c.vx = 0; choco = true;
+    }
+    if (s(c.x - hw) > lim) {
+      let d = 0; while (d < 3 && s(c.x - hw + d) > lim) d += 0.02;
+      c.x += d; if (c.vx < 0) c.vx = 0; choco = true;
+    }
+    return choco;
+  }
+
+  // Avanza dt segundos (en pasos fijos de 1/120 s). entrada: { izq, der, saltar, saltarPulsado, correr, abajo,
+  // abajoPulsado }. Devuelve los sucesos: salto, aterrizar, rebote, cabezazo, picado, golpe, geiser, caida.
+  avanzar(c, entrada, dt, t) {
+    const sucesos = [];
+    const n = Math.max(1, Math.ceil(dt / PASO_FIJO - 1e-6)), h = dt / n;
+    for (let k = 0; k < n; k++) {
+      const e = k === 0 ? entrada : Object.assign({}, entrada, { saltarPulsado: false, abajoPulsado: false });
+      this.paso(c, e, h, t - dt + h * (k + 1), sucesos);
+    }
+    return sucesos;
+  }
+
+  paso(c, e, dt, t, ev) {
+    const A = this.A, m = this.m, hw = A.ancho / 2;
+    this.actualizarPlataformas(t);
+    // 1. lo que va encima de una plataforma móvil se mueve con ella
+    if (c.enSuelo && c.soporte && c.soporte.mov) {
+      const p = c.soporte;
+      c.x += p.dx - p.pdx; c.y = p.cy1;
+    }
+    // 2. relojes de salto
+    c.coyote = c.enSuelo ? A.coyote : Math.max(0, c.coyote - dt);
+    c.buffer = e.saltarPulsado ? A.bufferSalto : Math.max(0, c.buffer - dt);
+    // 3. movimiento horizontal
+    const dirIn = (e.der ? 1 : 0) - (e.izq ? 1 : 0);
+    if (dirIn) c.dir = dirIn;
+    const vObj = e.correr ? A.vCorrer : A.vAndar;
+    const frenar = f => { const v = Math.abs(c.vx) - f * dt; c.vx = v > 0 ? Math.sign(c.vx) * v : 0; };
+    if (c.enSuelo) {
+      c.agachado = !!e.abajo && Math.abs(c.vx) < A.vCorrer * 0.9;
+      if (c.agachado) frenar(A.frenoSuelo * 0.6);
+      else if (dirIn) {
+        if (c.vx * dirIn < 0) c.vx += dirIn * A.giroSuelo * dt;
+        else if (Math.abs(c.vx) < vObj) c.vx = dirIn * Math.min(vObj, Math.abs(c.vx) + (e.correr ? A.acelCorrer : A.acelAndar) * dt);
+        else c.vx = dirIn * Math.max(vObj, Math.abs(c.vx) - A.frenoExceso * dt);
+      } else frenar(A.frenoSuelo);
+      if (c.soporte === TERRENO) { // en las cuestas se gana o se pierde velocidad
+        const s = this.pendiente(c.x);
+        if (Math.abs(s) > 0.08 && (dirIn || Math.abs(c.vx) > 1)) c.vx += -A.gravedad * s / Math.sqrt(1 + s * s) * A.pendienteAcel * dt;
+      }
+      c.vx = clamp(c.vx, -A.vMax, A.vMax);
+    } else {
+      c.agachado = false;
+      const vm = c.planeando ? A.vPlaneoX : Math.max(vObj, c.vAireMax);
+      if (dirIn) { // acelera hasta vm; si ya iba más rápido (lanzado por una cuesta), no frena
+        const v = c.vx + dirIn * A.acelAire * dt;
+        if (dirIn * v <= vm) c.vx = v; else if (dirIn * c.vx < vm) c.vx = dirIn * vm;
+      } else frenar(A.frenoAire);
+      if (c.planeando && Math.abs(c.vx) > A.vPlaneoX) frenar(A.frenoAire);
+    }
+    // 4. salto (con margen tras dejar el suelo y pulsación anticipada)
+    if (c.buffer > 0 && (c.enSuelo || c.coyote > 0) && !c.picado) {
+      c.vy = A.vSalto + Math.abs(c.vx) * A.bonusSalto + Math.max(0, c.enSuelo ? c.vySuelo : 0) * 0.5;
+      c.enSuelo = false; c.soporte = null; c.coyote = 0; c.buffer = 0; c.saltando = true; c.agachado = false;
+      c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+      ev.push({ tipo: 'salto', x: c.x, y: c.y });
+    }
+    if (!c.enSuelo && c.saltando && !e.saltar && c.vy > 0) { c.vy *= A.cortarSalto; c.saltando = false; }
+    if (c.vy <= 0) c.saltando = false;
+    // 5. picado y planeo (en el aire)
+    if (!c.enSuelo && e.abajoPulsado && !c.picado) {
+      c.picado = true; c.planeando = false; c.vx *= 0.2; c.vy = -A.vPicado;
+      ev.push({ tipo: 'picado', x: c.x, y: c.y });
+    }
+    c.planeando = !c.enSuelo && !c.picado && !!e.saltar && c.vy < 0;
+    // 6. gravedad, corrientes de aire y géiseres
+    c.enViento = false;
+    if (!c.enSuelo) {
+      c.vy -= A.gravedad * (c.vy < 0 ? A.multCaida : 1) * dt;
+      for (const w of m.vientos || []) {
+        if (c.x < w.x0 || c.x > w.x1 || c.y + 1 < w.y0 || c.y > w.y1) continue;
+        c.vy += w.fy * dt * (c.planeando ? 1.7 : 1); c.vx += w.fx * dt; c.enViento = true;
+      }
+      if (c.planeando) c.vy = Math.max(c.vy, -A.vPlaneo);
+      if (c.picado) c.vy = -A.vPicado;
+      c.vy = clamp(c.vy, -A.vCaidaMax, c.enViento ? 9 : 40);
+    }
+    for (const g of m.geiseres || []) {
+      const u = ((t / g.periodo + g.fase) % 1 + 1) % 1;
+      if (u * g.periodo >= g.activo || Math.abs(c.x - g.x) > g.radio + 0.2 || c.y > g.y + 1.2 || c.y < g.y - 0.6 || c.vy > 2) continue;
+      c.vy = Math.sqrt(2 * A.gravedad * g.impulso); c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
+      c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+      ev.push({ tipo: 'geiser', x: c.x, y: c.y });
+    }
+    // 7. moverse en X y chocar
+    const yPrev = c.y;
+    c.x += c.vx * dt;
+    const L = m.limites;
+    if (L) {
+      if (c.x < L.x0 + hw) { c.x = L.x0 + hw; if (c.vx < 0) c.vx = 0; }
+      if (c.x > L.x1 - hw) { c.x = L.x1 - hw; if (c.vx > 0) c.vx = 0; }
+    }
+    this.resolverParedes(c);
+    // 8. moverse en Y: seguir el suelo, aterrizar o dar con la cabeza
+    if (c.enSuelo) {
+      const sp = this.soporte(c.x, c.y - (0.25 + Math.abs(c.vx) * dt * 1.6), c.y + A.paso);
+      if (sp) {
+        c.y = sp.y; c.soporte = sp.p;
+        c.vySuelo = sp.p === TERRENO ? c.vx * this.pendiente(c.x) : (sp.p.dy - sp.p.pdy) / dt;
+        if (sp.p.tipo === 'trampolin') this._rebotar(c, sp.p, e, ev);
+      } else {
+        c.enSuelo = false; c.soporte = null;
+        c.vy = clamp(c.vySuelo, -10, 12); c.coyote = A.coyote; c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+      }
+    } else {
+      c.y += c.vy * dt;
+      const alto = A.alto;
+      if (c.vy <= 0) {
+        const at = this.aterrizaje(c.x, yPrev, c.y);
+        if (at) {
+          c.y = at.y;
+          if (at.p.tipo === 'trampolin') this._rebotar(c, at.p, e, ev);
+          else {
+            ev.push({ tipo: c.picado ? 'golpe' : 'aterrizar', x: c.x, y: c.y, vy: c.vy, soporte: at.p });
+            c.enSuelo = true; c.soporte = at.p; c.vy = 0; c.picado = false; c.planeando = false; c.saltando = false;
+            c.vySuelo = 0;
+          }
+        }
+      } else {
+        const tc = this.techo(c.x, yPrev + alto, c.y + alto);
+        if (tc) { c.y = tc.cy0 - alto; c.vy = Math.min(0, c.vy) - 0.5; c.saltando = false; ev.push({ tipo: 'cabezazo', x: c.x, y: c.y, bloque: tc }); }
+      }
+      this.resolverParedes(c);
+    }
+    if (c.y < m.muerteY) ev.push({ tipo: 'caida', x: c.x, y: c.y });
+  }
+
+  _rebotar(c, p, e, ev) {
+    c.vy = Math.sqrt(2 * this.A.gravedad * p.impulso) * (e.saltar ? 1.08 : 1);
+    c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false; c.planeando = false;
+    c.vAireMax = Math.max(this.A.vAndar, Math.abs(c.vx));
+    ev.push({ tipo: 'rebote', x: c.x, y: c.y, plataforma: p });
+  }
+
+  // Rebote al pisar a un enemigo (más alto si se mantiene el salto)
+  rebotar(c, conSalto) {
+    c.vy = conSalto ? 15 : 10.5; c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
+    c.vAireMax = Math.max(this.A.vAndar, Math.abs(c.vx));
+  }
+  // Empujón al recibir un golpe
+  empujar(c, dir) {
+    c.vx = dir * 7; c.vy = 8.5; c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false; c.planeando = false;
+    c.vAireMax = 7;
+  }
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Robot Alado · Plataformas 2.5D</title>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="css/juego-25d.css">
+</head>
+<body>
+  <div id="lienzo"></div>
+
+  <div id="hud" hidden>
+    <div class="hud-izq">
+      <div class="chip" id="hud-vidas" title="Vidas"><span class="icono-robot">🤖</span>×<b>3</b></div>
+      <div class="chip" id="hud-monedas" title="Monedas"><i class="moneda"></i><b>0</b></div>
+      <div class="chip gemas" id="hud-gemas" title="Gemas"></div>
+    </div>
+    <div class="hud-der">
+      <div class="chip" id="hud-tiempo" title="Tiempo">0:00.0</div>
+      <button id="btn-sonido" title="Sonido (M)">🔊</button>
+      <button id="btn-pausa" title="Pausa (P / Esc)">⏸</button>
+    </div>
+  </div>
+  <div id="aviso"></div>
+  <div id="depuracion" hidden></div>
+
+  <div id="tactil" hidden>
+    <div class="cruceta">
+      <button data-accion="izq" aria-label="Izquierda">◀</button>
+      <button data-accion="abajo" aria-label="Abajo">▼</button>
+      <button data-accion="der" aria-label="Derecha">▶</button>
+    </div>
+    <div class="botones">
+      <label class="b-correr" title="Correr siempre"><input type="checkbox" id="chk-correr" checked><span>💨</span></label>
+      <button data-accion="atacar" class="b-ataque" aria-label="Ataque giratorio">🌀</button>
+      <button data-accion="saltar" class="b-salto" aria-label="Saltar / planear">⤒</button>
+    </div>
+  </div>
+
+  <section id="portada" class="panel" hidden>
+    <div class="caja">
+      <h1>Robot Alado</h1>
+      <p class="sub">Plataformas 2.5D sobre el motor de <b>Mundos 3D</b> · Valle del Robot</p>
+      <div class="columnas">
+        <ul class="controles">
+          <li><kbd>←</kbd><kbd>→</kbd> <span>moverse</span> <em>(A / D)</em></li>
+          <li><kbd>Espacio</kbd> <span>saltar · mantén para saltar más</span></li>
+          <li><kbd>Espacio</kbd> <span>en el aire, mantén: <b>planear</b> con las alas</span></li>
+          <li><kbd>Shift</kbd> <span>correr</span> <em>(L)</em></li>
+          <li><kbd>↓</kbd> <span>agacharse · en el aire: <b>picado</b></span></li>
+          <li><kbd>J</kbd> <span>ataque giratorio</span> <em>(X / F)</em></li>
+          <li><kbd>P</kbd> <span>pausa · <kbd>M</kbd> sonido · <kbd>R</kbd> reintentar</span></li>
+        </ul>
+        <ul class="reglas">
+          <li>Pisa a los bichos, o derríbalos girando o con un picado.</li>
+          <li>Si te golpean <b>con monedas</b>, las pierdes y sigues; <b>sin monedas</b>, pierdes una vida.</li>
+          <li>Cada 100 monedas, una vida extra.</li>
+          <li>Hay <b>3 gemas</b> escondidas: una seta, unos bloques y una corriente de aire.</li>
+          <li>Golpea desde abajo los bloques con estrella.</li>
+        </ul>
+      </div>
+      <div class="acciones">
+        <button id="btn-jugar" class="primario">▶ Jugar</button>
+        <button id="btn-editor" title="Guarda el nivel y lo abre en el Creador de Escenarios">✏️ Abrir el nivel en el editor</button>
+      </div>
+      <p class="nota">También con mando (A saltar, X atacar, B correr) y en pantallas táctiles.</p>
+    </div>
+  </section>
+
+  <section id="pausa" class="panel" hidden>
+    <div class="caja estrecha">
+      <h2>Pausa</h2>
+      <div class="acciones columna">
+        <button id="btn-seguir" class="primario">▶ Seguir</button>
+        <button id="btn-reiniciar-pausa">↺ Empezar el nivel de nuevo</button>
+        <button id="btn-editor-pausa">✏️ Abrir el nivel en el editor</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="final" class="panel" hidden>
+    <div class="caja estrecha">
+      <h2 id="final-titulo">¡Nivel completado!</h2>
+      <p class="sub" id="final-sub"></p>
+      <div id="final-datos" class="datos"></div>
+      <div class="acciones columna">
+        <button id="btn-otra" class="primario">↺ Jugar otra vez</button>
+        <button id="btn-editor-final">✏️ Abrir el nivel en el editor</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="carga"><div class="rueda"></div><p id="carga-texto">Cargando…</p></div>
+
+  <script src="js/escenario-core.js"></script>
+  <script src="js/pradera-atlas.js"></script>
+  <script src="js/texturas-lib.js"></script>
+  <script src="js/catalogo-rpg.js"></script>
+  <script src="js/almacen.js"></script>
+  <script src="js/plataformas-25d.js"></script>
+  <script type="module" src="js/juego25d/juego.js"></script>
+</body>
+</html>

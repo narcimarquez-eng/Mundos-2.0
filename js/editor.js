@@ -100,6 +100,10 @@ function alternarPrueba(tipo) {
     return;
   }
   if (!esc) return;
+  if (esc.juego && esc.juego.tipo === 'plataformas_25d') { // nivel 2.5D: se prueba en su propio juego
+    guardarYa().then(() => { location.href = 'juego-25d.html?jugar&id=' + encodeURIComponent(esc.id); });
+    return;
+  }
   salirBorradoPueblo(false);
   tc.detach();
   cajaSel.visible = false;
@@ -2683,6 +2687,7 @@ $('nv-crear').addEventListener('click', async ev => {
   if (nuevo.juego && nuevo.juego.tipo === 'plataformas') aviso(nuevo.juego.jugable
     ? `Nivel comprobado: se puede pasar (${nuevo.juego.recorrido} m de recorrido, ${nuevo.juego.desnivel} m de desnivel)`
     : 'Ojo: este nivel no ha pasado la comprobación: ' + nuevo.juego.problemas.join(', '));
+  else if (nuevo.juego && nuevo.juego.tipo === 'plataformas_25d') aviso('Nivel 2.5D creado: pulsa 🎮 Probar para jugarlo con el robot');
   else aviso('Escenario creado');
 });
 
