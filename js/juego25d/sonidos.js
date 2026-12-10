@@ -1,4 +1,5 @@
-// Efectos de sonido sintetizados con Web Audio (sin archivos): salto, moneda, pisotón, golpe, chapuzón, gema, control, meta…
+// Efectos de sonido sintetizados con Web Audio (sin archivos): salto, moneda, pisotón, golpe, chapuzón, gema, control, meta,
+// lava, doble salto, tirolina, pluma, cofre…
 export class Sonidos {
   constructor() { this.ctx = null; this.activo = true; this.volumen = 0.35; }
 
@@ -56,5 +57,11 @@ export class Sonidos {
   control() { [523, 659, 784].forEach((f, k) => this.tono(f, f, 0.16, 'square', 0.12, k * 0.09)); }
   vida() { [659, 784, 1319, 1047, 1175, 1568].forEach((f, k) => this.tono(f, f, 0.12, 'square', 0.12, k * 0.08)); }
   meta() { [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, k) => this.tono(f, f, 0.2, 'square', 0.14, k * 0.13)); }
+  quemadura() { this.ruido(0.9, 0.35, 2400); this.tono(500, 80, 0.6, 'sawtooth', 0.14); }
+  dobleSalto() { this.tono(520, 1180, 0.18, 'triangle', 0.22); this.ruido(0.12, 0.1, 3800); }
+  tirolina() { this.tono(1800, 1500, 0.08, 'square', 0.08); this.ruido(1.4, 0.12, 3200, 0.05); this.tono(220, 330, 1.4, 'sawtooth', 0.04, 0.05); }
+  soltar() { this.tono(900, 700, 0.07, 'square', 0.07); }
+  potenciador() { [523, 784, 1047, 1568].forEach((f, k) => this.tono(f, f * 1.01, 0.14, 'triangle', 0.18, k * 0.06)); }
+  cofre() { this.tono(160, 120, 0.25, 'square', 0.12); [659, 831, 988, 1319, 1661].forEach((f, k) => this.tono(f, f, 0.16, 'triangle', 0.16, 0.2 + k * 0.07)); }
   finPartida() { [392, 370, 349, 330, 262].forEach((f, k) => this.tono(f, f * 0.98, 0.3, 'triangle', 0.25, k * 0.25)); }
 }

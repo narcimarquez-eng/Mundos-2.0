@@ -30,7 +30,7 @@ export class Jugador {
     this.mixer = new THREE.AnimationMixer(this.modelo);
     for (const clip of g.animations) this.acciones[clip.name] = this.mixer.clipAction(clip);
     // las de una sola vez se quedan en su último fotograma
-    for (const n of ['hit', 'spin_slash', 'aerial_plunge', 'victory']) {
+    for (const n of ['hit', 'spin_slash', 'aerial_plunge', 'victory', 'backflip']) {
       const a = this.acciones[n];
       if (a && n !== 'victory') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     }
@@ -55,7 +55,7 @@ export class Jugador {
     return a;
   }
 
-  // c: cuerpo físico; est: { victoria, herido, ataque, invulnerable, muerto, t }
+  // c: cuerpo físico; est: { victoria, herido, ataque, invulnerable, muerto, doble, t }
   actualizar(dt, c, est, zCarril) {
     if (!this.listo) return;
     this.raiz.position.set(c.x, c.y, zCarril);
@@ -67,7 +67,7 @@ export class Jugador {
     this.giro += d * Math.min(1, dt * 16);
     this.raiz.rotation.y = this.giro;
     // inclinación al planear y al correr deprisa
-    const inclina = c.planeando ? 0 : (c.enSuelo ? clamp(Math.abs(c.vx) / 19, 0, 1) * 0.12 : 0);
+    const inclina = c.planeando ? 0 : c.colgado ? 0.18 : (c.enSuelo ? clamp(Math.abs(c.vx) / 19, 0, 1) * 0.12 : 0);
     this.cuerpo.rotation.x = lerp(this.cuerpo.rotation.x, inclina, Math.min(1, dt * 8));
     // aplastar al aterrizar y estirar al saltar
     this.aplastar *= Math.exp(-dt * 10);
@@ -79,6 +79,8 @@ export class Jugador {
     if (est.victoria) nombre = 'victory';
     else if (est.muerto || est.herido) nombre = 'hit';
     else if (est.ataque) { nombre = 'spin_slash'; escala = 2.3; }
+    else if (c.colgado) { nombre = 'jump'; tiempo = 0.5; }
+    else if (est.doble) { nombre = 'backflip'; escala = 3.6; }
     else if (c.nadando) { nombre = 'swim'; escala = clamp(0.7 + vx / 5, 0.7, 1.9) * (c.vy > 1 ? 1.3 : 1); }
     else if (c.picado) { nombre = 'aerial_plunge'; escala = 1.7; }
     else if (c.planeando) { nombre = 'swim'; escala = 1.3; }

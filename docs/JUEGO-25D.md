@@ -8,20 +8,21 @@ es un mundo 3D normal del motor (terreno, agua, cielo, árboles, pueblo, platafo
 npm start   # y abre http://localhost:3000/juego-25d.html
 ```
 
-Hay dos niveles de serie, que se eligen en la portada o con `?nivel=`:
+Hay tres niveles de serie, que se eligen en la portada o con `?nivel=`:
 
 | Nivel | Plantilla | Qué tiene |
 | --- | --- | --- |
 | 1 · *Valle del Robot* | `plataformas_25d` (`js/plataformas-25d.js`) | Colinas, fosos, un lago, una meseta con troncos rodantes y péndulos, un cañón con corriente de aire. |
 | 2 · *Río de las Cascadas* | `plataformas_25d_rio` (`js/plataformas-25d-rio.js`) | Pozas y un lago donde se **nada** (con peces), una garganta con **puente colgante** y cascada, una **cueva-túnel** que se recorre por dentro (con un abismo y su puente), la **Gran Cascada** con un géiser bajo el agua, un **río con puente de madera** y cinco cascadas. |
+| 3 · *Ruinas del Ocaso* | `plataformas_25d_ocaso` (`js/plataformas-25d-ocaso.js`) | Se juega **del atardecer a la noche** (la hora avanza con el recorrido): campamento con hoguera, círculo de menhires, una **tirolina** sobre un barranco (con una corriente de aire y una cascada), un templo en ruinas con braseros, **llamaradas** y la **pluma del doble salto**, un **lago de lava** al pie de un volcán con una cascada de lava, un **puente de piedra** sobre una grieta de lava, un bosque de cristales con luciérnagas, un portal, un **cofre** con la gema 3, **péndulos con hachas** y una **puerta rúnica** que se abre al llegar. |
 
-Al completar el nivel 1, el panel final ofrece **▶ Siguiente nivel**.
+Al completar los niveles 1 y 2, el panel final ofrece **▶ Siguiente nivel**.
 
 Parámetros de la URL:
 
 | Parámetro | Efecto |
 | --- | --- |
-| `?nivel=1\|2` | Nivel de serie (1 por defecto). |
+| `?nivel=1\|2\|3` | Nivel de serie (1 por defecto). |
 | `?jugar` | Empieza sin la portada. |
 | `?id=<id>` | Juega un nivel guardado en el navegador (lo usa `🎮 Probar` del editor). |
 | `?semilla=<n>` | Semilla de la plantilla (decoración). |
@@ -59,9 +60,11 @@ La idea es separar **lo que se ve** (3D, el motor de siempre) de **lo que se jue
      tableros de los **puentes** que el motor pone sobre ellos. Lo calcula `cuevaEnCarril()` a partir de la espina
      de la cueva del motor (`calcularEspinaCueva`, `calcularPuentesCueva`).
 4. **La física 2D** (`js/juego25d/fisica.mjs`) es pura y no depende de Three.js, así que se prueba en Node
-   (`test/juego25d.test.js` y `test/juego25d-rio.test.js`): cajas AABB, salto variable, *coyote time* y salto en
-   búfer, aceleración en pendientes, plataformas móviles, cabezazos a bloques, trampolines, géiseres, corrientes de
-   aire, planeo, picado y **nado** (flotar, bucear, brazadas, salir del agua de un salto, géiseres bajo el agua).
+   (`test/juego25d.test.js`, `test/juego25d-rio.test.js` y `test/juego25d-ocaso.test.js`): cajas AABB, salto
+   variable, *coyote time* y salto en búfer, aceleración en pendientes, plataformas móviles, cabezazos a bloques,
+   trampolines, géiseres, corrientes de aire, planeo, picado, **nado** (flotar, bucear, brazadas, salir del agua de
+   un salto, géiseres bajo el agua), **lava**, **tirolinas** (agarrarse al cable saltando, bajar colgado ganando
+   velocidad, soltarse) y **doble salto**.
 5. **El juego** (`js/juego25d/juego.js`) une todo en un bucle: lee la entrada, avanza la física, aplica las
    reglas, mueve el robot 3D y la cámara lateral y llama a `escena.actualizar()` y `escena.render()`. Los peligros
    usan `Escenario.estadoPeligro(el, t)`, el mismo cálculo con el que el motor los anima, así que lo que se ve
@@ -81,6 +84,21 @@ Con la cámara de lado, el agua y las cuevas necesitan un corte, como en un dibu
   el sol con la opción `profundidadCueva` (la cámara está fuera, así que la penumbra la marca el robot) y la cámara
   baja para mirar de frente bajo el techo.
 
+- **Lava**: igual que las pozas, pero la cara de delante brilla por sí misma (al rojo arriba, oscura abajo, con una
+  costra que se mueve). Tocar la lava cuesta una vida.
+
+### Del atardecer a la noche
+
+Un nivel puede llevar `esc.juego.horas = [[x, hora], …]`: el juego interpola la hora según el punto del carril y
+llama a `escena.setHora()` unas pocas veces por segundo (recalcula cielo, sol, niebla, vegetación y la luz de los
+elementos). En el nivel 3 se pasa de las 16:54 a las 20:48. Al anochecer el robot enciende una luz cálida, y las
+antorchas, braseros, hogueras, cristales, runas, la lava y el portal quedan como únicas luces (el motor reparte un
+máximo de 10 luces puntuales, las más cercanas a la cámara). El nivel usa `esc.ambiente.luna = 0.8`: de noche la
+luz direccional del motor pasa del sol, ya bajo el horizonte, a la luna que pinta el cielo dinámico (fría y suave,
+con sombras tenues), así el relieve se sigue leyendo. Con `luna` a 0 (o sin ella) la noche es la de siempre; en el
+editor es el deslizador «Luz de luna (noche)». Las luces sueltas (`luz`) solo se ven como poste y bombilla en el
+editor: en el juego queda su resplandor.
+
 ### Cámara
 
 Cámara en perspectiva en `+z`, mirando al carril, que es lo que da el efecto 2.5D (paralaje real del fondo y
@@ -98,8 +116,9 @@ desde el robot y no desde la cámara, que está lejos, de lado), y un viento sua
 ### El robot
 
 `js/juego25d/jugador.js` carga el GLB con el `GLTFLoader` del motor (Draco/Meshopt) y elige animación según el
-estado de la física: `idle`, `walk`, `run`, `jump` (controlada a mano: subida, ápice y caída), `crouch`, `swim`
-(nado y planeo con las alas), `aerial_plunge` (picado), `spin_slash` (ataque), `hit` y `victory`. Gira el cuerpo hacia
+estado de la física: `idle`, `walk`, `run`, `jump` (controlada a mano: subida, ápice y caída; también colgado de la
+tirolina), `crouch`, `swim` (nado y planeo con las alas), `backflip` (doble salto), `aerial_plunge` (picado),
+`spin_slash` (ataque), `hit` y `victory`. Gira el cuerpo hacia
 la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 
 ## Reglas
@@ -109,7 +128,14 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
   monedas**, pierdes una vida. Caer al agua también cuesta una vida.
 - Cada 100 monedas, una vida extra. Hay 3 gemas escondidas en cada nivel. En el 1: sobre una seta, sobre unos
   bloques y en lo alto de una corriente de aire. En el 2: en el fondo del lago, en una repisa de la cueva y sobre
-  el géiser del fondo de la Gran Poza.
+  el géiser del fondo de la Gran Poza. En el 3: en la corriente de aire del barranco (suéltate de la tirolina en
+  ella y planea), muy alta sobre la columna mayor del templo (con doble salto) y dentro del cofre del bosque de
+  cristales.
+- **Tirolina**: salta al cable y te agarras solo; bajas colgado cada vez más deprisa. `Espacio` te suelta con un
+  salto, `↓` te deja caer y al final del cable te sueltas solo.
+- **Pluma** 🪶: durante 30 s se puede saltar otra vez en el aire. Vuelve a aparecer cuando se acaba.
+- **Cofre**: se abre al tocarlo (o girando a su lado) y suelta la gema que guarda.
+- **Lava** y **llamaradas** queman: la lava cuesta una vida; las llamaradas salen y se apagan, espera tu momento.
 - **En el agua** no se muere: se flota con el pecho fuera, `↓` bucea, `Espacio` da una brazada y, asomado, salta
   fuera del agua (hasta una orilla de ~2 m). Cuidado con los peces. Caer al río del fondo de una garganta o a un
   abismo sí cuesta una vida.
@@ -126,6 +152,8 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 | Correr | `Shift` / `L` | B / gatillos |
 | Agacharse · picado en el aire · bucear | `↓` / `S` | Abajo |
 | En el agua: brazada · salir de un salto (asomado) | `Espacio` | A |
+| Tirolina: agarrarse (saltando) · soltarse | `Espacio` · `Espacio` / `↓` | A · A / abajo |
+| Doble salto (con la pluma) | `Espacio` en el aire | A |
 | Ataque giratorio | `J` / `X` / `F` | X / Y |
 | Pausa · sonido · reintentar | `P` / `Esc` · `M` · `R` | Start |
 
@@ -147,8 +175,8 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
 ## Editar el nivel
 
 - En el juego, **✏️ Abrir el nivel en el editor** lo guarda y lo abre en `index.html`.
-- En el editor, las plantillas aparecen en **✨ Nuevo** como *Plataformas 2.5D · Valle del Robot* y
-  *Plataformas 2.5D · Río de las Cascadas*.
+- En el editor, las plantillas aparecen en **✨ Nuevo** como *Plataformas 2.5D · Valle del Robot*,
+  *Plataformas 2.5D · Río de las Cascadas* y *Plataformas 2.5D · Ruinas del Ocaso*.
 - Con un nivel 2.5D abierto, **🎮 Probar** (y el modo Prueba del visor) lo juega en `juego-25d.html`.
 - Para que un elemento cuente en el juego tiene que estar en el carril, cerca de `z = 0`. Lo que pongas fuera
   del carril es solo decoración.
@@ -159,7 +187,13 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
   excavadas en el carril, montañas detrás, elementos del motor encima) y registra otra plantilla con
   `esc.juego.tipo = 'plataformas_25d'` y su `nivel`; añádela a `NIVELES` en `js/juego25d/juego.js` y su
   `<script>` en `juego-25d.html`, `index.html` y `visor.html`. Pon sus saltos en `esc.juego.saltos` (y las salidas
-  de las pozas en `esc.juego.salidasAgua`) para que las pruebas de Node comprueben que se pueden hacer.
+  de las pozas en `esc.juego.salidasAgua`) para que las pruebas de Node comprueben que se pueden hacer. Para que
+  la hora avance con el recorrido, pon `esc.juego.horas` (ver `js/plataformas-25d-ocaso.js`).
+- **Qué entiende el juego** (`extraerMundo2D`): `plataforma`, `caja`, `cilindro`, `trampolin`, `moneda`, `gema`
+  (con `props.cofre` = id de un cofre, queda dentro hasta abrirlo), `checkpoint`, `meta` (o una `puerta_monumental`
+  con `props.meta`), `inicio`, `peligro`, `geiser`, `viento`, `cartel`, `agua` (`props.lava` quema;
+  `props.nadable: false` es decorado), `puente_colgante`, `puente`, `cueva`, `tirolina`, `potenciador`
+  (`doble_salto`) y `cofre_tesoro`.
 - **Ajustar el tacto**: todas las constantes de movimiento están en `AJUSTES` (`js/juego25d/fisica.mjs`):
   gravedad, velocidad de salto, aceleraciones, planeo, picado…
 - **Otro personaje**: cambia `RUTA_ROBOT` en `js/juego25d/jugador.js` y los nombres de las animaciones en

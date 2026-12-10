@@ -554,7 +554,8 @@ function crearMaterialCascada(opts) {
       uBaseAlpha: { value: baseAlfa },
       uFaseTramo: { value: faseTramo || 0.0 },
       uTexAgua: { value: texInicial },
-      uUsarTexAgua: { value: texInicial ? (aguaPolyHaven ? 0.68 : 0.34) : 0.0 }
+      uUsarTexAgua: { value: texInicial ? (aguaPolyHaven ? 0.68 : 0.34) : 0.0 },
+      uLuzDia: { value: 1.0 } // luz del día (la cascada de agua se apaga de noche; la de lava no)
     },
     vertexShader: `
       attribute vec3 aImpacto;
@@ -608,6 +609,7 @@ function crearMaterialCascada(opts) {
       uniform float uFaseTramo;
       uniform sampler2D uTexAgua;
       uniform float uUsarTexAgua;
+      uniform float uLuzDia;
 
       float hash21(vec2 p) {
         p = fract(p * vec2(123.34, 456.21));
@@ -734,7 +736,7 @@ function crearMaterialCascada(opts) {
         densidadFlujo = mix(densidadFlujo, 1.0, nacEsp * 0.84);
         float alfa = bordeL * bordeT * caladoRoca * densidadFlujo * (uDispersion > 0.5 ? bordeB : (0.36 + 0.64 * bordeB)) * clamp(uBaseAlpha * (0.80 + 0.56 * espuma + nacEsp * 0.26), 0.0, 0.97);
         if (alfa < 0.025) discard;
-        gl_FragColor = vec4(col, alfa);
+        gl_FragColor = vec4(col * uLuzDia, alfa);
       }
     `
   });
@@ -770,7 +772,8 @@ function crearMaterialPozaEspuma(colorHex, estiloAgua, tiempoUniform, aguaPolyHa
       uColorClaro: { value: colClaro },
       uColorEspuma: { value: colEsp },
       uTexAgua: { value: texInicial },
-      uUsarTexAgua: { value: texInicial ? (aguaPolyHaven ? 0.62 : 0.30) : 0.0 }
+      uUsarTexAgua: { value: texInicial ? (aguaPolyHaven ? 0.62 : 0.30) : 0.0 },
+      uLuzDia: { value: 1.0 }
     },
     vertexShader: `
       varying vec2 vUv;
@@ -787,6 +790,7 @@ function crearMaterialPozaEspuma(colorHex, estiloAgua, tiempoUniform, aguaPolyHa
       uniform vec3 uColorEspuma;
       uniform sampler2D uTexAgua;
       uniform float uUsarTexAgua;
+      uniform float uLuzDia;
       float hash21(vec2 p) {
         p = fract(p * vec2(234.17, 517.83));
         p += dot(p, p + 31.4);
@@ -819,7 +823,7 @@ function crearMaterialPozaEspuma(colorHex, estiloAgua, tiempoUniform, aguaPolyHa
         vec3 col = mix(base, uColorEspuma * 0.86, espuma);
         col = min(col, vec3(0.92));
         float alfa = smoothstep(1.0, 0.25, r) * (0.24 + 0.56 * espuma);
-        gl_FragColor = vec4(col, alfa);
+        gl_FragColor = vec4(col * uLuzDia, alfa);
       }
     `
   });
@@ -1811,6 +1815,26 @@ export function crearCascadaReal(el, ctx) {
     };
     pts.userData.animar(0);
     g.add(pts);
+  }
+
+  // Luz del día: el agua (velo, poza y bruma) no recibe luces de la escena, así que se oscurece aquí con la hora; la lava
+  // brilla por sí misma y no cambia
+  if (!lava) {
+    const shaders = [], puntos = [];
+    g.traverse(o => {
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of ms) {
+        if (m.uniforms && m.uniforms.uLuzDia) shaders.push(m);
+        else if (m.isPointsMaterial && m.color) puntos.push({ m, base: m.color.clone() });
+      }
+    });
+    g.userData.actualizarLuzDia = estado => {
+      const dia = estado ? clamp(estado.dia == null ? 1 : estado.dia, 0, 1) : 1;
+      const k = 0.12 + 0.88 * Math.pow(dia, 0.8);
+      for (const m of shaders) m.uniforms.uLuzDia.value = k;
+      for (const q of puntos) q.m.color.copy(q.base).multiplyScalar(k);
+    };
+    g.userData.actualizarLuzDia(ctx && ctx.estadoLuzDia);
   }
 
   g.userData.sinEscala = true;

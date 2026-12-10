@@ -9,8 +9,10 @@
  *   Así el nivel aparece en el editor y el visor como cualquier otra plantilla, y se puede editar y guardar.
  * - extraerMundo2D(esc, E): lee cualquier escenario y devuelve lo que pisa y toca el juego en el carril
  *   (suelo del terreno, plataformas, bloques, setas, monedas, gemas, peligros, géiseres, viento, controles, meta,
- *   agua donde se nada, tableros de puentes colgantes y de piedra, y el techo y los abismos de las cuevas).
- * - Otros niveles (js/plataformas-25d-rio.js) usan las utilidades de aquí: crearPerfil, suave, clamp…
+ *   agua donde se nada, lava, tableros de puentes colgantes y de piedra, el techo y los abismos de las cuevas,
+ *   tirolinas, potenciadores y cofres).
+ * - Otros niveles (js/plataformas-25d-rio.js, js/plataformas-25d-ocaso.js) usan las utilidades de aquí: crearPerfil,
+ *   suave, clamp…
  *
  * Funciona en el navegador (window.Plataformas25D) y en Node (module.exports), sin Three.js.
  */
@@ -294,7 +296,7 @@
   // Del escenario al mundo 2D del juego
   // ---------------------------------------------------------------------------
   // Devuelve { carril, limites, agua, muerteY, suelo(x), plataformas, monedas, gemas, peligros, geiseres, vientos,
-  //            controles, meta, inicio }. plataformas: { id, tipo ('unaVia' | 'solido' | 'trampolin'), x0, x1, y0, y1,
+  //            controles, meta, inicio, aguas, lavas, cuevas, tirolinas, potenciadores, cofres }. plataformas: { id, tipo ('unaVia' | 'solido' | 'trampolin'), x0, x1, y0, y1,
   //            mov (props.movimiento o null), impulso, sorpresa, el }. Las y son absolutas (m).
   function extraerMundo2D(esc, E) {
     const juego = esc.juego || {};
@@ -312,7 +314,7 @@
       return (Math.abs(Math.sin(a)) * ancho + Math.abs(Math.cos(a)) * fondo) * 0.5 * s;
     };
     const out = { carril, plataformas: [], monedas: [], gemas: [], peligros: [], geiseres: [], vientos: [], controles: [], meta: null, inicio: null, carteles: [],
-      aguas: [], cuevas: [] };
+      aguas: [], lavas: [], cuevas: [], tirolinas: [], potenciadores: [], cofres: [] };
     // Tablero curvo (puentes): tramos cortos de un solo sentido que siguen y(u), u ∈ [0, 1] de xa a xb
     const tablero = (id, xa, xb, yDe, el, paso) => {
       const n = Math.max(2, Math.ceil(Math.abs(xb - xa) / (paso || 0.6)));
@@ -351,9 +353,21 @@
           break;
         }
         case 'moneda': if (enCarril(el)) out.monedas.push({ id: el.id, x: el.x, y: base(el) + 1 * s, r: 0.9 * (p.tam || 1) }); break;
-        case 'gema': if (enCarril(el)) out.gemas.push({ id: el.id, x: el.x, y: base(el), r: 1.0, orden: p.orden || 1, color: p.color }); break;
+        case 'gema': if (enCarril(el)) out.gemas.push({ id: el.id, x: el.x, y: base(el), r: 1.0, orden: p.orden || 1, color: p.color, cofre: p.cofre || null }); break;
         case 'checkpoint': if (enCarril(el, 6)) out.controles.push({ id: el.id, x: el.x, y: base(el), orden: p.orden || 1 }); break;
         case 'meta': if (enCarril(el, 8)) out.meta = { id: el.id, x: el.x, y: base(el) }; break;
+        case 'puerta_monumental': // una puerta con props.meta (al fondo, de cara a la cámara) hace de meta y se abre al llegar
+          if (p.meta) out.meta = { id: el.id, x: el.x, y: E.alturaEn(esc, el.x, zc), puerta: el.id };
+          break;
+        case 'tirolina': { // cable de lo alto del poste (x, base + alto) a props.hasta, con la misma curva que su dibujo
+          const h = p.hasta || {};
+          if (!enCarril(el) || Math.abs((h.z || 0) - zc) > 1.5) break;
+          const y0 = base(el) + (p.alto || 4) * s;
+          out.tirolinas.push({ id: el.id, x0: el.x, y0, x1: h.x, y1: h.y, ym: (y0 + h.y) / 2 - 0.4 });
+          break;
+        }
+        case 'potenciador': if (enCarril(el)) out.potenciadores.push({ id: el.id, x: el.x, y: base(el), tipo: p.tipo || 'velocidad', duracion: p.duracion || 15 }); break;
+        case 'cofre_tesoro': if (enCarril(el, 3)) out.cofres.push({ id: el.id, x: el.x, y: base(el), abierto: !!p.abierto }); break;
         case 'inicio': out.inicio = { id: el.id, x: el.x, y: base(el) }; break;
         case 'peligro': if (enCarril(el, 8)) out.peligros.push({ id: el.id, clase: p.clase, el }); break;
         case 'geiser': if (enCarril(el)) out.geiseres.push({ id: el.id, x: el.x, y: base(el), radio: (p.radio || 1.4) * s, impulso: p.impulso || 6, periodo: p.periodo || 4, activo: p.activo || 2, fase: p.fase || 0 }); break;
@@ -364,10 +378,11 @@
           break;
         }
         case 'cartel': if (enCarril(el, 4)) out.carteles.push({ x: el.x, texto: p.texto }); break;
-        case 'agua': { // lámina de agua que cruza el carril: se nada en ella (salvo props.nadable === false)
-          if (p.nadable === false || p.lava || !enCarril(el, medioZ(el, p.ancho, p.largo))) break;
+        case 'agua': { // lámina de agua que cruza el carril: se nada en ella (salvo props.nadable === false); la de lava quema
+          if (!enCarril(el, medioZ(el, p.ancho, p.largo))) break;
           const hx = medioX(el, p.ancho, p.largo), hz = medioZ(el, p.ancho, p.largo);
-          out.aguas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), corriente: p.empuje || 0, frente: el.z + hz, el });
+          if (p.lava) out.lavas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), frente: el.z + hz, el });
+          else if (p.nadable !== false) out.aguas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), corriente: p.empuje || 0, frente: el.z + hz, el });
           break;
         }
         case 'puente_colgante': { // tablero a lo largo de su Z local, con flecha; cuenta si cruza el carril a lo largo de X

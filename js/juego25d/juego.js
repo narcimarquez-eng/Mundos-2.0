@@ -2,7 +2,7 @@
 // El mundo es un escenario normal dibujado por Escena3D (terreno, agua, cielo, árboles, pueblo, plataformas, peligros…).
 // El juego solo añade: el robot (GLB con animaciones), la física 2D del carril, la cámara lateral y las reglas.
 //
-// URL: ?nivel=1|2, ?semilla=N, ?id=<escenario guardado en el editor>, ?calidad=baja|media|alta, ?jugar (sin portada), ?debug
+// URL: ?nivel=1|2|3, ?semilla=N, ?id=<escenario guardado en el editor>, ?calidad=baja|media|alta, ?jugar (sin portada), ?debug
 import * as THREE from 'three';
 import { Escena3D } from '../escena-3d.js';
 import { Fisica2D, crearCuerpo } from './fisica.mjs';
@@ -23,8 +23,11 @@ const NIVELES = [
   { n: 1, plantilla: 'plataformas_25d', nombre: 'Valle del Robot', fin: 'El robot alado ha cruzado el valle.',
     gemas: 'una seta, unos bloques y una corriente de aire' },
   { n: 2, plantilla: 'plataformas_25d_rio', nombre: 'Río de las Cascadas', fin: 'El robot alado ha cruzado el río y la Cueva del Eco.',
-    gemas: 'en el fondo del lago, en la cueva y sobre un géiser bajo la Gran Cascada' }
+    gemas: 'en el fondo del lago, en la cueva y sobre un géiser bajo la Gran Cascada' },
+  { n: 3, plantilla: 'plataformas_25d_ocaso', nombre: 'Ruinas del Ocaso', fin: 'La Puerta Rúnica se ha abierto en plena noche.',
+    gemas: 'en una corriente de aire sobre el barranco, muy alta sobre una columna del templo y dentro de un cofre' }
 ];
+const TEXTO_CARGA = { 1: 'Generando el valle…', 2: 'Llenando el río…', 3: 'Encendiendo las antorchas…' };
 let NIVEL = NIVELES.find(n => n.n === +qs.get('nivel')) || NIVELES[0];
 
 // ---------------------------------------------------------------------------
@@ -54,12 +57,12 @@ new ResizeObserver(redimensionar).observe(lienzo);
 // Estado
 // ---------------------------------------------------------------------------
 let esc = null, escena = null, mundo = null, fis = null, jugador = null, efectos = null, c = null;
-let monedas = [], gemas = [], peligros = [], controles = [], bloques = [], setas = [], sueltas = [];
+let monedas = [], gemas = [], peligros = [], controles = [], bloques = [], setas = [], sueltas = [], plumas = [], cofres = [];
 const son = new Sonidos();
 const J = {
   estado: 'cargando', t: 0, tiempo: 0, monedas: 0, vidas: VIDAS, gemas: new Set(), enemigos: 0, control: null,
   tInv: 0, tAtaque: 0, tEnfriar: 0, tHerido: 0, tMuerto: 0, causa: '', tPolvo: 0, reiniciarAtaque: false, tFinal: 0,
-  cueva: 0, tBurbuja: 0
+  cueva: 0, tBurbuja: 0, tPluma: 0, tDoble: 0, tCable: 0, hora: null, tHora: 0
 };
 const cam = { x: 0, y: 0, mira: 0, dist: 14, sacudida: 0, bajar: 0, iniciada: false };
 const zc = () => (mundo ? mundo.carril.z : 0);
@@ -137,7 +140,7 @@ async function cargarEscenario() {
 
 async function iniciar() {
   if (!E || !P) { textoCarga('Falta el núcleo del motor (js/escenario-core.js / js/plataformas-25d.js)'); return; }
-  textoCarga(NIVEL.n === 2 ? 'Llenando el río…' : 'Generando el valle…');
+  textoCarga(TEXTO_CARGA[NIVEL.n] || TEXTO_CARGA[1]);
   await new Promise(r => setTimeout(r, 30));
   esc = await cargarEscenario();
   textoCarga('Construyendo el mundo 3D…');
@@ -158,7 +161,10 @@ async function iniciar() {
   efectos = new Efectos(scene);
   prepararEntidades();
   prepararAgua();
+  prepararLava();
   cortarCuevas();
+  prepararNoche();
+  ocultarPostesDeLuz();
   prepararPortada();
   textoCarga('Despertando al robot alado…');
   jugador = new Jugador(scene);
@@ -191,6 +197,8 @@ function prepararEntidades() {
     }
   }
   for (const s of setas) { s.obj = obj(s.id); s.tGolpe = 0; }
+  plumas = (mundo.potenciadores || []).map(p => Object.assign({}, p, { obj: obj(p.id) }));
+  cofres = (mundo.cofres || []).map(k => Object.assign({}, k, { obj: obj(k.id), abierto: false, tAbierto: 0 }));
   const rueda = $('hud-gemas');
   rueda.innerHTML = gemas.map(g => `<i style="--c:${g.color || '#3fb6c8'}"></i>`).join('');
 }
@@ -244,6 +252,101 @@ function actualizarAgua() {
       p.setY(i, w.a.y + 0.03 + ola); p.setY(i + 1, w.a.y - 0.09 + ola);
     }
     p.needsUpdate = true;
+  }
+}
+
+// Lava vista de lado: la cara de delante de cada lago o grieta de lava (de la superficie al fondo), al rojo arriba y
+// oscura abajo, con una costra que se mueve despacio; no le da la luz (brilla por sí misma)
+const lavas3D = [];
+function prepararLava() {
+  const brasa = new THREE.Color('#ffb347'), rojo = new THREE.Color('#e2420f'), oscuro = new THREE.Color('#3a0a03'), col = new THREE.Color();
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+  const matLinea = new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false, side: THREE.DoubleSide });
+  for (const l of mundo.lavas || []) {
+    const z = l.frente - 0.02, paso = 0.5, n = Math.max(2, Math.ceil((l.x1 - l.x0) / paso)), filas = 10;
+    const pos = [], color = [], idx = [], linea = [], idxL = [];
+    for (let i = 0; i <= n; i++) {
+      const x = l.x0 + (l.x1 - l.x0) * i / n, fondo = Math.min(l.y - 0.5, mundo.suelo(x) - 0.08);
+      for (let f = 0; f <= filas; f++) {
+        const y = l.y + (fondo - l.y) * f / filas, u = clamp((l.y - y) / 4, 0, 1);
+        pos.push(x, y, z);
+        col.copy(brasa).lerp(rojo, Math.min(1, u * 2.2)).lerp(oscuro, Math.max(0, u * 1.4 - 0.4)); color.push(col.r, col.g, col.b);
+      }
+      linea.push(x, l.y + 0.05, z + 0.01, x, l.y - 0.12, z + 0.01);
+      if (i < n) {
+        for (let f = 0; f < filas; f++) { const k = i * (filas + 1) + f, k2 = k + filas + 1; idx.push(k, k2, k + 1, k + 1, k2, k2 + 1); }
+        const q = i * 2; idxL.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    geo.setIndex(idx);
+    const base = Float32Array.from(color);
+    const cara = new THREE.Mesh(geo, mat); cara.renderOrder = 3; cara.name = 'lava-frente-' + l.id;
+    const geoL = new THREE.BufferGeometry();
+    geoL.setAttribute('position', new THREE.Float32BufferAttribute(linea, 3));
+    geoL.setIndex(idxL);
+    const sup = new THREE.Mesh(geoL, matLinea); sup.renderOrder = 4;
+    scene.add(cara, sup);
+    lavas3D.push({ l, cara, sup, base, filas });
+  }
+}
+// Costra y burbujeo de la cara de lava (solo la cercana)
+function actualizarLava() {
+  for (const w of lavas3D) {
+    if (w.l.x1 < cam.x - 45 || w.l.x0 > cam.x + 45) continue;
+    const p = w.sup.geometry.attributes.position, c = w.cara.geometry.attributes.color, pc = w.cara.geometry.attributes.position;
+    for (let i = 0; i < p.count; i += 2) {
+      const x = p.getX(i), ola = Math.sin(x * 0.9 + J.t * 1.3) * 0.05 + Math.sin(x * 2.3 - J.t * 0.8) * 0.03;
+      p.setY(i, w.l.y + 0.05 + ola); p.setY(i + 1, w.l.y - 0.12 + ola);
+    }
+    p.needsUpdate = true;
+    for (let i = 0; i < c.count; i++) {
+      const x = pc.getX(i), y = pc.getY(i);
+      const k = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(x * 1.7 + y * 2.3 + J.t * 0.9) * Math.sin(x * 0.6 - y * 1.1 - J.t * 0.5));
+      c.setXYZ(i, w.base[i * 3] * k, w.base[i * 3 + 1] * k, w.base[i * 3 + 2] * k);
+    }
+    c.needsUpdate = true;
+  }
+}
+
+// La hora avanza con el recorrido (esc.juego.horas) y, al anochecer, el robot enciende su luz
+let luzRobot = null;
+function prepararNoche() {
+  const horas = esc.juego && esc.juego.horas;
+  if (!horas || !horas.length) return;
+  luzRobot = new THREE.PointLight('#ffe3b8', 0.01, 16, 1.6);
+  luzRobot.name = 'luz-robot';
+  scene.add(luzRobot);
+}
+// Las luces sueltas del editor llevan poste y bombilla para verlas; en el juego solo queda su luz (resplandor de la lava…)
+function ocultarPostesDeLuz() {
+  for (const el of esc.elementos) {
+    if (el.tipo !== 'luz') continue;
+    const o = obj(el.id);
+    if (o) o.traverse(m => { if (m.isMesh) m.visible = false; });
+  }
+}
+function horaEn(x) {
+  const h = esc.juego && esc.juego.horas;
+  if (!h || !h.length) return null;
+  if (x <= h[0][0]) return h[0][1];
+  for (let k = 1; k < h.length; k++) if (x <= h[k][0]) return h[k - 1][1] + (h[k][1] - h[k - 1][1]) * (x - h[k - 1][0]) / (h[k][0] - h[k - 1][0]);
+  return h[h.length - 1][1];
+}
+function actualizarHora(dt) {
+  if (!c) return;
+  const obj = horaEn(cam.iniciada ? cam.x : c.x);
+  if (obj == null) return;
+  J.hora = J.hora == null ? obj : J.hora + (obj - J.hora) * Math.min(1, dt * 0.8);
+  J.tHora -= dt;
+  // setHora recalcula cielo, niebla, luces y vegetación: unas pocas veces por segundo basta
+  if (J.tHora <= 0 && Math.abs(J.hora - (escena.hora == null ? -99 : escena.hora)) > 0.012) { escena.setHora(J.hora); J.tHora = 0.25; }
+  if (luzRobot) {
+    const dia = escena.estadoLuzDia ? escena.estadoLuzDia.dia : 1, noche = clamp(1 - dia * 1.15, 0, 1);
+    luzRobot.intensity = 0.01 + noche * 9 * (1 - 0.5 * clamp(J.cueva / 0.8, 0, 1));
+    luzRobot.position.set(c.x + c.dir * 0.6, c.y + 2.6, zc() + 2.2);
   }
 }
 
@@ -415,6 +518,11 @@ function reiniciarNivel() {
     b.restantes = b.sorpresa || 0;
     if (b.emblema) { b.emblema.material.color.set('#fff1a8'); b.emblema.userData.encendido = true; }
   }
+  for (const k of cofres) { if (k.abierto && k.obj && k.obj.userData.alternar) k.obj.userData.alternar(); k.abierto = false; k.tAbierto = 0; }
+  for (const g of gemas) if (g.cofre) { const o = obj(g.id); if (o) o.visible = false; }
+  J.tPluma = 0; J.tDoble = 0; J.hora = null;
+  const puerta = mundo.meta && mundo.meta.puerta && obj(mundo.meta.puerta);
+  if (puerta && puerta.userData.setAbierta) puerta.userData.setAbierta(false, true);
   revivirEnemigos();
   quitarSueltas();
   colocarJugador(mundo.inicio.x);
@@ -475,6 +583,10 @@ function morir(causa) {
   J.vidas--; J.estado = 'muerto'; J.tMuerto = 1.9; J.causa = causa;
   if (causa === 'agua') { efectos.salpicadura(c.x, mundo.agua, zc()); son.caida(); c.vy = Math.min(c.vy, -3); }
   else if (causa === 'abismo') { son.caida(); c.vy = Math.min(c.vy, -3); }
+  else if (causa === 'lava') {
+    son.quemadura(); c.vy = 0; cam.sacudida = 0.2;
+    efectos.chispas(c.x, c.y + 0.6, zc(), '#ffb347', 26); efectos.polvo(c.x, c.y + 0.4, zc(), 10, '#3a3430', 2.5);
+  }
   else { son.dano(); c.vy = 13; c.vx = 0; cam.sacudida = 0.3; }
   quitarSueltas();
 }
@@ -483,7 +595,7 @@ function reaparecer() {
   const k = J.control;
   colocarJugador(k ? k.x - 1.5 : mundo.inicio.x);
   revivirEnemigos();
-  J.estado = 'jugando'; J.tInv = 1.4; J.tHerido = 0; J.tAtaque = 0;
+  J.estado = 'jugando'; J.tInv = 1.4; J.tHerido = 0; J.tAtaque = 0; J.tPluma = 0;
   refrescarHUD(true);
 }
 function finPartida(gano) {
@@ -507,6 +619,8 @@ function finPartida(gano) {
     <div><span>Enemigos</span><b>${J.enemigos}</b></div>` + (record ? `<p class="record">${record}</p>` : '');
   setTimeout(() => { f.hidden = false; }, gano ? 2300 : 600);
   if (gano) son.meta(); else son.finPartida();
+  const puerta = gano && mundo.meta && mundo.meta.puerta && obj(mundo.meta.puerta);
+  if (puerta && puerta.userData.setAbierta) { puerta.userData.setAbierta(true, false); efectos.chispas(mundo.meta.x, mundo.meta.y + 4, zc() - 8, '#ffcf7a', 30); }
 }
 
 // Monedas que salen despedidas al recibir un golpe (se pueden volver a coger durante unos segundos)
@@ -544,6 +658,8 @@ function actualizarJuego(dt, e) {
     J.tAtaque = 0.5; J.tEnfriar = 0.62; J.reiniciarAtaque = true;
     son.ataque(); efectos.onda(c.x, c.y + 1, zc(), '#9fe8ff', 2.4);
   }
+  J.tPluma = Math.max(0, J.tPluma - dt); J.tDoble = Math.max(0, J.tDoble - dt);
+  c.dobleSalto = J.tPluma > 0;
   const sucesos = fis.avanzar(c, e, dt, J.t);
   for (const s of sucesos) suceso(s, e);
   if (J.estado !== 'jugando') return;
@@ -554,12 +670,17 @@ function actualizarJuego(dt, e) {
   // bajo el agua salen burbujas
   J.tBurbuja -= dt;
   if (c.nadando && c.agua && c.y + 1.6 < c.agua.y && J.tBurbuja <= 0) { J.tBurbuja = 0.16 + Math.random() * 0.2; efectos.burbujas(c.x + c.dir * 0.3, c.y + 1.5, zc() + 0.4, c.agua.y, 2); }
+  // chispas de la polea en la tirolina
+  J.tCable -= dt;
+  if (c.colgado && J.tCable <= 0) { J.tCable = 0.05; efectos.chispas(c.x - c.dir * 0.2, c.y + fis.A.colgar, zc(), '#ffd89a', 2); }
   interacciones();
 }
 
 function suceso(s) {
   switch (s.tipo) {
     case 'salto':
+      if (s.doble) { son.dobleSalto(); J.tDoble = 0.5; efectos.chispas(s.x, s.y + 0.4, zc(), '#fff4d6', 12); efectos.onda(s.x, s.y + 0.2, zc(), '#fff4d6', 1.6); break; }
+      if (s.tirolina) son.soltar();
       son.salto(); jugador.aplastar = -0.25;
       if (s.agua) { const a = c.agua || fis.aguaEn(s.x, s.y + 1); efectos.salpicadura(s.x, a ? a.y : s.y + 1, zc(), 0.6); son.chapuzon(0.5); }
       else efectos.polvo(s.x, s.y, zc(), 4, '#d8c8a8', 1.2);
@@ -591,6 +712,9 @@ function suceso(s) {
       break;
     }
     case 'geiser': son.geiser(); break;
+    case 'tirolina': son.tirolina(); efectos.chispas(s.x, s.y + fis.A.colgar, zc(), '#ffd89a', 10); break;
+    case 'soltar': son.soltar(); break;
+    case 'lava': morir('lava'); break;
     case 'caida': morir(cuevaEn(s.x) ? 'abismo' : 'agua'); break;
     default: break;
   }
@@ -631,12 +755,34 @@ function interacciones() {
   // monedas y gemas
   for (const m of monedas) if (!m.cogida && Math.abs(m.x - c.x) < 0.45 + m.r && m.y > c.y - m.r && m.y < c.y + 1.9 + m.r) cogerMoneda(m);
   for (const g of gemas) {
+    if (g.cofre && !(cofres.find(k => k.id === g.cofre) || {}).abierto) continue; // aún dentro del cofre
+    if (g.cofre && J.t - cofres.find(k => k.id === g.cofre).tAbierto < 0.7) continue;
     if (g.cogida || Math.abs(g.x - c.x) > 1.2 || g.y < c.y - 1 || g.y > c.y + 2.9) continue;
     g.cogida = true; J.gemas.add(g.orden);
     const o = obj(g.id); if (o) o.visible = false;
     son.gema(); efectos.chispas(g.x, g.y, z, g.color || '#9fe8ff', 24); efectos.onda(g.x, g.y, z, g.color || '#9fe8ff', 3);
     aviso(`¡Gema ${J.gemas.size} de ${gemas.length}!`);
   }
+  // pluma (doble salto): se coge al tocarla y vuelve a aparecer cuando se acaba
+  for (const p of plumas) {
+    if (J.tPluma > 0 || Math.abs(p.x - c.x) > 1.2 || p.y + 1 < c.y - 0.6 || p.y > c.y + 2.4) continue;
+    J.tPluma = p.duracion; son.potenciador();
+    efectos.chispas(p.x, p.y + 1, z, '#fff4d6', 20); efectos.onda(p.x, p.y + 1, z, '#fff4d6', 2.4);
+    aviso('🪶 ¡Doble salto durante ' + p.duracion + ' s!');
+  }
+  for (const p of plumas) if (p.obj) p.obj.visible = J.tPluma <= 0;
+  // cofres: se abren al tocarlos (o al girar junto a ellos) y sueltan la gema que guardan
+  for (const k of cofres) {
+    if (k.abierto) continue;
+    const cerca = Math.abs(k.x - c.x) < 1.5 && c.y > k.y - 1 && c.y < k.y + 1.6, giro = J.tAtaque > 0 && Math.abs(k.x - c.x) < 2.6 && Math.abs(k.y - c.y) < 2;
+    if (!cerca && !giro) continue;
+    k.abierto = true; k.tAbierto = J.t;
+    if (k.obj && k.obj.userData.alternar) k.obj.userData.alternar();
+    son.cofre(); efectos.chispas(k.x, k.y + 1, z, '#ffe27a', 24);
+    for (const g of gemas) if (g.cofre === k.id) { const o = obj(g.id); if (o) o.visible = true; }
+  }
+  // puerta de la meta: sus runas brillan más al acercarse
+  if (mundo.meta && mundo.meta.puerta) { const pu = obj(mundo.meta.puerta); if (pu && pu.userData.setProximidad) pu.userData.setProximidad(clamp(1 - Math.abs(mundo.meta.x - c.x) / 30, 0, 1)); }
   // puntos de control
   for (const k of controles) {
     if (k.activo || c.x < k.x) continue;
@@ -684,7 +830,7 @@ function actualizarCueva(dt) {
 function actualizarMuerto(dt) {
   J.t += dt;
   J.tMuerto -= dt;
-  if (J.causa === 'agua') { c.y -= 2 * dt; c.vy = 0; }
+  if (J.causa === 'agua' || J.causa === 'lava') { c.y -= (J.causa === 'lava' ? 1.1 : 2) * dt; c.vy = 0; }
   else if (J.causa === 'abismo') { c.vy = Math.max(c.vy - 20 * dt, -12); c.y += c.vy * dt; }
   else { c.vy -= 32 * dt; c.y += c.vy * dt; }
   if (J.tMuerto <= 0) reaparecer();
@@ -745,6 +891,7 @@ function refrescarHUD(forzar) {
   set('monedas', J.monedas, v => { const el = $('hud-monedas'); el.querySelector('b').textContent = v; el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso'); });
   set('gemas', Array.from(J.gemas).sort().join(','), () => { $('hud-gemas').querySelectorAll('i').forEach((el, k) => el.classList.toggle('llena', J.gemas.has(gemas[k] && gemas[k].orden))); });
   set('tiempo', Math.floor(J.tiempo * 10), () => { $('hud-tiempo').textContent = fmtTiempo(J.tiempo); });
+  set('pluma', Math.ceil(J.tPluma), v => { const el = $('hud-pluma'); el.hidden = v <= 0; el.querySelector('b').textContent = v; el.classList.toggle('acaba', v > 0 && v <= 5); });
 }
 let tAviso = null;
 function aviso(t) {
@@ -821,7 +968,7 @@ function bucle(ahora) {
   else if (J.estado === 'victoria' || J.estado === 'portada' || J.estado === 'fin') { J.t += dt; fis.avanzar(c, {}, dt, J.t); }
   if (dt > 0) {
     jugador.actualizar(dt, c, {
-      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo', herido: J.tHerido > 0,
+      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo', herido: J.tHerido > 0, doble: J.tDoble > 0,
       ataque: J.tAtaque > 0, invulnerable: J.tInv > 0 && J.estado === 'jugando', reiniciar: J.reiniciarAtaque, t: J.t
     }, zc());
     J.reiniciarAtaque = false;
@@ -830,7 +977,9 @@ function bucle(ahora) {
     actualizarBloques(dt);
     actualizarCueva(dt);
     actualizarAgua(dt);
+    actualizarLava(dt);
   }
+  actualizarHora(dtReal);
   actualizarCamara(dtReal);
   tFoco += dtReal;
   if (tFoco > 0.5) { tFoco = 0; escena.setFoco(cam.x, zc(), 80); }
@@ -850,6 +999,6 @@ iniciar().catch(err => { console.error(err); textoCarga('Error al iniciar: ' + e
 window.__juego25d = {
   get J() { return J; }, get c() { return c; }, get mundo() { return mundo; }, get esc() { return esc; }, get escena() { return escena; },
   get fis() { return fis; }, camara, THREE, empezar, NIVELES, get NIVEL() { return NIVEL; },
-  teletransportar(x) { colocarJugador(x); },
+  teletransportar(x) { colocarJugador(x); J.hora = null; J.tHora = 0; },
   pulsar(accion, ms) { activas.add(accion); pulsadas.add(accion); setTimeout(() => activas.delete(accion), ms || 120); }
 };

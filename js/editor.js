@@ -2358,6 +2358,7 @@ function panelEscenario() {
   cuerpo.append(titulo('Ambiente'),
     deslizador('Hora del día', esc.ambiente.hora, 0, 24, 0.25, (v, fin) => { esc.ambiente.hora = v; escena.setHora(v); if (fin) programarGuardado(); }, v => { const hh = Math.floor(v), mm = Math.round((v - hh) * 60); return hh + ':' + String(mm).padStart(2, '0'); }),
     deslizador('Dirección / Acimut del sol', esc.ambiente.acimutSol == null ? 0 : esc.ambiente.acimutSol, 0, 360, 1, (v, fin) => { esc.ambiente.acimutSol = v; escena.setAcimutSol(v); if (fin) programarGuardado(); }, v => Math.round(v) + '°'),
+    deslizador('Luz de luna (noche)', esc.ambiente.luna == null ? 0 : esc.ambiente.luna, 0, 1, 0.05, (v, fin) => { esc.ambiente.luna = v; escena.setHora(esc.ambiente.hora); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Brillo / exposición', esc.ambiente.exposicion == null ? 1.0 : esc.ambiente.exposicion, 0.35, 2.0, 0.05, (v, fin) => { escena.setIluminacion({ exposicion: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Intensidad del sol', esc.ambiente.intensidadSol == null ? 1.0 : esc.ambiente.intensidadSol, 0, 2.2, 0.05, (v, fin) => { escena.setIluminacion({ intensidadSol: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Luz ambiental / sombras', esc.ambiente.intensidadAmbiente == null ? 1.0 : esc.ambiente.intensidadAmbiente, 0, 2.2, 0.05, (v, fin) => { escena.setIluminacion({ intensidadAmbiente: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),

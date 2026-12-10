@@ -22,6 +22,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; col
 .gemas i { display: inline-block; width: 14px; height: 18px; clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%);
   background: rgba(255, 255, 255, 0.18); border: none; }
 .gemas i.llena { background: var(--c); filter: drop-shadow(0 0 6px var(--c)); }
+.chip.pluma { color: #fff4d0; box-shadow: 0 0 12px rgba(255, 230, 160, 0.35); }
+.chip.pluma.acaba { animation: parpadeo 0.5s steps(2) infinite; }
+@keyframes parpadeo { 50% { opacity: 0.35; } }
 .hud-der button { pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(14, 20, 32, 0.62); color: #fff; font-size: 17px; cursor: pointer; }
 

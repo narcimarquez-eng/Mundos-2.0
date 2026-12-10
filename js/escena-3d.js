@@ -1822,10 +1822,21 @@ export class Escena3D {
       .lerp(new THREE.Color('#ffd29d'), horaDorada * 0.92)
       .lerp(new THREE.Color('#ff9a52'), ocaso * (1 - horaDorada * 0.45));
     if (diaLuz < 0.05) colSol.set('#8fa6d8');
+    // Luz de luna (opcional, esc.ambiente.luna 0-1): al caer la noche la luz direccional deja el sol bajo el horizonte
+    // y pasa a una luna alta y opuesta, fría y suave, que perfila el relieve y da sombras tenues
+    const fLuna = this.esc && this.esc.ambiente && this.esc.ambiente.luna ? THREE.MathUtils.clamp(Number(this.esc.ambiente.luna) || 0, 0, 1) : 0;
+    const noche = fLuna * smooth(0.3, 0, diaLuz);
+    if (noche > 0) {
+      // la misma luna que pinta el cielo dinámico (cielo-dinamico.js)
+      const dirLuna = new THREE.Vector3(-sun.x * 0.8 + 0.25, Math.max(0.32, -sun.y * 0.75 + 0.38), -sun.z * 0.8 - 0.18).normalize();
+      this.dirSol.lerp(dirLuna, smooth(0, 0.6, noche)).normalize();
+      this._intensidadSol += (ibl ? 0.7 : 0.5) * noche * mSol;
+      colSol.lerp(new THREE.Color('#a9bfef'), noche);
+    }
     this._baseSolColor = colSol.clone();
     this._baseSolInt = this._intensidadSol;
-    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz) : 0) * fAmbMediodia * mAmb;
-    this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz)) * fAmbMediodia * mAmb;
+    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche) : 0) * fAmbMediodia * mAmb;
+    this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz + 0.2 * noche)) * fAmbMediodia * mAmb;
     if (this.csm) this.csm.aplicarLuz(colSol, this._intensidadSol);
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
     this.hemi.intensity = this._baseHemiInt;
@@ -1863,7 +1874,7 @@ export class Escena3D {
     }
     this._mostrarCielo();
     if (this.fotorrealismo.post) {
-      this.renderer.toneMappingExposure = (0.50 + 0.40 * diaLuz + 0.04 * horaDorada - 0.065 * mediodia) * mExp;
+      this.renderer.toneMappingExposure = (0.50 + 0.40 * diaLuz + 0.04 * horaDorada - 0.065 * mediodia + 0.1 * noche) * mExp;
     } else {
       this.renderer.toneMappingExposure = (1.0 - 0.06 * mediodia) * mExp;
     }

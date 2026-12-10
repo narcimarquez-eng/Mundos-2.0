@@ -15,6 +15,7 @@
       <div class="chip" id="hud-vidas" title="Vidas"><span class="icono-robot">🤖</span>×<b>3</b></div>
       <div class="chip" id="hud-monedas" title="Monedas"><i class="moneda"></i><b>0</b></div>
       <div class="chip gemas" id="hud-gemas" title="Gemas"></div>
+      <div class="chip pluma" id="hud-pluma" title="Pluma: doble salto" hidden>🪶<b>0</b></div>
     </div>
     <div class="hud-der">
       <div class="chip" id="hud-tiempo" title="Tiempo">0:00.0</div>
@@ -51,6 +52,7 @@
           <li><i class="bt">🌀</i> <span>ataque giratorio</span></li>
           <li><i class="bt">💨</i> <span>correr siempre (actívalo o desactívalo)</span></li>
           <li><i class="bt grande">⤒</i> <span>en el agua: brazada; asomado, <b>salta fuera</b></span></li>
+          <li><i class="bt grande">⤒</i> <span>salta al cable de una <b>tirolina</b>; colgado, suéltate con ⤒ o ▼</span></li>
         </ul>
         <ul class="controles solo-teclado">
           <li><kbd>←</kbd><kbd>→</kbd> <span>moverse</span> <em>(A / D)</em></li>
@@ -60,6 +62,7 @@
           <li><kbd>↓</kbd> <span>agacharse · en el aire: <b>picado</b> · en el agua: <b>bucear</b></span></li>
           <li><kbd>J</kbd> <span>ataque giratorio</span> <em>(X / F)</em></li>
           <li><kbd>Espacio</kbd> <span>en el agua: brazada; asomado, <b>salta fuera</b></span></li>
+          <li><kbd>Espacio</kbd> <span>salta al cable de una <b>tirolina</b>; colgado, suéltate con Espacio o ↓</span></li>
           <li><kbd>P</kbd> <span>pausa · <kbd>M</kbd> sonido · <kbd>R</kbd> reintentar</span></li>
         </ul>
         <ul class="reglas">
@@ -68,6 +71,7 @@
           <li>Cada 100 monedas, una vida extra.</li>
           <li>Hay <b>3 gemas</b> escondidas: <span id="pista-gemas">una seta, unos bloques y una corriente de aire</span>.</li>
           <li>Golpea desde abajo los bloques con estrella.</li>
+          <li>La <b>pluma</b> 🪶 da un segundo salto en el aire durante un rato. La <b>lava</b> quema.</li>
         </ul>
       </div>
       <div class="acciones">
@@ -118,6 +122,7 @@
   <script src="js/almacen.js"></script>
   <script src="js/plataformas-25d.js"></script>
   <script src="js/plataformas-25d-rio.js"></script>
+  <script src="js/plataformas-25d-ocaso.js"></script>
   <script type="module" src="js/juego25d/juego.js"></script>
 </body>
 </html>

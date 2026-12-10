@@ -1,7 +1,8 @@
 // Física 2D del juego de plataformas 2.5D. El cuerpo vive en el plano del carril: X (a lo largo) e Y (altura).
 // El mundo es el que devuelve Plataformas25D.extraerMundo2D(): el suelo es el propio terreno del motor (su altura en el
 // carril) y encima van plataformas de un sentido, bloques sólidos, setas-trampolín, géiseres, corrientes de aire y
-// zonas de agua donde se nada (el robot flota en la superficie, bucea con ↓ y sale del agua de un salto).
+// zonas de agua donde se nada (el robot flota en la superficie, bucea con ↓ y sale del agua de un salto), lava que quema,
+// tirolinas (se agarra el cable saltando y se baja colgado; Espacio o ↓ sueltan) y el doble salto de la pluma.
 // Sin Three.js ni DOM: la usan el juego (js/juego25d/juego.js) y los tests (test/juego25d.test.js).
 
 export const AJUSTES = {
@@ -16,7 +17,10 @@ export const AJUSTES = {
   coyote: 0.1, bufferSalto: 0.13,
   // nado: flota con el pecho en la superficie; ↓ bucea; Espacio da una brazada o, asomado, salta fuera del agua
   vNado: 5, vNadoRapido: 7.5, acelNado: 14, frenoNado: 6, hundir: 14, flotar: 18, frenoVertNado: 3,
-  vBrazada: 6, vSubirMax: 6, vBajarMax: 5, vSaltoAgua: 15.5, margenSalida: 0.75, pecho: 0.55
+  vBrazada: 6, vSubirMax: 6, vBajarMax: 5, vSaltoAgua: 15.5, margenSalida: 0.75, pecho: 0.55,
+  // tirolina: los pies cuelgan 'colgar' m bajo el cable; se agarra si el cable pasa entre agarre0 y agarre1 m sobre los pies
+  colgar: 2.15, agarre0: 1.5, agarre1: 2.7, vTirMin: 4, vTirMax: 16, acelTir: 0.6, vSoltar: 12,
+  vDobleSalto: 16                                   // segundo salto en el aire (con la pluma)
 };
 
 export const TERRENO = { id: 'terreno', tipo: 'terreno' };
@@ -35,7 +39,17 @@ export function desplazamiento(mov, t) {
 export function crearCuerpo(x, y) {
   return { x, y, vx: 0, vy: 0, dir: 1, enSuelo: true, soporte: TERRENO, coyote: 0, buffer: 0, saltando: false,
     planeando: false, picado: false, agachado: false, vAireMax: 0, vySuelo: 0, enViento: false,
-    nadando: false, agua: null, tSalida: 0 };
+    nadando: false, agua: null, tSalida: 0, colgado: null, tCable: 0, dobleSalto: false, usoDoble: false };
+}
+
+// Altura del cable de una tirolina en x (curva cuadrática con el punto de control en medio, como su dibujo) y su pendiente
+export function alturaCable(tr, x) {
+  const u = (x - tr.x0) / (tr.x1 - tr.x0);
+  return (1 - u) * (1 - u) * tr.y0 + 2 * u * (1 - u) * tr.ym + u * u * tr.y1;
+}
+export function pendienteCable(tr, x) {
+  const u = (x - tr.x0) / (tr.x1 - tr.x0);
+  return (2 * (1 - u) * (tr.ym - tr.y0) + 2 * u * (tr.y1 - tr.ym)) / (tr.x1 - tr.x0);
 }
 
 export class Fisica2D {
@@ -142,8 +156,15 @@ export class Fisica2D {
     return choco;
   }
 
+  // ¿Está el punto (x, y) metido en la lava? Devuelve la zona o null
+  lavaEn(x, y) {
+    for (const l of this.m.lavas || []) if (x > l.x0 + 0.2 && x < l.x1 - 0.2 && y < l.y - 0.15 && y > l.y - 60) return l;
+    return null;
+  }
+
   // Avanza dt segundos (en pasos fijos de 1/120 s). entrada: { izq, der, saltar, saltarPulsado, correr, abajo,
-  // abajoPulsado }. Devuelve los sucesos: salto, aterrizar, rebote, cabezazo, picado, golpe, geiser, caida.
+  // abajoPulsado }. Devuelve los sucesos: salto, aterrizar, rebote, cabezazo, picado, golpe, geiser, caida, lava,
+  // chapuzon, brazada, tirolina (se agarra el cable) y soltar (se llega al final del cable).
   avanzar(c, entrada, dt, t) {
     const sucesos = [];
     const n = Math.max(1, Math.ceil(dt / PASO_FIJO - 1e-6)), h = dt / n;
@@ -157,6 +178,13 @@ export class Fisica2D {
   paso(c, e, dt, t, ev) {
     const A = this.A, m = this.m, hw = A.ancho / 2;
     this.actualizarPlataformas(t);
+    c.tCable = Math.max(0, (c.tCable || 0) - dt);
+    // 0. colgado de una tirolina
+    if (c.colgado) {
+      this._colgar(c, e, dt, ev);
+      if (this.lavaEn(c.x, c.y)) ev.push({ tipo: 'lava', x: c.x, y: c.y });
+      return;
+    }
     // 1. lo que va encima de una plataforma móvil se mueve con ella
     if (c.enSuelo && c.soporte && c.soporte.mov) {
       const p = c.soporte;
@@ -168,7 +196,7 @@ export class Fisica2D {
     if (aw && !c.nadando && !(c.tSalida > 0 && c.vy > 0)) {
       ev.push({ tipo: 'chapuzon', x: c.x, y: aw.y, vy: c.vy });
       c.nadando = true; c.enSuelo = false; c.soporte = null; c.picado = false; c.planeando = false; c.saltando = false; c.agachado = false;
-      c.vy *= 0.3; c.vx *= 0.7;
+      c.vy *= 0.3; c.vx *= 0.7; c.usoDoble = false;
     } else if (!aw && c.nadando) { c.nadando = false; c.agua = null; }
     if (c.nadando) {
       this._nadar(c, e, dt, t, aw, ev);
@@ -212,6 +240,11 @@ export class Fisica2D {
       c.enSuelo = false; c.soporte = null; c.coyote = 0; c.buffer = 0; c.saltando = true; c.agachado = false;
       c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
       ev.push({ tipo: 'salto', x: c.x, y: c.y });
+    } else if (c.buffer > 0 && !c.enSuelo && c.dobleSalto && !c.usoDoble && !c.picado) {
+      // doble salto (con la pluma): un segundo impulso en el aire
+      c.vy = A.vDobleSalto; c.buffer = 0; c.usoDoble = true; c.saltando = true; c.planeando = false;
+      c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+      ev.push({ tipo: 'salto', x: c.x, y: c.y, doble: true });
     }
     if (!c.enSuelo && c.saltando && !e.saltar && c.vy > 0) { c.vy *= A.cortarSalto; c.saltando = false; }
     if (c.vy <= 0) c.saltando = false;
@@ -265,7 +298,7 @@ export class Fisica2D {
           else {
             ev.push({ tipo: c.picado ? 'golpe' : 'aterrizar', x: c.x, y: c.y, vy: c.vy, soporte: at.p });
             c.enSuelo = true; c.soporte = at.p; c.vy = 0; c.picado = false; c.planeando = false; c.saltando = false;
-            c.vySuelo = 0;
+            c.vySuelo = 0; c.usoDoble = false;
           }
         }
       } else {
@@ -273,8 +306,52 @@ export class Fisica2D {
         if (tc) { c.y = tc.cy0 - alto; c.vy = Math.min(0, c.vy) - 0.5; c.saltando = false; ev.push({ tipo: 'cabezazo', x: c.x, y: c.y, bloque: tc }); }
       }
       this.resolverParedes(c);
+      if (!c.enSuelo) this._agarrar(c, ev);
     }
+    if (this.lavaEn(c.x, c.y)) ev.push({ tipo: 'lava', x: c.x, y: c.y });
     if (c.y < m.muerteY) ev.push({ tipo: 'caida', x: c.x, y: c.y });
+  }
+
+  // En el aire: si el cable de una tirolina pasa a la altura de las manos, se agarra (y va hacia donde baja el cable)
+  _agarrar(c, ev) {
+    const A = this.A;
+    if (c.tCable > 0 || c.picado) return false;
+    for (const tr of this.m.tirolinas || []) {
+      const dir = Math.sign(tr.x1 - tr.x0), xa = Math.min(tr.x0, tr.x1), xb = Math.max(tr.x0, tr.x1);
+      // no se agarra en el último tramo (donde se suelta) ni justo junto al primer poste
+      const lejos = dir > 0 ? xb - c.x : c.x - xa, cerca = dir > 0 ? c.x - xa : xb - c.x;
+      if (lejos < 1.4 || cerca < 0.3) continue;
+      const yc = alturaCable(tr, c.x), sobre = yc - c.y;
+      if (sobre < A.agarre0 || sobre > A.agarre1) continue;
+      c.colgado = tr; c.y = yc - A.colgar; c.vy = 0;
+      c.vx = dir * Math.max(A.vTirMin, c.vx * dir); c.dir = dir;
+      c.enSuelo = false; c.soporte = null; c.planeando = false; c.saltando = false; c.usoDoble = false; c.coyote = 0; c.buffer = 0;
+      ev.push({ tipo: 'tirolina', x: c.x, y: c.y, tirolina: tr });
+      return true;
+    }
+    return false;
+  }
+
+  // Un paso colgado del cable: baja ganando velocidad; Espacio suelta con un salto, ↓ suelta sin más; al final se suelta
+  _colgar(c, e, dt, ev) {
+    const A = this.A, tr = c.colgado, dir = Math.sign(tr.x1 - tr.x0);
+    let v = c.vx * dir - A.gravedad * pendienteCable(tr, c.x) * dir * A.acelTir * dt;
+    v = clamp(v, A.vTirMin, A.vTirMax);
+    c.vx = v * dir; c.x += c.vx * dt;
+    c.y = alturaCable(tr, c.x) - A.colgar; c.vy = 0;
+    const soltar = (vy, tipo) => {
+      c.colgado = null; c.vy = vy; c.tCable = 0.5; c.saltando = vy > 0; c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
+      ev.push({ tipo, x: c.x, y: c.y, tirolina: tr });
+    };
+    if (e.saltarPulsado) { c.vx *= 0.7; return soltar(A.vSoltar, 'salto'); }
+    if (e.abajoPulsado) return soltar(0, 'soltar');
+    if (dir * (tr.x1 - c.x) < 0.9) return soltar(1, 'soltar');
+    // si el suelo sube hasta los pies, se aterriza
+    const s = this.pisable(c.x);
+    if (s >= c.y) {
+      c.colgado = null; c.y = s; c.enSuelo = true; c.soporte = TERRENO; c.vy = 0; c.tCable = 0.5;
+      ev.push({ tipo: 'aterrizar', x: c.x, y: c.y, vy: 0, soporte: TERRENO });
+    }
   }
 
   // Géiseres activos bajo el cuerpo: lanzan hacia arriba (también desde el fondo de una poza)
