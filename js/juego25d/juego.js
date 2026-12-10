@@ -154,6 +154,9 @@ async function iniciar() {
     posicionOyente: () => c && { x: c.x, y: c.y + 1, z: zc() }, // y el sonido de las cascadas se oye desde el robot
     alAviso: t => setTimeout(() => aviso(t), 0)
   });
+  // cada vez que el motor rehace las rocas del acantilado (al construir, al cortar cuevas…), se rebajan las que tapan el carril
+  const construirBloques = escena._construirBloquesAcantilado.bind(escena);
+  escena._construirBloquesAcantilado = () => { construirBloques(); if (mundo) rebajarAcantilado(); };
   escena.construir(esc);
   if (CALIDAD === 'baja') escena.setPerfilRendimiento('movil');
   mundo = P.extraerMundo2D(esc, E);
