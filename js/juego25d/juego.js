@@ -61,7 +61,7 @@ const J = {
   tInv: 0, tAtaque: 0, tEnfriar: 0, tHerido: 0, tMuerto: 0, causa: '', tPolvo: 0, reiniciarAtaque: false, tFinal: 0,
   cueva: 0, tBurbuja: 0
 };
-const cam = { x: 0, y: 0, mira: 0, dist: 17.5, sacudida: 0, bajar: 0, iniciada: false };
+const cam = { x: 0, y: 0, mira: 0, dist: 14, sacudida: 0, bajar: 0, iniciada: false };
 const zc = () => (mundo ? mundo.carril.z : 0);
 
 // ---------------------------------------------------------------------------
@@ -80,7 +80,7 @@ addEventListener('keydown', ev => {
   const a = TECLAS[ev.code];
   if (!a) return;
   if (ev.code === 'Space' || ev.code.startsWith('Arrow')) ev.preventDefault();
-  son.despertar();
+  despertarSonido();
   if (!ev.repeat) pulsadas.add(a);
   activas.add(a);
 });
@@ -89,7 +89,7 @@ addEventListener('blur', () => activas.clear());
 for (const b of document.querySelectorAll('#tactil [data-accion]')) {
   const a = b.dataset.accion;
   const soltar = ev => { ev.preventDefault(); activas.delete(a); b.classList.remove('pulsado'); };
-  b.addEventListener('pointerdown', ev => { ev.preventDefault(); son.despertar(); b.setPointerCapture(ev.pointerId); activas.add(a); pulsadas.add(a); b.classList.add('pulsado'); });
+  b.addEventListener('pointerdown', ev => { ev.preventDefault(); despertarSonido(); b.setPointerCapture(ev.pointerId); activas.add(a); pulsadas.add(a); b.classList.add('pulsado'); });
   b.addEventListener('pointerup', soltar); b.addEventListener('pointercancel', soltar); b.addEventListener('lostpointercapture', soltar);
 }
 let mandoPrev = {};
@@ -148,6 +148,7 @@ async function iniciar() {
     etiquetas: false, mostrarAreas: false,
     tiempo: () => J.t,
     profundidadCueva: () => J.cueva, // la cámara está fuera, de lado: la penumbra la marca el robot
+    posicionOyente: () => c && { x: c.x, y: c.y + 1, z: zc() }, // y el sonido de las cascadas se oye desde el robot
     alAviso: t => setTimeout(() => aviso(t), 0)
   });
   escena.construir(esc);
@@ -440,7 +441,7 @@ function cuevaEn(x) {
 function empezar() {
   for (const id of ['portada', 'final', 'pausa']) $(id).hidden = true;
   J.estado = 'jugando';
-  son.despertar();
+  despertarSonido();
 }
 function alternarPausa() {
   if (J.estado === 'jugando') { J.estado = 'pausa'; $('pausa').hidden = false; }
@@ -719,7 +720,7 @@ function actualizarCamara(dt) {
   let x = c.x + cam.mira;
   if (mundo.limites) x = clamp(x, mundo.limites.x0 + 8, mundo.limites.x1 - 8);
   cam.x += (x - cam.x) * Math.min(1, dt * 6);
-  const distObj = victoria ? 10 : 17.5 + Math.min(5, Math.abs(c.vx) * 0.3) + (camara.aspect < 1 ? 6 : 0);
+  const distObj = victoria ? 9 : 14 + Math.min(4, Math.abs(c.vx) * 0.25) + (camara.aspect < 1 ? 5 : 0);
   cam.dist += (distObj - cam.dist) * Math.min(1, dt * 1.8);
   cam.sacudida = Math.max(0, cam.sacudida - dt);
   const sx = cam.sacudida > 0 ? (Math.random() - 0.5) * cam.sacudida * 1.6 : 0, sy = cam.sacudida > 0 ? (Math.random() - 0.5) * cam.sacudida * 1.6 : 0;
@@ -728,9 +729,9 @@ function actualizarCamara(dt) {
   cam.bajar += ((hueco ? 2.6 : 0) - cam.bajar) * Math.min(1, dt * 1.6);
   // dentro de una cueva la cámara baja para mirar de frente bajo el techo
   const kc = clamp(J.cueva / 0.8, 0, 1);
-  const alto = victoria ? 2.6 : 4.6 - cam.bajar * 0.4 - 1.9 * kc;
+  const alto = victoria ? 2.6 : 4.0 - cam.bajar * 0.4 - 1.6 * kc;
   camara.position.set(cam.x + sx, cam.y + alto + sy, z + cam.dist);
-  camara.lookAt(cam.x + sx * 0.5, cam.y + (victoria ? 1.4 : 3.1 - cam.bajar - 0.7 * kc), z);
+  camara.lookAt(cam.x + sx * 0.5, cam.y + (victoria ? 1.4 : 2.8 - cam.bajar - 0.6 * kc), z);
 }
 
 // ---------------------------------------------------------------------------
@@ -768,15 +769,27 @@ function pantallaCompleta() {
 }
 document.body.classList.toggle('tactil', TACTIL);
 $('btn-vertical').addEventListener('click', () => document.body.classList.add('vertical-ok'));
-$('btn-jugar').addEventListener('click', () => { son.despertar(); pantallaCompleta(); empezar(); });
+$('btn-jugar').addEventListener('click', () => { despertarSonido(); pantallaCompleta(); empezar(); });
 $('btn-seguir').addEventListener('click', () => { pantallaCompleta(); alternarPausa(); });
 $('btn-reiniciar-pausa').addEventListener('click', () => { reiniciarNivel(); empezar(); });
 $('btn-otra').addEventListener('click', () => { reiniciarNivel(); empezar(); });
 $('btn-siguiente').addEventListener('click', () => { const n = siguienteNivel(); if (n) irANivel(n.n); });
-$('btn-pausa').addEventListener('click', () => { son.despertar(); if (J.estado === 'jugando' || J.estado === 'pausa') alternarPausa(); });
+$('btn-pausa').addEventListener('click', () => { despertarSonido(); if (J.estado === 'jugando' || J.estado === 'pausa') alternarPausa(); });
 $('btn-sonido').addEventListener('click', () => alternarSonido());
 for (const id of ['btn-editor', 'btn-editor-final', 'btn-editor-pausa']) { const b = $(id); if (b) b.addEventListener('click', abrirEnEditor); }
-function alternarSonido() { son.despertar(); son.setActivo(!son.activo); $('btn-sonido').textContent = son.activo ? '🔊' : '🔇'; }
+function alternarSonido() {
+  despertarSonido(); son.setActivo(!son.activo);
+  if (escena) escena.setAudioActivo(son.activo); // sonido ambiente del motor: rumor de las cascadas y viento
+  $('btn-sonido').textContent = son.activo ? '🔊' : '🔇';
+}
+// El navegador solo deja sonar tras un gesto: en cada uno se despiertan los efectos del juego y el ambiente del motor
+function despertarSonido() {
+  son.despertar();
+  const au = escena && escena.audio;
+  if (!au || !son.activo) return;
+  if (!au.activo) escena.setAudioActivo(true);
+  else if (au.ctx && au.ctx.state === 'suspended') au.ctx.resume().catch(() => {});
+}
 async function abrirEnEditor() {
   if (!esc || !A) return;
   try {

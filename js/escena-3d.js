@@ -3991,7 +3991,9 @@ export class Escena3D {
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
       let proxHoguera = 0;
-      const cp = camara.position;
+      // Por defecto se oye desde la cámara; un juego con la cámara lejos (p. ej. de lado) puede dar otra posición
+      // de escucha con la opción posicionOyente: () => { x, y, z }
+      const cp = (typeof this.o.posicionOyente === 'function' && this.o.posicionOyente()) || camara.position;
       for (const el of this.esc.elementos) {
         if (el.tipo === 'cascada') {
           const p = el.props || {};

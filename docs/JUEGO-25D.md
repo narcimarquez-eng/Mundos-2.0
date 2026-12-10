@@ -88,6 +88,13 @@ profundidad). Se adelanta hacia donde corre el robot, se aleja un poco a gran ve
 el robot sale de un margen (no se mueve con cada salto), baja la vista sobre fosos y lagos para que se vea el
 agua y se acerca en la victoria. `escena.setFoco()` concentra el detalle (hierba, sombras) alrededor del robot.
 
+### Sonido
+
+Los efectos (salto, monedas, chapuzones, brazadas…) se sintetizan con Web Audio en `js/juego25d/sonidos.js`. Además
+se activa el sonido ambiente del motor (`AudioEntorno` de `js/clima-audio.js`, el mismo del visor): el **rumor de
+las cascadas**, más fuerte cuanto más cerca está el robot (la opción `posicionOyente` de `Escena3D` hace que se oiga
+desde el robot y no desde la cámara, que está lejos, de lado), y un viento suave. `M` o 🔊 lo silencian todo.
+
 ### El robot
 
 `js/juego25d/jugador.js` carga el GLB con el `GLTFLoader` del motor (Draco/Meshopt) y elige animación según el
