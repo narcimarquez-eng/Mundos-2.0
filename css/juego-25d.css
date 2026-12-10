@@ -1,7 +1,7 @@
 /* Robot Alado · juego de plataformas 2.5D */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; color: #f4f1e8;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
 #lienzo { position: fixed; inset: 0; }
 #lienzo canvas { display: block; width: 100%; height: 100%; }
 [hidden] { display: none !important; }
@@ -85,3 +85,61 @@ kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border-radius: 6
 .b-correr { width: 50px; height: 50px; font-size: 20px !important; position: relative; }
 .b-correr input { position: absolute; opacity: 0; inset: 0; margin: 0; }
 .b-correr:has(input:checked) { background: rgba(255, 207, 90, 0.45) !important; }
+
+/* Móvil y pantallas táctiles */
+body:not(.tactil) .solo-tactil, body.tactil .solo-teclado { display: none !important; }
+.caja { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.bt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.1); font-style: normal; font-size: 15px; flex: none; }
+.bt.grande { width: 36px; height: 36px; font-size: 19px; }
+.controles.solo-tactil li { flex-wrap: nowrap; }
+.controles.solo-tactil li span { flex: 1; }
+#girar { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 40%, #24324a, #0d1420 75%); font-size: 18px; line-height: 1.4; }
+#girar p { margin: 0; }
+#girar b { font-size: 26px; color: #ffcf5a; }
+#girar button { padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08);
+  color: #fff; font-size: 15px; font-weight: 700; }
+.movil-giro { width: 46px; height: 78px; border: 4px solid #f4f1e8; border-radius: 10px; animation: giro 2.2s ease-in-out infinite; }
+@keyframes giro { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) { body.tactil:not(.vertical-ok) #girar { display: flex; } }
+@media (prefers-reduced-motion: reduce) { .movil-giro { animation: none; transform: rotate(-90deg); } }
+
+/* pantallas bajas (móvil en horizontal): todo más compacto */
+@media (max-height: 520px) {
+  .caja { padding: 14px 20px; border-radius: 16px; }
+  .caja h1 { font-size: 30px; }
+  .sub { margin: 2px 0 10px; font-size: 14px; }
+  .columnas { gap: 14px; font-size: 14px; }
+  .controles li, .reglas li { padding: 3px 0; }
+  .reglas li { padding-left: 16px; }
+  .reglas li::before { top: 6px; }
+  .acciones { margin-top: 12px; }
+  /* los botones siempre a la vista aunque el texto no quepa */
+  .caja .acciones { position: sticky; bottom: -14px; z-index: 1; margin: 10px -20px -14px; padding: 10px 20px 14px;
+    background: linear-gradient(180deg, rgba(16, 24, 38, 0.9), rgba(16, 24, 38, 0.98)); border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .caja.estrecha .acciones { margin-top: 10px; }
+  .acciones button { padding: 9px 14px; font-size: 15px; }
+  .acciones button.primario { font-size: 17px; padding: 9px 24px; }
+  .nota { margin-top: 8px; font-size: 12px; }
+  .caja h2 { font-size: 24px; }
+  .datos b { font-size: 18px; }
+  .chip { font-size: 15px; padding: 4px 10px; }
+  .hud-der button { width: 34px; height: 34px; font-size: 15px; }
+}
+/* pantallas estrechas (móvil en vertical) */
+@media (max-width: 520px) {
+  .hud-izq, .hud-der { gap: 5px; }
+  .chip { font-size: 14px; padding: 4px 8px; gap: 4px; }
+  .icono-robot { font-size: 14px; }
+  .moneda { width: 14px; height: 14px; }
+  .gemas i { width: 11px; height: 14px; }
+  .hud-der button { width: 32px; height: 32px; font-size: 14px; }
+  #tactil { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .cruceta, .botones { gap: 7px; }
+  .cruceta button { width: 56px; height: 56px; font-size: 22px; }
+  .cruceta button[data-accion="abajo"] { width: 44px; height: 44px; font-size: 17px; }
+  .b-salto { width: 70px; height: 70px; font-size: 28px !important; }
+  .b-ataque { width: 52px; height: 52px; font-size: 22px !important; }
+  .b-correr { width: 42px; height: 42px; font-size: 17px !important; }
+}

@@ -88,6 +88,19 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 
 En pantallas táctiles aparecen botones en pantalla y un interruptor para correr.
 
+## En el móvil
+
+- Se juega en **horizontal**: en vertical sale un aviso para girar el móvil (con la opción de jugar igualmente).
+  Al pulsar *Jugar*, en Android se pone en pantalla completa y se bloquea en horizontal; en iPhone basta con girarlo.
+- Botones: `◀` `▶` moverse · `▼` agacharse / picado · `⤒` saltar (mantener en el aire: planear) · `🌀` ataque ·
+  `💨` correr siempre (activado de serie).
+- En pantallas táctiles el motor usa calidad `baja` y el perfil de rendimiento `movil`.
+- Para abrirlo desde el móvil hace falta servirlo en una dirección a la que llegue el móvil:
+  - **En casa**: `npm start` en el ordenador y, con el móvil en la misma wifi, abre
+    `http://<IP del ordenador>:3000/juego-25d.html` (el servidor escucha en `0.0.0.0`).
+  - **Desde cualquier sitio**: el juego es estático (no usa la API del servidor), así que funciona en GitHub Pages
+    u otro alojamiento de ficheros: `https://<usuario>.github.io/<repositorio>/juego-25d.html`.
+
 ## Editar el nivel
 
 - En el juego, **✏️ Abrir el nivel en el editor** lo guarda y lo abre en `index.html`.

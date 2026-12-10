@@ -43,7 +43,14 @@
       <h1>Robot Alado</h1>
       <p class="sub">Plataformas 2.5D sobre el motor de <b>Mundos 3D</b> · Valle del Robot</p>
       <div class="columnas">
-        <ul class="controles">
+        <ul class="controles solo-tactil">
+          <li><i class="bt">◀</i><i class="bt">▶</i> <span>moverse</span></li>
+          <li><i class="bt grande">⤒</i> <span>saltar · mantén para saltar más; en el aire, mantén: <b>planear</b></span></li>
+          <li><i class="bt">▼</i> <span>agacharse · en el aire: <b>picado</b></span></li>
+          <li><i class="bt">🌀</i> <span>ataque giratorio</span></li>
+          <li><i class="bt">💨</i> <span>correr siempre (actívalo o desactívalo)</span></li>
+        </ul>
+        <ul class="controles solo-teclado">
           <li><kbd>←</kbd><kbd>→</kbd> <span>moverse</span> <em>(A / D)</em></li>
           <li><kbd>Espacio</kbd> <span>saltar · mantén para saltar más</span></li>
           <li><kbd>Espacio</kbd> <span>en el aire, mantén: <b>planear</b> con las alas</span></li>
@@ -64,7 +71,8 @@
         <button id="btn-jugar" class="primario">▶ Jugar</button>
         <button id="btn-editor" title="Guarda el nivel y lo abre en el Creador de Escenarios">✏️ Abrir el nivel en el editor</button>
       </div>
-      <p class="nota">También con mando (A saltar, X atacar, B correr) y en pantallas táctiles.</p>
+      <p class="nota solo-teclado">También con mando (A saltar, X atacar, B correr) y en pantallas táctiles.</p>
+      <p class="nota solo-tactil">Mejor con el móvil en horizontal. También con mando (A saltar, X atacar, B correr).</p>
     </div>
   </section>
 
@@ -90,6 +98,12 @@
       </div>
     </div>
   </section>
+
+  <div id="girar">
+    <div class="movil-giro" aria-hidden="true"></div>
+    <p><b>Gira el móvil</b><br>El robot vuela mejor en horizontal.</p>
+    <button id="btn-vertical">Jugar en vertical</button>
+  </div>
 
   <div id="carga"><div class="rueda"></div><p id="carga-texto">Cargando…</p></div>
 

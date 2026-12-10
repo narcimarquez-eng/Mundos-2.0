@@ -506,8 +506,21 @@ function aviso(t) {
 // ---------------------------------------------------------------------------
 // Botones de los paneles
 // ---------------------------------------------------------------------------
-$('btn-jugar').addEventListener('click', () => { son.despertar(); empezar(); });
-$('btn-seguir').addEventListener('click', () => alternarPausa());
+// En el móvil: pantalla completa y horizontal (Android; en iPhone se avisa con #girar)
+function pantallaCompleta() {
+  if (!TACTIL) return;
+  const d = document.documentElement, pedir = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (!pedir || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    Promise.resolve(pedir.call(d, { navigationUI: 'hide' }))
+      .then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null)
+      .catch(() => {});
+  } catch (err) { /* el navegador no lo permite */ }
+}
+document.body.classList.toggle('tactil', TACTIL);
+$('btn-vertical').addEventListener('click', () => document.body.classList.add('vertical-ok'));
+$('btn-jugar').addEventListener('click', () => { son.despertar(); pantallaCompleta(); empezar(); });
+$('btn-seguir').addEventListener('click', () => { pantallaCompleta(); alternarPausa(); });
 $('btn-reiniciar-pausa').addEventListener('click', () => { reiniciarNivel(); empezar(); });
 $('btn-otra').addEventListener('click', () => { reiniciarNivel(); empezar(); });
 $('btn-pausa').addEventListener('click', () => { son.despertar(); if (J.estado === 'jugando' || J.estado === 'pausa') alternarPausa(); });
