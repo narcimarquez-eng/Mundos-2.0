@@ -165,6 +165,7 @@ async function iniciar() {
   cortarCuevas();
   prepararNoche();
   ocultarPostesDeLuz();
+  rebajarAcantilado();
   prepararPortada();
   textoCarga('Despertando al robot alado…');
   jugador = new Jugador(scene);
@@ -319,6 +320,32 @@ function prepararNoche() {
   luzRobot = new THREE.PointLight('#ffe3b8', 0.01, 16, 1.6);
   luzRobot.name = 'luz-robot';
   scene.add(luzRobot);
+}
+// Los bloques de roca que el motor pone en los acantilados son grandes (5-14 m): los que quedan delante del carril y
+// asoman por encima del suelo del robot taparían la vista, así que se hunden lo justo para quedar por debajo
+function rebajarAcantilado() {
+  const m = escena.bloquesAcantilado;
+  if (!m || !m.isInstancedMesh) return;
+  if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+  const bb = m.geometry.boundingBox, mtx = new THREE.Matrix4(), v = new THREE.Vector3(), pos = new THREE.Vector3();
+  let n = 0;
+  for (let k = 0; k < m.count; k++) {
+    m.getMatrixAt(k, mtx);
+    pos.setFromMatrixPosition(mtx);
+    if (pos.z < 1) continue; // los de detrás del carril son el fondo
+    let maxY = -Infinity, x0 = Infinity, x1 = -Infinity;
+    for (let c = 0; c < 8; c++) {
+      v.set(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z).applyMatrix4(mtx);
+      maxY = Math.max(maxY, v.y); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x);
+    }
+    let suelo = Infinity;
+    for (let x = x0; x <= x1 + 0.01; x += Math.max(0.5, (x1 - x0) / 8)) suelo = Math.min(suelo, mundo.suelo(x));
+    const sobra = maxY - (suelo - 0.6);
+    if (!(sobra > 0)) continue;
+    mtx.elements[13] -= sobra;
+    m.setMatrixAt(k, mtx); n++;
+  }
+  if (n) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
 }
 // Las luces sueltas del editor llevan poste y bombilla para verlas; en el juego solo queda su luz (resplandor de la lava…)
 function ocultarPostesDeLuz() {

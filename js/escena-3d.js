@@ -1202,19 +1202,19 @@ registrarDibujo('peligro', (el, ctx) => {
     // Boca de fuego: un anillo de piedras con brasas y un chorro de llamas en capas (como las de la hoguera, pero
     // altas y estrechas), con chispas. Medio segundo antes de encenderse avisa: las brasas se avivan y asoman lenguas.
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, m = malla(geoRocaForma('canto', k % 3), matPe('lava', { color: '#2a2220', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.08 })); m.scale.setScalar(0.35 + (k % 3) * 0.08); m.position.set(Math.cos(a) * p.radio, 0.1, Math.sin(a) * p.radio); g.add(m); }
-    const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.9, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#401008', emissive: '#ff5a10', emissiveIntensity: 1.2 })); brasa.position.y = 0.05; g.add(brasa);
+    const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.62, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1c0704', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.5 })); brasa.position.y = 0.05; g.add(brasa);
     const R = p.radio, A = p.alto || 3;
     const capas = [
-      { r: 0.62, h: 0.82, col: '#c92a06', op: 0.5, x: 0, z: 0, f: 1.0 },
-      { r: 0.5, h: 1.0, col: '#ff6a16', op: 0.7, x: 0.14, z: -0.1, f: 1.35 },
-      { r: 0.44, h: 0.9, col: '#ff8a24', op: 0.7, x: -0.15, z: 0.12, f: 1.7 },
-      { r: 0.36, h: 0.66, col: '#ffc45a', op: 0.85, x: 0.05, z: 0.05, f: 2.0 },
-      { r: 0.24, h: 0.48, col: '#fff2c0', op: 0.95, x: 0, z: 0, f: 2.4 }
+      { r: 0.85, h: 0.8, col: '#b8260a', op: 0.32, x: 0, z: 0, f: 1.0 },
+      { r: 0.66, h: 1.0, col: '#e8551a', op: 0.45, x: 0.16, z: -0.12, f: 1.35 },
+      { r: 0.6, h: 0.88, col: '#ff7a22', op: 0.45, x: -0.18, z: 0.14, f: 1.7 },
+      { r: 0.42, h: 0.64, col: '#ffb24a', op: 0.6, x: 0.05, z: 0.05, f: 2.0 },
+      { r: 0.26, h: 0.44, col: '#ffe8a8', op: 0.8, x: 0, z: 0, f: 2.4 }
     ].map((cL, k) => {
       const geo = new THREE.ConeGeometry(cL.r * R, 1, 7, 4, true).translate(0, 0.5, 0);
       // estrecha la base: el chorro sale de la boca y se abre a media altura
       const pos = geo.attributes.position;
-      for (let v = 0; v < pos.count; v++) { const y = pos.getY(v), e = 0.45 + 0.55 * Math.sin(Math.min(1, y * 1.6) * Math.PI / 2); pos.setX(v, pos.getX(v) * e); pos.setZ(v, pos.getZ(v) * e); }
+      for (let v = 0; v < pos.count; v++) { const y = pos.getY(v), e = 0.55 + 0.45 * Math.sin(Math.min(1, y * 1.6) * Math.PI / 2); pos.setX(v, pos.getX(v) * e); pos.setZ(v, pos.getZ(v) * e); }
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cL.col, transparent: true, opacity: cL.op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       m.position.set(cL.x * R, 0.1, cL.z * R); m.scale.set(1, 0.001, 1); m.visible = false; g.add(m);
       return Object.assign(cL, { m, fase: k * 1.9 });
@@ -1240,7 +1240,7 @@ registrarDibujo('peligro', (el, ctx) => {
         L.m.rotation.y = t * (0.8 + L.f * 0.5) + L.fase;
         L.m.rotation.z = Math.sin(t * 5.3 + L.fase) * 0.06;
       }
-      brasa.material.emissiveIntensity = 0.7 + Math.sin(t * 5) * 0.2 + aviso * 1.4 + nivel * 1.2;
+      brasa.material.emissiveIntensity = 0.35 + Math.sin(t * 5) * 0.1 + aviso * 0.9 + nivel * 0.8;
       const at = geoCh.attributes.position;
       for (let k = 0; k < nCh; k++) {
         const [ang, vel, off] = semCh[k], u = (t * (0.35 + 1.4 * nivel) * vel + off) % 1, rad = R * (0.15 + u * (0.35 + 0.5 * nivel)), a = ang + t * 1.3 + u * 2.2;
