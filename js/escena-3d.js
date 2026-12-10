@@ -1201,7 +1201,8 @@ registrarDibujo('peligro', (el, ctx) => {
   } else if (p.clase === 'llamarada') {
     // Boca de fuego: un anillo de piedras con brasas y un chorro de llamas en capas (como las de la hoguera, pero
     // altas y estrechas), con chispas. Medio segundo antes de encenderse avisa: las brasas se avivan y asoman lenguas.
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, m = malla(geoRocaForma('canto', k % 3), matPe('lava', { color: '#2a2220', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.08 })); m.scale.setScalar(0.35 + (k % 3) * 0.08); m.position.set(Math.cos(a) * p.radio, 0.1, Math.sin(a) * p.radio); g.add(m); }
+    // anillo de piedras oscuras de verdad (con su foto), pequeñas, ennegrecidas por el fuego
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + 0.3, m = malla(geoRocaForma('canto', k % 3), materialRoca('oscura')); m.scale.set(0.2 + (k % 3) * 0.05, 0.14 + (k % 2) * 0.05, 0.2 + ((k + 1) % 3) * 0.05); m.position.set(Math.cos(a) * p.radio * 0.95, 0.05, Math.sin(a) * p.radio * 0.95); m.rotation.y = a * 2.3; g.add(m); }
     const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.62, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1c0704', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.5 })); brasa.position.y = 0.05; g.add(brasa);
     const R = p.radio, A = p.alto || 3;
     const capas = [

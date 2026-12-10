@@ -332,12 +332,14 @@ function rebajarAcantilado() {
   for (let k = 0; k < m.count; k++) {
     m.getMatrixAt(k, mtx);
     pos.setFromMatrixPosition(mtx);
-    if (pos.z < 1) continue; // los de detrás del carril son el fondo
-    let maxY = -Infinity, x0 = Infinity, x1 = -Infinity;
+    if (pos.z < -4) continue; // los de detrás del carril son el fondo
+    let maxY = -Infinity, maxZ = -Infinity, x0 = Infinity, x1 = -Infinity;
     for (let c = 0; c < 8; c++) {
       v.set(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z).applyMatrix4(mtx);
-      maxY = Math.max(maxY, v.y); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x);
+      maxY = Math.max(maxY, v.y); maxZ = Math.max(maxZ, v.z); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x);
     }
+    // el motor hunde el centro del bloque en la pared: lo que cuenta es si alguna parte queda por delante del carril
+    if (maxZ < 1.5) continue;
     let suelo = Infinity;
     for (let x = x0; x <= x1 + 0.01; x += Math.max(0.5, (x1 - x0) / 8)) suelo = Math.min(suelo, mundo.suelo(x));
     const sobra = maxY - (suelo - 0.6);
