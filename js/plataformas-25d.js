@@ -296,8 +296,9 @@
   // Del escenario al mundo 2D del juego
   // ---------------------------------------------------------------------------
   // Devuelve { carril, limites, agua, muerteY, suelo(x), plataformas, monedas, gemas, peligros, geiseres, vientos,
-  //            controles, meta, inicio, aguas, lavas, cuevas, tirolinas, potenciadores, cofres }. plataformas: { id, tipo ('unaVia' | 'solido' | 'trampolin'), x0, x1, y0, y1,
-  //            mov (props.movimiento o null), impulso, sorpresa, el }. Las y son absolutas (m).
+  //            controles, meta, inicio, aguas, lavas, cuevas, tirolinas, potenciadores, cofres, hielos }. plataformas: { id, tipo ('unaVia' | 'solido' | 'trampolin'), x0, x1, y0, y1,
+  //            mov (props.movimiento o null), impulso, sorpresa, cae (s hasta caerse, 0 = fija), vuelve, hielo, el }.
+  //            hielos: tramos del carril donde se patina (zona_deslizar con superficie 'hielo'). Las y son absolutas (m).
   function extraerMundo2D(esc, E) {
     const juego = esc.juego || {};
     const carril = Object.assign({ z: 0, medio: 4 }, juego.carril);
@@ -314,7 +315,7 @@
       return (Math.abs(Math.sin(a)) * ancho + Math.abs(Math.cos(a)) * fondo) * 0.5 * s;
     };
     const out = { carril, plataformas: [], monedas: [], gemas: [], peligros: [], geiseres: [], vientos: [], controles: [], meta: null, inicio: null, carteles: [],
-      aguas: [], lavas: [], cuevas: [], tirolinas: [], potenciadores: [], cofres: [] };
+      aguas: [], lavas: [], cuevas: [], tirolinas: [], potenciadores: [], cofres: [], hielos: [] };
     // Tablero curvo (puentes): tramos cortos de un solo sentido que siguen y(u), u ∈ [0, 1] de xa a xb
     const tablero = (id, xa, xb, yDe, el, paso) => {
       const n = Math.max(2, Math.ceil(Math.abs(xb - xa) / (paso || 0.6)));
@@ -331,7 +332,15 @@
           if (!enCarril(el, medioZ(el, p.ancho, p.fondo))) break;
           const hx = medioX(el, p.ancho, p.fondo), y1 = base(el) + (p.grosor || 1) * s;
           const hondo = p.estilo === 'madera' ? 0.45 : p.estilo === 'piedra' ? Math.max(1.2, p.grosor * 1.6) : p.estilo === 'islote' ? Math.max(2.2, Math.min(p.ancho, p.fondo) * 0.75) : (p.grosor || 1);
-          out.plataformas.push({ id: el.id, tipo: 'unaVia', x0: el.x - hx, x1: el.x + hx, y0: y1 - hondo, y1, mov: p.movimiento || null, el });
+          out.plataformas.push({ id: el.id, tipo: 'unaVia', x0: el.x - hx, x1: el.x + hx, y0: y1 - hondo, y1, mov: p.movimiento || null,
+            cae: p.cae > 0 ? p.cae : 0, vuelve: p.vuelve || 5, hielo: !!p.hielo || p.suelo === 12, el });
+          break;
+        }
+        case 'zona_deslizar': { // tramo de hielo del carril (se patina); las otras superficies no cambian nada en el juego
+          if (p.superficie && p.superficie !== 'hielo') break;
+          if (!enCarril(el, p.radio || medioZ(el, p.ancho || 8, p.largo || 8))) break;
+          const hx = p.radio ? p.radio : medioX(el, p.ancho || 8, p.largo || 8);
+          out.hielos.push({ id: el.id, x0: el.x - hx, x1: el.x + hx });
           break;
         }
         case 'caja': {
@@ -381,7 +390,8 @@
         case 'agua': { // lámina de agua que cruza el carril: se nada en ella (salvo props.nadable === false); la de lava quema
           if (!enCarril(el, medioZ(el, p.ancho, p.largo))) break;
           const hx = medioX(el, p.ancho, p.largo), hz = medioZ(el, p.ancho, p.largo);
-          if (p.lava) out.lavas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), frente: el.z + hz, el });
+          // lava (quema) o agua helada (props.helada: congela): las dos matan al tocarlas
+          if (p.lava || p.helada) out.lavas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), frente: el.z + hz, helada: !p.lava && !!p.helada, el });
           else if (p.nadable !== false) out.aguas.push({ id: el.id, x0: el.x - hx, x1: el.x + hx, y: base(el), corriente: p.empuje || 0, frente: el.z + hz, el });
           break;
         }

@@ -20,6 +20,8 @@ export const AJUSTES = {
   vBrazada: 6, vSubirMax: 6, vBajarMax: 5, vSaltoAgua: 15.5, margenSalida: 0.75, pecho: 0.55,
   // tirolina: los pies cuelgan 'colgar' m bajo el cable; se agarra si el cable pasa entre agarre0 y agarre1 m sobre los pies
   colgar: 2.15, agarre0: 1.5, agarre1: 2.7, vTirMin: 4, vTirMax: 16, acelTir: 0.6, vSoltar: 12,
+  // hielo: se acelera, se frena y se gira mucho peor (se patina); el viento lateral también empuja en el suelo
+  hieloAcel: 0.3, hieloFreno: 0.06, hieloGiro: 0.22, vientoSuelo: 0.5, vientoFrena: 0.3,
   vDobleSalto: 16                                   // segundo salto en el aire (con la pluma)
 };
 
@@ -182,9 +184,10 @@ export class Fisica2D {
     // 0. colgado de una tirolina
     if (c.colgado) {
       this._colgar(c, e, dt, ev);
-      if (this.lavaEn(c.x, c.y)) ev.push({ tipo: 'lava', x: c.x, y: c.y });
+      { const lv = this.lavaEn(c.x, c.y); if (lv) ev.push({ tipo: 'lava', x: c.x, y: c.y, helada: !!lv.helada }); }
       return;
     }
+    this._caidizas(c, dt, ev);
     // 1. lo que va encima de una plataforma móvil se mueve con ella
     if (c.enSuelo && c.soporte && c.soporte.mov) {
       const p = c.soporte;
@@ -210,19 +213,31 @@ export class Fisica2D {
     // 3. movimiento horizontal
     const dirIn = (e.der ? 1 : 0) - (e.izq ? 1 : 0);
     if (dirIn) c.dir = dirIn;
-    const vObj = e.correr ? A.vCorrer : A.vAndar;
+    // viento lateral (ventisca): contra él se va más despacio y a favor más deprisa
+    let vientoX = 0;
+    for (const w of m.vientos || []) if (w.fx && c.x >= w.x0 && c.x <= w.x1 && c.y + 1 >= w.y0 && c.y <= w.y1) vientoX += w.fx;
+    c.vientoX = vientoX;
+    const vObj = Math.max(2.5, (e.correr ? A.vCorrer : A.vAndar) + (dirIn ? dirIn * vientoX * A.vientoFrena : 0));
     const frenar = f => { const v = Math.abs(c.vx) - f * dt; c.vx = v > 0 ? Math.sign(c.vx) * v : 0; };
     if (c.enSuelo) {
+      const hielo = c.enHielo = this.enHielo(c);
+      const fA = hielo ? A.hieloAcel : 1, fF = hielo ? A.hieloFreno : 1, fG = hielo ? A.hieloGiro : 1;
       c.agachado = !!e.abajo && Math.abs(c.vx) < A.vCorrer * 0.9;
-      if (c.agachado) frenar(A.frenoSuelo * 0.6);
+      if (c.agachado) frenar(A.frenoSuelo * 0.6 * fF);
       else if (dirIn) {
-        if (c.vx * dirIn < 0) c.vx += dirIn * A.giroSuelo * dt;
-        else if (Math.abs(c.vx) < vObj) c.vx = dirIn * Math.min(vObj, Math.abs(c.vx) + (e.correr ? A.acelCorrer : A.acelAndar) * dt);
-        else c.vx = dirIn * Math.max(vObj, Math.abs(c.vx) - A.frenoExceso * dt);
-      } else frenar(A.frenoSuelo);
-      if (c.soporte === TERRENO) { // en las cuestas se gana o se pierde velocidad
+        if (c.vx * dirIn < 0) c.vx += dirIn * A.giroSuelo * fG * dt;
+        else if (Math.abs(c.vx) < vObj) c.vx = dirIn * Math.min(vObj, Math.abs(c.vx) + (e.correr ? A.acelCorrer : A.acelAndar) * fA * dt);
+        else c.vx = dirIn * Math.max(vObj, Math.abs(c.vx) - A.frenoExceso * fF * dt);
+      } else frenar(A.frenoSuelo * fF);
+      if (c.soporte === TERRENO) { // en las cuestas se gana o se pierde velocidad (en el hielo se resbala aunque no se ande)
         const s = this.pendiente(c.x);
-        if (Math.abs(s) > 0.08 && (dirIn || Math.abs(c.vx) > 1)) c.vx += -A.gravedad * s / Math.sqrt(1 + s * s) * A.pendienteAcel * dt;
+        if (Math.abs(s) > (hielo ? 0.03 : 0.08) && (hielo || dirIn || Math.abs(c.vx) > 1)) c.vx += -A.gravedad * s / Math.sqrt(1 + s * s) * A.pendienteAcel * dt;
+      }
+      // el viento lateral (ventisca) también empuja al que va andando
+      c.enViento = false;
+      for (const w of m.vientos || []) {
+        if (!w.fx || c.x < w.x0 || c.x > w.x1 || c.y + 1 < w.y0 || c.y > w.y1) continue;
+        c.vx += w.fx * A.vientoSuelo * dt; c.enViento = true;
       }
       c.vx = clamp(c.vx, -A.vMax, A.vMax);
     } else {
@@ -255,16 +270,18 @@ export class Fisica2D {
     }
     c.planeando = !c.enSuelo && !c.picado && !!e.saltar && c.vy < 0;
     // 6. gravedad, corrientes de aire y géiseres
-    c.enViento = false;
     if (!c.enSuelo) {
+      c.enViento = false;
+      let subida = false;
       c.vy -= A.gravedad * (c.vy < 0 ? A.multCaida : 1) * dt;
       for (const w of m.vientos || []) {
         if (c.x < w.x0 || c.x > w.x1 || c.y + 1 < w.y0 || c.y > w.y1) continue;
         c.vy += w.fy * dt * (c.planeando ? 1.7 : 1); c.vx += w.fx * dt; c.enViento = true;
+        if (w.fy > 0) subida = true;
       }
       if (c.planeando) c.vy = Math.max(c.vy, -A.vPlaneo);
       if (c.picado) c.vy = -A.vPicado;
-      c.vy = clamp(c.vy, -A.vCaidaMax, c.enViento ? 9 : 40);
+      c.vy = clamp(c.vy, -A.vCaidaMax, subida ? 9 : 40); // en una corriente que sube no se sale disparado
     }
     this._geiseres(c, t, ev);
     // 7. moverse en X y chocar
@@ -308,8 +325,42 @@ export class Fisica2D {
       this.resolverParedes(c);
       if (!c.enSuelo) this._agarrar(c, ev);
     }
-    if (this.lavaEn(c.x, c.y)) ev.push({ tipo: 'lava', x: c.x, y: c.y });
+    { const lv = this.lavaEn(c.x, c.y); if (lv) ev.push({ tipo: 'lava', x: c.x, y: c.y, helada: !!lv.helada }); }
     if (c.y < m.muerteY) ev.push({ tipo: 'caida', x: c.x, y: c.y });
+  }
+
+  // ¿Pisa hielo? (tramos de hielo del carril o plataformas de hielo)
+  enHielo(c) {
+    if (!c.enSuelo || !c.soporte) return false;
+    if (c.soporte !== TERRENO) return !!c.soporte.hielo;
+    for (const h of this.m.hielos || []) if (c.x >= h.x0 && c.x <= h.x1) return true;
+    return false;
+  }
+
+  // Plataformas que se caen (props.cae: segundos desde que se pisan): crujen, caen y vuelven al rato
+  _caidizas(c, dt, ev) {
+    const lista = this._listaCaidizas || (this._listaCaidizas = this.m.plataformas.filter(p => p.cae > 0));
+    for (const p of lista) {
+      if (!p.estadoCae && c.enSuelo && c.soporte === p) {
+        p.estadoCae = 'cruje'; p.tCae = p.cae;
+        ev.push({ tipo: 'cruje', id: p.id, x: c.x, y: c.y });
+      } else if (p.estadoCae === 'cruje') {
+        p.tCae -= dt;
+        if (p.tCae <= 0) {
+          p.estadoCae = 'caida'; p.inactiva = true; p.tVuelve = p.vuelve || 5;
+          if (c.soporte === p) { c.enSuelo = false; c.soporte = null; c.vy = Math.min(c.vy, 0); c.coyote = this.A.coyote; }
+          ev.push({ tipo: 'cae', id: p.id, x: (p.cx0 + p.cx1) / 2, y: p.cy1 });
+        }
+      } else if (p.estadoCae === 'caida') {
+        p.tVuelve -= dt;
+        const dentro = c.x + this.A.ancho / 2 > p.cx0 && c.x - this.A.ancho / 2 < p.cx1 && c.y < p.cy1 + 0.2 && c.y + this.A.alto > p.cy0;
+        if (p.tVuelve <= 0 && !dentro) { p.estadoCae = null; p.inactiva = false; ev.push({ tipo: 'vuelve', id: p.id }); }
+      }
+    }
+  }
+  // Deja todas las plataformas que se caen en su sitio (al empezar o reaparecer)
+  reiniciarCaidizas() {
+    for (const p of this.m.plataformas) if (p.cae > 0) { p.estadoCae = null; p.inactiva = false; p.tCae = 0; p.tVuelve = 0; }
   }
 
   // En el aire: si el cable de una tirolina pasa a la altura de las manos, se agarra (y va hacia donde baja el cable)
