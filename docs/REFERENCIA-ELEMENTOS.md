@@ -59,6 +59,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `fondo` (`4`, 0.1–500 m)
   - `textura` (`'madera/t01'`, textura local o `''`)
   - `color` (`'#ffffff'`, tiñe la textura)
+  - `material` (opcional: `'hielo'` = hielo liso, brillante y azulado; ignora la textura)
 
 ### `plataforma` — Plataforma
 - **Forma**: `punto`
@@ -81,7 +82,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **Forma**: `punto`
 - **Orientación**: vertical simétrico (eje `Y`).
 - **Colocación**: base apoyada en `baseY`, altura total `alto`.
-- **Propiedades**: `radio` (`2`), `alto` (`6`), `textura`, `color` (`'#a0a4a8'`).
+- **Propiedades**: `radio` (`2`), `alto` (`6`), `textura`, `color` (`'#a0a4a8'`), `material` (opcional: `'hielo'`).
 
 ### `esfera` — Esfera
 - **Forma**: `punto`

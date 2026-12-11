@@ -25,9 +25,11 @@ const NIVELES = [
   { n: 2, plantilla: 'plataformas_25d_rio', nombre: 'Río de las Cascadas', fin: 'El robot alado ha cruzado el río y la Cueva del Eco.',
     gemas: 'en el fondo del lago, en la cueva y sobre un géiser bajo la Gran Cascada' },
   { n: 3, plantilla: 'plataformas_25d_ocaso', nombre: 'Ruinas del Ocaso', fin: 'La Puerta Rúnica se ha abierto en plena noche.',
-    gemas: 'en una corriente de aire sobre el barranco, muy alta sobre una columna del templo y dentro de un cofre' }
+    gemas: 'en una corriente de aire sobre el barranco, muy alta sobre una columna del templo y dentro de un cofre' },
+  { n: 4, plantilla: 'plataformas_25d_cumbres', nombre: 'Cumbres Heladas', fin: 'El robot alado ha llegado al monasterio de la cumbre con el primer sol.',
+    gemas: 'sobre las placas de hielo del lago, en lo alto de un géiser termal y en la ventisca, desde un pilar de hielo' }
 ];
-const TEXTO_CARGA = { 1: 'Generando el valle…', 2: 'Llenando el río…', 3: 'Encendiendo las antorchas…' };
+const TEXTO_CARGA = { 1: 'Generando el valle…', 2: 'Llenando el río…', 3: 'Encendiendo las antorchas…', 4: 'Nevando sobre las cumbres…' };
 let NIVEL = NIVELES.find(n => n.n === +qs.get('nivel')) || NIVELES[0];
 
 // ---------------------------------------------------------------------------
@@ -57,12 +59,12 @@ new ResizeObserver(redimensionar).observe(lienzo);
 // Estado
 // ---------------------------------------------------------------------------
 let esc = null, escena = null, mundo = null, fis = null, jugador = null, efectos = null, c = null;
-let monedas = [], gemas = [], peligros = [], controles = [], bloques = [], setas = [], sueltas = [], plumas = [], cofres = [];
+let monedas = [], gemas = [], peligros = [], controles = [], bloques = [], setas = [], sueltas = [], plumas = [], cofres = [], caidizas = [];
 const son = new Sonidos();
 const J = {
   estado: 'cargando', t: 0, tiempo: 0, monedas: 0, vidas: VIDAS, gemas: new Set(), enemigos: 0, control: null,
   tInv: 0, tAtaque: 0, tEnfriar: 0, tHerido: 0, tMuerto: 0, causa: '', tPolvo: 0, reiniciarAtaque: false, tFinal: 0,
-  cueva: 0, tBurbuja: 0, tPluma: 0, tDoble: 0, tCable: 0, hora: null, tHora: 0
+  cueva: 0, tBurbuja: 0, tPluma: 0, tDoble: 0, tCable: 0, hora: null, tHora: 0, tClima: 0, clima: null
 };
 const cam = { x: 0, y: 0, mira: 0, dist: 14, sacudida: 0, bajar: 0, iniciada: false };
 const zc = () => (mundo ? mundo.carril.z : 0);
@@ -203,6 +205,11 @@ function prepararEntidades() {
   for (const s of setas) { s.obj = obj(s.id); s.tGolpe = 0; }
   plumas = (mundo.potenciadores || []).map(p => Object.assign({}, p, { obj: obj(p.id) }));
   cofres = (mundo.cofres || []).map(k => Object.assign({}, k, { obj: obj(k.id), abierto: false, tAbierto: 0 }));
+  // placas que se caen (props.cae): la física decide cuándo; aquí tiemblan, caen al agua y vuelven a subir
+  caidizas = mundo.plataformas.filter(p => p.cae > 0).map(p => {
+    const o = obj(p.id);
+    return { p, obj: o, baseY: o ? o.position.y : 0, baseX: o ? o.position.x : 0, vy: 0, tSube: 0, salpico: false };
+  });
   const rueda = $('hud-gemas');
   rueda.innerHTML = gemas.map(g => `<i style="--c:${g.color || '#3fb6c8'}"></i>`).join('');
 }
@@ -266,6 +273,10 @@ function prepararLava() {
   const brasa = new THREE.Color('#ffb347'), rojo = new THREE.Color('#e2420f'), oscuro = new THREE.Color('#3a0a03'), col = new THREE.Color();
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   const matLinea = new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false, side: THREE.DoubleSide });
+  // agua helada (agua con props.helada): mata como la lava, pero se ve como agua muy fría, azul y quieta
+  const hSup = new THREE.Color('#5d9cb6'), hMedio = new THREE.Color('#1f5670'), hHondo = new THREE.Color('#05131f');
+  const matHelada = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });
+  const matLineaHelada = new THREE.MeshBasicMaterial({ color: '#f2fbff', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
   for (const l of mundo.lavas || []) {
     const z = l.frente - 0.02, paso = 0.5, n = Math.max(2, Math.ceil((l.x1 - l.x0) / paso)), filas = 10;
     const pos = [], color = [], idx = [], linea = [], idxL = [];
@@ -274,7 +285,9 @@ function prepararLava() {
       for (let f = 0; f <= filas; f++) {
         const y = l.y + (fondo - l.y) * f / filas, u = clamp((l.y - y) / 4, 0, 1);
         pos.push(x, y, z);
-        col.copy(brasa).lerp(rojo, Math.min(1, u * 2.2)).lerp(oscuro, Math.max(0, u * 1.4 - 0.4)); color.push(col.r, col.g, col.b);
+        if (l.helada) col.copy(hSup).lerp(hMedio, Math.min(1, u * 1.8)).lerp(hHondo, Math.max(0, u * 1.2 - 0.3));
+        else col.copy(brasa).lerp(rojo, Math.min(1, u * 2.2)).lerp(oscuro, Math.max(0, u * 1.4 - 0.4));
+        color.push(col.r, col.g, col.b);
       }
       linea.push(x, l.y + 0.05, z + 0.01, x, l.y - 0.12, z + 0.01);
       if (i < n) {
@@ -287,11 +300,11 @@ function prepararLava() {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
     geo.setIndex(idx);
     const base = Float32Array.from(color);
-    const cara = new THREE.Mesh(geo, mat); cara.renderOrder = 3; cara.name = 'lava-frente-' + l.id;
+    const cara = new THREE.Mesh(geo, l.helada ? matHelada : mat); cara.renderOrder = 3; cara.name = (l.helada ? 'helada-frente-' : 'lava-frente-') + l.id;
     const geoL = new THREE.BufferGeometry();
     geoL.setAttribute('position', new THREE.Float32BufferAttribute(linea, 3));
     geoL.setIndex(idxL);
-    const sup = new THREE.Mesh(geoL, matLinea); sup.renderOrder = 4;
+    const sup = new THREE.Mesh(geoL, l.helada ? matLineaHelada : matLinea); sup.renderOrder = 4;
     scene.add(cara, sup);
     lavas3D.push({ l, cara, sup, base, filas });
   }
@@ -302,10 +315,11 @@ function actualizarLava() {
     if (w.l.x1 < cam.x - 45 || w.l.x0 > cam.x + 45) continue;
     const p = w.sup.geometry.attributes.position, c = w.cara.geometry.attributes.color, pc = w.cara.geometry.attributes.position;
     for (let i = 0; i < p.count; i += 2) {
-      const x = p.getX(i), ola = Math.sin(x * 0.9 + J.t * 1.3) * 0.05 + Math.sin(x * 2.3 - J.t * 0.8) * 0.03;
+      const x = p.getX(i), ola = (Math.sin(x * 0.9 + J.t * 1.3) * 0.05 + Math.sin(x * 2.3 - J.t * 0.8) * 0.03) * (w.l.helada ? 0.35 : 1);
       p.setY(i, w.l.y + 0.05 + ola); p.setY(i + 1, w.l.y - 0.12 + ola);
     }
     p.needsUpdate = true;
+    if (w.l.helada) continue; // el agua helada no tiene costra
     for (let i = 0; i < c.count; i++) {
       const x = pc.getX(i), y = pc.getY(i);
       const k = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(x * 1.7 + y * 2.3 + J.t * 0.9) * Math.sin(x * 0.6 - y * 1.1 - J.t * 0.5));
@@ -380,6 +394,82 @@ function actualizarHora(dt) {
     luzRobot.intensity = 0.01 + noche * 9 * (1 - 0.5 * clamp(J.cueva / 0.8, 0, 1));
     luzRobot.position.set(c.x + c.dir * 0.6, c.y + 2.6, zc() + 2.2);
   }
+}
+
+// Nieve o lluvia a lo largo del recorrido (esc.juego.clima = { tipo, tramos: [[x, intensidad, viento], …] }):
+// se interpola por la x de la cámara y se pasa al clima del motor unas pocas veces por segundo
+function climaEn(x) {
+  const cl = esc.juego && esc.juego.clima, t = cl && cl.tramos;
+  if (!t || !t.length) return null;
+  let k = t.length - 1;
+  if (x <= t[0][0]) k = 0;
+  else for (let i = 1; i < t.length; i++) if (x <= t[i][0]) {
+    const u = (x - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+    return { tipo: cl.tipo, i: t[i - 1][1] + (t[i][1] - t[i - 1][1]) * u, v: t[i - 1][2] + (t[i][2] - t[i - 1][2]) * u };
+  }
+  return { tipo: cl.tipo, i: t[k][1], v: t[k][2] };
+}
+function actualizarClima(dt) {
+  if (!c) return;
+  const o = climaEn(cam.iniciada ? cam.x : c.x);
+  if (!o) return;
+  J.tClima -= dt;
+  if (J.tClima > 0) return;
+  J.tClima = 0.3;
+  const a = J.clima;
+  if (a && Math.abs(a.i - o.i) < 0.03 && Math.abs(a.v - o.v) < 0.03) return;
+  J.clima = o;
+  escena.setClima(o.tipo, o.i, o.v);
+}
+
+// Placas de hielo que se caen: tiemblan mientras crujen, caen al agua y, al volver, suben despacio desde ella
+function actualizarCaidizas(dt) {
+  for (const q of caidizas) {
+    const o = q.obj, p = q.p;
+    if (!o) continue;
+    if (p.estadoCae === 'cruje') {
+      const k = 1 - Math.max(0, p.tCae) / p.cae;
+      o.position.x = q.baseX + Math.sin(J.t * 70) * 0.05 * (0.4 + k);
+      o.position.y = q.baseY - k * 0.12;
+      o.rotation.z = Math.sin(J.t * 53) * 0.025 * k;
+    } else if (p.estadoCae === 'caida') {
+      if (!o.visible) continue;
+      q.vy = Math.max(q.vy - 24 * dt, -14);
+      o.position.y += q.vy * dt;
+      o.rotation.z += dt * 0.9 * (p.cx0 % 2 ? 1 : -1);
+      const lv = lavaBajo((p.cx0 + p.cx1) / 2);
+      const yAgua = lv ? lv.y : mundo.agua;
+      if (!q.salpico && o.position.y < yAgua + 0.2) {
+        q.salpico = true;
+        if (Math.abs((p.cx0 + p.cx1) / 2 - cam.x) < 40) { efectos.salpicadura((p.cx0 + p.cx1) / 2, yAgua, zc(), 0.7); son.chapuzon(0.45); }
+      }
+      if (o.position.y < yAgua - 2.5) o.visible = false;
+    } else if (q.tSube > 0) {
+      q.tSube = Math.max(0, q.tSube - dt);
+      const u = 1 - q.tSube / 0.6;
+      o.visible = true; o.position.x = q.baseX; o.rotation.z = 0;
+      o.position.y = q.baseY - 1.4 * (1 - u) * (1 - u);
+    } else if (o.position.y !== q.baseY || o.position.x !== q.baseX) {
+      o.position.set(q.baseX, q.baseY, o.position.z); o.rotation.z = 0; o.visible = true;
+    }
+  }
+}
+// La lava o el agua helada que hay en x (o null)
+function lavaBajo(x) { return (mundo.lavas || []).find(l => x > l.x0 && x < l.x1) || null; }
+function reiniciarCaidizas() {
+  fis.reiniciarCaidizas();
+  for (const q of caidizas) {
+    q.vy = 0; q.tSube = 0; q.salpico = false;
+    if (q.obj) { q.obj.position.set(q.baseX, q.baseY, q.obj.position.z); q.obj.rotation.z = 0; q.obj.visible = true; }
+  }
+}
+
+// El polvo que levanta el robot: nieve en los niveles con nieve, escarcha en el hielo, tierra en los demás
+function colorPolvo(fuerte) {
+  if (c && c.enHielo) return '#e4f3ff';
+  const cl = esc.juego && esc.juego.clima;
+  if (cl && cl.tipo === 'nieve') return '#f3f7fb';
+  return fuerte ? '#d8c8a8' : '#cdbd98';
 }
 
 // La cueva del carril se ve en corte: su pared de delante se recorta en z = zCorte (clipping de Three.js) y la roca de
@@ -552,10 +642,11 @@ function reiniciarNivel() {
   }
   for (const k of cofres) { if (k.abierto && k.obj && k.obj.userData.alternar) k.obj.userData.alternar(); k.abierto = false; k.tAbierto = 0; }
   for (const g of gemas) if (g.cofre) { const o = obj(g.id); if (o) o.visible = false; }
-  J.tPluma = 0; J.tDoble = 0; J.hora = null;
+  J.tPluma = 0; J.tDoble = 0; J.hora = null; J.clima = null; J.tClima = 0;
   const puerta = mundo.meta && mundo.meta.puerta && obj(mundo.meta.puerta);
   if (puerta && puerta.userData.setAbierta) puerta.userData.setAbierta(false, true);
   revivirEnemigos();
+  reiniciarCaidizas();
   quitarSueltas();
   colocarJugador(mundo.inicio.x);
   refrescarHUD(true);
@@ -615,6 +706,11 @@ function morir(causa) {
   J.vidas--; J.estado = 'muerto'; J.tMuerto = 1.9; J.causa = causa;
   if (causa === 'agua') { efectos.salpicadura(c.x, mundo.agua, zc()); son.caida(); c.vy = Math.min(c.vy, -3); }
   else if (causa === 'abismo') { son.caida(); c.vy = Math.min(c.vy, -3); }
+  else if (causa === 'helada') { // el agua helada: chapuzón y el robot se queda helado, hundiéndose despacio
+    const lv = lavaBajo(c.x);
+    efectos.salpicadura(c.x, lv ? lv.y : c.y, zc(), 0.8); son.congelado(); c.vy = 0; c.vx = 0; cam.sacudida = 0.15;
+    efectos.chispas(c.x, c.y + 1, zc(), '#dff6ff', 22);
+  }
   else if (causa === 'lava') {
     son.quemadura(); c.vy = 0; cam.sacudida = 0.2;
     efectos.chispas(c.x, c.y + 0.6, zc(), '#ffb347', 26); efectos.polvo(c.x, c.y + 0.4, zc(), 10, '#3a3430', 2.5);
@@ -627,6 +723,7 @@ function reaparecer() {
   const k = J.control;
   colocarJugador(k ? k.x - 1.5 : mundo.inicio.x);
   revivirEnemigos();
+  reiniciarCaidizas();
   J.estado = 'jugando'; J.tInv = 1.4; J.tHerido = 0; J.tAtaque = 0; J.tPluma = 0;
   refrescarHUD(true);
 }
@@ -697,7 +794,7 @@ function actualizarJuego(dt, e) {
   if (J.estado !== 'jugando') return;
   // polvo al correr
   J.tPolvo -= dt;
-  if (c.enSuelo && Math.abs(c.vx) > 9 && J.tPolvo <= 0) { J.tPolvo = 0.07; efectos.polvo(c.x - c.dir * 0.3, c.y, zc(), 1, '#cdbd98', 1.2); }
+  if (c.enSuelo && Math.abs(c.vx) > 9 && J.tPolvo <= 0) { J.tPolvo = 0.07; efectos.polvo(c.x - c.dir * 0.3, c.y, zc(), c.enHielo ? 2 : 1, colorPolvo(), 1.2); }
   if (c.planeando && J.tPolvo <= 0) { J.tPolvo = 0.09; efectos.chispas(c.x - c.dir * 0.6, c.y + 1.2, zc() - 0.3, '#bfefff', 1); }
   // bajo el agua salen burbujas
   J.tBurbuja -= dt;
@@ -715,7 +812,7 @@ function suceso(s) {
       if (s.tirolina) son.soltar();
       son.salto(); jugador.aplastar = -0.25;
       if (s.agua) { const a = c.agua || fis.aguaEn(s.x, s.y + 1); efectos.salpicadura(s.x, a ? a.y : s.y + 1, zc(), 0.6); son.chapuzon(0.5); }
-      else efectos.polvo(s.x, s.y, zc(), 4, '#d8c8a8', 1.2);
+      else efectos.polvo(s.x, s.y, zc(), 4, colorPolvo(true), 1.2);
       break;
     case 'chapuzon': {
       const fuerte = s.vy < -6;
@@ -724,7 +821,7 @@ function suceso(s) {
     }
     case 'brazada': son.brazada(); if (c.agua) efectos.onda(s.x, c.agua.y + 0.03, zc(), '#e6f6ff', 1.3); break;
     case 'aterrizar':
-      if (s.vy < -13) { efectos.polvo(s.x, s.y, zc(), 8, '#d8c8a8', 2.2); jugador.golpeAterrizaje(Math.min(1, -s.vy / 40)); }
+      if (s.vy < -13) { efectos.polvo(s.x, s.y, zc(), 8, colorPolvo(true), 2.2); jugador.golpeAterrizaje(Math.min(1, -s.vy / 40)); }
       break;
     case 'rebote': {
       son.rebote(); jugador.aplastar = -0.3;
@@ -735,7 +832,7 @@ function suceso(s) {
     case 'picado': son.picado(); break;
     case 'golpe': {
       son.golpe(); cam.sacudida = 0.35; jugador.golpeAterrizaje(1);
-      efectos.onda(s.x, s.y + 0.1, zc(), '#ffe0a0', 4.5); efectos.polvo(s.x, s.y, zc(), 14, '#d8c8a8', 4);
+      efectos.onda(s.x, s.y + 0.1, zc(), '#ffe0a0', 4.5); efectos.polvo(s.x, s.y, zc(), 14, colorPolvo(true), 4);
       for (const p of peligros) {
         if (!p.vivo || p.clase !== 'patrulla') continue;
         const st = E.estadoPeligro(p.el, J.t);
@@ -746,7 +843,25 @@ function suceso(s) {
     case 'geiser': son.geiser(); break;
     case 'tirolina': son.tirolina(); efectos.chispas(s.x, s.y + fis.A.colgar, zc(), '#ffd89a', 10); break;
     case 'soltar': son.soltar(); break;
-    case 'lava': morir('lava'); break;
+    case 'lava': morir(s.helada ? 'helada' : 'lava'); break;
+    case 'cruje': {
+      son.cruje();
+      const q = caidizas.find(k => k.p.id === s.id);
+      if (q) efectos.chispas(s.x, q.p.cy1 + 0.1, zc(), '#eaf7ff', 6);
+      break;
+    }
+    case 'cae': {
+      son.hieloRoto(); cam.sacudida = Math.max(cam.sacudida || 0, 0.12);
+      efectos.polvo(s.x, s.y, zc(), 10, '#eef8ff', 2.2);
+      const q = caidizas.find(k => k.p.id === s.id);
+      if (q) { q.vy = -1; q.salpico = false; }
+      break;
+    }
+    case 'vuelve': {
+      const q = caidizas.find(k => k.p.id === s.id);
+      if (q) { q.tSube = 0.6; q.vy = 0; if (Math.abs((q.p.cx0 + q.p.cx1) / 2 - cam.x) < 40) efectos.onda((q.p.cx0 + q.p.cx1) / 2, q.p.cy1 - 0.3, zc(), '#e6f6ff', 2); }
+      break;
+    }
     case 'caida': morir(cuevaEn(s.x) ? 'abismo' : 'agua'); break;
     default: break;
   }
@@ -862,7 +977,7 @@ function actualizarCueva(dt) {
 function actualizarMuerto(dt) {
   J.t += dt;
   J.tMuerto -= dt;
-  if (J.causa === 'agua' || J.causa === 'lava') { c.y -= (J.causa === 'lava' ? 1.1 : 2) * dt; c.vy = 0; }
+  if (J.causa === 'agua' || J.causa === 'lava' || J.causa === 'helada') { c.y -= (J.causa === 'agua' ? 2 : J.causa === 'lava' ? 1.1 : 0.7) * dt; c.vy = 0; }
   else if (J.causa === 'abismo') { c.vy = Math.max(c.vy - 20 * dt, -12); c.y += c.vy * dt; }
   else { c.vy -= 32 * dt; c.y += c.vy * dt; }
   if (J.tMuerto <= 0) reaparecer();
@@ -1000,18 +1115,20 @@ function bucle(ahora) {
   else if (J.estado === 'victoria' || J.estado === 'portada' || J.estado === 'fin') { J.t += dt; fis.avanzar(c, {}, dt, J.t); }
   if (dt > 0) {
     jugador.actualizar(dt, c, {
-      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo', herido: J.tHerido > 0, doble: J.tDoble > 0,
+      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo' && J.causa !== 'helada', herido: J.tHerido > 0, doble: J.tDoble > 0,
       ataque: J.tAtaque > 0, invulnerable: J.tInv > 0 && J.estado === 'jugando', reiniciar: J.reiniciarAtaque, t: J.t
     }, zc());
     J.reiniciarAtaque = false;
     efectos.actualizar(dt);
     actualizarSueltas(dt);
     actualizarBloques(dt);
+    actualizarCaidizas(dt);
     actualizarCueva(dt);
     actualizarAgua(dt);
     actualizarLava(dt);
   }
   actualizarHora(dtReal);
+  actualizarClima(dtReal);
   actualizarCamara(dtReal);
   tFoco += dtReal;
   if (tFoco > 0.5) { tFoco = 0; escena.setFoco(cam.x, zc(), 80); }
@@ -1031,6 +1148,6 @@ iniciar().catch(err => { console.error(err); textoCarga('Error al iniciar: ' + e
 window.__juego25d = {
   get J() { return J; }, get c() { return c; }, get mundo() { return mundo; }, get esc() { return esc; }, get escena() { return escena; },
   get fis() { return fis; }, camara, THREE, empezar, NIVELES, get NIVEL() { return NIVEL; },
-  teletransportar(x) { colocarJugador(x); J.hora = null; J.tHora = 0; },
+  teletransportar(x) { colocarJugador(x); J.hora = null; J.tHora = 0; J.tClima = 0; },
   pulsar(accion, ms) { activas.add(accion); pulsadas.add(accion); setTimeout(() => activas.delete(accion), ms || 120); }
 };

@@ -8,21 +8,22 @@ es un mundo 3D normal del motor (terreno, agua, cielo, árboles, pueblo, platafo
 npm start   # y abre http://localhost:3000/juego-25d.html
 ```
 
-Hay tres niveles de serie, que se eligen en la portada o con `?nivel=`:
+Hay cuatro niveles de serie, que se eligen en la portada o con `?nivel=`:
 
 | Nivel | Plantilla | Qué tiene |
 | --- | --- | --- |
 | 1 · *Valle del Robot* | `plataformas_25d` (`js/plataformas-25d.js`) | Colinas, fosos, un lago, una meseta con troncos rodantes y péndulos, un cañón con corriente de aire. |
 | 2 · *Río de las Cascadas* | `plataformas_25d_rio` (`js/plataformas-25d-rio.js`) | Pozas y un lago donde se **nada** (con peces), una garganta con **puente colgante** y cascada, una **cueva-túnel** que se recorre por dentro (con un abismo y su puente), la **Gran Cascada** con un géiser bajo el agua, un **río con puente de madera** y cinco cascadas. |
 | 3 · *Ruinas del Ocaso* | `plataformas_25d_ocaso` (`js/plataformas-25d-ocaso.js`) | Se juega **del atardecer a la noche** (la hora avanza con el recorrido): campamento con hoguera, círculo de menhires, una **tirolina** sobre un barranco (con una corriente de aire y una cascada), un templo en ruinas con braseros, **llamaradas** y la **pluma del doble salto**, un **lago de lava** al pie de un volcán con una cascada de lava, un **puente de piedra** sobre una grieta de lava, un bosque de cristales con luciérnagas, un portal, un **cofre** con la gema 3, **péndulos con hachas** y una **puerta rúnica** que se abre al llegar. |
+| 4 · *Cumbres Heladas* | `plataformas_25d_cumbres` (`js/plataformas-25d-cumbres.js`), bioma `nevado` | Se juega **de la noche al amanecer** (de las 5:12 a las 8:42) con **nieve que cae más o menos según el tramo**: un refugio con hoguera, una cuesta con **avalancha de bolas de nieve**, un **tobogán de hielo**, un lago helado con un **agujero de agua helada** que se cruza por **placas de hielo que crujen y se hunden**, una cascada congelada, **fuentes termales** (una poza templada donde se nada y un **géiser**), un **paso con ventisca** que frena y empuja hacia atrás (con grietas, péndulos de troncos helados y un pilar de hielo), un **puente de cuerda** sobre un glaciar, una **rampa helada** y la puerta de un monasterio en la cumbre. |
 
-Al completar los niveles 1 y 2, el panel final ofrece **▶ Siguiente nivel**.
+Al completar los niveles 1, 2 y 3, el panel final ofrece **▶ Siguiente nivel**.
 
 Parámetros de la URL:
 
 | Parámetro | Efecto |
 | --- | --- |
-| `?nivel=1\|2\|3` | Nivel de serie (1 por defecto). |
+| `?nivel=1\|2\|3\|4` | Nivel de serie (1 por defecto). |
 | `?jugar` | Empieza sin la portada. |
 | `?id=<id>` | Juega un nivel guardado en el navegador (lo usa `🎮 Probar` del editor). |
 | `?semilla=<n>` | Semilla de la plantilla (decoración). |
@@ -99,6 +100,33 @@ con sombras tenues), así el relieve se sigue leyendo. Con `luna` a 0 (o sin ell
 editor es el deslizador «Luz de luna (noche)». Las luces sueltas (`luz`) solo se ven como poste y bombilla en el
 editor: en el juego queda su resplandor.
 
+El nivel 4 hace lo contrario: empieza de noche (con luna) y amanece por el camino, con el sol saliendo por detrás
+de las montañas del fondo (`acimutSol: 170`).
+
+### Nieve por tramos
+
+`esc.juego.clima = { tipo: 'nieve', tramos: [[x, intensidad, viento], …] }` hace que el tiempo cambie con el
+recorrido: el juego interpola intensidad y viento según la x de la cámara y llama a `escena.setClima()` unas tres
+veces por segundo (solo si ha cambiado). En el nivel 4 nieva poco en el refugio, se hace ventisca cerrada en el
+paso del viento y casi no nieva en la cumbre. Con nieve, el polvo que levanta el robot es blanco (y escarcha
+sobre el hielo).
+
+### Hielo, placas y agua helada
+
+- **Hielo**: el suelo dentro de una `zona_deslizar` con `superficie: 'hielo'` (o una plataforma con `props.hielo`
+  o `suelo: 12`) resbala: acelera y frena mucho menos (`hieloAcel`, `hieloFreno`, `hieloGiro` en `AJUSTES`) y en
+  las cuestas se desliza aunque no pulses nada. Sirve de tobogán y obliga a coger carrerilla en las rampas.
+- **Placas que se caen**: una `plataforma` con `props.cae = s` cruje al pisarla y a los `s` segundos se hunde; a
+  los `props.vuelve` segundos vuelve a subir (si el robot no está en medio). En el juego tiemblan, se inclinan,
+  caen al agua con una salpicadura y suben despacio.
+- **Agua helada**: un `agua` con `props.helada` (y `nadable: false`) no se nada: mata como la lava, pero se ve
+  como agua muy fría (cara de delante azul y quieta) y el robot se queda helado y se hunde despacio.
+- **Ventisca**: una corriente de `viento` horizontal empuja también en el suelo (`vientoSuelo`) y, si caminas
+  contra ella, baja tu velocidad máxima (`vientoFrena`). Corriendo se avanza; parado, aguanta. Solo las corrientes
+  que suben limitan la velocidad de subida en el aire.
+- **Material de hielo**: `caja` y `cilindro` aceptan `props.material = 'hielo'` (liso, brillante y azulado), útil
+  también en el editor.
+
 ### Cámara
 
 Cámara en perspectiva en `+z`, mirando al carril, que es lo que da el efecto 2.5D (paralaje real del fondo y
@@ -130,12 +158,17 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
   bloques y en lo alto de una corriente de aire. En el 2: en el fondo del lago, en una repisa de la cueva y sobre
   el géiser del fondo de la Gran Poza. En el 3: en la corriente de aire del barranco (suéltate de la tirolina en
   ella y planea), muy alta sobre la columna mayor del templo (con doble salto) y dentro del cofre del bosque de
-  cristales.
+  cristales. En el 4: sobre las placas de hielo del agujero del lago (salta desde una placa en el momento justo),
+  en una repisa a la que solo llega el géiser termal y en la ventisca (salta desde lo alto del pilar de hielo y
+  déjate llevar por el viento).
 - **Tirolina**: salta al cable y te agarras solo; bajas colgado cada vez más deprisa. `Espacio` te suelta con un
   salto, `↓` te deja caer y al final del cable te sueltas solo.
 - **Pluma** 🪶: durante 30 s se puede saltar otra vez en el aire. Vuelve a aparecer cuando se acaba.
 - **Cofre**: se abre al tocarlo (o girando a su lado) y suelta la gema que guarda.
 - **Lava** y **llamaradas** queman: la lava cuesta una vida; las llamaradas salen y se apagan, espera tu momento.
+- **Hielo**: resbala; frena antes de los bordes y coge carrerilla para subir rampas heladas. Las **placas** del
+  lago se hunden poco después de pisarlas, y el **agua helada** cuesta una vida. La **poza termal** sí se nada.
+- **Ventisca**: contra el viento corre (`Shift`) para saltar las grietas; parado no te arrastra.
 - **En el agua** no se muere: se flota con el pecho fuera, `↓` bucea, `Espacio` da una brazada y, asomado, salta
   fuera del agua (hasta una orilla de ~2 m). Cuidado con los peces. Caer al río del fondo de una garganta o a un
   abismo sí cuesta una vida.
@@ -176,7 +209,7 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
 
 - En el juego, **✏️ Abrir el nivel en el editor** lo guarda y lo abre en `index.html`.
 - En el editor, las plantillas aparecen en **✨ Nuevo** como *Plataformas 2.5D · Valle del Robot*,
-  *Plataformas 2.5D · Río de las Cascadas* y *Plataformas 2.5D · Ruinas del Ocaso*.
+  *Plataformas 2.5D · Río de las Cascadas*, *Plataformas 2.5D · Ruinas del Ocaso* y *Plataformas 2.5D · Cumbres Heladas*.
 - Con un nivel 2.5D abierto, **🎮 Probar** (y el modo Prueba del visor) lo juega en `juego-25d.html`.
 - Para que un elemento cuente en el juego tiene que estar en el carril, cerca de `z = 0`. Lo que pongas fuera
   del carril es solo decoración.
@@ -188,12 +221,15 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
   `esc.juego.tipo = 'plataformas_25d'` y su `nivel`; añádela a `NIVELES` en `js/juego25d/juego.js` y su
   `<script>` en `juego-25d.html`, `index.html` y `visor.html`. Pon sus saltos en `esc.juego.saltos` (y las salidas
   de las pozas en `esc.juego.salidasAgua`) para que las pruebas de Node comprueben que se pueden hacer. Para que
-  la hora avance con el recorrido, pon `esc.juego.horas` (ver `js/plataformas-25d-ocaso.js`).
+  la hora avance con el recorrido, pon `esc.juego.horas` (ver `js/plataformas-25d-ocaso.js`); para que nieve o
+  llueva por tramos, `esc.juego.clima` (ver `js/plataformas-25d-cumbres.js`).
 - **Qué entiende el juego** (`extraerMundo2D`): `plataforma`, `caja`, `cilindro`, `trampolin`, `moneda`, `gema`
   (con `props.cofre` = id de un cofre, queda dentro hasta abrirlo), `checkpoint`, `meta` (o una `puerta_monumental`
   con `props.meta`), `inicio`, `peligro`, `geiser`, `viento`, `cartel`, `agua` (`props.lava` quema;
-  `props.nadable: false` es decorado), `puente_colgante`, `puente`, `cueva`, `tirolina`, `potenciador`
-  (`doble_salto`) y `cofre_tesoro`.
+  `props.helada` congela; `props.nadable: false` es decorado), `zona_deslizar` con `superficie: 'hielo'` (suelo
+  que resbala), `puente_colgante`, `puente`, `cueva`, `tirolina`, `potenciador`
+  (`doble_salto`) y `cofre_tesoro`. En las plataformas, `props.cae`/`props.vuelve` (placas que se hunden) y
+  `props.hielo` (resbalan).
 - **Ajustar el tacto**: todas las constantes de movimiento están en `AJUSTES` (`js/juego25d/fisica.mjs`):
   gravedad, velocidad de salto, aceleraciones, planeo, picado…
 - **Otro personaje**: cambia `RUTA_ROBOT` en `js/juego25d/jugador.js` y los nombres de las animaciones en

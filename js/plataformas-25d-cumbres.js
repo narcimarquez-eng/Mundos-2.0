@@ -163,7 +163,7 @@
     const moneda = (x, y) => poner('moneda', x, 0, { color: '#f1c40f', tam: 0.8 }, y - 1);
     const lineaMonedas = (x0, x1, n, sobre) => { for (let k = 0; k < n; k++) { const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : k / (n - 1)); moneda(x, carril(x) + (sobre || 1.5)); } };
     const arcoMonedas = (x0, x1, y0, alto, n) => { for (let k = 0; k < n; k++) { const u = k / (n - 1); moneda(x0 + (x1 - x0) * u, y0 + alto * 4 * u * (1 - u)); } };
-    const hielo = (x, yBase, ancho, alto, extra) => poner('caja', x, 0, Object.assign({ ancho, alto, fondo: ancho, color: '#d8ecfa', textura: 'piedra/t03' }, extra || {}), yBase);
+    const hielo = (x, yBase, ancho, alto, extra) => poner('caja', x, 0, Object.assign({ ancho, alto, fondo: ancho, color: '#cfe8f6', material: 'hielo' }, extra || {}), yBase);
     const patrulla = (xa, xb, y, fase, extra) => {
       const amp = (xb - xa) / 2, vel = (extra && extra.vel) || 2.2;
       return poner('peligro', (xa + xb) / 2, 0, Object.assign({
@@ -213,7 +213,7 @@
     lineaMonedas(-142, -131, 5, 1.4);
     lineaMonedas(-122, -104, 6, 1.4);
     const ag = C('agujero');
-    ids.agujero = aguaCuenca(ag, { color: '#163447', corriente: 0, nadable: false, helada: true }).id;
+    ids.agujero = aguaCuenca(ag, { color: '#2f6f8c', corriente: 0, nadable: false, helada: true }).id;
     ids.placas = [];
     [-95.2, -89.8, -84.4, -79].forEach((x, k) => {
       ids.placas.push(plataforma(x, 4.3, 3.2, 'color', { grosor: 0.6, fondo: 3, color: '#cfe7f5', borde: '#f4fbff', cae: 0.8, vuelve: 4, hielo: true }).id);
@@ -251,7 +251,7 @@
       moneda(x, carril(x) + 1.4);
     }
     ids.bloque = hielo(53, 9, 4, 3).id;
-    ids.pilar = poner('cilindro', 48.2, 0, { radio: 1.7, alto: 6.5, color: '#d8ecfa', textura: 'piedra/t03' }).id;
+    ids.pilar = poner('cilindro', 48.2, 0, { radio: 1.7, alto: 6.5, color: '#cfe8f6', material: 'hielo' }).id;
     ids.gema3 = poner('gema', 45.6, 0, { orden: 3, color: '#b07dff', tam: 1 }, 18).id;
     arcoMonedas(59, 67, 10.5, 2.8, 4);
 

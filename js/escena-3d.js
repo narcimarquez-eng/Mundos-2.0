@@ -293,7 +293,10 @@ const matArbol = sp => sp === 'cactus' ? materialCactus() : MAT_VC;
 function malla(geo, material, sombra) { const m = new THREE.Mesh(geo, material); m.castShadow = sombra !== false; m.receiveShadow = true; return m; }
 
 // Formas básicas: color, textura Poly Haven PBR o foto de la biblioteca repetida cada ~1,5–2 m (no se estira con el tamaño)
-const matForma = (p, color) => p.polyHaven
+// props.material 'hielo': hielo liso y brillante, azulado, que deja ver un poco de luz propia (bloques y pilares de hielo)
+const matForma = (p, color) => p.material === 'hielo'
+  ? mat(color || p.color || '#cfe8f6', { roughness: 0.14, metalness: 0.05, emissive: '#173a52', emissiveIntensity: 0.35 })
+  : p.polyHaven
   ? crearMaterialPolyHaven(p.polyHaven, { roughness: 0.85, normalScale: 1.2, fallbackCategoria: 'piedra' })
   : (p.textura ? matFoto(p.textura, color || p.color) : mat(color || p.color));
 const geoForma = (g, p) => asegurarUV2((p.polyHaven || p.textura) ? uvEnMetros(g, p.repeticion || (p.polyHaven ? 2.0 : 1.5)) : g);

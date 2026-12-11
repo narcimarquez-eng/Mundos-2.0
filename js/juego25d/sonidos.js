@@ -63,5 +63,9 @@ export class Sonidos {
   soltar() { this.tono(900, 700, 0.07, 'square', 0.07); }
   potenciador() { [523, 784, 1047, 1568].forEach((f, k) => this.tono(f, f * 1.01, 0.14, 'triangle', 0.18, k * 0.06)); }
   cofre() { this.tono(160, 120, 0.25, 'square', 0.12); [659, 831, 988, 1319, 1661].forEach((f, k) => this.tono(f, f, 0.16, 'triangle', 0.16, 0.2 + k * 0.07)); }
+  // hielo: la placa cruje (chasquidos agudos), se rompe y cae; el agua helada congela al robot
+  cruje() { for (let k = 0; k < 4; k++) { this.ruido(0.04, 0.16, 4200 - k * 500, k * 0.09); this.tono(2400 - k * 300, 1700 - k * 300, 0.05, 'square', 0.04, k * 0.09); } }
+  hieloRoto() { this.ruido(0.45, 0.32, 3000); this.tono(1600, 300, 0.3, 'triangle', 0.12); this.tono(140, 60, 0.4, 'sine', 0.3, 0.05); }
+  congelado() { this.ruido(0.3, 0.25, 900); this.tono(1900, 2600, 0.6, 'sine', 0.07, 0.1); [1568, 1319, 1047].forEach((f, k) => this.tono(f, f, 0.22, 'triangle', 0.09, 0.25 + k * 0.12)); }
   finPartida() { [392, 370, 349, 330, 262].forEach((f, k) => this.tono(f, f * 0.98, 0.3, 'triangle', 0.25, k * 0.25)); }
 }
