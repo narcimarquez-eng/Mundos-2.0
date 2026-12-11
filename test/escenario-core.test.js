@@ -148,10 +148,17 @@ test('árboles con modelo: especies, archivos preparados y plantillas que los us
 test('vegetación: pintar, automática, codificación y guardado', () => {
   for (let t = 0; t < E.PRADERA.length; t++) for (const d of [0.02, 0.5, 1]) {
     const v = E.codVegetacion(t, d);
-    assert.ok(v >= 1 && v <= 250);
     const r = E.decodVegetacion(v);
     assert.strictEqual(r.tipo, E.PRADERA[t][0]);
-    assert.ok(Math.abs(r.d - Math.max(0.02, d)) < 0.021);
+    if (t === 5) {
+      // juncos: 4 niveles de densidad (0.25, 0.5, 0.75, 1.0) en bytes 251–254
+      assert.ok(v >= 251 && v <= 254, 'juncos en 251..254: ' + v);
+      const esp = Math.max(1, Math.min(4, Math.round(d * 4))) / 4;
+      assert.ok(Math.abs(r.d - esp) < 1e-6);
+    } else {
+      assert.ok(v >= 1 && v <= 250);
+      assert.ok(Math.abs(r.d - Math.max(0.02, d)) < 0.021);
+    }
   }
   assert.strictEqual(E.decodVegetacion(0), null);
   assert.strictEqual(E.decodVegetacion(E.VEG_NADA).tipo, null);
