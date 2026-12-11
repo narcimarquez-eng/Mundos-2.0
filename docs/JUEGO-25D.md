@@ -131,8 +131,12 @@ sobre el hielo).
   congelada del motor) sobre un fondo que baja poco a poco, así el hielo tiene hondura y escarcha en la orilla; el
   agujero queda abierto con agua helada que mata. Las paredes y riscos usan la piedra `nevada` (roca con nieve en
   las repisas) y el suelo de hielo del carril, la textura HD de hielo.
-- **Sin bloques de roca en una zona**: `esc.juego.sinRocas = [[x0, x1, z0, z1], …]` esconde en el juego los bloques
-  que el motor pone en las pendientes fuertes dentro de esos rectángulos (en el nivel 4, sobre el lago helado).
+- **Sin bloques de roca en una zona**: el motor ya no pone bloques de acantilado bajo las láminas de agua, y
+  `esc.terreno.sinBloques = [[x0, x1, z0, z1], …]` los quita de otras zonas (el nivel 4 lo usa en el lago helado).
+  El juego entiende además `esc.juego.sinRocas` con el mismo formato, por si un nivel solo quiere quitarlos al jugar.
+- **Agujero hondo**: el agujero del lago vuelve a bajar hasta el foso; las paredes casi verticales del terreno ya se
+  texturizan con proyección triplanar y no salen rayas. La ventisca se ve: el `viento` dibuja ráfagas finas en su
+  dirección y desvía la nieve dentro de su volumen. El hielo del lago usa `escarcha: 0.45` (menos blanco en la orilla).
 
 ### Cámara
 

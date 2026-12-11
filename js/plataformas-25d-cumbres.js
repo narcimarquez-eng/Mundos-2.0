@@ -48,7 +48,7 @@
   const suelo = crearPerfil(SUELO);
   // Cuencas del carril: el agujero del lago (agua helada), la poza termal (se nada), las grietas de la ventisca y el glaciar
   const CUENCAS = [
-    { id: 'agujero', x0: -99, x1: -76, fondo: -0.5, borde: 0.4, atras: 10, agua: 2.8, helada: true },
+    { id: 'agujero', x0: -99, x1: -76, fondo: FOSO, borde: 0.4, atras: 10, agua: 2.8, helada: true },
     { id: 'poza', x0: -46, x1: -32, fondo: 1.2, borde: 1.4, atras: 9, agua: 5.2 },
     { id: 'grieta1', x0: 19, x1: 25, fondo: FOSO, borde: 0.5, atras: 30 },
     { id: 'grieta2', x0: 60, x1: 66, fondo: FOSO, borde: 0.5, atras: 30 },
@@ -128,6 +128,7 @@
     t.bordes = 'infinito';
     t.bioma = 'nevado';
     t.rocaPared = 'nevada'; // paredes, riscos y laderas de roca con nieve en las repisas
+    t.sinBloques = [[LAGO.x0, LAGO.x1, -(CARRIL.medio + LAGO.e1 - 10), CARRIL.medio]]; // sin bloques de roca sobre el lago helado
     t.agua = { activa: true, nivel: AGUA, color: null };
     t.hierbaAuto = 0;
     t.praderaAuto = { hierba: false, flores: false, hierbaAlta: false, juncos: false, trigo: false, bambu: false };
@@ -225,7 +226,7 @@
     ids.agujero = aguaCuenca(ag, { color: '#2f6f8c', corriente: 0, nadable: false, helada: true }).id;
     // la capa de hielo del lago (agua congelada del motor), detrás del carril y alrededor del agujero
     const capaHielo = (x0, x1, e0) => poner('agua', (x0 + x1) / 2, -(CARRIL.medio + (e0 + LAGO.e1) / 2),
-      { ancho: x1 - x0, largo: LAGO.e1 - e0, color: '#5b9cc0', corriente: 0, nadable: false, congelada: true }, LAGO.y + 0.02);
+      { ancho: x1 - x0, largo: LAGO.e1 - e0, color: '#5b9cc0', corriente: 0, nadable: false, congelada: true, escarcha: 0.45 }, LAGO.y + 0.02);
     ids.lagoHelado = [capaHielo(LAGO.x0 - 4, ag.x0 - 0.6, 2).id, capaHielo(ag.x1 + 0.6, LAGO.x1 + 4, 2).id, capaHielo(ag.x0 - 0.6, ag.x1 + 0.6, ag.atras + 3).id];
     ids.placas = [];
     [-95.2, -89.8, -84.4, -79].forEach((x, k) => {
@@ -299,7 +300,6 @@
       carril: Object.assign({}, CARRIL), limites: Object.assign({}, LIMITES), agua: AGUA,
       horas: HORAS.map(h => h.slice()),
       clima: { tipo: 'nieve', tramos: CLIMA.map(c => c.slice()) },
-      sinRocas: [[LAGO.x0, LAGO.x1, -(CARRIL.medio + LAGO.e1 - 10), CARRIL.medio]], // sin bloques de roca sobre el lago helado
       saltos: [
         { desde: { x: -99.4, y: 4 }, hasta: ids.placas[0] },
         { desde: { x: -93.8, y: 4.3 }, hasta: ids.placas[1] },
