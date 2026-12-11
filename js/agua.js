@@ -206,3 +206,112 @@ export function materialLava(opts) {
   m.customProgramCacheKey = () => 'lava-v1';
   return m;
 }
+
+// Agua congelada (hielo glaciar fotorrealista con grietas, burbujas atrapadas, escarcha de orilla y brillos del sol)
+let _texHielo = null, _texHieloNorm = null;
+function texHielo() {
+  if (!_texHielo) {
+    _texHielo = new THREE.TextureLoader().load(rutaMundos('assets/agua/hielo.jpg'));
+    _texHielo.wrapS = _texHielo.wrapT = THREE.RepeatWrapping;
+    _texHielo.colorSpace = THREE.SRGBColorSpace;
+    _texHielo.anisotropy = 4;
+  }
+  return _texHielo;
+}
+function texHieloNorm() {
+  if (!_texHieloNorm) {
+    _texHieloNorm = new THREE.TextureLoader().load(rutaMundos('assets/agua/hielo_n.jpg'));
+    _texHieloNorm.wrapS = _texHieloNorm.wrapT = THREE.RepeatWrapping;
+    _texHieloNorm.colorSpace = THREE.NoColorSpace;
+    _texHieloNorm.anisotropy = 4;
+  }
+  return _texHieloNorm;
+}
+
+export function materialAguaCongelada(opts) {
+  opts = opts || {};
+  const m = new THREE.MeshStandardMaterial({
+    color: '#ffffff', roughness: 0.18, metalness: 0.04, transparent: true, depthWrite: false,
+    map: texHielo(), normalMap: texHieloNorm(), normalScale: new THREE.Vector2(0.82, 0.82), envMapIntensity: 0.58
+  });
+  const u = {
+    uSomero: { value: new THREE.Color(opts.colorSomero || '#c7e2ee') },
+    uHondo: { value: new THREE.Color(opts.colorHondo || '#2c5d78') },
+    uHondura: { value: opts.hondura || 2.0 },
+    uEscalaHielo: { value: opts.escala || 7.5 },
+    uDirSol: { value: new THREE.Vector3(0.3, 0.8, 0.3) },
+    uColorSol: { value: new THREE.Color('#fff4e0') }
+  };
+  m.userData.u = u;
+  const baja = opts.calidad === 'baja';
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    if (!baja) sh.defines = Object.assign(sh.defines || {}, { AGUA_DETALLE: 1 });
+    sh.vertexShader = 'attribute float aProf;\nattribute float aOrilla;\nvarying float vProf;\nvarying float vOrilla;\nvarying vec3 vPosHielo;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosHielo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = `uniform vec3 uSomero; uniform vec3 uHondo; uniform float uHondura; uniform float uEscalaHielo;
+      uniform vec3 uDirSol, uColorSol;
+      varying float vProf; varying float vOrilla; varying vec3 vPosHielo;
+      float ruidoHielo(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+        float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+    ` + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+        {
+          vec2 uvH1 = vPosHielo.xz / uEscalaHielo;
+          mat2 giroH = mat2(0.8, -0.6, 0.6, 0.8);
+          vec2 uvH2 = giroH * (uvH1 * 0.37) + vec2(0.31, 0.19);
+          float mH = smoothstep(0.22, 0.78, ruidoHielo(uvH1 * 0.35 + vec2(3.7, -2.1)));
+          vec3 texH = mix(texture2D(map, uvH1).rgb, texture2D(map, uvH2).rgb, mix(0.22, 0.72, mH));
+
+          float h = max(vProf, 0.0);
+          float fondo = smoothstep(0.0, uHondura, h);
+          vec3 tinteProf = mix(uSomero, uHondo, fondo);
+          // Conserva el detalle nítido de grietas/burbujas de la foto y tintura el hielo según profundidad
+          vec3 colHielo = mix(texH, texH * (tinteProf * 1.38 + vec3(0.26)), 0.56);
+          colHielo *= mix(1.04, 0.78, smoothstep(uHondura, uHondura * 4.0, h));
+
+          // Borde helado y escarcha nevada junto a las orillas y rocas emergentes
+          float escarchaRuido = ruidoHielo(vPosHielo.xz * 0.85 + 4.3) * 0.6 + ruidoHielo(vPosHielo.xz * 2.4 - 1.9) * 0.4;
+          float bordeNieve = 1.0 - smoothstep(0.0, 0.18 + escarchaRuido * 0.25, h);
+          #ifdef AGUA_DETALLE
+          float anchoEsc = 0.38 + 0.85 * escarchaRuido;
+          bordeNieve = max(bordeNieve, (1.0 - smoothstep(anchoEsc * 0.35, anchoEsc, vOrilla)) * step(vOrilla, 1.55));
+          #endif
+          float escarchaSuave = smoothstep(0.58, 0.88, escarchaRuido) * 0.22;
+          float fNieve = clamp(bordeNieve * 0.78 + escarchaSuave, 0.0, 0.88);
+          colHielo = mix(colHielo, vec3(0.90, 0.94, 0.98), fNieve);
+
+          diffuseColor.rgb *= colHielo;
+          diffuseColor.a = mix(0.84, 0.97, smoothstep(0.0, uHondura * 0.45, h));
+          diffuseColor.a = max(diffuseColor.a, fNieve * 0.94);
+          diffuseColor.a *= smoothstep(-0.3, 0.02, vProf);
+        }`)
+      .replace('#include <normal_fragment_maps>', `
+        {
+          vec2 uvH1 = vPosHielo.xz / uEscalaHielo;
+          mat2 giroH = mat2(0.8, -0.6, 0.6, 0.8);
+          vec2 uvH2 = giroH * (uvH1 * 0.37) + vec2(0.31, 0.19);
+          vec3 nh1 = texture2D(normalMap, uvH1).xyz * 2.0 - 1.0;
+          vec3 nh2 = texture2D(normalMap, uvH2).xyz * 2.0 - 1.0;
+          vec3 mapN = normalize(vec3((nh1.xy * 0.72 + nh2.xy * 0.45) * normalScale, max(0.25, nh1.z * nh2.z)));
+          vec3 wNormH = normalize(vec3(mapN.x, max(0.35, mapN.z), mapN.y));
+          normal = normalize((viewMatrix * vec4(wNormH, 0.0)).xyz);
+        }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef AGUA_DETALLE
+        {
+          vec3 V = normalize(vViewPosition), L = normalize(mat3(viewMatrix) * uDirSol);
+          float rs = max(dot(reflect(-L, normal), V), 0.0), arriba = step(0.0, uDirSol.y);
+          totalEmissiveRadiance += uColorSol * pow(rs, 120.0) * 1.15 * arriba;
+          float fres = pow(1.0 - max(dot(normal, V), 0.0), 3.2);
+          totalEmissiveRadiance += mix(vec3(0.55, 0.74, 0.92), uColorSol, 0.35) * fres * 0.18 * arriba;
+        }
+        #endif`);
+  };
+  m.customProgramCacheKey = () => 'agua-hielo-v1' + (baja ? 'b' : '');
+  return m;
+}
+

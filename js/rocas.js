@@ -7,10 +7,10 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/)/i.test(r) ? (globalThis.MUNDOS_BASE || '') : '') + r; // MUNDOS_BASE: carpeta de esta copia (p. ej. 'vendor/mundos/')
 
 export const FORMAS_ROCA = [['variada', 'Variadas'], ['canto', 'Canto rodado'], ['losa', 'Losa'], ['bloque', 'Bloque fracturado'], ['aguja', 'Aguja'], ['partida', 'Roca partida'], ['risco', 'Risco (columna de caras planas)']];
-export const PIEDRAS = [['mezcla', 'Mezcla'], ['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura']];
+export const PIEDRAS = [['mezcla', 'Mezcla'], ['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura'], ['nevada', 'Roca con nieve']];
 const FORMAS = ['canto', 'losa', 'bloque', 'aguja', 'partida', 'risco'];
 // Calibración equilibrada para las texturas PBR HD 512px de roca (conserva detalle en sombra sin quemar luces)
-const GANANCIA = { granito: 1.05, gris: 1.08, musgo: 1.10, estratos: 1.05, ocre: 1.08, oscura: 1.20 };
+const GANANCIA = { granito: 1.05, gris: 1.08, musgo: 1.10, estratos: 1.05, ocre: 1.08, oscura: 1.20, nevada: 1.06 };
 
 // Ruido de valor 3D sencillo (determinista)
 function ruido3(semilla) {
@@ -422,10 +422,11 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
     envMapIntensity: pbrRocasActivo ? 1.55 : 0.75
   });
   if (tinte) m.color.copy(tinte);
-  const esc = { value: 1 / (metrosPorFoto || 2.2) }, gan = { value: GANANCIA[piedra] || 1.25 };
+  const esc = { value: 1 / (metrosPorFoto || 2.2) }, gan = { value: GANANCIA[piedra] || 1.25 }, nieve = { value: piedra === 'nevada' ? 1.0 : 0.0 };
   m.onBeforeCompile = sh => {
     sh.uniforms.uEscalaRoca = esc;
     sh.uniforms.uGananciaRoca = gan;
+    sh.uniforms.uNieveRoca = nieve;
     sh.uniforms.uNeblinaCalida = ATMO_ROCA.uNeblinaCalida;
     sh.uniforms.uColorBrumaCalida = ATMO_ROCA.uColorBrumaCalida;
     sh.uniforms.uBaseAltura = ATMO_ROCA.uBaseAltura;
@@ -442,6 +443,7 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
       }`);
     sh.fragmentShader = `uniform float uEscalaRoca;
       uniform float uGananciaRoca;
+      uniform float uNieveRoca;
       uniform float uNeblinaCalida;
       uniform float uBaseAltura;
       uniform vec3 uColorBrumaCalida;
@@ -475,6 +477,11 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
         vec3 colRoca = mix(cRoca.rgb, c2Roca.rgb, wMacroR);
         float varMinR = ruidoRoca(vPosRoca.xy * 0.045 + vec2(vPosRoca.z * 0.035, 3.7));
         colRoca *= mix(vec3(0.96, 0.95, 0.94), vec3(1.08, 1.02, 0.95), varMinR);
+        if (uNieveRoca > 0.5) {
+          float nNieve = (ruidoRoca(vPosRoca.xz * 0.42 + 2.1) - 0.5) * 0.26;
+          float mantoNieve = smoothstep(0.46, 0.84, nRoca.y + nNieve);
+          colRoca = mix(colRoca, vec3(0.89, 0.93, 0.97), mantoNieve * 0.68);
+        }
         diffuseColor *= vec4(colRoca * uGananciaRoca, cRoca.a);`)
       .replace('#include <normal_fragment_maps>', `
         {
@@ -508,7 +515,7 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizR, brumaHorizR);
         }`);
   };
-  m.customProgramCacheKey = () => 'roca-triplanar-v3';
+  m.customProgramCacheKey = () => 'roca-triplanar-v4';
   return (MATS[clave] = m);
 }
 
