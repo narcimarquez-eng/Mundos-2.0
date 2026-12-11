@@ -57,6 +57,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `ancho` (`4`, 0.1–500 m)
   - `alto` (`4`, 0.1–500 m)
   - `fondo` (`4`, 0.1–500 m)
+  - `material` (`''` normal | `'hielo'` PBR glaciar local `frozen_water`)
   - `textura` (`'madera/t01'`, textura local o `''`)
   - `color` (`'#ffffff'`, tiñe la textura)
   - `material` (opcional: `'hielo'` = hielo glaciar con la textura PBR `frozen_water`, brillante y azulado; ignora la textura). También en `cilindro` y en `plataforma` con estilo color
@@ -68,7 +69,8 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **Propiedades**:
   - `ancho` (`8`, 0.5–500 m), `fondo` (`8`, 0.5–500 m), `grosor` (`1`, 0.1–50 m)
   - `estilo` (`'color'` | `'islote'` | `'piedra'` | `'madera'`)
-  - `piedra` (`'granito'` | `'gris'` | `'musgo'` | `'estratos'` | `'ocre'` | `'oscura'`)
+  - `piedra` (`'granito'` | `'gris'` | `'musgo'` | `'estratos'` | `'ocre'` | `'oscura'` | `'nevada'`)
+  - `material` (`''` normal | `'hielo'` PBR glaciar en `estilo: 'color'`)
   - `textura`, `color` (`'#8c7a6b'`), `borde` (`'#5fa04a'`, color superior)
   - Opcionales de juego: `suelo` (id de material en islotes), `movimiento: { tipo: 'vaiven'|'circular', eje, amplitud, periodo, fase }`, `cae` (segundos antes de caer).
 
@@ -82,7 +84,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **Forma**: `punto`
 - **Orientación**: vertical simétrico (eje `Y`).
 - **Colocación**: base apoyada en `baseY`, altura total `alto`.
-- **Propiedades**: `radio` (`2`), `alto` (`6`), `textura`, `color` (`'#a0a4a8'`), `material` (opcional: `'hielo'`).
+- **Propiedades**: `radio` (`2`), `alto` (`6`), `material` (`''` | `'hielo'`), `textura`, `color` (`'#a0a4a8'`).
 
 ### `esfera` — Esfera
 - **Forma**: `punto`
@@ -174,7 +176,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **Forma**: `punto`
 - **Orientación**: irregular, `rotY` rota su perfil.
 - **Colocación**: parcialmente asentada en `baseY` para no flotar en laderas.
-- **Propiedades**: `tam` (`3`, 0.2–100 m), `forma` (`'variada'` | `'canto'` | `'losa'` | `'bloque'` | `'aguja'` | `'partida'`), `piedra` (`'mezcla'` | `'granito'` | `'gris'` | `'musgo'` | `'estratos'` | `'ocre'` | `'oscura'`), `color` (`'#7d7a74'`).
+- **Propiedades**: `tam` (`3`, 0.2–100 m), `forma` (`'variada'` | `'canto'` | `'losa'` | `'bloque'` | `'aguja'` | `'partida'`), `piedra` (`'mezcla'` | `'granito'` | `'gris'` | `'musgo'` | `'estratos'` | `'ocre'` | `'oscura'` | `'nevada'`), `color` (`'#7d7a74'`).
 
 ### `rocas` — Pedregal (área)
 - **Forma**: `area`
@@ -189,13 +191,13 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 ### `agua` — Lámina de agua
 - **Forma**: `punto`
 - **Orientación**: rectángulo de `ancho` (`X`) × `largo` (`Z`). Si `corriente > 0`, el flujo corre a lo largo de `Z` local.
-- **Colocación**: plano horizontal a altura `baseY`; solo es visible donde el terreno queda por debajo (ideal para ríos encajados en cañones o canales).
-- **Propiedades**: `ancho` (`20`), `largo` (`20`), `color` (`'#2f6f8f'`), `corriente` (`0`, 0–3), opcionales `lava` (`boolean`), `nadable` (`boolean`).
+- **Colocación**: plano horizontal a altura `baseY`; solo es visible donde el terreno queda por debajo (ideal para ríos encajados en cañones o canales). Los bloques rocosos de acantilado excluyen automáticamente el área bajo la lámina de agua.
+- **Propiedades**: `ancho` (`20`), `largo` (`20`), `color` (`'#2f6f8f'`), `corriente` (`0`, 0–3), `congelada` (`false`, hielo glaciar), `escarcha` (`1` por defecto, 0–1: reduce o elimina la escarcha/blanqueo en láminas congeladas poco hondas), opcionales `lava` (`boolean`), `nadable` (`boolean`).
 
 ### `lago` — Lago (área)
 - **Forma**: `area`
-- **Colocación**: coloca una lámina orgánica en el círculo de radio `radio` a altura `alturaEn(x, z) + nivel`. Si `excavar: true`, hunde el vaso del terreno automáticamente.
-- **Propiedades**: `radio` (`30`), `nivel` (`0`, -20 a +20 m), `color` (`'#2f6f8f'`), `excavar` (`true`), `forma` (`1`, semilla de orilla), opcional `lava` (`boolean`).
+- **Colocación**: coloca una lámina orgánica en el círculo de radio `radio` a altura `alturaEn(x, z) + nivel`. Si `excavar: true`, hunde el vaso del terreno automáticamente. Los bloques rocosos de acantilado no se generan sobre la superficie del lago (esté helado o líquido).
+- **Propiedades**: `radio` (`30`), `nivel` (`0`, -20 a +20 m), `color` (`'#2f6f8f'`), `excavar` (`true`), `forma` (`1`, semilla de orilla), `congelada` (`false`, hielo glaciar), `escarcha` (`1` por defecto, 0–1: controla escarcha/blanqueo en lagos helados poco hondos), opcional `lava` (`boolean`).
 
 ### `cascada` — Cascada
 - **Forma**: `punto`
@@ -363,7 +365,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **`geiser`**: chorro vertical en `baseY` (`radio: 1.4`, `impulso: 6`, `periodo: 4`, `activo: 2`, `fase: 0`, `agua: true`).
 - **`zona_deslizar`**: invisible (usa material del suelo); rectángulo `ancho` (`X`) × `largo` (`Z`) girado `rotY`, o círculo si `radio > 0` (`superficie: 'hielo'|'arena'|'barro'|'hierba'`).
 - **`tirolina`**: poste en `(x, baseY, z)` de altura `alto`; cable desciende hasta las coordenadas absolutas `hasta: { x, y, z }`.
-- **`viento`**: volumen `ancho × largo × alto` (o cilindro con `radio > 0`) desde `baseY` hacia arriba; empuja en el vector unitario mundial `direccion` con `fuerza` m/s².
+- **`viento`**: volumen `ancho × largo × alto` (o cilindro con `radio > 0`) desde `baseY` hacia arriba; empuja en el vector unitario mundial `direccion` con `fuerza` m/s². Dibuja ráfagas finas en su dirección a velocidad proporcional a `fuerza` (opcional `visible`: `true` por defecto; se oculta automáticamente cuando la cámara está lejos). Si el clima activo es `nieve`, `lluvia` o `tormenta`, los copos/gotas dentro del volumen se desvían en la dirección del viento.
 - **`potenciador`**: flotante sobre `baseY` (`tipo: 'doble_salto'|'velocidad'|'iman'|'planeador'`, `duracion: 15`).
 - **`apilado`**: conjunto de peldaños adosados a una fachada (`medio: 'cajas'`, `piezas: [{ x, z, ancho, fondo, alto, aspecto }]`).
 - **`peligro`**: `clase` (`'pinchos'` | `'rodante'` | `'patrulla'` | `'pendulo'` | `'llamarada'`), `aspecto`, `ancho` (`X`), `fondo` (`Z`), `alto`, `radio` (ver física detallada en `docs/FORMATO-ESCENARIO.md`).
@@ -391,3 +393,11 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 ### `solar` — Solar reservado
 - **Forma**: `punto` (no se dibuja) · **Orientación**: rectángulo `huella: [ancho, fondo]` girado `rotY` · **Colocación**: dentro de un `pueblo` para impedir que se generen casas, calles o árboles en esa parcela.
 - **Propiedades**: `huella` (`[10, 10]`).
+
+---
+
+## 8. Opciones adicionales del terreno (`esc.terreno`)
+
+- **`terreno.agua.congelada`** (`boolean`, opcional): convierte el agua global y los ríos en hielo glaciar.
+- **`terreno.agua.escarcha`** (`0–1`, por defecto `1`): controla la cantidad de escarcha nevada y blanqueo de orilla cuando `terreno.agua.congelada` está activo (útil en láminas poco profundas).
+- **`terreno.sinBloques`** (`Array<[x0, x1, z0, z1]>`, opcional): lista de rectángulos en coordenadas de mundo `XZ` donde el motor no coloca bloques rocosos de acantilado (`_construirBloquesAcantilado`). Coexiste con cualquier filtro propio de los juegos (p. ej. `esc.juego.sinRocas`) y se suma a la exclusión automática bajo elementos `agua` y `lago`.

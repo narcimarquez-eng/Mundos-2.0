@@ -413,6 +413,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     if (!baja) sh.defines = Object.assign(sh.defines || {}, { DETALLE_ROCA: 1 });
+    else sh.defines = Object.assign(sh.defines || {}, { TERRENO_BAJA: 1 });
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNormMundo;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormMundo = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNormMundo;
       uniform highp sampler2DArray uMezcla;
@@ -427,8 +428,10 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       uniform highp vec4 uCuevaCamH[6];
       uniform vec3 uDirSol, uRebote, uColorBrumaCalida;
       vec3 tNormPert;
+      vec3 tNormTri;
       float tRoughPbr;
       ${GLSL_CAPA}
+      #ifdef DETALLE_ROCA
       vec4 muestraPBR(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
         vec4 a = textureGrad(uCapasNorm, vec3(uv, capa), dx, dy);
         if (ruptura < 0.5) return a;
@@ -439,6 +442,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         float mRuido = smoothstep(0.18, 0.82, fbmSuelo(uv * 0.22 + vec2(5.4, -2.9)));
         return mix(a, b, mix(0.16, 0.84, mRuido));
       }
+      #endif
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
       if (uNumCuevas > 0.5) {
@@ -482,8 +486,30 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       tNormPert = vec3(0.0);
       tRoughPbr = 0.94;
       {
+        // Proyección Triplanar completa (ejes X, Y, Z) basada en la normal geométrica real del triángulo
+        // cuando la cara es casi vertical o junto a saltos bruscos de altura (p. ej. fosos de 20 m en una celda),
+        // eliminando cualquier estiramiento vertical en hielo HD, nieve, tierra y roca.
+        vec3 nW = normalize(vNormMundo);
+        vec3 nGeoRaw = cross(dFdx(vPosMundo), dFdy(vPosMundo));
+        float nGeoLen = length(nGeoRaw);
+        vec3 nGeo = nGeoLen > 1e-6 ? nGeoRaw / nGeoLen : nW;
+        float divNorm = clamp(1.0 - abs(dot(nW, nGeo)), 0.0, 1.0);
+        float usarGeo = max(smoothstep(0.06, 0.22, divNorm), 1.0 - smoothstep(0.24, 0.50, abs(nGeo.y)));
+        vec3 nTri = normalize(mix(nW, nGeo, usarGeo));
+        tNormTri = nTri;
+        vec3 tri = pow(abs(nTri), vec3(6.0));
+        tri /= max(1e-4, tri.x + tri.y + tri.z);
+        #ifdef TERRENO_BAJA
+        // En calidad baja: colapsar al eje dominante cuando supera 0.72 para mantener triplanar en paredes con ~1 muestreo
+        if (tri.y > 0.72) tri = vec3(0.0, 1.0, 0.0);
+        else if (tri.x > 0.72) tri = vec3(1.0, 0.0, 0.0);
+        else if (tri.z > 0.72) tri = vec3(0.0, 0.0, 1.0);
+        #endif
+        float pared = smoothstep(0.35, 0.68, 1.0 - abs(nTri.y));
+
         vec2 q = vPosMundo.xz;
-        vec2 ruido = (vec2(ruidoSuelo(q * 0.21), ruidoSuelo(q * 0.21 + 17.3)) - 0.5) * uRuptura;
+        vec2 qTri = vPosMundo.xz * tri.y + vPosMundo.zy * tri.x + vPosMundo.xy * tri.z;
+        vec2 ruido = (vec2(ruidoSuelo(q * 0.21), ruidoSuelo(q * 0.21 + 17.3)) - 0.5) * uRuptura * (1.0 - pared * 0.85);
         vec2 su = (q + uTam * 0.5) / uTam * (uRes - 1.0) / uRes + 0.5 / uRes + ruido * 1.4 / uRes;
         vec4 w0 = texture(uMezcla, vec3(su, 0.0)), w1 = texture(uMezcla, vec3(su, 1.0)), w2 = texture(uMezcla, vec3(su, 2.0)), w3 = texture(uMezcla, vec3(su, 3.0));
         vec4 w4 = texture(uMezcla, vec3(su, 4.0)), w5 = texture(uMezcla, vec3(su, 5.0));
@@ -499,7 +525,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         float wTG = pesos[2] + pesos[8];
         float wPast = pesos[0] + pesos[1] + pesos[9];
         if (wTG > 0.01 && wPast > 0.01 && uRuptura > 0.5) {
-          float nTrans = fbmSuelo(q * 0.85 + vec2(3.7, -5.2)) * 0.65 + ruidoSuelo(q * 2.35 - vec2(8.1, 4.3)) * 0.35;
+          float nTrans = fbmSuelo(qTri * 0.85 + vec2(3.7, -5.2)) * 0.65 + ruidoSuelo(qTri * 2.35 - vec2(8.1, 4.3)) * 0.35;
           float sesgo = (nTrans - 0.5) * 0.56;
           float fT = clamp(wTG + sesgo * min(wTG, wPast) * 3.4, 0.0, wTG + wPast);
           float fP = max(0.0, wTG + wPast - fT);
@@ -509,14 +535,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           pesos[0] *= escP; pesos[1] *= escP; pesos[9] *= escP;
         }
 
-        // Proyección Triplanar completa (ejes X, Y, Z) para eliminar cualquier estiramiento en acantilados y laderas
-        vec3 nW = normalize(vNormMundo);
-        vec3 tri = pow(abs(nW), vec3(4.0));
-        tri /= max(1e-4, tri.x + tri.y + tri.z);
-        float pared = smoothstep(0.38, 0.72, 1.0 - abs(nW.y));
-
         vec2 uvY = q / uEscala;
-        float escPared = uEscala * 1.38;
+        float escPared = uEscala * 1.15;
         vec2 uvX = vPosMundo.zy / escPared;
         vec2 uvZ = vPosMundo.xy / escPared;
         vec2 dxY = dFdx(uvY), dyY = dFdy(uvY);
@@ -537,41 +557,58 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         int nActivas = 0;
 
         // Selecciona las capas activas principales (máx 4 por fragmento: muy rápido y nítido)
+        #ifdef TERRENO_BAJA
+        const float TRI_MIN = 0.08;
+        const float W_MIN = 0.04;
+        #else
+        const float TRI_MIN = 0.02;
+        const float W_MIN = 0.015;
+        #endif
         for (int i = 0; i < 24; i++) {
           float w = pesos[i];
-          if (w <= 0.015) continue;
+          if (w <= W_MIN) continue;
           vec4 ch = vec4(0.0);
           vec4 np = vec4(0.5, 0.5, 0.9, 1.0);
           vec3 nPertL = vec3(0.0);
-          if (tri.y > 0.02) {
+          if (tri.y > TRI_MIN) {
             ch += muestraCapaH(float(i), uvY, dxY, dyY, uRuptura) * tri.y;
+            #ifdef DETALLE_ROCA
             if (uPbrActivo > 0.5) {
               vec4 py = muestraPBR(float(i), uvY, dxY, dyY, uRuptura);
               np += py * tri.y;
               vec2 g = (py.rg * 2.0 - 1.0) * tri.y;
               nPertL += vec3(g.x, 0.0, g.y);
             }
+            #endif
           }
-          if (tri.x > 0.02) {
+          if (tri.x > TRI_MIN) {
             ch += muestraCapaH(float(i), uvX, dxX, dyX, uRuptura) * tri.x;
+            #ifdef DETALLE_ROCA
             if (uPbrActivo > 0.5) {
               vec4 px = muestraPBR(float(i), uvX, dxX, dyX, uRuptura);
               np += px * tri.x;
               vec2 g = (px.rg * 2.0 - 1.0) * tri.x;
               nPertL += vec3(0.0, g.y, g.x);
             }
+            #endif
           }
-          if (tri.z > 0.02) {
+          if (tri.z > TRI_MIN) {
             ch += muestraCapaH(float(i), uvZ, dxZ, dyZ, uRuptura) * tri.z;
+            #ifdef DETALLE_ROCA
             if (uPbrActivo > 0.5) {
               vec4 pz = muestraPBR(float(i), uvZ, dxZ, dyZ, uRuptura);
               np += pz * tri.z;
               vec2 g = (pz.rg * 2.0 - 1.0) * tri.z;
               nPertL += vec3(g.x, g.y, 0.0);
             }
+            #endif
           }
+          #ifdef DETALLE_ROCA
           if (uPbrActivo <= 0.5) np = vec4(0.5, 0.5, 0.94, 1.0);
           else np -= vec4(0.5, 0.5, 0.9, 1.0); // compensar inicialización
+          #else
+          np = vec4(0.5, 0.5, 0.90, 1.0);
+          #endif
 
           float score = w + (uPbrActivo > 0.5 ? ch.a * 0.42 : 0.0);
           if (score > maxScore) maxScore = score;
@@ -615,17 +652,18 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           texBase = mix(texBase, oliva, wHierba);
         }
 
-        // Acantilado rocoso: elevar ligeramente el albedo en paredes escarpadas para conservar detalle en sombra
-        if (pared > 0.01 && uPbrActivo > 0.5) {
-          float varMineral = fbmSuelo(vPosMundo.xy * 0.045 + vec2(vPosMundo.z * 0.035, 3.7));
+        // Acantilado rocoso: elevar ligeramente el albedo en paredes escarpadas de roca para conservar detalle en sombra
+        float wRocaPared = clamp(pesos[3] + pesos[16] + pesos[17] + pesos[18] + pesos[19] + pesos[20] + pesos[21] + pesos[22], 0.0, 1.0);
+        if (pared > 0.01 && wRocaPared > 0.05 && uPbrActivo > 0.5) {
+          float varMineral = fbmSuelo(qTri * 0.045 + vec2(vPosMundo.y * 0.025, 3.7));
           vec3 tinteRoca = mix(vec3(1.16, 1.12, 1.08), vec3(1.30, 1.21, 1.10), varMineral);
-          texBase = mix(texBase, texBase * tinteRoca, pared);
+          texBase = mix(texBase, texBase * tinteRoca, pared * wRocaPared);
         }
 
         // Roca con nieve (capa 22): acumulación natural de nieve blanca en repisas/caras superiores manteniendo grietas oscuras en vertical
         if (pesos[22] > 0.01 && uPbrActivo > 0.5) {
-          float nNieveT = (ruidoSuelo(q * 0.35 + 1.9) - 0.5) * 0.22;
-          float repisaNieve = smoothstep(0.44, 0.82, nW.y + nNieveT) * clamp(pesos[22], 0.0, 1.0);
+          float nNieveT = (ruidoSuelo(qTri * 0.35 + 1.9) - 0.5) * 0.22;
+          float repisaNieve = smoothstep(0.44, 0.82, nTri.y + nNieveT) * clamp(pesos[22], 0.0, 1.0);
           texBase = mix(texBase, vec3(0.90, 0.94, 0.98), repisaNieve * 0.65);
           tRoughPbr = mix(tRoughPbr, 0.68, repisaNieve * 0.45);
         }
@@ -634,22 +672,22 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
 
         // Estratos rocosos, contraste macro de grietas/concavidades y oclusión ambiental de micro-cavidades
         if (uPbrActivo > 0.5) {
-          float estrato = 0.89 + 0.18 * smoothstep(-0.4, 0.4, sin(vPosMundo.y * 0.55 + ruidoSuelo(q * 0.03) * 5.0)) + 0.05 * sin(vPosMundo.y * 2.1);
+          float estrato = 0.89 + 0.18 * smoothstep(-0.4, 0.4, sin(vPosMundo.y * 0.55 + ruidoSuelo(qTri * 0.03) * 5.0)) + 0.05 * sin(vPosMundo.y * 2.1);
           if (pared > 0.01) {
-            vec2 pMacro = abs(vNormMundo.x) > abs(vNormMundo.z) ? vPosMundo.zy : vPosMundo.xy;
+            vec2 pMacro = abs(nTri.x) > abs(nTri.z) ? vPosMundo.zy : vPosMundo.xy;
             float macroOnd = fbmSuelo(pMacro * 0.032 + vec2(vPosMundo.x * 0.015 - vPosMundo.z * 0.015, 2.4));
             float grietaMacro = fbmSuelo(vec2(pMacro.x * 0.095 + macroOnd * 1.4, pMacro.y * 0.055 - macroOnd * 0.9) + vec2(7.3, -4.1));
             float cavidadMacro = mix(0.75, 1.11, smoothstep(0.20, 0.80, macroOnd))
                                * mix(0.80, 1.05, smoothstep(0.14, 0.56, grietaMacro));
             estrato *= cavidadMacro;
           }
-          diffuseColor.rgb *= mix(1.0, estrato, pared);
-          float aoMicro = (0.89 + 0.14 * ruidoSuelo(q * 0.65 + 4.2)) * mix(1.0, aoTex, 0.68);
+          diffuseColor.rgb *= mix(1.0, estrato, pared * (0.35 + 0.65 * wRocaPared));
+          float aoMicro = (0.89 + 0.14 * ruidoSuelo(qTri * 0.65 + 4.2)) * mix(1.0, aoTex, 0.68);
           diffuseColor.rgb *= aoMicro;
         }
         // Variación cromática a gran escala (ruptura de repetición en llanuras y laderas)
         if (uRuptura > 0.5) {
-          float mg = ruidoSuelo(q * 0.009 + 11.0) * 0.6 + ruidoSuelo(q * 0.018 - 4.0) * 0.4;
+          float mg = ruidoSuelo(qTri * 0.009 + 11.0) * 0.6 + ruidoSuelo(qTri * 0.018 - 4.0) * 0.4;
           diffuseColor.rgb *= mix(vec3(0.92, 0.93, 0.95), vec3(1.08, 1.03, 0.94), mg);
         }
         // Sombras de las nubes en movimiento
@@ -665,7 +703,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       #ifdef DETALLE_ROCA
       if (uPbrActivo > 0.5) {
         // 1) Normal triplanar real desde uCapasNorm (intensificada en paredes escarpadas para mayor volumen)
-        vec3 nW = normalize(vNormMundo);
+        vec3 nW = tNormTri;
         float prN = smoothstep(0.24, 0.65, 1.0 - abs(nW.y));
         vec3 pert = tNormPert * mix(0.68, 1.28, prN);
         // 2) Relieve procedural multi-escala (facetas macro + micro-grietas) en acantilados escarpados
@@ -689,7 +727,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #ifdef DETALLE_ROCA
       if (uReboteActivo > 0.5) {
-        vec3 nW = normalize(vNormMundo);
+        vec3 nW = tNormTri;
         float contra = clamp(-dot(nW, normalize(uDirSol)), 0.0, 1.0) * smoothstep(0.2, 0.7, 1.0 - abs(nW.y));
         totalEmissiveRadiance += diffuseColor.rgb * uRebote * (0.22 * smoothstep(0.32, 0.78, 1.0 - abs(nW.y)) + contra * 0.68);
       }
@@ -715,7 +753,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizH, brumaHorizH);
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-15' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-16' + (baja ? 'b' : '');
   return m;
 }
 

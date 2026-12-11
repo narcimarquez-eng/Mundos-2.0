@@ -234,11 +234,15 @@ export function materialAguaCongelada(opts) {
     color: '#ffffff', roughness: 0.18, metalness: 0.04, transparent: true, depthWrite: false,
     map: texHielo(), normalMap: texHieloNorm(), normalScale: new THREE.Vector2(0.82, 0.82), envMapIntensity: 0.58
   });
+  const escarchaVal = opts.escarcha != null && Number.isFinite(Number(opts.escarcha))
+    ? THREE.MathUtils.clamp(Number(opts.escarcha), 0, 1)
+    : 1.0;
   const u = {
     uSomero: { value: new THREE.Color(opts.colorSomero || '#c7e2ee') },
     uHondo: { value: new THREE.Color(opts.colorHondo || '#2c5d78') },
     uHondura: { value: opts.hondura || 2.0 },
     uEscalaHielo: { value: opts.escala || 7.5 },
+    uEscarcha: { value: escarchaVal },
     uDirSol: { value: new THREE.Vector3(0.3, 0.8, 0.3) },
     uColorSol: { value: new THREE.Color('#fff4e0') }
   };
@@ -250,7 +254,7 @@ export function materialAguaCongelada(opts) {
     sh.vertexShader = 'attribute float aProf;\nattribute float aOrilla;\nvarying float vProf;\nvarying float vOrilla;\nvarying vec3 vPosHielo;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosHielo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = `uniform vec3 uSomero; uniform vec3 uHondo; uniform float uHondura; uniform float uEscalaHielo;
+    sh.fragmentShader = `uniform vec3 uSomero; uniform vec3 uHondo; uniform float uHondura; uniform float uEscalaHielo; uniform float uEscarcha;
       uniform vec3 uDirSol, uColorSol;
       varying float vProf; varying float vOrilla; varying vec3 vPosHielo;
       float ruidoHielo(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -267,8 +271,11 @@ export function materialAguaCongelada(opts) {
           vec3 texH = mix(texture2D(map, uvH1).rgb, texture2D(map, uvH2).rgb, mix(0.22, 0.72, mH));
 
           float h = max(vProf, 0.0);
+          float esc = clamp(uEscarcha, 0.0, 1.0);
           float fondo = smoothstep(0.0, uHondura, h);
-          vec3 tinteProf = mix(uSomero, uHondo, fondo);
+          // Al bajar uEscarcha, láminas poco hondas mantienen color de hielo glaciar sin blanquearse como nieve
+          float fondoEf = mix(1.0, fondo, 0.35 + 0.65 * esc);
+          vec3 tinteProf = mix(uSomero, uHondo, fondoEf);
           // Conserva el detalle nítido de grietas/burbujas de la foto y tintura el hielo según profundidad
           vec3 colHielo = mix(texH, texH * (tinteProf * 1.38 + vec3(0.26)), 0.56);
           colHielo *= mix(1.04, 0.78, smoothstep(uHondura, uHondura * 4.0, h));
@@ -281,7 +288,7 @@ export function materialAguaCongelada(opts) {
           bordeNieve = max(bordeNieve, (1.0 - smoothstep(anchoEsc * 0.35, anchoEsc, vOrilla)) * step(vOrilla, 1.55));
           #endif
           float escarchaSuave = smoothstep(0.58, 0.88, escarchaRuido) * 0.22;
-          float fNieve = clamp(bordeNieve * 0.78 + escarchaSuave, 0.0, 0.88);
+          float fNieve = clamp(bordeNieve * 0.78 + escarchaSuave, 0.0, 0.88) * esc;
           colHielo = mix(colHielo, vec3(0.90, 0.94, 0.98), fNieve);
 
           diffuseColor.rgb *= colHielo;
@@ -311,7 +318,7 @@ export function materialAguaCongelada(opts) {
         }
         #endif`);
   };
-  m.customProgramCacheKey = () => 'agua-hielo-v1' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'agua-hielo-v2' + (baja ? 'b' : '');
   return m;
 }
 
