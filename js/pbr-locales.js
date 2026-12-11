@@ -66,6 +66,12 @@ export const PBR_LOCALES = {
     "nor": 1,
     "arm": 1
   },
+  "frozen_water": {
+    "diff": 1,
+    "nor": 1,
+    "rough": 1,
+    "ao": 1
+  },
   "gravel_ground_01": {
     "diff": 1,
     "nor": 1,
@@ -170,6 +176,12 @@ export const PBR_LOCALES = {
     "diff": 1,
     "nor": 1,
     "arm": 1
+  },
+  "snowy_rock": {
+    "diff": 1,
+    "nor": 1,
+    "rough": 1,
+    "ao": 1
   },
   "square_floor_paving": {
     "arm": 1,

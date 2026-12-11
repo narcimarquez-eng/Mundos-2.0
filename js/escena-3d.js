@@ -15,7 +15,7 @@ import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo } from './pueblos3d.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
-import { materialAgua, materialLava, ponerHondura, EntornoAgua } from './agua.js';
+import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
 import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
 import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
@@ -682,7 +682,12 @@ registrarDibujo('agua', (el, ctx) => {
   const t = (el.rotY || 0) * DEG, c = Math.cos(t), sn = Math.sin(t);
   ponerHondura(geo, ctx.esc, ctx.baseY, (x, z) => ({ x: el.x + x * c + z * sn, z: el.z - x * sn + z * c }));
   const hondo = new THREE.Color(p.color || '#2f6f8f').multiplyScalar(0.45);
-  const m = new THREE.Mesh(geo, p.lava ? ctx.materialLava({ color: p.color, flujo: [0, -0.6 * (p.corriente || 0.2)] }) : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.4, flujo: p.corriente ? [0, -1.2 * p.corriente] : undefined, clave: 'agua' + hondo.getHexString() + (p.corriente || 0) }));
+  const matAgua = p.lava
+    ? ctx.materialLava({ color: p.color, flujo: [0, -0.6 * (p.corriente || 0.2)] })
+    : (p.congelada
+      ? ctx.materialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 1.4, clave: 'hielo_agua' + hondo.getHexString() })
+      : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.4, flujo: p.corriente ? [0, -1.2 * p.corriente] : undefined, clave: 'agua' + hondo.getHexString() + (p.corriente || 0) }));
+  const m = new THREE.Mesh(geo, matAgua);
   m.receiveShadow = true; m.renderOrder = 2;
   const g = new THREE.Group(); g.add(m); return g;
 });
@@ -697,7 +702,12 @@ registrarDibujo('lago', (el, ctx) => {
   const hp = geo.attributes.aProf; // el anillo de fuera, siempre fuera del agua: así no flota sobre terreno más bajo
   for (let i = 0; i < pos.count; i++) if (Math.hypot(pos.getX(i), pos.getZ(i)) > p.radio * 1.3) hp.setX(i, Math.min(-0.35, hp.getX(i)));
   const hondo = new THREE.Color(p.color || '#2f6f8f').multiplyScalar(0.45);
-  const m = new THREE.Mesh(geo, p.lava ? ctx.materialLava({ color: p.color }) : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.6, clave: 'lago' + hondo.getHexString() }));
+  const matLago = p.lava
+    ? ctx.materialLava({ color: p.color })
+    : (p.congelada
+      ? ctx.materialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 1.6, clave: 'hielo_lago' + hondo.getHexString() })
+      : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.6, clave: 'lago' + hondo.getHexString() }));
+  const m = new THREE.Mesh(geo, matLago);
   m.position.y = (p.nivel || 0) + 0.05; m.receiveShadow = true; m.renderOrder = 2;
   const g = new THREE.Group(); g.add(m); g.userData.sinEscala = true; return g;
 });
@@ -1998,6 +2008,16 @@ export class Escena3D {
     if (opts && opts.clave) this._cacheAgua[opts.clave] = m;
     return m;
   }
+  crearMaterialHielo(opts) {
+    this._cacheHielo = this._cacheHielo || {};
+    if (opts && opts.clave && this._cacheHielo[opts.clave]) return this._cacheHielo[opts.clave];
+    const m = materialAguaCongelada(Object.assign({ calidad: this.o.calidad }, opts));
+    if (m.userData.u.uDirSol && this.dirSol) { m.userData.u.uDirSol.value.copy(this.dirSol); m.userData.u.uColorSol.value.copy(this.sol.color).multiplyScalar((this._intensidadSol || this.sol.intensity) / 2.75); }
+    if (this.entornoAgua.textura) m.envMap = this.entornoAgua.textura;
+    this.matsAgua.push(m); this._entornoPendiente = true;
+    if (opts && opts.clave) this._cacheHielo[opts.clave] = m;
+    return m;
+  }
   setNiebla(n) { // 0–1
     this._niebla = n;
     if (!this.fotorrealismo.atmosfera) {
@@ -2803,7 +2823,7 @@ export class Escena3D {
       conteoPiedra[pi] = (conteoPiedra[pi] || 0) + 1;
       if (conteoPiedra[pi] > maxP) { maxP = conteoPiedra[pi]; piedraDom = pi; }
     }
-    const CAPA_POR_PIEDRA = { granito: 16, gris: 17, musgo: 18, estratos: 19, ocre: 20, oscura: 21 };
+    const CAPA_POR_PIEDRA = { granito: 16, gris: 17, musgo: 18, estratos: 19, ocre: 20, oscura: 21, nevada: 22 };
     const capaDef = CAPA_POR_PIEDRA[piedraDom] != null ? CAPA_POR_PIEDRA[piedraDom] : 16;
 
     const usaShaderTerreno = !!(this.terreno && this.terreno.material && this.terreno.material.userData && this.terreno.material.userData.u);
@@ -3095,9 +3115,17 @@ export class Escena3D {
     for (let i = 0; i < pos.count; i++) uvs.setXY(i, pos.getX(i) / 12, pos.getZ(i) / 12);
     ponerHondura(geo, esc, a.nivel);
     const hondo = new THREE.Color(a.color || B.agua).multiplyScalar(0.5);
-    if (!this._matMar) this._matMar = this.crearMaterialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8f86', hondura: 3 });
-    else this._matMar.userData.u.uHondo.value.copy(hondo);
-    this.agua = new THREE.Mesh(geo, this._matMar);
+    let matMar;
+    if (a.congelada) {
+      if (!this._matMarHielo) this._matMarHielo = this.crearMaterialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 3, escala: 8.5 });
+      else this._matMarHielo.userData.u.uHondo.value.copy(hondo);
+      matMar = this._matMarHielo;
+    } else {
+      if (!this._matMar) this._matMar = this.crearMaterialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8f86', hondura: 3 });
+      else this._matMar.userData.u.uHondo.value.copy(hondo);
+      matMar = this._matMar;
+    }
+    this.agua = new THREE.Mesh(geo, matMar);
     this.agua.position.y = a.nivel; this.agua.receiveShadow = true; this.agua.name = 'agua'; this.agua.renderOrder = 2;
     this.gTerreno.add(this.agua);
   }
@@ -3450,9 +3478,17 @@ export class Escena3D {
       g.setAttribute('aRapido', new THREE.Float32BufferAttribute(rap, 1));
       g.setIndex(idx); g.computeVertexNormals();
     }
-    // río abajo: las ondas avanzan en el sentido del camino (v crece con la distancia)
-    if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#4d6f5c', colorHondo: '#0c2f36', hondura: 0.7 });
-    const mAgua = new THREE.Mesh(g, this._matRio);
+    // río abajo: las ondas avanzan en el sentido del camino (v crece con la distancia); si el agua global está congelada, usa hielo glaciar
+    const rioCongelado = !!(esc.terreno.agua && esc.terreno.agua.congelada);
+    let matRio;
+    if (rioCongelado) {
+      if (!this._matRioHielo) this._matRioHielo = this.crearMaterialHielo({ colorSomero: '#cde5f0', colorHondo: '#25526b', hondura: 0.9, escala: 5.5 });
+      matRio = this._matRioHielo;
+    } else {
+      if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#4d6f5c', colorHondo: '#0c2f36', hondura: 0.7 });
+      matRio = this._matRio;
+    }
+    const mAgua = new THREE.Mesh(g, matRio);
     mAgua.receiveShadow = true; mAgua.userData.caminoId = c.id; mAgua.renderOrder = 2;
     grp.add(mAgua);
 
@@ -3773,6 +3809,7 @@ export class Escena3D {
       geometria: this.fotorrealismo.geometria,
       pbr: this.fotorrealismo.pbr,
       materialAgua: opts => self.crearMaterialAgua(opts),
+      materialHielo: opts => self.crearMaterialHielo(opts),
       materialLava: opts => materialLava(Object.assign({ tiempo: self.tiempoAgua }, opts)),
       tiempoAgua: self.tiempoAgua,
       tiempo: () => self.tiempoJuego(),

@@ -22,31 +22,31 @@ export const CAPAS = [
   { hd: 'grava' },       // 8 grava HD
   { hd: 'musgo' },       // 9 musgo HD
   { atlas: 63 },         // 10 ceniza
-  { atlas: 94 },         // 11 hielo
+  { hd: 'hielo' },       // 11 hielo HD
   { hd: 'adoquin' },     // 12 baldosa / adoquín HD
   { hd: 'grava' },       // 13 camino de grava HD
   { hd: 'tierra' },      // 14 camino de tierra HD
   { hd: 'empedrado' },   // 15 empedrado HD
-  // 16–21: rocas HD con mapa normal PBR (assets/rocas/, las mismas que las rocas 3D): paredes, riscos y cumbres
-  { roca: 'granito' }, { roca: 'gris' }, { roca: 'musgo' }, { roca: 'estratos' }, { roca: 'ocre' }, { roca: 'oscura' }
+  // 16–22: rocas HD con mapa normal PBR (assets/rocas/, las mismas que las rocas 3D): paredes, riscos y cumbres
+  { roca: 'granito' }, { roca: 'gris' }, { roca: 'musgo' }, { roca: 'estratos' }, { roca: 'ocre' }, { roca: 'oscura' }, { roca: 'nevada' }
 ];
 // Capas de la mezcla del terreno: 6 texturas RGBA = 24 pesos por punto
 const CAPAS_MEZCLA = 6;
 // Material del suelo (id de Escenario.MATERIALES) → capa
-export const CAPA_MATERIAL = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10, 12: 11, 13: 12, 14: 16, 15: 17, 16: 18, 17: 19, 18: 20, 19: 21 };
+export const CAPA_MATERIAL = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10, 12: 11, 13: 12, 14: 16, 15: 17, 16: 18, 17: 19, 18: 20, 19: 21, 20: 22 };
 // Tipo de camino → capa y metros que ocupa cada repetición de la textura
 export const CAPA_CAMINO = { tierra: [14, 4], grava: [13, 3.2], asfalto: [6, 3], piedra: [15, 3.5], arena: [4, 4], barro: [7, 4], nieve: [5, 4], adoquin: [12, 2.5] };
 const ESCALA_TERRENO = 4; // m por repetición en el terreno
-const GANANCIA_ROCA = { granito: 1.04, gris: 1.06, musgo: 1.08, estratos: 1.04, ocre: 1.06, oscura: 1.18 };
-// Rugosidad física base por capa (0..21): hielo/barro/asfalto más suaves, hierba/arena/tierra/roca más mates
+const GANANCIA_ROCA = { granito: 1.04, gris: 1.06, musgo: 1.08, estratos: 1.04, ocre: 1.06, oscura: 1.18, nevada: 1.04 };
+// Rugosidad física base por capa (0..22): hielo/barro/asfalto más suaves, hierba/arena/tierra/roca más mates
 const RUGOSIDAD_CAPA = [
-  0.88, 0.90, 0.92, 0.84, 0.91, 0.72, 0.66, 0.48, 0.86, 0.88, 0.94, 0.34,
-  0.76, 0.86, 0.90, 0.78, 0.82, 0.84, 0.86, 0.82, 0.84, 0.80
+  0.88, 0.90, 0.92, 0.84, 0.91, 0.72, 0.66, 0.48, 0.86, 0.88, 0.94, 0.24,
+  0.76, 0.86, 0.90, 0.78, 0.82, 0.84, 0.86, 0.82, 0.84, 0.80, 0.78
 ];
 // Fuerza del relieve normal por capa (más acusado en rocas, adoquines y grava)
 const RELIEVE_CAPA = [
-  2.2, 2.3, 2.8, 4.0, 2.0, 1.8, 2.2, 2.6, 3.8, 2.6, 3.0, 1.6,
-  3.8, 3.4, 3.0, 4.2, 4.4, 4.4, 4.0, 4.6, 4.2, 4.4
+  2.2, 2.3, 2.8, 4.0, 2.0, 1.8, 2.2, 2.6, 3.8, 2.6, 3.0, 2.4,
+  3.8, 3.4, 3.0, 4.2, 4.4, 4.4, 4.0, 4.6, 4.2, 4.4, 4.4
 ];
 
 function cargarImagen(src) {
@@ -622,6 +622,14 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           texBase = mix(texBase, texBase * tinteRoca, pared);
         }
 
+        // Roca con nieve (capa 22): acumulación natural de nieve blanca en repisas/caras superiores manteniendo grietas oscuras en vertical
+        if (pesos[22] > 0.01 && uPbrActivo > 0.5) {
+          float nNieveT = (ruidoSuelo(q * 0.35 + 1.9) - 0.5) * 0.22;
+          float repisaNieve = smoothstep(0.44, 0.82, nW.y + nNieveT) * clamp(pesos[22], 0.0, 1.0);
+          texBase = mix(texBase, vec3(0.90, 0.94, 0.98), repisaNieve * 0.65);
+          tRoughPbr = mix(tRoughPbr, 0.68, repisaNieve * 0.45);
+        }
+
         diffuseColor.rgb *= mix(vec3(0.52), texBase, 0.28 + 0.72 * uPbrActivo);
 
         // Estratos rocosos, contraste macro de grietas/concavidades y oclusión ambiental de micro-cavidades
@@ -707,7 +715,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizH, brumaHorizH);
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-14' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-15' + (baja ? 'b' : '');
   return m;
 }
 
@@ -789,10 +797,10 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         vec4 w4 = texture(uMezcla, vec3(su, 4.0));
         vec4 w5 = texture(uMezcla, vec3(su, 5.0));
 
-        // Muestreamos únicamente las capas de roca presentes en la pared del acantilado (3 y 16..21)
+        // Muestreamos únicamente las capas de roca presentes en la pared del acantilado (3 y 16..22)
         // para que nunca se filtre césped o tierra del valle sobre las caras del contrafuerte.
-        float rCapas[7];
-        float rPesos[7];
+        float rCapas[8];
+        float rPesos[8];
         rCapas[0] = 3.0;  rPesos[0] = w0.a;
         rCapas[1] = 16.0; rPesos[1] = w4.r;
         rCapas[2] = 17.0; rPesos[2] = w4.g;
@@ -800,8 +808,9 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         rCapas[4] = 19.0; rPesos[4] = w4.a;
         rCapas[5] = 20.0; rPesos[5] = w5.r;
         rCapas[6] = 21.0; rPesos[6] = w5.g;
+        rCapas[7] = 22.0; rPesos[7] = w5.b;
 
-        float sumR = rPesos[0] + rPesos[1] + rPesos[2] + rPesos[3] + rPesos[4] + rPesos[5] + rPesos[6];
+        float sumR = rPesos[0] + rPesos[1] + rPesos[2] + rPesos[3] + rPesos[4] + rPesos[5] + rPesos[6] + rPesos[7];
         float wDef = max(0.0, 0.35 - sumR);
         float totR = sumR + wDef;
 
@@ -829,9 +838,9 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         highp float wMuestras[4];
         int nActivas = 0;
 
-        for (int idx = 0; idx < 8; idx++) {
-          float capa = idx < 7 ? rCapas[idx] : uCapaRocaDef;
-          float w = (idx < 7 ? rPesos[idx] : wDef) / max(0.0001, totR);
+        for (int idx = 0; idx < 9; idx++) {
+          float capa = idx < 8 ? rCapas[idx] : uCapaRocaDef;
+          float w = (idx < 8 ? rPesos[idx] : wDef) / max(0.0001, totR);
           if (w <= 0.02) continue;
           vec4 ch = vec4(0.0);
           vec4 np = vec4(0.5, 0.5, 0.9, 1.0);
@@ -904,6 +913,13 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
           float varMineral = fbmSuelo(vPosMundo.xy * 0.045 + vec2(vPosMundo.z * 0.035, 3.7));
           vec3 tinteRoca = mix(vec3(1.16, 1.12, 1.08), vec3(1.30, 1.21, 1.10), varMineral);
           texBase *= tinteRoca;
+          float wNevadaF = (rPesos[7] + (uCapaRocaDef > 21.5 ? wDef : 0.0)) / max(0.0001, totR);
+          if (wNevadaF > 0.02) {
+            float nNieveF = (ruidoSuelo(q * 0.35 + 1.9) - 0.5) * 0.22;
+            float repisaNieveF = smoothstep(0.42, 0.80, nW.y + nNieveF) * clamp(wNevadaF, 0.0, 1.0);
+            texBase = mix(texBase, vec3(0.90, 0.94, 0.98), repisaNieveF * 0.68);
+            tRoughPbr = mix(tRoughPbr, 0.68, repisaNieveF * 0.45);
+          }
         }
 
         // Carácter geológico según el tipo de formación elegido
@@ -1009,7 +1025,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizH, brumaHorizH);
       }`);
   };
-  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-03-' + estId;
+  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-04-' + estId;
   return m;
 }
 

@@ -2424,8 +2424,23 @@ function panelEscenario() {
     casilla('Agua (mar / nivel general)', t.agua.activa, v => { puntoDeshacer(); t.agua.activa = v; escena.construirAgua(); escena.actualizarTerreno(null, true); escena.construirCaminos(); programarGuardado(); }));
   if (t.agua.activa) {
     const r = E.rangoAlturas(esc);
-    cuerpo.append(deslizador('Nivel del agua', t.agua.nivel, Math.floor(r.min - 5), Math.ceil(r.max + 5), 0.5, (v, fin) => { t.agua.nivel = v; if (escena.agua) escena.agua.position.y = v; if (fin) { escena.actualizarTerreno(null, true); escena.construirCaminos(); programarGuardado(); } }, v => v + ' m'),
-      color('Color', t.agua.color || (E.BIOMAS[t.bioma] || E.BIOMAS.templado).agua, (v, fin) => { t.agua.color = v; if (escena.agua) escena.agua.material.color.set(v); if (fin) programarGuardado(); }));
+    cuerpo.append(
+      casilla('Agua congelada (hielo)', !!t.agua.congelada, v => {
+        puntoDeshacer();
+        if (v) t.agua.congelada = true;
+        else delete t.agua.congelada;
+        escena.construirAgua();
+        escena.construirCaminos();
+        programarGuardado();
+      }),
+      deslizador('Nivel del agua', t.agua.nivel, Math.floor(r.min - 5), Math.ceil(r.max + 5), 0.5, (v, fin) => { t.agua.nivel = v; if (escena.agua) escena.agua.position.y = v; if (fin) { escena.actualizarTerreno(null, true); escena.construirCaminos(); programarGuardado(); } }, v => v + ' m'),
+      color('Color', t.agua.color || (E.BIOMAS[t.bioma] || E.BIOMAS.templado).agua, (v, fin) => {
+        t.agua.color = v;
+        if (escena.agua && escena.agua.material && escena.agua.material.userData && escena.agua.material.userData.u && escena.agua.material.userData.u.uHondo) {
+          escena.agua.material.userData.u.uHondo.value.set(v).multiplyScalar(0.5);
+        }
+        if (fin) programarGuardado();
+      }));
   }
 
   cuerpo.append(titulo('Generar terreno'),

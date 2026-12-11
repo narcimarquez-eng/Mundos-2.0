@@ -143,12 +143,13 @@
     { id: 16, nombre: 'Roca con musgo', color: '#6e7357', piedra: 'musgo' },
     { id: 17, nombre: 'Roca en estratos', color: '#9a8a76', piedra: 'estratos' },
     { id: 18, nombre: 'Arenisca ocre', color: '#b48a5e', piedra: 'ocre' },
-    { id: 19, nombre: 'Pizarra oscura', color: '#4d4c4f', piedra: 'oscura' }
+    { id: 19, nombre: 'Pizarra oscura', color: '#4d4c4f', piedra: 'oscura' },
+    { id: 20, nombre: 'Roca con nieve', color: '#cfd8e0', piedra: 'nevada' }
   ];
   // Roca de las paredes, riscos y laderas de roca: material de una piedra
-  const MATERIAL_PIEDRA = { granito: 14, gris: 15, musgo: 16, estratos: 17, ocre: 18, oscura: 19 };
+  const MATERIAL_PIEDRA = { granito: 14, gris: 15, musgo: 16, estratos: 17, ocre: 18, oscura: 19, nevada: 20 };
   const ROCAS_PARED = [['auto', 'Según el bioma'], ['mezcla', 'Mezcla de dos (según el bioma)'], ['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'],
-    ['musgo', 'Roca con musgo'], ['estratos', 'Roca en estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura'], ['roca', 'Roca genérica (la de antes)']];
+    ['musgo', 'Roca con musgo'], ['estratos', 'Roca en estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura'], ['nevada', 'Roca con nieve'], ['roca', 'Roca genérica (la de antes)']];
   const FORMACIONES_ACANTILADO = [
     ['auto', 'Según el bioma'],
     ['caliza_estratificada', 'Caliza estratificada'],
@@ -173,7 +174,7 @@
   function formacionAcantiladoAuto(bioma, rocaPared) {
     if (rocaPared === 'estratos' || rocaPared === 'ocre' || rocaPared === 'gris') return 'caliza_estratificada';
     if (rocaPared === 'oscura') return 'basalto_columnar';
-    if (rocaPared === 'granito' || rocaPared === 'musgo') return 'granito_anguloso';
+    if (rocaPared === 'granito' || rocaPared === 'musgo' || rocaPared === 'nevada') return 'granito_anguloso';
     if (bioma === 'volcanico') return 'volcanica_obsidiana';
     if (bioma === 'desierto' || bioma === 'otono') return 'caliza_estratificada';
     if (bioma === 'tropical') return 'basalto_columnar';
@@ -218,7 +219,7 @@
   registrarTipo({ id: 'plataforma', nombre: 'Plataforma', icono: '▬', grupo: 'basicos', props: { ancho: 8, grosor: 1, fondo: 8, color: '#8c7a6b', borde: '#5fa04a' },
     campos: [NUM('ancho', 'Ancho', 0.5, 500), NUM('fondo', 'Fondo', 0.5, 500), NUM('grosor', 'Grosor', 0.1, 50, 0.1),
       { k: 'estilo', n: 'Estilo', t: 'sel', op: [['color', 'Caja de colores'], ['islote', 'Islote de roca con césped'], ['piedra', 'Piedra plana'], ['madera', 'Tablones de madera']] },
-      { k: 'piedra', n: 'Piedra (islote y piedra)', t: 'sel', op: [['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura']] },
+      { k: 'piedra', n: 'Piedra (islote y piedra)', t: 'sel', op: [['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura'], ['nevada', 'Roca con nieve']] },
       TEX, COLOR('color', 'Color'), COLOR('borde', 'Color de arriba')] });
   registrarTipo({ id: 'rampa', nombre: 'Rampa', icono: '◢', grupo: 'basicos', props: { ancho: 8, alto: 3, largo: 12, color: '#9a8f80' },
     campos: [NUM('ancho', 'Ancho', 0.5, 200), NUM('alto', 'Alto', 0.1, 100), NUM('largo', 'Largo', 0.5, 300), TEX, COLOR('color')] });
@@ -267,7 +268,7 @@
     ] });
   // Rocas: forma (js/rocas.js la hace por código) y foto de piedra (assets/rocas/). El color tiñe la foto (el gris la deja igual).
   const FORMAS_ROCA = [['variada', 'Variadas'], ['canto', 'Canto rodado'], ['losa', 'Losa'], ['bloque', 'Bloque fracturado'], ['aguja', 'Aguja'], ['partida', 'Roca partida']];
-  const PIEDRAS = [['mezcla', 'Mezcla'], ['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura']];
+  const PIEDRAS = [['mezcla', 'Mezcla'], ['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura'], ['nevada', 'Roca con nieve']];
   registrarTipo({ id: 'roca', nombre: 'Roca', icono: '🪨', grupo: 'naturaleza', props: { tam: 3, color: '#7d7a74', forma: 'variada', piedra: 'mezcla' },
     campos: [NUM('tam', 'Tamaño', 0.2, 100), { k: 'forma', n: 'Forma', t: 'sel', op: FORMAS_ROCA }, { k: 'piedra', n: 'Piedra', t: 'sel', op: PIEDRAS }, COLOR('color', 'Tinte')] });
   registrarTipo({ id: 'bosque', nombre: 'Bosque (área)', icono: '🌲', grupo: 'naturaleza', forma: 'area', radioDefecto: 40,
@@ -292,11 +293,11 @@
       { k: 'pendiente', n: 'En las laderas empinadas y cumbres', t: 'bool' }, NUM('semilla', 'Semilla', 1, 99999, 1)] });
   // Lámina de agua rectangular a una altura dada (pozas, ríos encajados en un cañón…): solo se ve donde el suelo queda por debajo
   registrarTipo({ id: 'agua', nombre: 'Lámina de agua', icono: '🌊', grupo: 'naturaleza', props: { ancho: 20, largo: 20, color: '#2f6f8f', corriente: 0 },
-    campos: [NUM('ancho', 'Ancho', 1, 2000), NUM('largo', 'Largo', 1, 2000), COLOR('color', 'Color del agua'), NUM('corriente', 'Corriente (0 = quieta)', 0, 3, 0.1)] });
+    campos: [NUM('ancho', 'Ancho', 1, 2000), NUM('largo', 'Largo', 1, 2000), COLOR('color', 'Color del agua'), NUM('corriente', 'Corriente (0 = quieta)', 0, 3, 0.1), { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' }] });
   registrarTipo({ id: 'lago', nombre: 'Lago (área)', icono: '💧', grupo: 'naturaleza', forma: 'area', radioDefecto: 30,
     props: { radio: 30, nivel: 0, color: '#2f6f8f', excavar: true, forma: 1 },
     campos: [NUM('radio', 'Radio', 3, 2000, 1), NUM('nivel', 'Altura del agua (sobre el suelo del centro)', -20, 20, 0.1), COLOR('color', 'Color del agua'),
-      NUM('forma', 'Semilla de la forma de la orilla', 1, 99999, 1)] });
+      NUM('forma', 'Semilla de la forma de la orilla', 1, 99999, 1), { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' }] });
 
   // Puentes (.glb del Creador de Pueblos y del puerto de Riotinto/Odiel). Todos cruzan a lo largo de su eje X local.
   // vano: largo del modelo (m); calzada: ancho transitable; extremo / centro: altura del tablero en los extremos y en

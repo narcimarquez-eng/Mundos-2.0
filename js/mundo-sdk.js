@@ -24,7 +24,8 @@ export const FISICA_MATERIAL = {
   16: { clave: 'roca_musgo',  nombre: 'Roca con musgo',   grip: 0.78, rodadura: 0.14, sonido: 'piedra',  polvo: '#6e7357' },
   17: { clave: 'estratos',    nombre: 'Roca en estratos', grip: 0.88, rodadura: 0.10, sonido: 'piedra',  polvo: '#9a8a76' },
   18: { clave: 'arenisca',    nombre: 'Arenisca',         grip: 0.86, rodadura: 0.12, sonido: 'piedra',  polvo: '#b48a5e' },
-  19: { clave: 'pizarra',     nombre: 'Pizarra',          grip: 0.90, rodadura: 0.09, sonido: 'piedra',  polvo: '#5c5b60' }
+  19: { clave: 'pizarra',     nombre: 'Pizarra',          grip: 0.90, rodadura: 0.09, sonido: 'piedra',  polvo: '#5c5b60' },
+  20: { clave: 'roca_nevada', nombre: 'Roca con nieve',   grip: 0.62, rodadura: 0.22, sonido: 'nieve',   polvo: '#d9e5ef' }
 };
 
 export const FISICA_CAMINO = {
