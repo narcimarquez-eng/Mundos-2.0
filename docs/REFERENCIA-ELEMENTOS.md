@@ -59,7 +59,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `fondo` (`4`, 0.1–500 m)
   - `textura` (`'madera/t01'`, textura local o `''`)
   - `color` (`'#ffffff'`, tiñe la textura)
-  - `material` (opcional: `'hielo'` = hielo liso, brillante y azulado; ignora la textura)
+  - `material` (opcional: `'hielo'` = hielo glaciar con la textura PBR `frozen_water`, brillante y azulado; ignora la textura). También en `cilindro` y en `plataforma` con estilo color
 
 ### `plataforma` — Plataforma
 - **Forma**: `punto`

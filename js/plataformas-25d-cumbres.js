@@ -48,7 +48,7 @@
   const suelo = crearPerfil(SUELO);
   // Cuencas del carril: el agujero del lago (agua helada), la poza termal (se nada), las grietas de la ventisca y el glaciar
   const CUENCAS = [
-    { id: 'agujero', x0: -99, x1: -76, fondo: FOSO, borde: 0.4, atras: 10, agua: 2.8, helada: true },
+    { id: 'agujero', x0: -99, x1: -76, fondo: -0.5, borde: 0.4, atras: 10, agua: 2.8, helada: true },
     { id: 'poza', x0: -46, x1: -32, fondo: 1.2, borde: 1.4, atras: 9, agua: 5.2 },
     { id: 'grieta1', x0: 19, x1: 25, fondo: FOSO, borde: 0.5, atras: 30 },
     { id: 'grieta2', x0: 60, x1: 66, fondo: FOSO, borde: 0.5, atras: 30 },
@@ -112,6 +112,8 @@
     if (fl > 0) B = B + (LAGO.y - B) * fl;
     let h = L + (B - L) * suave(e / 3);
     if (fl > 0.5) h = Math.min(h, LAGO.y + (h - LAGO.y) * (1 - fl));
+    // bajo la capa de hielo del lago el fondo baja: así el hielo (agua congelada del motor) tiene hondura y color
+    if (fl > 0) h -= 2.2 * fl * suave((e - 3) / 16) * (1 - suave((e - LAGO.e1 + 8) / 7));
     for (const c of CUENCAS) {
       if (!c.atras || x <= c.x0 || x >= c.x1) continue;
       h = Math.min(h, L + (B - L) * suave((e - c.atras) / 6));
@@ -125,6 +127,7 @@
     t.gen = Object.assign({}, t.gen, { tipo: 'plano', altura: 0 });
     t.bordes = 'infinito';
     t.bioma = 'nevado';
+    t.rocaPared = 'nevada'; // paredes, riscos y laderas de roca con nieve en las repisas
     t.agua = { activa: true, nivel: AGUA, color: null };
     t.hierbaAuto = 0;
     t.praderaAuto = { hierba: false, flores: false, hierbaAlta: false, juncos: false, trigo: false, bambu: false };
@@ -146,6 +149,12 @@
       const x = -m + i * paso, h = t.alturas[j * r + i], dh = Math.abs(t.alturas[j * r + i + 1] - t.alturas[j * r + i - 1]) / (2 * paso);
       if (h < 2 || dh > 1.1) continue;
       t.materiales[j * r + i] = enHielo(x) ? 12 : (x > -48 && x < -30 ? 9 : 6);
+    }
+    // los bordes de los cortes (agujero del lago, grietas, glaciar) quedan en automático: el motor pone roca en la pared
+    for (const c of CUENCAS) for (let j = 0; j < r; j++) for (let i = 0; i < r; i++) {
+      const x = -m + i * paso, e = -(-m + j * paso) - CARRIL.medio;
+      if (e > (c.atras || 0) + 7) continue;
+      if ((x > c.x0 - 1.6 && x < c.x0 + 0.8) || (x > c.x1 - 0.8 && x < c.x1 + 1.6)) t.materiales[j * r + i] = 0;
     }
 
     const poner = (tipo, x, z, props, yAbs, extra) => {
@@ -214,9 +223,13 @@
     lineaMonedas(-122, -104, 6, 1.4);
     const ag = C('agujero');
     ids.agujero = aguaCuenca(ag, { color: '#2f6f8c', corriente: 0, nadable: false, helada: true }).id;
+    // la capa de hielo del lago (agua congelada del motor), detrás del carril y alrededor del agujero
+    const capaHielo = (x0, x1, e0) => poner('agua', (x0 + x1) / 2, -(CARRIL.medio + (e0 + LAGO.e1) / 2),
+      { ancho: x1 - x0, largo: LAGO.e1 - e0, color: '#5b9cc0', corriente: 0, nadable: false, congelada: true }, LAGO.y + 0.02);
+    ids.lagoHelado = [capaHielo(LAGO.x0 - 4, ag.x0 - 0.6, 2).id, capaHielo(ag.x1 + 0.6, LAGO.x1 + 4, 2).id, capaHielo(ag.x0 - 0.6, ag.x1 + 0.6, ag.atras + 3).id];
     ids.placas = [];
     [-95.2, -89.8, -84.4, -79].forEach((x, k) => {
-      ids.placas.push(plataforma(x, 4.3, 3.2, 'color', { grosor: 0.6, fondo: 3, color: '#cfe7f5', borde: '#f4fbff', cae: 0.8, vuelve: 4, hielo: true }).id);
+      ids.placas.push(plataforma(x, 4.3, 3.2, 'color', { grosor: 0.6, fondo: 3, color: '#dcedf7', borde: '#f4fbff', material: 'hielo', cae: 0.8, vuelve: 4, hielo: true }).id);
       moneda(x, 5.8);
       void k;
     });
@@ -286,6 +299,7 @@
       carril: Object.assign({}, CARRIL), limites: Object.assign({}, LIMITES), agua: AGUA,
       horas: HORAS.map(h => h.slice()),
       clima: { tipo: 'nieve', tramos: CLIMA.map(c => c.slice()) },
+      sinRocas: [[LAGO.x0, LAGO.x1, -(CARRIL.medio + LAGO.e1 - 10), CARRIL.medio]], // sin bloques de roca sobre el lago helado
       saltos: [
         { desde: { x: -99.4, y: 4 }, hasta: ids.placas[0] },
         { desde: { x: -93.8, y: 4.3 }, hasta: ids.placas[1] },
@@ -307,13 +321,13 @@
     arboles.forEach(([x, z, especie], k) => poner('arbol', x, z, { especie, alto: 0, semilla: 41 + k * 7, variacion: 0.8 }, null, { rotY: (k * 53) % 360 }));
     const bosques = [[-215, -45, 'pinsapo'], [-170, -50, 'abeto'], [-30, -40, 'pinsapo'], [40, -55, 'abeto'], [140, -40, 'pinsapo'], [180, -45, 'abeto']];
     bosques.forEach(([x, z, especie], k) => poner('bosque', x, z, { radio: 22, especie, densidad: 4, sotobosque: 'nada', variacion: 0.8, semilla: 23 + k * 11 }));
-    poner('riscos', 40, -48, { radio: 18, cantidad: 10, altoMin: 6, altoMax: 18, piedra: 'granito', pendiente: true, semilla: 6 });
-    poner('riscos', 100, -52, { radio: 16, cantidad: 9, altoMin: 8, altoMax: 20, piedra: 'gris', pendiente: true, semilla: 8 });
+    poner('riscos', 40, -48, { radio: 18, cantidad: 10, altoMin: 6, altoMax: 18, piedra: 'nevada', pendiente: true, semilla: 6 });
+    poner('riscos', 100, -52, { radio: 16, cantidad: 9, altoMin: 8, altoMax: 20, piedra: 'nevada', pendiente: true, semilla: 8 });
     poner('rocas', -60, -16, { radio: 9, cantidad: 9, tamMin: 0.6, tamMax: 2, piedra: 'granito', semilla: 5 });
-    poner('rocas', 10, -18, { radio: 10, cantidad: 10, tamMin: 0.6, tamMax: 2.4, piedra: 'gris', semilla: 7 });
-    poner('rocas', 150, -18, { radio: 9, cantidad: 8, tamMin: 0.6, tamMax: 2.2, piedra: 'granito', semilla: 9 });
-    poner('cristal_magico', -118, -20, { color: 'mithril', tam: 1.3, cantidad: 7, brillo: 1.3, luz: true, alcance: 16, semilla: 3 });
-    poner('cristal_magico', -70, -24, { color: 'mithril', tam: 1.1, cantidad: 6, brillo: 1.2, luz: true, alcance: 14, semilla: 4 });
+    poner('rocas', 10, -18, { radio: 10, cantidad: 10, tamMin: 0.6, tamMax: 2.4, piedra: 'nevada', semilla: 7 });
+    poner('rocas', 150, -18, { radio: 9, cantidad: 8, tamMin: 0.6, tamMax: 2.2, piedra: 'nevada', semilla: 9 });
+    poner('cristal_magico', -118, -20, { color: 'mithril', tam: 1.3, cantidad: 7, brillo: 1.3, luz: true, alcance: 16, semilla: 3 }, LAGO.y); // asoman del hielo
+    poner('cristal_magico', -70, -24, { color: 'mithril', tam: 1.1, cantidad: 6, brillo: 1.2, luz: true, alcance: 14, semilla: 4 }, LAGO.y);
     poner('fauna', -100, -40, { especie: 'pajaros', cantidad: 8, radio: 30, altura: 26, semilla: 2 });
     poner('fauna', 205, -30, { especie: 'pajaros', cantidad: 12, radio: 36, altura: 30, semilla: 6 });
   }

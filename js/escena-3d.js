@@ -293,13 +293,23 @@ const matArbol = sp => sp === 'cactus' ? materialCactus() : MAT_VC;
 function malla(geo, material, sombra) { const m = new THREE.Mesh(geo, material); m.castShadow = sombra !== false; m.receiveShadow = true; return m; }
 
 // Formas básicas: color, textura Poly Haven PBR o foto de la biblioteca repetida cada ~1,5–2 m (no se estira con el tamaño)
-// props.material 'hielo': hielo liso y brillante, azulado, que deja ver un poco de luz propia (bloques y pilares de hielo)
+// props.material 'hielo': hielo glaciar (la textura PBR local frozen_water, con grietas y burbujas), brillante y con un
+// poco de luz propia azulada para que se lea también de noche (bloques, pilares y placas de hielo)
+function matHielo(color) {
+  const k = 'hielo|' + (color || '');
+  if (!matCache.has(k)) {
+    const m = crearMaterialPolyHaven('frozen_water', { roughness: 0.22, normalScale: 0.9, aoMapIntensity: 0.5, color: color || '#e4f2fa', vertexColors: false, noCache: true, fallbackCategoria: 'suelo' });
+    m.emissive = new THREE.Color('#1c4561'); m.emissiveIntensity = 0.3; m.envMapIntensity = 1.2;
+    matCache.set(k, m);
+  }
+  return matCache.get(k);
+}
 const matForma = (p, color) => p.material === 'hielo'
-  ? mat(color || p.color || '#cfe8f6', { roughness: 0.14, metalness: 0.05, emissive: '#173a52', emissiveIntensity: 0.35 })
+  ? matHielo(color || p.color)
   : p.polyHaven
   ? crearMaterialPolyHaven(p.polyHaven, { roughness: 0.85, normalScale: 1.2, fallbackCategoria: 'piedra' })
   : (p.textura ? matFoto(p.textura, color || p.color) : mat(color || p.color));
-const geoForma = (g, p) => asegurarUV2((p.polyHaven || p.textura) ? uvEnMetros(g, p.repeticion || (p.polyHaven ? 2.0 : 1.5)) : g);
+const geoForma = (g, p) => asegurarUV2((p.polyHaven || p.textura || p.material === 'hielo') ? uvEnMetros(g, p.repeticion || (p.polyHaven || p.material === 'hielo' ? 2.0 : 1.5)) : g);
 registrarDibujo('caja', (el, ctx) => {
   const p = el.props, g = new THREE.Group();
   const geo = ctx.geometria ? crearCajaBiselada(p.ancho, p.alto, p.fondo, 0.08, p.repeticion || 1.5) : geoForma(new THREE.BoxGeometry(p.ancho, p.alto, p.fondo), p);
@@ -385,7 +395,7 @@ registrarDibujo('plataforma', (el, ctx) => {
   const geoC = ctx.geometria ? crearCajaBiselada(p.ancho, p.grosor * 0.8, p.fondo, 0.06, p.repeticion || 1.5) : geoForma(new THREE.BoxGeometry(p.ancho, p.grosor * 0.8, p.fondo), p);
   const cuerpo = malla(geoC, matForma(p)); cuerpo.position.y = p.grosor * 0.4;
   const geoT = ctx.geometria ? crearCajaBiselada(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1, 0.03, 1.5) : asegurarUV2(new THREE.BoxGeometry(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1));
-  const tapa = malla(geoT, mat(p.borde)); tapa.position.y = p.grosor * 0.9;
+  const tapa = malla(p.material === 'hielo' ? geoForma(new THREE.BoxGeometry(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1), p) : geoT, p.material === 'hielo' ? matHielo('#f4fbff') : mat(p.borde)); tapa.position.y = p.grosor * 0.9;
   g.add(cuerpo, tapa);
   if (ctx.geometria) g.add(crearSombraContactoAO(p.ancho, p.fondo));
   return g;

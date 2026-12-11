@@ -124,8 +124,15 @@ sobre el hielo).
 - **Ventisca**: una corriente de `viento` horizontal empuja también en el suelo (`vientoSuelo`) y, si caminas
   contra ella, baja tu velocidad máxima (`vientoFrena`). Corriendo se avanza; parado, aguanta. Solo las corrientes
   que suben limitan la velocidad de subida en el aire.
-- **Material de hielo**: `caja` y `cilindro` aceptan `props.material = 'hielo'` (liso, brillante y azulado), útil
-  también en el editor.
+- **Material de hielo**: `caja`, `cilindro` y `plataforma` (estilo color) aceptan `props.material = 'hielo'`: hielo
+  glaciar con la textura PBR local `frozen_water` (grietas y burbujas), brillante y con algo de luz propia azulada
+  para que se lea de noche. Útil también en el editor.
+- **Lago helado**: detrás del carril, el lago es una lámina de `agua` con `congelada: true` (el material de agua
+  congelada del motor) sobre un fondo que baja poco a poco, así el hielo tiene hondura y escarcha en la orilla; el
+  agujero queda abierto con agua helada que mata. Las paredes y riscos usan la piedra `nevada` (roca con nieve en
+  las repisas) y el suelo de hielo del carril, la textura HD de hielo.
+- **Sin bloques de roca en una zona**: `esc.juego.sinRocas = [[x0, x1, z0, z1], …]` esconde en el juego los bloques
+  que el motor pone en las pendientes fuertes dentro de esos rectángulos (en el nivel 4, sobre el lago helado).
 
 ### Cámara
 

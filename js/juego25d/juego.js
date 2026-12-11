@@ -345,10 +345,16 @@ function rebajarAcantilado() {
   if (!m || !m.isInstancedMesh) return;
   if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
   const bb = m.geometry.boundingBox, mtx = new THREE.Matrix4(), v = new THREE.Vector3(), pos = new THREE.Vector3();
+  // esc.juego.sinRocas = [[x0, x1, z0, z1], …]: zonas (un lago helado, una explanada…) donde no se quieren estos bloques
+  const sinRocas = (esc.juego && esc.juego.sinRocas) || [];
   let n = 0;
   for (let k = 0; k < m.count; k++) {
     m.getMatrixAt(k, mtx);
     pos.setFromMatrixPosition(mtx);
+    if (sinRocas.some(([a, b, c, d]) => pos.x >= a && pos.x <= b && pos.z >= c && pos.z <= d)) {
+      if (mtx.elements[13] > -500) { mtx.elements[13] -= 1000; m.setMatrixAt(k, mtx); n++; } // se esconde bajo tierra
+      continue;
+    }
     if (pos.z < -4) continue; // los de detrás del carril son el fondo
     let maxY = -Infinity, maxZ = -Infinity, x0 = Infinity, x1 = -Infinity;
     for (let c = 0; c < 8; c++) {
