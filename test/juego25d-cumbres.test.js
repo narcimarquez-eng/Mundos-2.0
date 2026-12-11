@@ -134,7 +134,7 @@ test('placas de hielo: crujen al pisarlas, se hunden y el agua helada congela; l
   assert.ok(m.plataformas.filter(p => p.cae > 0).every(p => !p.inactiva && !p.estadoCae));
 });
 
-test('nivel 4: cada salto de la ruta por las placas se puede hacer', async () => {
+test('nivel 4: cada salto obligado de la ruta (placas, bloque y pilar de la ventisca) se puede hacer', async () => {
   const { AJUSTES } = await fisica();
   for (const s of esc.juego.saltos) {
     let ok = false;
@@ -220,25 +220,35 @@ test('ventisca: contra el viento se avanza más despacio, pero corriendo se salt
   void m;
 });
 
-test('gema 3: desde lo alto del pilar de hielo, saltando sin tocar nada, la ventisca lleva hasta ella', async () => {
+test('ventisca: el bloque y el pilar de hielo se suben desde la izquierda (contra el viento) y arriba está la gema 3', async () => {
   const { m, f, en } = await nueva();
   const g = m.gemas.find(q => q.orden === 3), pilar = m.plataformas.find(p => p.id === ids.pilar), bloque = m.plataformas.find(p => p.id === ids.bloque);
-  // se sube: del suelo al bloque y del bloque al pilar
-  let c = en(bloque.x1 + 2.5);
-  const hacia = (p, c) => { const m = (p.x0 + p.x1) / 2; return { izq: c.x > m + 0.3, der: c.x < m - 0.3 }; };
-  correr(f, c, (c, t) => Object.assign(hacia(bloque, c), { saltar: c.vy > 0 || t === 0, saltarPulsado: t === 0 }), (c, t) => t > 0.1 && c.enSuelo, 3);
-  assert.strictEqual(c.soporte, bloque, 'sube al bloque de hielo');
-  correr(f, c, (c, t) => Object.assign(hacia(pilar, c), { saltar: c.vy > 0 || t === 0, saltarPulsado: t === 0 }), (c, t) => t > 0.1 && c.enSuelo, 3);
-  assert.strictEqual(c.soporte, pilar, 'sube al pilar');
-  // desde arriba: un salto sin tocar nada
-  c = en((pilar.x0 + pilar.x1) / 2, pilar.y1);
+  assert.ok(bloque.x1 <= pilar.x0 + 0.01, 'el bloque (escalón) está antes del pilar');
+  const salto = (c, t) => ({ saltar: c.vy > 0 || t === 0, saltarPulsado: t === 0 });
+  // del suelo al bloque, corriendo hacia la derecha contra el viento
+  const c = en(bloque.x0 - 6);
+  const pulsa = c => c.enSuelo && c.x > bloque.x0 - 3.5 && c.x < bloque.x0;
+  correr(f, c, (c) => ({ der: true, correr: true, saltar: c.vy > 0 || pulsa(c), saltarPulsado: pulsa(c) }),
+    (c, t) => c.enSuelo && c.soporte === bloque, 4);
+  assert.strictEqual(c.soporte, bloque, `sube al bloque (x ${c.x.toFixed(1)}, y ${c.y.toFixed(1)})`);
+  // del bloque al pilar: un salto hacia la derecha
+  correr(f, c, (c, t) => Object.assign({ der: c.x < (pilar.x0 + pilar.x1) / 2 }, salto(c, t)), (c, t) => t > 0.1 && c.enSuelo, 3);
+  assert.strictEqual(c.soporte, pilar, `sube al pilar (x ${c.x.toFixed(1)}, y ${c.y.toFixed(1)})`);
+  // arriba, desde el lado derecho del pilar, un salto en el sitio: el viento lo lleva hasta la gema y cae en el pilar
+  correr(f, c, c => ({ der: c.x < pilar.x1 - 0.9 }), c => c.x >= pilar.x1 - 0.9 && Math.abs(c.vx) < 0.5, 3);
   let cogida = false;
-  correr(f, c, (c, t) => ({ saltar: c.vy > 0 || t === 0, saltarPulsado: t === 0 }), (c, t) => { if (tocaGema(g, c)) cogida = true; return t > 0.1 && c.enSuelo; }, 4);
-  assert.ok(cogida, 'la ventisca lo lleva hasta la gema 3');
-  // desde el suelo no se llega
-  c = en(g.x); cogida = false;
-  correr(f, c, (c, t) => ({ saltar: c.vy > 0 || t === 0, saltarPulsado: t === 0 }), (c, t) => { if (tocaGema(g, c)) cogida = true; return t > 0.1 && c.enSuelo; }, 3);
-  assert.ok(!cogida, 'desde el suelo no');
+  correr(f, c, salto, (c, t) => { if (tocaGema(g, c)) cogida = true; return t > 0.1 && c.enSuelo; }, 3);
+  assert.ok(cogida, 'desde lo alto del pilar se coge la gema 3');
+  assert.strictEqual(c.soporte, pilar, 'y vuelve a caer en el pilar');
+  // y se baja por la derecha para seguir
+  correr(f, c, () => ({ der: true, correr: true }), (c, t) => c.enSuelo && c.soporte && c.soporte.tipo === 'terreno' && c.x > pilar.x1, 4);
+  assert.ok(c.x > pilar.x1 && c.soporte.tipo === 'terreno', 'baja por el otro lado y sigue');
+  // desde el bloque o el suelo no se llega a la gema
+  for (const [x, y] of [[(bloque.x0 + bloque.x1) / 2, bloque.y1], [g.x + 3, null]]) {
+    const d = en(x, y); let co = false;
+    correr(f, d, salto, (d, t) => { if (tocaGema(g, d)) co = true; return t > 0.1 && d.enSuelo; }, 3);
+    assert.ok(!co, `desde x ${x.toFixed(1)} no se llega`);
+  }
 });
 
 test('rampa helada: parado no se sube (resbala), con carrerilla sí', async () => {

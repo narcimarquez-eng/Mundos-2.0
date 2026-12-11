@@ -5,8 +5,8 @@
  * Un refugio de montaña con hoguera bajo la luna, una cuesta con bolas de nieve que ruedan hacia el jugador, un tobogán
  * de hielo que lanza a un lago helado con un agujero de agua helada que se cruza saltando por placas de hielo que se
  * hunden al pisarlas (gema 2 encima), unas fuentes termales con una poza templada en la que se nada y un géiser que lanza
- * a una repisa (gema 1), un paso con ventisca que frena y empuja hacia atrás (gema 3: déjate llevar desde un pilar de
- * hielo), un puente de cuerda sobre una grieta del glaciar, una rampa de hielo que solo se sube con carrerilla (y por la
+ * a una repisa (gema 1), un paso con ventisca que frena y empuja hacia atrás (se sube a un bloque y a un pilar de hielo;
+ * gema 3 encima), un puente de cuerda sobre una grieta del glaciar, una rampa de hielo que solo se sube con carrerilla (y por la
  * que bajan bolas de nieve) y, en la cumbre, con el sol ya fuera, la puerta del monasterio como meta.
  *
  * - registrar(E): añade la plantilla 'plataformas_25d_cumbres' (window.Escenario o require('./escenario-core.js')).
@@ -254,7 +254,7 @@
     lineaMonedas(-10, -3, 4, 1.5);
 
     // E · Paso de la ventisca: el viento frena y empuja hacia atrás; dos grietas y péndulos de troncos helados.
-    // Gema 3: desde lo alto del pilar de hielo, salta y déjate llevar por el viento.
+    // El paso: un bloque de hielo (escalón) y el pilar. Gema 3: salta desde lo alto del pilar y el viento te lleva hasta ella.
     poner('cartel', 4, -2.6, { texto: '¡Ventisca! Corre para saltar', color: '#6b4a2b' });
     ids.ventisca = poner('viento', 39, 0, { ancho: 60, largo: 10, radio: 0, alto: 20, direccion: [-1, 0, 0], fuerza: 14 }, 8).id;
     lineaMonedas(9, 16, 3, 1.5);
@@ -264,9 +264,9 @@
       poner('peligro', x, 0, { clase: 'pendulo', aspecto: 'tronco_helado', pivote: { x, y: pivY, z: 0 }, largo: 6.2, amplitud: 1.05, periodo: 3.2, fase, plano: [0, 0, -1], radio: 0.6, poste: 6 });
       moneda(x, carril(x) + 1.4);
     }
-    ids.bloque = hielo(53, 9, 4, 3).id;
+    ids.bloque = hielo(43.6, 9, 4, 3).id;
     ids.pilar = poner('cilindro', 48.2, 0, { radio: 1.7, alto: 6.5, color: '#cfe8f6', material: 'hielo' }).id;
-    ids.gema3 = poner('gema', 45.6, 0, { orden: 3, color: '#b07dff', tam: 1 }, 18).id;
+    ids.gema3 = poner('gema', 47.2, 0, { orden: 3, color: '#b07dff', tam: 1 }, 21.4).id;
     arcoMonedas(59, 67, 10.5, 2.8, 4);
 
     // F · Glaciar: puente de cuerda sobre la grieta
@@ -305,7 +305,10 @@
         { desde: { x: -93.8, y: 4.3 }, hasta: ids.placas[1] },
         { desde: { x: -88.4, y: 4.3 }, hasta: ids.placas[2] },
         { desde: { x: -83, y: 4.3 }, hasta: ids.placas[3] },
-        { desde: { x: -77.6, y: 4.3 }, hasta: 'suelo', x0: -75, x1: -71, y: 4 }
+        { desde: { x: -77.6, y: 4.3 }, hasta: 'suelo', x0: -75, x1: -71, y: 4 },
+        // la ventisca: del suelo al bloque de hielo y del bloque al pilar (el paso obligado, contra el viento)
+        { desde: { x: 39.6, y: 9 }, hasta: ids.bloque },
+        { desde: { x: 44.8, y: 12 }, hasta: ids.pilar }
       ],
       ids
     };

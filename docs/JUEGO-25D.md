@@ -15,7 +15,7 @@ Hay cuatro niveles de serie, que se eligen en la portada o con `?nivel=`:
 | 1 · *Valle del Robot* | `plataformas_25d` (`js/plataformas-25d.js`) | Colinas, fosos, un lago, una meseta con troncos rodantes y péndulos, un cañón con corriente de aire. |
 | 2 · *Río de las Cascadas* | `plataformas_25d_rio` (`js/plataformas-25d-rio.js`) | Pozas y un lago donde se **nada** (con peces), una garganta con **puente colgante** y cascada, una **cueva-túnel** que se recorre por dentro (con un abismo y su puente), la **Gran Cascada** con un géiser bajo el agua, un **río con puente de madera** y cinco cascadas. |
 | 3 · *Ruinas del Ocaso* | `plataformas_25d_ocaso` (`js/plataformas-25d-ocaso.js`) | Se juega **del atardecer a la noche** (la hora avanza con el recorrido): campamento con hoguera, círculo de menhires, una **tirolina** sobre un barranco (con una corriente de aire y una cascada), un templo en ruinas con braseros, **llamaradas** y la **pluma del doble salto**, un **lago de lava** al pie de un volcán con una cascada de lava, un **puente de piedra** sobre una grieta de lava, un bosque de cristales con luciérnagas, un portal, un **cofre** con la gema 3, **péndulos con hachas** y una **puerta rúnica** que se abre al llegar. |
-| 4 · *Cumbres Heladas* | `plataformas_25d_cumbres` (`js/plataformas-25d-cumbres.js`), bioma `nevado` | Se juega **de la noche al amanecer** (de las 5:12 a las 8:42) con **nieve que cae más o menos según el tramo**: un refugio con hoguera, una cuesta con **avalancha de bolas de nieve**, un **tobogán de hielo**, un lago helado con un **agujero de agua helada** que se cruza por **placas de hielo que crujen y se hunden**, una cascada congelada, **fuentes termales** (una poza templada donde se nada y un **géiser**), un **paso con ventisca** que frena y empuja hacia atrás (con grietas, péndulos de troncos helados y un pilar de hielo), un **puente de cuerda** sobre un glaciar, una **rampa helada** y la puerta de un monasterio en la cumbre. |
+| 4 · *Cumbres Heladas* | `plataformas_25d_cumbres` (`js/plataformas-25d-cumbres.js`), bioma `nevado` | Se juega **de la noche al amanecer** (de las 5:12 a las 8:42) con **nieve que cae más o menos según el tramo**: un refugio con hoguera, una cuesta con **avalancha de bolas de nieve**, un **tobogán de hielo**, un lago helado con un **agujero de agua helada** que se cruza por **placas de hielo que crujen y se hunden**, una cascada congelada, **fuentes termales** (una poza templada donde se nada y un **géiser**), un **paso con ventisca** que frena y empuja hacia atrás (con grietas, péndulos de troncos helados y un pilar de hielo al que se sube por un bloque de hielo), un **puente de cuerda** sobre un glaciar, una **rampa helada** y la puerta de un monasterio en la cumbre. |
 
 Al completar los niveles 1, 2 y 3, el panel final ofrece **▶ Siguiente nivel**.
 
@@ -170,8 +170,8 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
   el géiser del fondo de la Gran Poza. En el 3: en la corriente de aire del barranco (suéltate de la tirolina en
   ella y planea), muy alta sobre la columna mayor del templo (con doble salto) y dentro del cofre del bosque de
   cristales. En el 4: sobre las placas de hielo del agujero del lago (salta desde una placa en el momento justo),
-  en una repisa a la que solo llega el géiser termal y en la ventisca (salta desde lo alto del pilar de hielo y
-  déjate llevar por el viento).
+  en una repisa a la que solo llega el géiser termal y en la ventisca, sobre el pilar de hielo (sube al bloque
+  de hielo que hace de escalón, de ahí al pilar, y salta desde su lado derecho: el viento te lleva hasta la gema).
 - **Tirolina**: salta al cable y te agarras solo; bajas colgado cada vez más deprisa. `Espacio` te suelta con un
   salto, `↓` te deja caer y al final del cable te sueltas solo.
 - **Pluma** 🪶: durante 30 s se puede saltar otra vez en el aire. Vuelve a aparecer cuando se acaba.
