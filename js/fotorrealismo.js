@@ -9,7 +9,7 @@ export const PILARES_DEFECTO = Object.freeze({
   pbr: true,              // 2. Materiales PBR reales (Poly Haven 2K + caché IndexedDB + respaldo Canvas + uv2/aoMap)
   geometria: true,        // 3. Geometría orgánica / biselada (ExtrudeGeometry + InstancedMesh + sombras de contacto AO)
   atmosfera: true,        // 4. Atmósfera y escala física (FogExp2 acoplada al horizonte + bruma y haces volumétricos de fondo)
-  post: true,             // 5. Cámara y postprocesado (ACESFilmic + SRGB + PCFSoftShadowMap + EffectComposer)
+  post: true,             // 5. Cámara y postprocesado (ACESFilmic + SRGB + PCFShadowMap + EffectComposer)
   csm: true,              // Sombras en cascada (3 cascadas con texel-snapping para mundos de 1–8 km)
   bloom: true,            // Bloom sutil en EffectComposer (farolas, agua, atardeceres)
   ssao: false,            // Oclusión ambiental en pantalla (SSAO; activo en perfil Cinematográfico)
@@ -1360,7 +1360,7 @@ export function actualizarAtmosferaVolumetrica(grupo, params) {
 }
 
 // ---------------------------------------------------------------------------
-// PILAR 5: Cámara y postprocesado (ACESFilmic + SRGB + PCFSoftShadowMap 2048px + órbita suave)
+// PILAR 5: Cámara y postprocesado (ACESFilmic + SRGB + PCFShadowMap 2048px + órbita suave)
 // ---------------------------------------------------------------------------
 export function aplicarPostprocesado(renderer, sol, controles, activo, opts) {
   opts = opts || {};
@@ -1383,7 +1383,7 @@ export function aplicarPostprocesado(renderer, sol, controles, activo, opts) {
     if (Math.abs(renderer.getPixelRatio() - dprMax) > 0.05) renderer.setPixelRatio(dprMax);
     const permitirSombras = calidad !== 'baja';
     renderer.shadowMap.enabled = permitirSombras;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap != null ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     if (sol) {
       sol.castShadow = permitirSombras;
       const sm = calidad === 'alta' ? 4096 : (perfilObj.mapaSombra || 2048);

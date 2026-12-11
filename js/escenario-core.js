@@ -213,18 +213,19 @@
   const NUM = (k, n, min, max, paso) => ({ k, n, t: 'num', min, max, paso: paso || 0.5 });
   // Foto de la biblioteca del Creador de Pueblos (assets/texturas: 'madera/t01', 'piedra/t03'…); '' = solo color
   const TEX = { k: 'textura', n: 'Textura', t: 'textura' };
+  const MAT_FORMA = { k: 'material', n: 'Material', t: 'sel', op: [['', 'Normal'], ['hielo', 'Hielo']], def: '' };
 
   registrarTipo({ id: 'caja', nombre: 'Caja', icono: '📦', grupo: 'basicos', props: { ancho: 4, alto: 4, fondo: 4, color: '#ffffff', textura: 'madera/t01' },
-    campos: [NUM('ancho', 'Ancho', 0.1, 500), NUM('alto', 'Alto', 0.1, 500), NUM('fondo', 'Fondo', 0.1, 500), TEX, COLOR('color', 'Color (tiñe la textura)')] });
+    campos: [NUM('ancho', 'Ancho', 0.1, 500), NUM('alto', 'Alto', 0.1, 500), NUM('fondo', 'Fondo', 0.1, 500), MAT_FORMA, TEX, COLOR('color', 'Color (tiñe la textura)')] });
   registrarTipo({ id: 'plataforma', nombre: 'Plataforma', icono: '▬', grupo: 'basicos', props: { ancho: 8, grosor: 1, fondo: 8, color: '#8c7a6b', borde: '#5fa04a' },
     campos: [NUM('ancho', 'Ancho', 0.5, 500), NUM('fondo', 'Fondo', 0.5, 500), NUM('grosor', 'Grosor', 0.1, 50, 0.1),
       { k: 'estilo', n: 'Estilo', t: 'sel', op: [['color', 'Caja de colores'], ['islote', 'Islote de roca con césped'], ['piedra', 'Piedra plana'], ['madera', 'Tablones de madera']] },
       { k: 'piedra', n: 'Piedra (islote y piedra)', t: 'sel', op: [['granito', 'Granito con líquenes'], ['gris', 'Caliza gris'], ['musgo', 'Con musgo'], ['estratos', 'En estratos'], ['ocre', 'Arenisca ocre'], ['oscura', 'Pizarra oscura'], ['nevada', 'Roca con nieve']] },
-      TEX, COLOR('color', 'Color'), COLOR('borde', 'Color de arriba')] });
+      MAT_FORMA, TEX, COLOR('color', 'Color'), COLOR('borde', 'Color de arriba')] });
   registrarTipo({ id: 'rampa', nombre: 'Rampa', icono: '◢', grupo: 'basicos', props: { ancho: 8, alto: 3, largo: 12, color: '#9a8f80' },
     campos: [NUM('ancho', 'Ancho', 0.5, 200), NUM('alto', 'Alto', 0.1, 100), NUM('largo', 'Largo', 0.5, 300), TEX, COLOR('color')] });
   registrarTipo({ id: 'cilindro', nombre: 'Cilindro', icono: '⬭', grupo: 'basicos', props: { radio: 2, alto: 6, color: '#a0a4a8' },
-    campos: [NUM('radio', 'Radio', 0.1, 200), NUM('alto', 'Alto', 0.1, 500), TEX, COLOR('color')] });
+    campos: [NUM('radio', 'Radio', 0.1, 200), NUM('alto', 'Alto', 0.1, 500), MAT_FORMA, TEX, COLOR('color')] });
   registrarTipo({ id: 'esfera', nombre: 'Esfera', icono: '⚪', grupo: 'basicos', props: { radio: 3, color: '#c9b37a' },
     campos: [NUM('radio', 'Radio', 0.1, 200), COLOR('color')] });
   registrarTipo({ id: 'muro', nombre: 'Muro', icono: '🧱', grupo: 'basicos', props: { largo: 20, alto: 4, grosor: 1.2, color: '#ffffff', textura: 'piedra/t01' },
@@ -293,11 +294,15 @@
       { k: 'pendiente', n: 'En las laderas empinadas y cumbres', t: 'bool' }, NUM('semilla', 'Semilla', 1, 99999, 1)] });
   // Lámina de agua rectangular a una altura dada (pozas, ríos encajados en un cañón…): solo se ve donde el suelo queda por debajo
   registrarTipo({ id: 'agua', nombre: 'Lámina de agua', icono: '🌊', grupo: 'naturaleza', props: { ancho: 20, largo: 20, color: '#2f6f8f', corriente: 0 },
-    campos: [NUM('ancho', 'Ancho', 1, 2000), NUM('largo', 'Largo', 1, 2000), COLOR('color', 'Color del agua'), NUM('corriente', 'Corriente (0 = quieta)', 0, 3, 0.1), { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' }] });
+    campos: [NUM('ancho', 'Ancho', 1, 2000), NUM('largo', 'Largo', 1, 2000), COLOR('color', 'Color del agua'), NUM('corriente', 'Corriente (0 = quieta)', 0, 3, 0.1),
+      { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' },
+      { k: 'escarcha', n: 'Escarcha del hielo (0–1)', t: 'rango', min: 0, max: 1, paso: 0.05, def: 1 }] });
   registrarTipo({ id: 'lago', nombre: 'Lago (área)', icono: '💧', grupo: 'naturaleza', forma: 'area', radioDefecto: 30,
     props: { radio: 30, nivel: 0, color: '#2f6f8f', excavar: true, forma: 1 },
     campos: [NUM('radio', 'Radio', 3, 2000, 1), NUM('nivel', 'Altura del agua (sobre el suelo del centro)', -20, 20, 0.1), COLOR('color', 'Color del agua'),
-      NUM('forma', 'Semilla de la forma de la orilla', 1, 99999, 1), { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' }] });
+      NUM('forma', 'Semilla de la forma de la orilla', 1, 99999, 1),
+      { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' },
+      { k: 'escarcha', n: 'Escarcha del hielo (0–1)', t: 'rango', min: 0, max: 1, paso: 0.05, def: 1 }] });
 
   // Puentes (.glb del Creador de Pueblos y del puerto de Riotinto/Odiel). Todos cruzan a lo largo de su eje X local.
   // vano: largo del modelo (m); calzada: ancho transitable; extremo / centro: altura del tablero en los extremos y en
@@ -788,7 +793,8 @@
   // Viento: caja girada rotY (ancho × largo) o cilindro (radio > 0), de la base (alturaEn + y) a la base + alto; empuja en
   // direccion (unitaria) con fuerza m/s²
   registrarTipo({ id: 'viento', nombre: 'Viento', icono: '🌬', grupo: 'juego', props: { ancho: 8, largo: 20, radio: 0, alto: 10, direccion: [0, 1, 0], fuerza: 6 },
-    campos: [NUM('ancho', 'Ancho', 0.5, 400, 0.1), NUM('largo', 'Largo', 0.5, 400, 0.1), NUM('radio', 'Radio (0 = caja)', 0, 200, 0.1), NUM('alto', 'Alto', 0.5, 200, 0.1), NUM('fuerza', 'Fuerza (m/s²)', 0, 60, 0.1)] });
+    campos: [NUM('ancho', 'Ancho', 0.5, 400, 0.1), NUM('largo', 'Largo', 0.5, 400, 0.1), NUM('radio', 'Radio (0 = caja)', 0, 200, 0.1), NUM('alto', 'Alto', 0.5, 200, 0.1), NUM('fuerza', 'Fuerza (m/s²)', 0, 60, 0.1),
+      { k: 'visible', n: 'Ráfagas visibles', t: 'bool', def: true }] });
   // Potenciador: al cogerlo da una habilidad durante duracion s
   registrarTipo({ id: 'potenciador', nombre: 'Potenciador', icono: '✨', grupo: 'juego', props: { tipo: 'velocidad', duracion: 15 },
     campos: [{ k: 'tipo', n: 'Tipo', t: 'sel', op: [['doble_salto', 'Doble salto (pluma)'], ['velocidad', 'Velocidad (botas)'], ['iman', 'Imán de monedas (brújula)'], ['planeador', 'Planeador (cometa)']] }, NUM('duracion', 'Duración (s)', 1, 600, 1)] });

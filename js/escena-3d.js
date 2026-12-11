@@ -292,14 +292,34 @@ const MAT_VC_SUAVE = new THREE.MeshStandardMaterial({ vertexColors: true, roughn
 const matArbol = sp => sp === 'cactus' ? materialCactus() : MAT_VC;
 function malla(geo, material, sombra) { const m = new THREE.Mesh(geo, material); m.castShadow = sombra !== false; m.receiveShadow = true; return m; }
 
-// Formas básicas: color, textura Poly Haven PBR o foto de la biblioteca repetida cada ~1,5–2 m (no se estira con el tamaño)
-const matForma = (p, color) => p.polyHaven
-  ? crearMaterialPolyHaven(p.polyHaven, { roughness: 0.85, normalScale: 1.2, fallbackCategoria: 'piedra' })
-  : (p.textura ? matFoto(p.textura, color || p.color) : mat(color || p.color));
-const geoForma = (g, p) => asegurarUV2((p.polyHaven || p.textura) ? uvEnMetros(g, p.repeticion || (p.polyHaven ? 2.0 : 1.5)) : g);
+// Material PBR local de hielo glaciar (assets/texturas/pbr/frozen_water) para formas básicas
+function matHielo(color) {
+  const cHex = (color && typeof color === 'string' && color.toLowerCase() !== '#ffffff')
+    ? '#' + new THREE.Color('#ffffff').lerp(new THREE.Color(color), 0.22).getHexString()
+    : '#eef8ff';
+  const m = crearMaterialPolyHaven('frozen_water', {
+    vertexColors: false,
+    color: cHex,
+    roughness: 0.16,
+    metalness: 0.04,
+    normalScale: 0.9,
+    aoMapIntensity: 0.45,
+    fallbackCategoria: 'suelo'
+  });
+  m.envMapIntensity = 0.95;
+  return m;
+}
+
+// Formas básicas: material hielo PBR, textura Poly Haven PBR, foto de la biblioteca repetida cada ~1,5–2 m o color
+const matForma = (p, color) => p.material === 'hielo'
+  ? matHielo(color || p.color)
+  : (p.polyHaven
+    ? crearMaterialPolyHaven(p.polyHaven, { vertexColors: false, roughness: 0.85, normalScale: 1.2, fallbackCategoria: 'piedra' })
+    : (p.textura ? matFoto(p.textura, color || p.color) : mat(color || p.color)));
+const geoForma = (g, p) => asegurarUV2((p.material === 'hielo' || p.polyHaven || p.textura) ? uvEnMetros(g, p.repeticion || (p.material === 'hielo' ? 2.5 : (p.polyHaven ? 2.0 : 1.5))) : g);
 registrarDibujo('caja', (el, ctx) => {
   const p = el.props, g = new THREE.Group();
-  const geo = ctx.geometria ? crearCajaBiselada(p.ancho, p.alto, p.fondo, 0.08, p.repeticion || 1.5) : geoForma(new THREE.BoxGeometry(p.ancho, p.alto, p.fondo), p);
+  const geo = ctx.geometria ? crearCajaBiselada(p.ancho, p.alto, p.fondo, 0.08, p.repeticion || (p.material === 'hielo' ? 2.5 : 1.5)) : geoForma(new THREE.BoxGeometry(p.ancho, p.alto, p.fondo), p);
   const m = malla(geo, matForma(p)); m.position.y = p.alto / 2; g.add(m);
   if (ctx.geometria) g.add(crearSombraContactoAO(p.ancho, p.fondo));
   return g;
@@ -378,14 +398,15 @@ function conMovimiento(el, g) {
 }
 registrarDibujo('plataforma', (el, ctx) => {
   if (el.props.estilo && el.props.estilo !== 'color') return conMovimiento(el, plataformaNatural(el));
-  const p = el.props, g = new THREE.Group();
-  const geoC = ctx.geometria ? crearCajaBiselada(p.ancho, p.grosor * 0.8, p.fondo, 0.06, p.repeticion || 1.5) : geoForma(new THREE.BoxGeometry(p.ancho, p.grosor * 0.8, p.fondo), p);
+  const p = el.props, g = new THREE.Group(), esHielo = p.material === 'hielo';
+  const rep = p.repeticion || (esHielo ? 2.5 : 1.5);
+  const geoC = ctx.geometria ? crearCajaBiselada(p.ancho, p.grosor * 0.8, p.fondo, 0.06, rep) : geoForma(new THREE.BoxGeometry(p.ancho, p.grosor * 0.8, p.fondo), p);
   const cuerpo = malla(geoC, matForma(p)); cuerpo.position.y = p.grosor * 0.4;
-  const geoT = ctx.geometria ? crearCajaBiselada(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1, 0.03, 1.5) : asegurarUV2(new THREE.BoxGeometry(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1));
-  const tapa = malla(geoT, mat(p.borde)); tapa.position.y = p.grosor * 0.9;
+  const geoT = ctx.geometria ? crearCajaBiselada(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1, 0.03, rep) : geoForma(new THREE.BoxGeometry(p.ancho + 0.1, p.grosor * 0.2, p.fondo + 0.1), p);
+  const tapa = malla(geoT, esHielo ? matHielo('#ffffff') : mat(p.borde)); tapa.position.y = p.grosor * 0.9;
   g.add(cuerpo, tapa);
   if (ctx.geometria) g.add(crearSombraContactoAO(p.ancho, p.fondo));
-  return g;
+  return conMovimiento(el, g);
 });
 registrarDibujo('rampa', (el) => { const p = el.props; return malla(geoForma(geoRampa(p.ancho, p.alto, p.largo), p), matForma(p)); });
 registrarDibujo('cilindro', (el) => { const p = el.props; const m = malla(geoForma(new THREE.CylinderGeometry(p.radio, p.radio, p.alto, 24), p), matForma(p)); m.position.y = p.alto / 2; return m; });
@@ -679,10 +700,11 @@ registrarDibujo('agua', (el, ctx) => {
   const t = (el.rotY || 0) * DEG, c = Math.cos(t), sn = Math.sin(t);
   ponerHondura(geo, ctx.esc, ctx.baseY, (x, z) => ({ x: el.x + x * c + z * sn, z: el.z - x * sn + z * c }));
   const hondo = new THREE.Color(p.color || '#2f6f8f').multiplyScalar(0.45);
+  const escAgua = p.escarcha != null && Number.isFinite(Number(p.escarcha)) ? Math.max(0, Math.min(1, Number(p.escarcha))) : 1;
   const matAgua = p.lava
     ? ctx.materialLava({ color: p.color, flujo: [0, -0.6 * (p.corriente || 0.2)] })
     : (p.congelada
-      ? ctx.materialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 1.4, clave: 'hielo_agua' + hondo.getHexString() })
+      ? ctx.materialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 1.4, escarcha: escAgua, clave: 'hielo_agua' + hondo.getHexString() + '_e' + escAgua.toFixed(2) })
       : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.4, flujo: p.corriente ? [0, -1.2 * p.corriente] : undefined, clave: 'agua' + hondo.getHexString() + (p.corriente || 0) }));
   const m = new THREE.Mesh(geo, matAgua);
   m.receiveShadow = true; m.renderOrder = 2;
@@ -699,10 +721,11 @@ registrarDibujo('lago', (el, ctx) => {
   const hp = geo.attributes.aProf; // el anillo de fuera, siempre fuera del agua: así no flota sobre terreno más bajo
   for (let i = 0; i < pos.count; i++) if (Math.hypot(pos.getX(i), pos.getZ(i)) > p.radio * 1.3) hp.setX(i, Math.min(-0.35, hp.getX(i)));
   const hondo = new THREE.Color(p.color || '#2f6f8f').multiplyScalar(0.45);
+  const escLago = p.escarcha != null && Number.isFinite(Number(p.escarcha)) ? Math.max(0, Math.min(1, Number(p.escarcha))) : 1;
   const matLago = p.lava
     ? ctx.materialLava({ color: p.color })
     : (p.congelada
-      ? ctx.materialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 1.6, clave: 'hielo_lago' + hondo.getHexString() })
+      ? ctx.materialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 1.6, escarcha: escLago, clave: 'hielo_lago' + hondo.getHexString() + '_e' + escLago.toFixed(2) })
       : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.6, clave: 'lago' + hondo.getHexString() }));
   const m = new THREE.Mesh(geo, matLago);
   m.position.y = (p.nivel || 0) + 0.05; m.receiveShadow = true; m.renderOrder = 2;
@@ -966,26 +989,169 @@ registrarDibujo('tirolina', (el, ctx) => {
   g.userData.sinEscala = true;
   return g;
 });
-// Viento: motas (polvo, arena o nieve) que viajan en su dirección dentro de su volumen
+// Viento: ráfagas finas (una sola malla LineSegments por elemento, con recorte por distancia a la cámara)
+// que cruzan el volumen en su dirección y con velocidad proporcional a fuerza.
 registrarDibujo('viento', (el, ctx) => {
-  const p = el.props, g = new THREE.Group(), n = 70, pos = new Float32Array(n * 3), semillas = [];
-  const a = (el.rotY || 0) * DEG, c = Math.cos(a), sn = Math.sin(a), d = p.direccion || [0, 1, 0];
-  const dl = [d[0] * c - d[2] * sn, d[1], d[0] * sn + d[2] * c]; // dirección en los ejes del elemento
-  for (let k = 0; k < n; k++) semillas.push([Math.random() - 0.5, Math.random(), Math.random() - 0.5, Math.random()]);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const nieve = ctx.esc.terreno.bioma === 'nevado';
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: nieve ? '#ffffff' : '#d8c8a8', size: nieve ? 0.18 : 0.12, transparent: true, opacity: 0.7, depthWrite: false }));
-  pts.frustumCulled = false; g.add(pts);
-  const W = p.radio ? p.radio * 2 : p.ancho, Lr = p.radio ? p.radio * 2 : p.largo, Hh = p.alto;
-  g.userData.animar = t => {
+  const p = el.props, g = new THREE.Group();
+  g.userData.sinEscala = true;
+  if (p.visible === false) return g;
+
+  const esCil = (p.radio || 0) > 0;
+  const W = Math.max(0.5, esCil ? p.radio * 2 : (p.ancho || 8));
+  const Lr = Math.max(0.5, esCil ? p.radio * 2 : (p.largo || 20));
+  const Hh = Math.max(0.5, p.alto || p.altura || 10);
+  const fuerza = Math.max(0.5, Number(p.fuerza) || 6);
+
+  // Dirección en ejes locales del elemento (rotado rotY)
+  const a = (el.rotY || 0) * DEG, c = Math.cos(a), sn = Math.sin(a);
+  const d = Array.isArray(p.direccion) && p.direccion.length >= 3 ? p.direccion : [0, 1, 0];
+  const dLen = Math.hypot(d[0], d[1], d[2]) || 1;
+  const dnx = d[0] / dLen, dny = d[1] / dLen, dnz = d[2] / dLen;
+  const dlx = dnx * c - dnz * sn;
+  const dly = dny;
+  const dlz = dnx * sn + dnz * c;
+
+  // Vector perpendicular ligero para dar ondulación orgánica a las ráfagas
+  let px = -dlz, py = 0, pz = dlx;
+  let pLen = Math.hypot(px, py, pz);
+  if (pLen < 0.05) { px = 1; py = 0; pz = 0; pLen = 1; }
+  px /= pLen; py /= pLen; pz /= pLen;
+
+  const baja = ctx.calidad === 'baja';
+  const vol = W * Lr * Hh;
+  const n = baja
+    ? Math.max(20, Math.min(36, Math.round(vol / 110)))
+    : Math.max(40, Math.min(96, Math.round(vol / 45)));
+
+  const rng = E.crearAzar((E.hashTexto(el.id || 'viento') % 99991) + 17);
+  const halfW = W * 0.5, halfL = Lr * 0.5, rad = esCil ? p.radio : 0;
+
+  // Precalcular cuerdas exactas dentro de la caja/cilindro para cada ráfaga (sin líneas de salto al volver)
+  const pistas = [];
+  for (let k = 0; k < n; k++) {
+    let rx, ry, rz;
+    if (esCil) {
+      const ang = rng.next() * Math.PI * 2;
+      const rr = Math.sqrt(rng.next()) * rad * 0.96;
+      rx = Math.cos(ang) * rr;
+      rz = Math.sin(ang) * rr;
+    } else {
+      rx = (rng.next() - 0.5) * W * 0.96;
+      rz = (rng.next() - 0.5) * Lr * 0.96;
+    }
+    ry = (0.04 + rng.next() * 0.92) * Hh;
+
+    // Intersección de rayo (r + t * dl) con la caja [-halfW, halfW] x [0, Hh] x [-halfL, halfL]
+    let tMin = -1e6, tMax = 1e6;
+    const clipAxis = (o, dir, lo, hi) => {
+      if (Math.abs(dir) < 1e-5) return;
+      let t1 = (lo - o) / dir, t2 = (hi - o) / dir;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tMin) tMin = t1;
+      if (t2 < tMax) tMax = t2;
+    };
+    clipAxis(rx, dlx, -halfW, halfW);
+    clipAxis(ry, dly, 0, Hh);
+    clipAxis(rz, dlz, -halfL, halfL);
+
+    if (esCil) {
+      const A = dlx * dlx + dlz * dlz;
+      if (A > 1e-6) {
+        const B = 2 * (rx * dlx + rz * dlz);
+        const C = rx * rx + rz * rz - rad * rad;
+        const disc = Math.max(0, B * B - 4 * A * C);
+        const sq = Math.sqrt(disc);
+        const tc1 = (-B - sq) / (2 * A), tc2 = (-B + sq) / (2 * A);
+        if (tc1 > tMin) tMin = tc1;
+        if (tc2 < tMax) tMax = tc2;
+      }
+    }
+
+    const chord = Math.max(0.8, tMax - tMin);
+    pistas.push({
+      sx: rx + dlx * tMin,
+      sy: ry + dly * tMin,
+      sz: rz + dlz * tMin,
+      chord,
+      fase: rng.next(),
+      velMul: 0.72 + rng.next() * 0.56,
+      largoMul: 0.7 + rng.next() * 0.65,
+      ondaFase: rng.next() * Math.PI * 2
+    });
+  }
+
+  const pos = new Float32Array(n * 6);
+  const cols = new Float32Array(n * 6);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+
+  const bioma = ctx.esc.terreno.bioma;
+  const clima = ctx.esc.ambiente && ctx.esc.ambiente.clima;
+  const esNieve = bioma === 'nevado' || clima === 'nieve';
+  const esPolvo = bioma === 'desierto' || bioma === 'volcanico';
+  const cCabeza = new THREE.Color(esNieve ? '#ffffff' : (esPolvo ? '#f5e6c8' : '#eef7fd'));
+  const cCola = new THREE.Color(esNieve ? '#c4e3f7' : (esPolvo ? '#d4bc92' : '#bddbf0'));
+
+  const matLin = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: esNieve ? 0.78 : 0.66,
+    depthWrite: false
+  });
+  const lineas = new THREE.LineSegments(geo, matLin);
+  lineas.frustumCulled = false;
+  lineas.renderOrder = 3;
+  g.add(lineas);
+
+  const velBase = 2.6 + Math.sqrt(fuerza) * 3.1;
+  const largoBase = Math.min(Math.max(W, Lr, Hh) * 0.35, 1.35 + Math.sqrt(fuerza) * 0.52);
+  const centroY = ctx.baseY + Hh * 0.5;
+  const radioVol = Math.hypot(halfW, Hh * 0.5, halfL);
+  const maxDist = radioVol + (baja ? 65 : 130);
+  const maxDist2 = maxDist * maxDist;
+
+  g.userData.animar = (t, _dt, camara) => {
+    if (camara) {
+      const dx = camara.position.x - el.x;
+      const dy = camara.position.y - centroY;
+      const dz = camara.position.z - el.z;
+      if (dx * dx + dy * dy + dz * dz > maxDist2) {
+        lineas.visible = false;
+        return;
+      }
+    }
+    lineas.visible = true;
     for (let k = 0; k < n; k++) {
-      const s = semillas[k], f = ((t * (0.15 + s[3] * 0.1) * Math.sqrt(p.fuerza || 4) + s[3]) % 1);
-      pos[k * 3] = s[0] * W + dl[0] * (f - 0.5) * W; pos[k * 3 + 1] = (dl[1] ? f : s[1]) * Hh; pos[k * 3 + 2] = s[2] * Lr + dl[2] * (f - 0.5) * Lr;
+      const s = pistas[k];
+      const seg = Math.min(s.chord * 0.45, largoBase * s.largoMul);
+      const u = ((t * velBase * s.velMul + s.fase * s.chord) % s.chord + s.chord) % s.chord;
+      const uTail = Math.max(0, u - seg);
+      const fadeIn = Math.min(1, u / Math.max(0.2, seg));
+      const fadeOut = Math.min(1, (s.chord - u) / Math.max(0.2, seg * 0.85));
+      const br = 0.52 + 0.48 * fadeIn * fadeOut;
+
+      const ondH = Math.sin(t * 3.2 + s.ondaFase) * 0.14;
+      const ondT = Math.sin(t * 3.2 + s.ondaFase - 0.6) * 0.14;
+
+      const o = k * 6;
+      // Cola
+      pos[o] = s.sx + dlx * uTail + px * ondT;
+      pos[o + 1] = s.sy + dly * uTail + py * ondT;
+      pos[o + 2] = s.sz + dlz * uTail + pz * ondT;
+      // Cabeza
+      pos[o + 3] = s.sx + dlx * u + px * ondH;
+      pos[o + 4] = s.sy + dly * u + py * ondH;
+      pos[o + 5] = s.sz + dlz * u + pz * ondH;
+
+      const brCola = br * 0.62;
+      cols[o] = cCola.r * brCola; cols[o + 1] = cCola.g * brCola; cols[o + 2] = cCola.b * brCola;
+      cols[o + 3] = cCabeza.r * br; cols[o + 4] = cCabeza.g * br; cols[o + 5] = cCabeza.b * br;
     }
     geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
   };
   g.userData.animar(0);
-  g.userData.sinEscala = true;
   return g;
 });
 // Potenciador: un objeto con la estética del decorado que flota y gira: pluma (doble salto), botas de cuero
@@ -1697,7 +1863,7 @@ export class Escena3D {
       const meta = PERFILES_RENDIMIENTO[nuevoPerfil];
       if (this.o.alAviso) this.o.alAviso('Auto-FPS (' + fps + ' fps): perfil → ' + (meta ? meta.nombre : nuevoPerfil));
     });
-    // Pilar 5: ACESFilmicToneMapping, sRGB, iluminación física, PCFSoftShadowMap y órbita suave
+    // Pilar 5: ACESFilmicToneMapping, sRGB, iluminación física, PCFShadowMap y órbita suave
     aplicarPostprocesado(this.renderer, this.sol, this.o.controles, this.fotorrealismo.post, {
       calidad: this.o.calidad, perfil: this.fotorrealismo.perfil, dia: 1, scene: this.scene
     });
@@ -2165,7 +2331,7 @@ export class Escena3D {
       this._colocarSol();
     }
 
-    // Pilar 5 + Mejora 2: ACESFilmic, sRGB, PCFSoftShadowMap, órbita suave y EffectComposer (Bloom + SSAO + Color Grading)
+    // Pilar 5 + Mejora 2: ACESFilmic, sRGB, PCFShadowMap, órbita suave y EffectComposer (Bloom + SSAO + Color Grading)
     aplicarPostprocesado(this.renderer, this.sol, this.o.controles, sig.post, {
       calidad: this.o.calidad,
       perfil: sig.perfil,
@@ -2538,6 +2704,17 @@ export class Escena3D {
 
     // Zonas de exclusión: bocas de cueva/puertas monumentales, estructuras, caminos e interior del chorro de cascadas
     const excl = [];
+    const aguasExcl = [];
+    const sinBloques = [];
+    if (Array.isArray(t.sinBloques)) {
+      for (let bi = 0; bi < t.sinBloques.length; bi++) {
+        const z = t.sinBloques[bi];
+        if (!Array.isArray(z) || z.length < 4) continue;
+        const x0 = Number(z[0]), x1 = Number(z[1]), z0 = Number(z[2]), z1 = Number(z[3]);
+        if (!Number.isFinite(x0) || !Number.isFinite(x1) || !Number.isFinite(z0) || !Number.isFinite(z1)) continue;
+        sinBloques.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) });
+      }
+    }
     const caucesCascada = this._caucesCascadas();
     for (const el of elem) {
       const p = el.props || {};
@@ -2550,6 +2727,26 @@ export class Escena3D {
         excl.push({ x: el.x, z: el.z, rad: 7.5, yMax: by + 15 });
       } else if (el.tipo === 'inicio') {
         excl.push({ x: el.x, z: el.z, rad: 6.0, yMax: by + 12 });
+      } else if (el.tipo === 'agua') {
+        const rot = (el.rotY || 0) * DEG;
+        aguasExcl.push({
+          tipo: 'agua',
+          x: el.x,
+          z: el.z,
+          mAncho: (p.ancho || 20) * 0.5 + 3.5,
+          mLargo: (p.largo || 20) * 0.5 + 3.5,
+          cs: Math.cos(rot),
+          sn: Math.sin(rot),
+          nivel: by + (el.y || 0)
+        });
+      } else if (el.tipo === 'lago') {
+        aguasExcl.push({
+          tipo: 'lago',
+          x: el.x,
+          z: el.z,
+          rad: (p.radio || 30) * 1.18 + 3.5,
+          nivel: by + (el.y || 0) + (p.nivel || 0) + 0.05
+        });
       }
     }
     const caminos = this.muestrasCaminos();
@@ -2561,6 +2758,22 @@ export class Escena3D {
     };
 
     const bloqueadoBase = (x, y, z, excluirCascadas) => {
+      for (let bi = 0; bi < sinBloques.length; bi++) {
+        const b = sinBloques[bi];
+        if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return true;
+      }
+      for (let ai = 0; ai < aguasExcl.length; ai++) {
+        const aw = aguasExcl[ai];
+        if (aw.nivel <= y - 3.0) continue;
+        if (aw.tipo === 'lago') {
+          if (Math.hypot(x - aw.x, z - aw.z) < aw.rad) return true;
+        } else {
+          const dx = x - aw.x, dz = z - aw.z;
+          const lx = dx * aw.cs - dz * aw.sn;
+          const lz = dx * aw.sn + dz * aw.cs;
+          if (Math.abs(lx) < aw.mAncho && Math.abs(lz) < aw.mLargo) return true;
+        }
+      }
       for (let e = 0; e < excl.length; e++) {
         const ex = excl[e];
         if (y < ex.yMax && Math.hypot(x - ex.x, z - ex.z) < ex.rad) return true;
@@ -3033,8 +3246,12 @@ export class Escena3D {
     const hondo = new THREE.Color(a.color || B.agua).multiplyScalar(0.5);
     let matMar;
     if (a.congelada) {
-      if (!this._matMarHielo) this._matMarHielo = this.crearMaterialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 3, escala: 8.5 });
-      else this._matMarHielo.userData.u.uHondo.value.copy(hondo);
+      const escG = a.escarcha != null && Number.isFinite(Number(a.escarcha)) ? Math.max(0, Math.min(1, Number(a.escarcha))) : 1;
+      if (!this._matMarHielo) this._matMarHielo = this.crearMaterialHielo({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#cde5f0', hondura: 3, escala: 8.5, escarcha: escG });
+      else {
+        this._matMarHielo.userData.u.uHondo.value.copy(hondo);
+        if (this._matMarHielo.userData.u.uEscarcha) this._matMarHielo.userData.u.uEscarcha.value = escG;
+      }
       matMar = this._matMarHielo;
     } else {
       if (!this._matMar) this._matMar = this.crearMaterialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8f86', hondura: 3 });
@@ -3398,7 +3615,10 @@ export class Escena3D {
     const rioCongelado = !!(esc.terreno.agua && esc.terreno.agua.congelada);
     let matRio;
     if (rioCongelado) {
-      if (!this._matRioHielo) this._matRioHielo = this.crearMaterialHielo({ colorSomero: '#cde5f0', colorHondo: '#25526b', hondura: 0.9, escala: 5.5 });
+      const escG = esc.terreno.agua && esc.terreno.agua.escarcha != null && Number.isFinite(Number(esc.terreno.agua.escarcha))
+        ? Math.max(0, Math.min(1, Number(esc.terreno.agua.escarcha))) : 1;
+      if (!this._matRioHielo) this._matRioHielo = this.crearMaterialHielo({ colorSomero: '#cde5f0', colorHondo: '#25526b', hondura: 0.9, escala: 5.5, escarcha: escG });
+      else if (this._matRioHielo.userData && this._matRioHielo.userData.u && this._matRioHielo.userData.u.uEscarcha) this._matRioHielo.userData.u.uEscarcha.value = escG;
       matRio = this._matRioHielo;
     } else {
       if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#4d6f5c', colorHondo: '#0c2f36', hondura: 0.7 });
@@ -3801,14 +4021,47 @@ export class Escena3D {
   }
   reconstruirElementos() {
     this.pradera.invalidar();
+    this._zonasVientoCache = null;
     for (const id of Array.from(this.objetos.keys())) this.quitarElemento(id);
     for (const el of this.esc.elementos) this.actualizarElemento(el);
     this._sincronizarCuevasTerreno();
     this._construirBloquesAcantilado();
     this._lucesDinamicasSucias = true;
   }
+  _zonasViento() {
+    if (this._zonasVientoCache) return this._zonasVientoCache;
+    const res = [];
+    if (this.esc && Array.isArray(this.esc.elementos)) {
+      for (let i = 0; i < this.esc.elementos.length; i++) {
+        const el = this.esc.elementos[i];
+        if (el.tipo !== 'viento') continue;
+        const p = el.props || {};
+        const d = Array.isArray(p.direccion) && p.direccion.length >= 3 ? p.direccion : [0, 1, 0];
+        const dLen = Math.hypot(d[0], d[1], d[2]) || 1;
+        const esCil = (p.radio || 0) > 0;
+        const mAncho = esCil ? p.radio : (p.ancho || 8) * 0.5;
+        const mLargo = esCil ? p.radio : (p.largo || 20) * 0.5;
+        const alto = p.alto || p.altura || 10;
+        const baseY = this._baseY(el);
+        const rot = (el.rotY || 0) * DEG;
+        const radMax = esCil ? p.radio : Math.hypot(mAncho, mLargo);
+        res.push({
+          x: el.x, z: el.z,
+          yMin: baseY, yMax: baseY + alto,
+          esCil, rad: p.radio || 0, rad2: (p.radio || 0) * (p.radio || 0),
+          mAncho, mLargo, radMax,
+          cs: Math.cos(rot), sn: Math.sin(rot),
+          dx: d[0] / dLen, dy: d[1] / dLen, dz: d[2] / dLen,
+          fuerza: Math.max(0, Number(p.fuerza) || 6)
+        });
+      }
+    }
+    this._zonasVientoCache = res;
+    return res;
+  }
   actualizarElemento(el) {
     this.quitarElemento(el.id);
+    this._zonasVientoCache = null;
     if (el.tipo === 'puente' && this.esc) setTimeout(() => this.construirCaminos(), 0); // el camino sube al tablero
     const fn = DIBUJOS[el.tipo];
     const g = new THREE.Group();
@@ -3833,6 +4086,7 @@ export class Escena3D {
   colocar(el, g) {
     g = g || this.objetos.get(el.id);
     if (!g) return;
+    if (el.tipo === 'viento') this._zonasVientoCache = null;
     const def = E.TIPOS[el.tipo] || {};
     g.position.set(el.x, this._baseY(el), el.z);
     const area = def.forma === 'area';
@@ -3842,6 +4096,9 @@ export class Escena3D {
     if (el.tipo === 'cueva') this._sincronizarCuevasTerreno();
     if (el.tipo === 'cascada' && this.esc && !this._construyendoEscena) {
       this.actualizarTerreno();
+    }
+    if ((el.tipo === 'agua' || el.tipo === 'lago') && this.esc && !this._construyendoEscena) {
+      this._construirBloquesAcantilado();
     }
     const esFuente = el.tipo === 'fuente' || (el.tipo === 'monolito' && el.props && el.props.estilo === 'fuente_antigua');
     if (esFuente && this.mezcla && this.esc && !this._construyendoEscena) {
@@ -3913,6 +4170,7 @@ export class Escena3D {
     this.mezcladores = this.mezcladores.filter(m => { let dentroG = false; m.raiz.traverseAncestors(a => { if (a === g) dentroG = true; }); return !dentroG; });
     g.traverse(o => { if (o.geometry && !(o.geometry.userData && o.geometry.userData.compartida) && !Object.values(GEO_ARBOL).includes(o.geometry) && !GEO_ROCA.includes(o.geometry)) o.geometry.dispose(); });
     this.objetos.delete(id);
+    this._zonasVientoCache = null;
     this._lucesDinamicasSucias = true;
     this._sincronizarCuevasTerreno();
   }
@@ -3999,7 +4257,7 @@ export class Escena3D {
     }
     if (this.cieloDinamico && this.cieloDinamico.malla.visible) this.cieloDinamico.actualizar(this.reloj);
     if (this.cieloFoto && this.cieloFoto.malla.visible) this.cieloFoto.actualizar(this.reloj);
-    if (this.clima) this.clima.actualizar(dt, camara);
+    if (this.clima) this.clima.actualizar(dt, camara, this._zonasViento());
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
       let proxHoguera = 0;
@@ -4035,8 +4293,8 @@ export class Escena3D {
     if (this.cielo.material.uniforms.time) this.cielo.material.uniforms.time.value = this.reloj;
     for (const m of this.mezcladores) m.update(dt);
     const tj = this.tiempoJuego();
-    this.gElementos.traverse(o => { if (o.userData.girar) o.rotation.y += dt * 2; if (o.userData.animar) o.userData.animar(tj, dt); });
-    this.gCaminos.traverse(o => { if (o.userData.animar) o.userData.animar(tj, dt); });
+    this.gElementos.traverse(o => { if (o.userData.girar) o.rotation.y += dt * 2; if (o.userData.animar) o.userData.animar(tj, dt, camara); });
+    this.gCaminos.traverse(o => { if (o.userData.animar) o.userData.animar(tj, dt, camara); });
     if (this.pueblosVivos && this.pueblosVivos.size) {
       for (const vivo of this.pueblosVivos.values()) {
         if (vivo && vivo.pueblo) {

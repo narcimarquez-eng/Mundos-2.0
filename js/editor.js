@@ -39,7 +39,7 @@ const deshacer = [], rehacer = [];
 const lienzo = $('lienzo');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 lienzo.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -1068,6 +1068,7 @@ function panelColocar() {
   }
 }
 function controlCampo(c, v, fn) {
+  if (v === undefined && c.def !== undefined) v = c.def;
   switch (c.t) {
     case 'num': return numero(c.n, v, c.min, c.max, c.paso, fn);
     case 'rango': return deslizador(c.n, v, c.min, c.max, c.paso, (nv, fin) => { if (fin) fn(nv); });
@@ -1117,6 +1118,7 @@ function panelSeleccion() {
   const CAMPOS_LUZ_CUEVA = new Set(['iluminacion', 'luzPuerta', 'alcanceLuzPuerta', 'hazPuerta', 'intensidadAntorchas', 'alcanceAntorchas', 'densidadAntorchas', 'luzAmbienteCueva']);
   for (const c of def.campos) {
     if (el.tipo === 'cueva' && CAMPOS_LUZ_CUEVA.has(c.k)) continue;
+    if ((el.tipo === 'agua' || el.tipo === 'lago') && c.k === 'escarcha' && !el.props.congelada) continue;
     cuerpo.append(controlCampo(c, E.leerRuta(el.props, c.k), nv => {
       puntoDeshacer();
       E.escribirRuta(el.props, c.k, nv);
@@ -2423,11 +2425,24 @@ function panelEscenario() {
       casilla('Agua congelada (hielo)', !!t.agua.congelada, v => {
         puntoDeshacer();
         if (v) t.agua.congelada = true;
-        else delete t.agua.congelada;
+        else { delete t.agua.congelada; delete t.agua.escarcha; }
         escena.construirAgua();
         escena.construirCaminos();
+        renderPanel();
         programarGuardado();
       }),
+      ...(t.agua.congelada ? [deslizador('Escarcha del hielo', t.agua.escarcha == null ? 1 : t.agua.escarcha, 0, 1, 0.05, (v, fin) => {
+        if (fin) puntoDeshacer();
+        if (Math.abs(v - 1) < 1e-4) delete t.agua.escarcha;
+        else t.agua.escarcha = v;
+        if (escena._matMarHielo && escena._matMarHielo.userData && escena._matMarHielo.userData.u && escena._matMarHielo.userData.u.uEscarcha) {
+          escena._matMarHielo.userData.u.uEscarcha.value = v;
+        }
+        if (escena._matRioHielo && escena._matRioHielo.userData && escena._matRioHielo.userData.u && escena._matRioHielo.userData.u.uEscarcha) {
+          escena._matRioHielo.userData.u.uEscarcha.value = v;
+        }
+        if (fin) programarGuardado();
+      }, v => Math.round(v * 100) + '%')] : []),
       deslizador('Nivel del agua', t.agua.nivel, Math.floor(r.min - 5), Math.ceil(r.max + 5), 0.5, (v, fin) => { t.agua.nivel = v; if (escena.agua) escena.agua.position.y = v; if (fin) { escena.actualizarTerreno(null, true); escena.construirCaminos(); programarGuardado(); } }, v => v + ' m'),
       color('Color', t.agua.color || (E.BIOMAS[t.bioma] || E.BIOMAS.templado).agua, (v, fin) => {
         t.agua.color = v;

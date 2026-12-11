@@ -546,7 +546,7 @@
       <label class="checkbox-item" title="Mapas Diffuse, nor_gl, Rough y AO desde Poly Haven 2K con respaldo Canvas y uv2"><input type="checkbox" id="chk-pf-pbr" data-pilar="pbr" checked> 2. Materiales PBR 2K (Poly Haven)</label>
       <label class="checkbox-item" title="InstancedMesh variado, vegetación/rocas orgánicas y sombras de contacto AO"><input type="checkbox" id="chk-pf-geometria" data-pilar="geometria" checked> 3. Geometría orgánica y biseles</label>
       <label class="checkbox-item" title="FogExp2 acoplada al horizonte y capas suaves de bruma/haces volumétricos al fondo"><input type="checkbox" id="chk-pf-atmosfera" data-pilar="atmosfera" checked> 4. Atmósfera y escala física</label>
-      <label class="checkbox-item" title="ACESFilmicToneMapping, sRGB, iluminación física, PCFSoftShadowMap (2048px) y órbita suave"><input type="checkbox" id="chk-pf-post" data-pilar="post" checked> 5. Cámara y postprocesado</label>
+      <label class="checkbox-item" title="ACESFilmicToneMapping, sRGB, iluminación física, PCFShadowMap (2048px) y órbita suave"><input type="checkbox" id="chk-pf-post" data-pilar="post" checked> 5. Cámara y postprocesado</label>
     </div>
     <div class="control-row" style="margin-top:6px">
       <label>Perfil de rendimiento</label>
@@ -631,7 +631,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -858,7 +858,7 @@
       csmPueblo.aplicarLuz(sunLight.color, intensidadSolPueblo);
       csmPueblo.actualizar(camera, dirSolVec, controls.target, 115, 420);
 
-      // Pilar 5 + Mejora 2: ACESFilmic, sRGB, PCFSoftShadowMap, órbita suave y EffectComposer (Bloom + SSAO)
+      // Pilar 5 + Mejora 2: ACESFilmic, sRGB, PCFShadowMap, órbita suave y EffectComposer (Bloom + SSAO)
       aplicarPostprocesado(renderer, sunLight, controls, pilaresFoto.post, {
         calidad: 'media', perfil: pilaresFoto.perfil, dia, exposicion: exp, dampingFactor: 0.08, scene
       });

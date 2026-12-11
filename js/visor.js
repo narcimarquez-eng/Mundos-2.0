@@ -24,7 +24,7 @@ const guardarPrefs = () => { try { localStorage.setItem('escenarios.visor', JSON
 const lienzo = $('lienzo');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, prefs.calidad === 'alta' ? 2 : 1.5));
-renderer.shadowMap.enabled = prefs.calidad !== 'baja'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = prefs.calidad !== 'baja'; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 lienzo.appendChild(renderer.domElement);
 const scene = new THREE.Scene();

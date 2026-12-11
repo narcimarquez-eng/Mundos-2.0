@@ -183,7 +183,7 @@ export class SistemaClima {
     this.geoEstela.attributes.color.needsUpdate = true;
   }
 
-  actualizar(dt, camara) {
+  actualizar(dt, camara, zonasViento) {
     this.tiempo += dt;
     const p = CLIMA_PRESETS[this.tipo];
 
@@ -199,6 +199,24 @@ export class SistemaClima {
       const vzBase = vxBase * 0.35;
       const t = this.tiempo;
 
+      // Pre-filtrar volúmenes de viento cercanos a la cámara (solo para nieve/lluvia/tormenta)
+      const aplicaViento = (this.tipo === 'nieve' || this.tipo === 'lluvia' || this.tipo === 'tormenta')
+        && Array.isArray(zonasViento) && zonasViento.length > 0;
+      let vCerca = null;
+      if (aplicaViento) {
+        const yMinCam = cy + 4 - halfY, yMaxCam = cy + 4 + halfY;
+        for (let vi = 0; vi < zonasViento.length; vi++) {
+          const vz = zonasViento[vi];
+          if (vz.fuerza <= 0) continue;
+          if (vz.yMax < yMinCam || vz.yMin > yMaxCam) continue;
+          const rMax = halfXZ + vz.radMax;
+          if (Math.abs(vz.x - cx) > rMax || Math.abs(vz.z - cz) > rMax) continue;
+          if (!vCerca) vCerca = [];
+          vCerca.push(vz);
+        }
+      }
+      const kViento = this.tipo === 'nieve' ? 1.45 : 0.95;
+
       for (let i = 0; i < count; i++) {
         const k = i * 3;
         const fase = this._semillas[k];
@@ -207,9 +225,32 @@ export class SistemaClima {
 
         const oscil = (this.tipo === 'nieve' || this.tipo === 'ceniza' || this.tipo === 'luciernagas')
           ? Math.sin(t * 1.8 + fase) * 1.3 : 0;
-        x += (vxBase + oscil) * velMul * dt;
-        y += p.velY * velMul * dt;
-        z += (vzBase + Math.cos(t * 1.4 + fase) * oscil * 0.5) * velMul * dt;
+        let dvx = (vxBase + oscil) * velMul;
+        let dvy = p.velY * velMul;
+        let dvz = (vzBase + Math.cos(t * 1.4 + fase) * oscil * 0.5) * velMul;
+
+        if (vCerca) {
+          for (let vi = 0; vi < vCerca.length; vi++) {
+            const vz = vCerca[vi];
+            if (y < vz.yMin || y > vz.yMax) continue;
+            const ddx = x - vz.x, ddz = z - vz.z;
+            if (vz.esCil) {
+              if (ddx * ddx + ddz * ddz > vz.rad2) continue;
+            } else {
+              const lx = ddx * vz.cs - ddz * vz.sn;
+              const lz = ddx * vz.sn + ddz * vz.cs;
+              if (Math.abs(lx) > vz.mAncho || Math.abs(lz) > vz.mLargo) continue;
+            }
+            const emp = vz.fuerza * kViento * (0.75 + 0.45 * velMul);
+            dvx += vz.dx * emp;
+            dvy += vz.dy * emp * 0.7;
+            dvz += vz.dz * emp;
+          }
+        }
+
+        x += dvx * dt;
+        y += dvy * dt;
+        z += dvz * dt;
 
         // Envolver dentro de la caja centrada en la cámara
         let dx = x - cx;
