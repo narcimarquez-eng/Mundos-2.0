@@ -2,6 +2,7 @@
 // y cualquier juego que cargue Escena3D + escenario-core.js.
 // Cada pilar puede activarse o desactivarse por separado, o alternar en bloque (Sin Realismo vs Fotorrealista).
 import * as THREE from 'three';
+import { PBR_LOCALES } from './pbr-locales.js';
 
 export const PILARES_DEFECTO = Object.freeze({
   ibl: true,              // 1. Iluminación Global (IBL PMREM + sol rasante + Hemisphere + rebote cálido)
@@ -746,7 +747,33 @@ function _respaldoLocalHD(cat, proc) {
   };
 }
 
-// Carga un set PBR 2K desde caché IndexedDB o Poly Haven (https://api.polyhaven.com/files/{id}) con respaldo HD local inmediato
+const _cachePBRLocal = new Map();
+function _cargarSetPBRLocal(phId) {
+  const def = PBR_LOCALES[phId];
+  if (!def) return null;
+  let set = _cachePBRLocal.get(phId);
+  if (set) return set;
+  const base = 'assets/texturas/pbr/' + phId + '/';
+  const prep = (archivo, srgb) => {
+    const t = cargadorTex.load(_rutaLocalPBR(base + archivo));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    return t;
+  };
+  const arm = def.arm ? prep('arm.jpg', false) : null;
+  set = {
+    map: def.diff ? prep('diff.jpg', true) : null,
+    normalMap: def.nor ? prep('nor.jpg', false) : null,
+    roughnessMap: arm || (def.rough ? prep('rough.jpg', false) : null),
+    aoMap: arm || (def.ao ? prep('ao.jpg', false) : null),
+    origen: 'local-pbr'
+  };
+  _cachePBRLocal.set(phId, set);
+  return set;
+}
+
+// Carga un set PBR local (assets/texturas/pbr/) con respaldo IndexedDB / Poly Haven opcional para IDs externos
 export function cargarSetPBR(categoria, alActualizar, packForzado) {
   const cat = SETS_PBR_BIOMA.templado[categoria] ? categoria : 'piedra';
   const pack = SETS_PBR_BIOMA[packForzado] ? packForzado : packPBRActual;
@@ -754,6 +781,26 @@ export function cargarSetPBR(categoria, alActualizar, packForzado) {
   const clave = pack + ':' + cat + ':' + phId;
   let entry = cachePBR.get(clave);
   if (!entry) {
+    const localSet = _cargarSetPBRLocal(phId);
+    if (localSet) {
+      entry = {
+        clave,
+        pack,
+        categoria: cat,
+        id: phId,
+        map: localSet.map,
+        normalMap: localSet.normalMap,
+        roughnessMap: localSet.roughnessMap,
+        aoMap: localSet.aoMap,
+        origen: 'local-pbr',
+        estado: 'local-pbr',
+        suscriptores: new Set()
+      };
+      cachePBR.set(clave, entry);
+      if (alActualizar) entry.suscriptores.add(alActualizar);
+      return entry;
+    }
+
     const proc = _respaldoLocalHD(cat, generarPBRProcedural(cat, 256));
     entry = {
       clave,
@@ -853,16 +900,18 @@ export function setPackPBR(pack, biomaEscenario) {
 export function getPackPBRActual() { return packPBRActual; }
 
 export function estadoPolyHaven() {
-  let ph = 0, idb = 0, total = 0;
+  let loc = 0, ph = 0, idb = 0, total = 0;
   for (const e of cachePBR.values()) {
     if (e.pack !== packPBRActual) continue;
     total++;
-    if (e.origen === 'polyhaven') ph++;
+    if (e.origen === 'local-pbr') loc++;
+    else if (e.origen === 'polyhaven') ph++;
     else if (e.origen === 'polyhaven-idb') { ph++; idb++; }
   }
   const nom = (SETS_PBR_BIOMA[packPBRActual] || SETS_PBR_BIOMA.templado).nombre;
-  if (!total) return `PBR ${nom} (Poly Haven 2K / caché IDB)`;
-  if (ph > 0) return `Poly Haven 2K · ${nom} (${ph}/${total}${idb ? ', ' + idb + ' en caché IDB' : ''})`;
+  if (!total) return `PBR local · ${nom}`;
+  if (loc > 0) return `PBR local · ${nom} (${loc + ph}/${total})`;
+  if (ph > 0) return `Poly Haven · ${nom} (${ph}/${total}${idb ? ', ' + idb + ' en caché IDB' : ''})`;
   return `Respaldo PBR Canvas · ${nom}`;
 }
 
@@ -963,6 +1012,9 @@ export const POLYHAVEN_CURADOS = [
 ];
 
 export function urlMiniaturaPolyHaven(assetId) {
+  if (PBR_LOCALES[assetId] && PBR_LOCALES[assetId].diff) {
+    return _rutaLocalPBR('assets/texturas/pbr/' + assetId + '/diff.jpg');
+  }
   return 'https://cdn.polyhaven.com/asset_img/thumbs/' + encodeURIComponent(assetId) + '.png?height=120';
 }
 
@@ -980,64 +1032,38 @@ function clasificarCatPolyHaven(cats, id) {
 let _promCatalogoPH = null;
 const CLAVE_LS_CAT_PH = 'escenarios.polyhaven.catalogo.v1';
 
-// Descarga y cachea el catálogo entero de texturas de Poly Haven (cientos de materiales PBR CC0)
+// Devuelve inmediatamente el catálogo local de texturas PBR empaquetadas (sin depender de servicios externos)
 export function cargarCatalogoPolyHaven() {
   if (_promCatalogoPH) return _promCatalogoPH;
-  _promCatalogoPH = (async () => {
-    try {
-      const guardado = typeof localStorage !== 'undefined' && localStorage.getItem(CLAVE_LS_CAT_PH);
-      if (guardado) {
-        const parsed = JSON.parse(guardado);
-        if (parsed && Array.isArray(parsed.items) && parsed.items.length > 40 && (Date.now() - (parsed.ts || 0)) < 86400000) {
-          return parsed.items;
-        }
-      }
-    } catch (e) { /* seguir a red */ }
-
-    if (typeof fetch !== 'function') return POLYHAVEN_CURADOS;
-    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
-    try {
-      const resp = await fetch('https://api.polyhaven.com/assets?t=textures', ctrl ? { signal: ctrl.signal } : undefined);
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
-      const curadosMap = new Map(POLYHAVEN_CURADOS.map(x => [x.id, x]));
-      const lista = [];
-      for (const [id, info] of Object.entries(data || {})) {
-        const cur = curadosMap.get(id);
-        lista.push({
-          id,
-          nombre: cur ? cur.nombre : (info.name || id.replace(/_/g, ' ')),
-          cat: cur ? cur.cat : clasificarCatPolyHaven(info.categories, id),
-          tags: Array.isArray(info.tags) ? info.tags : (cur ? cur.tags : []),
-          descargas: info.download_count || 0,
-          destacado: !!cur
-        });
-      }
-      lista.sort((a, b) => (b.destacado - a.destacado) || ((b.descargas || 0) - (a.descargas || 0)));
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(CLAVE_LS_CAT_PH, JSON.stringify({ ts: Date.now(), items: lista.slice(0, 500) }));
-        }
-      } catch (e) { /* cuota llena */ }
-      return lista;
-    } catch (e) {
-      return POLYHAVEN_CURADOS;
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  })();
+  _promCatalogoPH = Promise.resolve(POLYHAVEN_CURADOS.map(x => Object.assign({ destacado: true, local: !!PBR_LOCALES[x.id] }, x)));
   return _promCatalogoPH;
 }
 
 const cachePHId = new Map();
 const cacheMatPH = new Map();
 
-// Carga cualquier textura PBR de Poly Haven por su ID exacto (con caché IndexedDB + respaldo procedural inmediato)
+// Carga cualquier textura PBR por ID: primero desde assets/texturas/pbr/ (local), con respaldo IDB/red solo para IDs externos
 export function cargarSetPolyHavenPorId(assetId, alActualizar, fallbackCategoria) {
   const phId = String(assetId || 'rock_wall_04').trim();
   let entry = cachePHId.get(phId);
   if (!entry) {
+    const localSet = _cargarSetPBRLocal(phId);
+    if (localSet) {
+      entry = {
+        id: phId,
+        map: localSet.map,
+        normalMap: localSet.normalMap,
+        roughnessMap: localSet.roughnessMap,
+        aoMap: localSet.aoMap,
+        origen: 'local-pbr',
+        estado: 'local-pbr',
+        suscriptores: new Set()
+      };
+      cachePHId.set(phId, entry);
+      if (alActualizar) entry.suscriptores.add(alActualizar);
+      return entry;
+    }
+
     const cat = fallbackCategoria || (/cobble|paving|floor|tile/.test(phId) ? 'baldosas' : /wall|castle|block|medieval|stone/.test(phId) ? 'piedra' : /wood|plank/.test(phId) ? 'madera' : /brick/.test(phId) ? 'ladrillo' : /grass|meadow/.test(phId) ? 'hierba' : /dirt|mud|gravel|soil/.test(phId) ? 'suelo' : 'roca');
     const procBase = typeof document !== 'undefined' ? generarPBRProcedural(cat, 256) : { map: null, normalMap: null, roughnessMap: null, aoMap: null };
     const proc = typeof document !== 'undefined' ? _respaldoLocalHD(cat, procBase) : procBase;

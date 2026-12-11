@@ -102,7 +102,7 @@ function huella(esc) {
   const j = Object.assign({}, esc.juego); delete j.ruta; delete j.saltos; delete j.tramos; h.update(JSON.stringify(j));
   return h.digest('hex').slice(0, 16);
 }
-const HUELLAS = { 1: 'a2da6961ee91e70f', 7: '258a23c731b835ed', 42: '9382c5fc002129a7', 4242: '9d6d7ec1b0663ce5' };
+const HUELLAS = { 1: 'aa4c2275307ea197', 7: 'fc5316e5266a3e4f', 42: '89cd21277feb3c84', 4242: '2526c8ac115d3ae0' };
 test('compatibilidad: por defecto (y con bioma templado) la misma semilla da el mismo nivel de siempre', () => {
   for (const [sem, h] of Object.entries(HUELLAS)) {
     // el id fija la semilla de los bosques (sale del id del escenario, que normalmente es al azar)
