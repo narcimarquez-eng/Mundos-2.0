@@ -15,8 +15,36 @@ export const PILARES_DEFECTO = Object.freeze({
   ssao: false,            // Oclusión ambiental en pantalla (SSAO; activo en perfil Cinematográfico)
   perfil: 'equilibrado',  // 'movil' | 'equilibrado' | 'cinematografico'
   packPbr: 'auto',        // 'auto' (según bioma) | 'templado' | 'mediterraneo' | 'desierto' | 'nevado' | 'volcanico' | 'otono'
-  autoFps: false          // Ajuste automático de perfil según FPS reales del dispositivo
+  autoFps: false,         // Ajuste automático de perfil según FPS reales del dispositivo
+  pixelRatio: 'auto'      // 'auto' (según perfil) | número 0.5–3 (tope de devicePixelRatio) | 'nativo'
 });
+
+export const PIXEL_RATIOS = Object.freeze([
+  ['auto', 'Auto (según perfil)'],
+  ['0.75', '0.75× (máx. rendimiento)'],
+  ['1', '1× (estándar)'],
+  ['1.25', '1.25× (nítido ligero)'],
+  ['1.5', '1.5× (alto)'],
+  ['2', '2× (Retina / máx. 2)'],
+  ['nativo', 'Nativo (sin tope)']
+]);
+
+export function normalizarPixelRatio(v) {
+  if (v == null || v === '' || v === 'auto') return 'auto';
+  if (v === 'nativo') return 'nativo';
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 'auto';
+  return Math.round(THREE.MathUtils.clamp(n, 0.5, 3) * 100) / 100;
+}
+
+export function resolverPixelRatio(valor, perfil) {
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+  const norm = normalizarPixelRatio(valor);
+  if (norm === 'nativo') return Math.max(0.5, dpr);
+  if (typeof norm === 'number') return Math.min(dpr, norm);
+  const perfilObj = PERFILES_RENDIMIENTO[perfil] || PERFILES_RENDIMIENTO.equilibrado;
+  return Math.min(dpr, perfilObj.pixelRatioMax || 2);
+}
 
 export const PERFILES_RENDIMIENTO = Object.freeze({
   movil: {
@@ -64,7 +92,8 @@ export function normalizarPilares(cfg) {
     ssao: src.ssao !== undefined ? !!src.ssao : false,
     perfil,
     packPbr: typeof src.packPbr === 'string' && src.packPbr ? src.packPbr : 'auto',
-    autoFps: !!src.autoFps
+    autoFps: !!src.autoFps,
+    pixelRatio: normalizarPixelRatio(src.pixelRatio)
   };
 }
 
@@ -1262,11 +1291,11 @@ export function crearSombraContactoAO(ancho, fondo, y) {
 // ---------------------------------------------------------------------------
 export function calcularDensidadFogExp2(niebla01, tamMundo) {
   const n = THREE.MathUtils.clamp(niebla01 == null ? 0.35 : niebla01, 0, 1);
-  // Escala físicamente según el tamaño del escenario:
-  // ~0.003–0.004 en pueblos/escenarios medios (~250–512 m) y más sutil (~0.0005–0.0022) en mundos de 1–4 km
+  if (n <= 0.0005) return 0;
+  // Curva suave (pow 0.85) para fundir progresivamente las colinas lejanas con el horizonte sin empastar el primer plano
   const tam = Math.max(180, tamMundo || 512);
   const escala = THREE.MathUtils.clamp(380 / tam, 0.22, 1.15);
-  return THREE.MathUtils.lerp(0.00045, 0.0048, n) * escala;
+  return 0.0044 * Math.pow(n, 0.85) * escala;
 }
 
 export function crearAtmosferaVolumetrica(radio) {
@@ -1375,12 +1404,13 @@ export function aplicarPostprocesado(renderer, sol, controles, activo, opts) {
   const tipoAntes = renderer.shadowMap.type;
   const habAntes = renderer.shadowMap.enabled;
 
+  const dprObj = resolverPixelRatio(opts.pixelRatio, opts.perfil);
+  if (Math.abs(renderer.getPixelRatio() - dprObj) > 0.01) renderer.setPixelRatio(dprObj);
+
   if (activo) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = opts.exposicion != null ? opts.exposicion : (0.50 + 0.40 * dia);
     const perfilObj = PERFILES_RENDIMIENTO[opts.perfil] || PERFILES_RENDIMIENTO.equilibrado;
-    const dprMax = Math.min(window.devicePixelRatio || 1, perfilObj.pixelRatioMax || 2);
-    if (Math.abs(renderer.getPixelRatio() - dprMax) > 0.05) renderer.setPixelRatio(dprMax);
     const permitirSombras = calidad !== 'baja';
     renderer.shadowMap.enabled = permitirSombras;
     renderer.shadowMap.type = THREE.PCFShadowMap;

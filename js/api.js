@@ -1,6 +1,7 @@
 // API pública unificada (window.MundoAPI) para controlar el Creador y Visor de Escenarios 3D
 // desde scripts, consolas, integraciones de juegos o herramientas externas.
 import { PRESETS_EZ_TREE, crearArbolEzGroup } from './arboles-ez.js';
+import { crearWorldAPI } from './world-api.js';
 
 export const API_VERSION = '2.0.0';
 
@@ -331,6 +332,8 @@ export function crearMundoAPI(ctx) {
     }
   };
 
+  const worldApi = crearWorldAPI(ctx);
+  api.world = worldApi;
   if (typeof window !== 'undefined') window.MundoAPI = api;
   return api;
 }

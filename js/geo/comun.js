@@ -190,6 +190,27 @@ export function texturaGotaSalpicadura() {
   return _texGotaSalpicadura;
 }
 
+// Textura circular con degradado radial muy difuso (soft alpha) para bruma y espuma fina en salpicaduras de fuente
+let _texSalpicaduraSuave = null;
+export function texturaSalpicaduraSuave() {
+  if (_texSalpicaduraSuave) return _texSalpicaduraSuave;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.76)');
+  g.addColorStop(0.24, 'rgba(244,251,255,0.48)');
+  g.addColorStop(0.52, 'rgba(232,246,252,0.18)');
+  g.addColorStop(0.80, 'rgba(220,240,250,0.04)');
+  g.addColorStop(1.0, 'rgba(215,238,250,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  _texSalpicaduraSuave = new THREE.CanvasTexture(c);
+  if (THREE.SRGBColorSpace) _texSalpicaduraSuave.colorSpace = THREE.SRGBColorSpace;
+  return _texSalpicaduraSuave;
+}
+
 
 // Aplica UVs métricos triplanares (uv + uv2 para aoMap PBR) y oscurecimiento orgánico en la base/juntas
 export function prepararGeoPuerta(geo, metros, brilloBase, yOffset, alturaRef, semilla) {

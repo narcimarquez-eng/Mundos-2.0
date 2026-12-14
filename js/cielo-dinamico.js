@@ -300,10 +300,13 @@ const FS = /* glsl */`
     // Escalado de radiancia HDR del cielo/nubes según la exposición de la escena
     cielo *= uBrillo;
 
-    // 5. Fusión exacta con la niebla del horizonte (sin costura con el terreno lejano)
-    float bruma = mix(0.18, 0.55, clamp(uNiebla, 0.0, 1.0));
-    float mezclaHoriz = smoothstep(-0.02, 0.14 + bruma * 0.18, d.y);
-    cielo = mix(uHorizonte, cielo, mix(0.15, 1.0, mezclaHoriz));
+    // 5. Fusión exacta con la niebla del horizonte (en niebla = 0 el cielo queda completamente limpio hasta el horizonte)
+    float niebla01 = clamp(uNiebla, 0.0, 1.0);
+    if (niebla01 > 0.001) {
+      float bruma = mix(0.06, 0.55, niebla01);
+      float mezclaHoriz = smoothstep(-0.02, 0.10 + bruma * 0.22, d.y);
+      cielo = mix(uHorizonte, cielo, mix(1.0 - 0.85 * pow(niebla01, 0.75), 1.0, mezclaHoriz));
+    }
     cielo = mix(uHorizonte, cielo, smoothstep(-0.06, 0.01, d.y));
 
     gl_FragColor = vec4(max(cielo, vec3(0.0)), 1.0);

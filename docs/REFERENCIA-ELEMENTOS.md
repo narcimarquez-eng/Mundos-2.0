@@ -400,3 +400,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **`terreno.agua.congelada`** (`boolean`, opcional): convierte el agua global y los ríos en hielo glaciar.
 - **`terreno.agua.escarcha`** (`0–1`, por defecto `1`): controla la cantidad de escarcha nevada y blanqueo de orilla cuando `terreno.agua.congelada` está activo (útil en láminas poco profundas).
 - **`terreno.sinBloques`** (`Array<[x0, x1, z0, z1]>`, opcional): lista de rectángulos en coordenadas de mundo `XZ` donde el motor no coloca bloques rocosos de acantilado (`_construirBloquesAcantilado`). Coexiste con cualquier filtro propio de los juegos (p. ej. `esc.juego.sinRocas`) y se suma a la exclusión automática bajo elementos `agua` y `lago`.
+- **`ambiente.cielo`** (`'dinamico'` | `'islas'` | `'foto'` | `'procedural'`): modo de domo celeste. `'islas'` activa el cielo PBR de islas flotantes (`assets/cielos/islas/{albedo,normal,roughness,depth}.jpg`) con Sol HDR dinámico que se oculta tras las islas según el mapa de profundidad, rayos crepusculares, reiluminación por normales, brillos especulares en cascadas y estrellas nocturnas.
+- **`ambiente.fotorrealismo.pixelRatio`** (`'auto'` | `0.5–3` | `'nativo'`, opcional): tope de `devicePixelRatio` independiente del perfil de rendimiento (por defecto `'auto'`, que usa `1.25` en *Móvil*, `1.6` en *Equilibrado* y `2.0` en *Cinematográfico*). También se puede ajustar en vivo con `escena.setPixelRatio(valor)`.
+
+

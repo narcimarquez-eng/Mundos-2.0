@@ -58,8 +58,9 @@ function normalesDeCopa(geos, mezcla) {
       const ext = Math.max(0, Math.min(1, rRad * 0.52 + hNorm * 0.34 + rXZ * 0.16));
       const t = Math.max(0, Math.min(1, (ext - 0.08) / 0.86));
       const sT = t * t * (3 - 2 * t);
-      const sombraBajo = dy < 0 ? Math.max(-0.07, dy * 0.08) : 0;
-      const ao = Math.max(0.55, Math.min(1.07, 0.58 + 0.47 * sT + sombraBajo));
+      // Limitar oclusión interna máxima (~28%) para que las copas mantengan volumen sin empastarse en sombra
+      const sombraBajo = dy < 0 ? Math.max(-0.04, dy * 0.05) : 0;
+      const ao = Math.max(0.72, Math.min(1.06, 0.72 + 0.34 * sT + sombraBajo));
       if (crearColor) {
         cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
       } else {
@@ -73,11 +74,49 @@ function normalesDeCopa(geos, mezcla) {
   }
 }
 const NORMAL_SIN_GIRO = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
+// Wrap lighting / half-lambert suave + translucidez a contraluz en tarjetas de follaje para evitar parches quemados y sombras duras
+const LUZ_FISICA_FOLLAJE = THREE.ShaderChunk.lights_physical_pars_fragment
+  .replace(
+    'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;',
+    `float rawNL = dot( geometryNormal, directLight.direction );
+\tfloat dotNL = saturate( rawNL );
+\tfloat wrapNL = clamp( ( rawNL + 0.55 ) / 1.55, 0.0, 1.0 );
+\tfloat softDiffuseNL = pow( wrapNL, 1.12 ) * 0.78;
+\tfloat viewBack = pow( saturate( dot( geometryViewDir, -directLight.direction ) ), 2.6 );
+\tfloat backWrap = saturate( -rawNL * 0.65 + 0.35 );
+\tvec3 sssTint = vec3( 1.04, 1.01, 0.90 ) * ( ( 0.10 + 0.24 * viewBack ) * backWrap );
+\tvec3 irradiance = dotNL * directLight.color;
+\tvec3 foliageDiffuseIrradiance = ( vec3( softDiffuseNL ) + sssTint ) * directLight.color;`
+  )
+  .replace(
+    'reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;',
+    'reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation * 0.42;'
+  )
+  .replace(
+    'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+    'reflectedLight.directDiffuse += foliageDiffuseIrradiance * diffuseBRDF * ( 1.0 - F );'
+  );
 
 // Balanceo con el viento: tronco flexible + movimiento suave de viento por racimo de hojas en vertex shader
-function conViento(mat, viento, hojas) {
+// En hojas, desatura sutilmente cerezos rosados y copas amarillentas cuando el cielo/skybox es frío o brumoso
+function conViento(mat, viento, hojas, desatFrio) {
   mat.onBeforeCompile = sh => {
-    if (hojas) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_SIN_GIRO);
+    if (hojas) {
+      sh.uniforms.uDesatFrio = desatFrio || { value: 0 };
+      sh.fragmentShader = 'uniform float uDesatFrio;\n' + sh.fragmentShader
+        .replace('#include <normal_fragment_begin>', NORMAL_SIN_GIRO)
+        .replace('#include <lights_physical_pars_fragment>', LUZ_FISICA_FOLLAJE)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          if (uDesatFrio > 0.001) {
+            vec3 fc = diffuseColor.rgb;
+            float fLum = dot(fc, vec3(0.299, 0.587, 0.114));
+            float esRosa = smoothstep(0.05, 0.24, fc.r - fc.g) * smoothstep(-0.04, 0.14, fc.b - fc.g * 0.72);
+            float esAmarillo = smoothstep(0.06, 0.24, min(fc.r, fc.g) - fc.b) * smoothstep(-0.08, 0.14, fc.r - fc.g * 0.80);
+            float desat = clamp(uDesatFrio * (0.09 + 0.36 * esRosa + 0.34 * esAmarillo), 0.0, 0.52);
+            vec3 tonoFrio = vec3(fLum) * vec3(0.96, 0.99, 1.03);
+            diffuseColor.rgb = mix(fc, tonoFrio, desat);
+          }`);
+    }
     sh.uniforms.uViento = viento;
     sh.vertexShader = 'uniform float uViento;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -98,7 +137,7 @@ function conViento(mat, viento, hojas) {
       transformed.y += sin(uViento * 3.65 + vLocal * 1.35) * 0.0065 * vHojaMask;
       transformed.z += cos(uViento * 2.45 + vLocal * 0.92) * 0.010 * vHojaMask;` : ''}`);
   };
-  mat.customProgramCacheKey = () => 'viento2' + (hojas ? 'H' : 'T');
+  mat.customProgramCacheKey = () => 'viento4' + (hojas ? 'H' : 'T');
 }
 
 const VERT_IMPOSTOR = /* glsl */`
@@ -129,6 +168,7 @@ const VERT_IMPOSTOR = /* glsl */`
 const FRAG_IMPOSTOR = /* glsl */`
   uniform sampler2D uMapa;
   uniform float uLuz;
+  uniform float uDesatFrio;
   varying vec2 vUv;
   varying vec3 vTinte;
   #include <common>
@@ -136,7 +176,15 @@ const FRAG_IMPOSTOR = /* glsl */`
   void main() {
     vec4 c = texture2D(uMapa, vUv);
     if (c.a < 0.5) discard;
-    gl_FragColor = vec4(c.rgb / max(c.a, 0.001) * vTinte * uLuz, 1.0); // borde suavizado: se recupera el color
+    vec3 col = c.rgb / max(c.a, 0.001) * vTinte;
+    if (uDesatFrio > 0.001) {
+      float fLum = dot(col, vec3(0.299, 0.587, 0.114));
+      float esRosa = smoothstep(0.05, 0.24, col.r - col.g) * smoothstep(-0.04, 0.14, col.b - col.g * 0.72);
+      float esAmarillo = smoothstep(0.06, 0.24, min(col.r, col.g) - col.b) * smoothstep(-0.08, 0.14, col.r - col.g * 0.80);
+      float desat = clamp(uDesatFrio * (0.09 + 0.36 * esRosa + 0.34 * esAmarillo), 0.0, 0.52);
+      col = mix(col, vec3(fLum) * vec3(0.96, 0.99, 1.03), desat);
+    }
+    gl_FragColor = vec4(col * uLuz, 1.0); // borde suavizado: se recupera el color
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -150,6 +198,7 @@ export class Vegetacion {
     this.grupo = new THREE.Group(); this.grupo.name = 'vegetacion';
     this.viento = { value: 0 };
     this.luz = { value: 1 };
+    this.ambienteFrio = { value: 0 };
     this.especies = new Map();   // id → Promise<especie>
     this.listas = new Map();     // especie id → estado de dibujo
     this.registros = new Map();  // clave (id del elemento) → [árboles]
@@ -208,12 +257,13 @@ export class Vegetacion {
       }
       normalesDeCopa([geos.copa, geos.copa_medio].filter(Boolean), 0.84);
       matCopa.vertexColors = true;
+      matCopa.roughness = Math.max(0.76, matCopa.roughness || 0.82);
       matCopa.alphaTest = Math.max(0.36, matCopa.alphaTest || 0.44); matCopa.transparent = false; matCopa.side = THREE.DoubleSide;
       matCopa.alphaToCoverage = true;
-      // Translucidez sutil: lo justo para calidez al contraluz sin lavar la oclusión ambiental interior ni el relieve direccional
-      matCopa.emissiveMap = matCopa.map; matCopa.emissive = new THREE.Color(1, 1, 1); matCopa.emissiveIntensity = (def.ezTree ? 0.065 : 0.06) * this.luz.value;
+      // Emisivo muy contenido: el wrap lighting y la translucidez direccional ya iluminan suavemente las hojas sin quemarlas
+      matCopa.emissiveMap = matCopa.map; matCopa.emissive = new THREE.Color(1, 1, 1); matCopa.emissiveIntensity = (def.ezTree ? 0.058 : 0.052) * this.luz.value;
       this.materialesCopa = (this.materialesCopa || []).concat(matCopa);
-      conViento(matTronco, this.viento, false); conViento(matCopa, this.viento, true);
+      conViento(matTronco, this.viento, false); conViento(matCopa, this.viento, true, this.ambienteFrio);
       const esp = {
         id, alto: def.alto || alto, ancho,
         cerca: [[geos.tronco, matTronco], [geos.copa, matCopa]],
@@ -241,7 +291,8 @@ export class Vegetacion {
     escena.add(new THREE.AmbientLight('#dfe8f5', 0.95));
     const sol = new THREE.DirectionalLight('#fff4e0', 2.6); escena.add(sol, sol.target);
     const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H - 0.01, -0.01, 0.01, 20);
-    const antes = { rt: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alfa: r.getClearAlpha(), auto: r.autoClear, sombras: r.shadowMap.enabled };
+    const antes = { rt: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alfa: r.getClearAlpha(), auto: r.autoClear, sombras: r.shadowMap.enabled, desat: this.ambienteFrio.value };
+    this.ambienteFrio.value = 0;
     r.shadowMap.enabled = false;
     r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear();
     r.autoClear = false;
@@ -255,6 +306,7 @@ export class Vegetacion {
       r.render(escena, cam);
     }
     rt.scissorTest = false;
+    this.ambienteFrio.value = antes.desat;
     r.setRenderTarget(antes.rt); r.setClearColor(antes.color, antes.alfa); r.autoClear = antes.auto; r.shadowMap.enabled = antes.sombras;
     const mat = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMapa: { value: null }, uF: { value: FRAMES }, uW: { value: W }, uH: { value: H } }]),
@@ -262,6 +314,8 @@ export class Vegetacion {
     });
     mat.uniforms.uMapa.value = rt.texture;
     mat.uniforms.uLuz = this.luz;
+    mat.uniforms.uDesatFrio = this.ambienteFrio;
+    mat.userData.sinSSAO = true;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     return { mat, geo, rt };
   }
@@ -274,7 +328,8 @@ export class Vegetacion {
   }
   quitar(clave) { if (this.registros.delete(clave)) this.sucio = true; }
   limpiar() { this.registros.clear(); this.sucio = true; }
-  setLuz(f) { this.luz.value = f; for (const m of this.materialesCopa || []) m.emissiveIntensity = 0.065 * f; }
+  setLuz(f) { this.luz.value = f; for (const m of this.materialesCopa || []) m.emissiveIntensity = 0.055 * f; }
+  setAtmosferaFria(f) { this.ambienteFrio.value = THREE.MathUtils.clamp(f == null ? 0 : Number(f), 0, 1); }
 
   // Rehace, por especie, el conjunto de matrices de todos los árboles registrados
   async _reconstruir() {

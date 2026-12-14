@@ -1,0 +1,81 @@
+{
+  "name": "Valle Pandora al Atardecer",
+  "size": 320,
+  "res": 193,
+  "biome": "tropical",
+  "skyboxPreset": "pandora_golden",
+  "rockStyle": "slate",
+  "atmosphere": {
+    "timeOfDay": 16.5,
+    "sunAzimuth": 34,
+    "exposure": 1.02,
+    "sunIntensity": 1.12,
+    "ambientLight": 1.08,
+    "fogDensity": 0.24,
+    "clouds": 0.44,
+    "weather": "clear"
+  },
+  "terrain": {
+    "preset": "valley_cliff",
+    "seed": 108,
+    "reliefScale": 1.05
+  },
+  "pois": [
+    {
+      "id": "fuente_central",
+      "type": "fountain",
+      "zone": "center",
+      "scale": 1.15
+    },
+    {
+      "id": "arco_musgoso",
+      "type": "stone_arch",
+      "zone": "near:fuente_central",
+      "distance": 26,
+      "angle": 168,
+      "style": "mossy",
+      "scale": 1.05
+    },
+    {
+      "id": "cascada_norte",
+      "type": "waterfall",
+      "zone": "north_cliff",
+      "style": "tall"
+    },
+    {
+      "id": "santuario_este",
+      "type": "shrine",
+      "zone": "east_hill",
+      "scale": 1.0
+    },
+    {
+      "id": "portal_bosque",
+      "type": "portal",
+      "zone": "west_grove",
+      "style": "arcano"
+    },
+    {
+      "id": "bosque_noroeste",
+      "type": "forest",
+      "zone": "northwest",
+      "props": {
+        "radius": 34,
+        "density": 0.58
+      }
+    }
+  ],
+  "paths": [
+    {
+      "from": "portal_bosque",
+      "to": "fuente_central",
+      "style": "dirt",
+      "width": 4.0
+    },
+    {
+      "from": "fuente_central",
+      "to": "santuario_este",
+      "style": "cobblestone",
+      "width": 3.8
+    }
+  ]
+}

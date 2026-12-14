@@ -108,12 +108,45 @@ export class PipelinePostprocesado {
       this.renderPass = new RenderPass(this.scene, this.camara);
       this.composer.addPass(this.renderPass);
 
-      // SSAO en espacio de pantalla (esquinas de edificios, calles, rocas y vegetación)
+      // SSAO en espacio de pantalla (esquinas de edificios, calles, rocas y troncos)
       this.ssaoPass = new SSAOPass(this.scene, this.camara, w, h);
       this.ssaoPass.kernelRadius = 11;
       this.ssaoPass.minDistance = 0.0035;
       this.ssaoPass.maxDistance = 0.075;
       this.ssaoPass.enabled = !!this.o.ssao;
+      // Evitar tarjetas fantasma en SSAO: normalMaterial ignora transparent/alphaTest/alphaMap,
+      // por lo que humo, sprites, copas de árboles recortadas, impostores y cielos se excluyen del pase de normales/profundidad
+      const esMatSinSSAO = (m) => {
+        if (!m) return false;
+        if (m.userData && m.userData.sinSSAO) return true;
+        if (m.transparent || m.depthWrite === false || m.depthTest === false) return true;
+        if (m.blending && m.blending !== THREE.NormalBlending) return true;
+        if ((m.alphaTest && m.alphaTest > 0) || m.alphaMap) return true;
+        return false;
+      };
+      this.ssaoPass._overrideVisibility = () => {
+        const cache = this.ssaoPass._visibilityCache;
+        this.scene.traverseVisible((obj) => {
+          let ocultar = false;
+          if (obj.isPoints || obj.isLine || obj.isLine2 || obj.isSprite) {
+            ocultar = true;
+          } else if (obj.userData && (obj.userData.esAtmosferaVol || obj.userData.esContactoAO || obj.userData.sinSSAO)) {
+            ocultar = true;
+          } else if (obj.isMesh) {
+            if (obj.renderOrder <= -500) {
+              ocultar = true;
+            } else if (obj.material) {
+              ocultar = Array.isArray(obj.material)
+                ? (obj.material.length > 0 && obj.material.every(esMatSinSSAO))
+                : esMatSinSSAO(obj.material);
+            }
+          }
+          if (ocultar) {
+            obj.visible = false;
+            cache.push(obj);
+          }
+        });
+      };
       this.composer.addPass(this.ssaoPass);
 
       // Bloom sutil para farolas, destellos del agua, cristales y horizonte en hora dorada

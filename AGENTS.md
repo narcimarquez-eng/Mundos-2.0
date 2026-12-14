@@ -1,0 +1,95 @@
+# AGENTS.md — Guía para agentes de programación (Antigravity / IA)
+
+## 1. Resumen del proyecto
+
+**Mundos 3D · Creador y Visor de Escenarios** es un motor y editor 3D WebGL basado en **Three.js** (módulos ES servidos por Express sin paso de empaquetado), con materiales PBR 2K (Poly Haven + texturas locales), sombras en cascada (**CSM**), iluminación IBL (`PMREM`), niebla exponencial sincronizada con el horizonte (`FogExp2`), postprocesado opcional (`UnrealBloom` / `SSAO`), modos de cámara **Órbita**, **Vuelo** y **Paseo** (más Modo Prueba a pie y 4×4 con colisiones reales), exportación/importación estándar en formato **`.escenario.json`** y capa programática global **`window.WorldAPI`**.
+
+Todo escenario generado con `window.WorldAPI` se convierte en un escenario normal del editor (editable a mano, explorable con colisiones y exportable a `.escenario.json`).
+
+---
+
+## 2. Cómo arrancar y verificar
+
+Comandos reales definidos en `package.json`:
+
+```bash
+npm install      # Instala dependencias (express, @dgreenheck/ez-tree, @google/genai)
+npm run dev      # Arranca server.js en http://0.0.0.0:3000 (equivalente a npm start)
+npm run build    # Verifica sintaxis del servidor (node --check server.js)
+npm run lint     # Verificación rápida (node --check server.js)
+npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.test.js)
+```
+
+- **Puerto exacto:** `3000` (`PORT` configurable por variable de entorno).
+- **Prueba en móvil / tablet en red local:** `server.js` enlaza en `HOST = '0.0.0.0'` por defecto, así que basta abrir `http://<IP-local>:3000` desde otro dispositivo en la misma Wi-Fi (si en algún entorno se arranca con Vite u otro dev server, añadir `--host` para exponerlo en la red local).
+- **Rutas principales:**
+  - Editor: `http://localhost:3000/` (`index.html`)
+  - Visor: `http://localhost:3000/visor.html`
+  - Descubrimiento REST: `GET /api/info` y `GET /api/capacidades`
+- **Recarga de cambios:** los archivos en `js/` son módulos ES directos; tras editar código fuente, recarga la pestaña del navegador (o espera la recarga automática si usas un servidor con HMR/Vite). Si modificas `server.js`, reinicia el proceso Node.
+
+---
+
+## 3. Mapa rápido de archivos clave
+
+- **`window.WorldAPI` y traductor de Blueprints:**
+  - `js/world-api.js` — definición completa de `window.WorldAPI` (`getBlueprintSchema`, `loadBlueprint`, `patch`, `getCurrentBlueprint`, `setCamera`, `captureViews`, `getSceneReport`, `registerSkyboxPreset`), registro interno `SKYBOX_PRESETS`, mapa de biomas/rocas/zonas, nivelado de bases, snapping al terreno y trazado de caminos entre POIs.
+  - `js/api.js` — fachada global `window.MundoAPI` (control fino de elementos, terreno, cámaras y utilidades) que conecta `window.WorldAPI` tanto en `js/editor.js` como en `js/visor.js`.
+  - `js/ia-modal.js` — interfaz del modal «✨ Generar con IA» (pestaña automática Gemini API y pestaña Puente JSON 0 €) consumiendo exclusivamente `window.WorldAPI`.
+  - `mundos/` — carpeta de Blueprints guardados y plantilla de referencia (`mundos/ejemplo-pandora.blueprint.json`).
+- **Constructores de POIs y trazador de caminos:**
+  - `js/accidentes-geo.js` — fachada unificada de constructores 3D de accidentes geográficos y POIs.
+  - `js/geo/arcos-puertas.js` — `stone_arch` (`arco_roca`) y `gate` (`puerta_monumental`).
+  - `js/geo/ruinas-monumentos.js` — `fountain`, `totem`, `monolith`, `guardian_statue`, `stone_circle` (`monolito`), `shrine`, `ruin`, `watchtower` (`ruina`) y `windmill`/`waterwheel` (`molino`).
+  - `js/geo/agua.js` — `waterfall` (`cascada`) y rápidos de río.
+  - `js/geo/cuevas.js` — `cave` (`cueva` multibóveda).
+  - `js/geo/interactivos-fauna.js` — `portal` (`portal_magico`), `chest` (`cofre_tesoro`), `crystals` (`cristal_magico`) y fauna.
+  - `js/geo/puentes.js` — `bridge` (`puente_colgante` y viaductos).
+  - `js/geo/fuego.js` — `campfire` (`hoguera`), antorchas y lava.
+  - `js/casas-pueblo-3d.js`, `js/pueblos3d.js` — `house` (`casa_pueblo`) y `village_cluster` (`pueblo`).
+  - `js/escenario-core.js` — núcleo de datos, rejilla de alturas, biomas, trazador y suavizado de caminos (`caminos`) y serialización `.escenario.json`.
+- **Terreno, materiales PBR, vegetación y skyboxes:**
+  - `js/suelos.js` — malla 3D del terreno, shader triplanar, mezcla de piedra/musgo por pendiente y micro-relieve en caminos de tierra.
+  - `js/rocas.js` — formaciones rocosas y acantilados (`caliza_estratificada`, `granito_anguloso`, `basalto_columnar`, `volcanica_obsidiana`).
+  - `js/pbr-locales.js`, `js/pbr-relieve.js`, `js/texturas-lib.js`, `js/fotorrealismo.js` — carga y caché de texturas PBR (locales en `assets/terreno/`, `assets/rocas/`, `assets/texturas/` y Poly Haven 2K), CSM, IBL y 5 pilares.
+  - `js/vegetacion.js`, `js/arboles-ez.js`, `js/pradera.js`, `js/matorral-ladera.js`, `js/matorral-desierto.js` — bosques instanciados, wrap lighting en copas, matorral de transición en laderas y pradera orgánica.
+  - `js/escena-3d.js` — motor de renderizado Three.js, sincronización de niebla exponencial (`FogExp2`), sol, cámaras y colisionadores.
+  - `js/cielo-dinamico.js`, `js/cielo-foto.js`, `js/cielo-islas.js` — modos de cielo (`dinamico`, `foto`, `islas`, `procedural`) usando los recursos locales de **`assets/cielos/`** (`dia.webp`, `atardecer.webp`, `noche.webp` y mapas PBR de islas flotantes en `assets/cielos/islas/`).
+
+---
+
+## 4. Flujo obligatorio para generar o editar mundos (navegador + `window.WorldAPI`)
+
+Sigue siempre este protocolo paso a paso al crear o iterar un escenario:
+
+1. **Arrancar y comprobar entorno:**
+   - Ejecuta `npm run dev` y abre `http://localhost:3000/` en el navegador automatizado.
+   - Comprueba que no hay errores de consola y que `typeof window.WorldAPI === 'object'` es `true`.
+2. **Consultar el esquema vivo (nunca inventar IDs):**
+   - Ejecuta `window.WorldAPI.getBlueprintSchema()` en la consola del navegador para leer los valores válidos actuales de `biome`, `skyboxPreset`, `rockStyle`, `terrain.preset`, `pois[].type`, `zone` y `paths[].style`.
+3. **Generar el mundo base:**
+   - Ejecuta `const res = window.WorldAPI.loadBlueprint(blueprintJson)` y verifica que `res.ok === true`.
+   - Puedes partir de `mundos/ejemplo-pandora.blueprint.json` como plantilla de referencia.
+4. **Auditar combinando datos + visión (siempre ambos):**
+   - Ejecuta `const report = window.WorldAPI.getSceneReport()` para inspeccionar `warnings`, pendientes de POIs, draw calls, triángulos y FPS medios.
+   - Ejecuta `const views = await window.WorldAPI.captureViews(['hero', 'aerial', 'walk_start'])` para obtener las 3 vistas limpias sin UI (`dataUrl` en JPEG).
+5. **Revisión visual obligatoria de las 3 capturas (`hero`, `aerial`, `walk_start`):**
+   - Ningún POI flotando ni en pendientes extremas (`> 35°`, salvo `cave` o `waterfall` encajadas deliberadamente en acantilado).
+   - Los `paths` no deben trepar por paredes casi verticales ni cortarse de forma antinatural.
+   - Cada POI debe coincidir visualmente con su tipo (sin duplicados accidentales, solapamientos graves ni modelos equivocados).
+   - La cámara `hero` (y `walk_start`) no debe estar tapada por árboles, follaje o rocas; las sombras en acantilados y copas no deben empastarse a negro puro.
+   - Coherencia visual entre `skyboxPreset`, `fogDensity`, `timeOfDay`, `sunAzimuth`, `exposure` y `ambientLight`.
+6. **Iterar con parches incrementales (2–3 pasadas máximo):**
+   - Aplica mejoras rápidas sin regenerar el terreno usando `window.WorldAPI.patch(partialJson)` (atmósfera, luz, `skyboxPreset`, `rockStyle`, mover/escalar/rotar/añadir/eliminar POIs por `id` o reajustar `paths`), y vuelve a capturar y auditar.
+   - Si detectas un bug real en un constructor de POI (`js/geo/*`), en `js/world-api.js` o en el trazador de caminos (`js/escenario-core.js`), corrige el código fuente, recarga la página (o espera la recarga automática de Vite si aplica) y vuelve a validar con `getSceneReport()` + `captureViews()`.
+7. **Guardar el resultado en disco antes de terminar:**
+   - Guarda el Blueprint final verificado (`window.WorldAPI.getCurrentBlueprint()`) en **`mundos/<nombre>.blueprint.json`**.
+
+---
+
+## 5. Reglas de seguridad del código
+
+- **Compatibilidad intocable:** NO rompas nunca la exportación/importación `.escenario.json`, los controles del editor manual, los modos de cámara (**Órbita / Vuelo / Paseo / Modo Prueba**) ni los colisionadores.
+- **Sin APIs de generación de imágenes de pago:** NO añadas llamadas a generadores de imágenes externos ni de pago. Usa los presets locales de `assets/cielos/` o registra nuevos presets locales mediante `window.WorldAPI.registerSkyboxPreset(id, { mode, texture, fogColor, horizonHeight })`.
+- **Secretos:** Nunca guardes claves de API en el código ni en archivos commiteados (`.env` está en `.gitignore`; cualquier clave de Gemini se lee únicamente en `server.js` desde `process.env.GEMINI_API_KEY`).
+- **Verificación tras editar código del motor:** Ejecuta siempre `npm run build` y `npm test` (y `node --check <archivo>` en los módulos ES modificados) tras cualquier cambio en el motor.

@@ -1961,15 +1961,17 @@
       return new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.12 });
     })();
 
-    // Textura suave de gota / espuma para salpicaduras de fuente
+    // Textura circular muy difusa (soft alpha) para neblina/espuma fina de salpicaduras de fuente
     const dropletTex = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const c = document.createElement('canvas'); c.width = c.height = 128;
       const ctx = c.getContext('2d');
-      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-      g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
-      g.addColorStop(0.45, 'rgba(224,247,255,0.78)');
-      g.addColorStop(1.0, 'rgba(180,232,250,0.0)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 62);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.76)');
+      g.addColorStop(0.24, 'rgba(244,251,255,0.48)');
+      g.addColorStop(0.52, 'rgba(232,246,252,0.18)');
+      g.addColorStop(0.80, 'rgba(220,240,250,0.04)');
+      g.addColorStop(1.0, 'rgba(215,238,250,0.0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
       const t = new THREE.CanvasTexture(c);
       if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
       extraTexCache.set('droplet', t);
@@ -2123,42 +2125,98 @@
       return m;
     };
 
-    // Material animado para chorros parabólicos volumétricos de agua cayendo
+    // Shader translúcido para chorros parabólicos de agua cayendo: vetas rápidas de espuma blanca, bordes suaves y Fresnel/especular
     const createFountainStreamMaterial = () => {
       const key = 'fountainStream';
       if (extraMatCache.has(key)) return extraMatCache.get(key);
-      const m = new THREE.MeshStandardMaterial({
-        color: '#dcf6ff',
-        emissive: '#67c8e0',
-        emissiveIntensity: 0.22,
-        roughness: 0.08,
-        metalness: 0.05,
+      const m = new THREE.ShaderMaterial({
+        uniforms: THREE.UniformsUtils.merge([
+          THREE.UniformsLib.fog,
+          { uTime: waterU.uTime }
+        ]),
         transparent: true,
-        opacity: 0.78,
         depthWrite: false,
-        side: THREE.DoubleSide
+        side: THREE.FrontSide,
+        fog: true,
+        vertexShader: /* glsl */`
+          uniform float uTime;
+          varying vec2 vStUv;
+          varying vec3 vWorldPos;
+          varying vec3 vWorldNorm;
+          #include <common>
+          #include <fog_pars_vertex>
+          void main() {
+            vStUv = uv;
+            float ondul = sin(uv.x * 24.0 - uTime * 15.0 + uv.y * 6.2831853) * 0.0035 * smoothstep(0.0, 0.25, uv.x);
+            vec3 transformed = position + normal * ondul;
+            vec4 wp = modelMatrix * vec4(transformed, 1.0);
+            vWorldPos = wp.xyz;
+            vWorldNorm = normalize(mat3(modelMatrix) * normal);
+            vec4 mvPosition = viewMatrix * wp;
+            gl_Position = projectionMatrix * mvPosition;
+            #include <fog_vertex>
+          }`,
+        fragmentShader: /* glsl */`
+          uniform float uTime;
+          varying vec2 vStUv;
+          varying vec3 vWorldPos;
+          varying vec3 vWorldNorm;
+          #include <common>
+          #include <fog_pars_fragment>
+          float hashW(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+          float noiseW(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hashW(i), hashW(i + vec2(1.0, 0.0)), f.x),
+              mix(hashW(i + vec2(0.0, 1.0)), hashW(i + vec2(1.0, 1.0)), f.x),
+              f.y
+            );
+          }
+          void main() {
+            float u = vStUv.x;
+            float ang = vStUv.y * 6.2831853;
+            vec2 anillo = vec2(cos(ang), sin(ang));
+            float uFlujo = u * (0.85 + 0.35 * u);
+
+            float v1 = noiseW(vec2(anillo.x * 2.4 + anillo.y * 1.9, uFlujo * 7.5 - uTime * 5.8));
+            float v2 = noiseW(vec2(anillo.y * 4.2 - anillo.x * 2.8, uFlujo * 14.0 - uTime * 9.6));
+            float v3 = noiseW(vec2(anillo.x * 6.5 + anillo.y * 5.2, uFlujo * 22.0 - uTime * 13.8));
+            float vetas = smoothstep(0.36, 0.84, v1 * 0.52 + v2 * 0.33 + v3 * 0.15);
+            float filamentos = smoothstep(0.56, 0.90, v2 * 0.60 + v3 * 0.40);
+            float espumaImpacto = smoothstep(0.60, 0.99, u) * (0.45 + 0.55 * v2);
+
+            vec3 N = normalize(vWorldNorm);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+            float bordeSuave = smoothstep(0.07, 0.60, ndv);
+            float fres = pow(1.0 - ndv, 2.5) * smoothstep(0.04, 0.36, ndv);
+
+            vec3 Npert = normalize(N + vec3((v2 - 0.5) * 0.32, (v1 - 0.5) * 0.24, (v3 - 0.5) * 0.32));
+            vec3 L = normalize(vec3(0.45, 0.82, 0.35));
+            vec3 H = normalize(L + V);
+            float spec = pow(max(dot(Npert, H), 0.0), 54.0) * (0.85 + 0.45 * filamentos);
+
+            vec3 colAgua = mix(vec3(0.70, 0.88, 0.94), vec3(0.84, 0.95, 0.99), fres * 0.65);
+            float mezclaEspuma = clamp(vetas * 0.64 + filamentos * 0.36 + espumaImpacto * 0.52, 0.0, 1.0);
+            vec3 col = mix(colAgua, vec3(0.97, 0.99, 1.0), mezclaEspuma);
+            col += vec3(1.0, 0.99, 0.95) * (spec * 0.95 + fres * 0.22);
+
+            float extremos = smoothstep(0.0, 0.07, u) * smoothstep(1.0, 0.93, u);
+            float alfaBase = 0.13 + vetas * 0.30 + filamentos * 0.16 + espumaImpacto * 0.16 + fres * 0.14 + spec * 0.22;
+            float alfa = clamp(alfaBase * bordeSuave * extremos, 0.0, 0.70);
+            if (alfa < 0.01) discard;
+
+            gl_FragColor = vec4(col, alfa);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            #include <fog_fragment>
+          }`
       });
-      if (THREE.ShaderChunk) {
-        m.customProgramCacheKey = () => 'fountain-stream-v1';
-        m.onBeforeCompile = shader => {
-          shader.uniforms.uTime = waterU.uTime;
-          shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', '#include <common>\nvarying vec2 vStUv;')
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStUv = uv;');
-          shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec2 vStUv;\nuniform float uTime;')
-            .replace('#include <color_fragment>', `#include <color_fragment>
-              {
-                float flowA = sin(vStUv.x * 26.0 - uTime * 15.0 + sin(vStUv.y * 12.0) * 1.4) * 0.5 + 0.5;
-                float flowB = sin(vStUv.x * 48.0 - uTime * 22.0 + vStUv.y * 18.8) * 0.5 + 0.5;
-                float streaks = smoothstep(0.28, 0.88, flowA * 0.6 + flowB * 0.4);
-                float tipFoam = smoothstep(0.58, 0.98, vStUv.x);
-                vec3 cBase = mix(vec3(0.62, 0.89, 0.96), vec3(0.96, 0.99, 1.0), clamp(streaks * 0.72 + tipFoam * 0.55, 0.0, 1.0));
-                diffuseColor.rgb = cBase;
-                diffuseColor.a = clamp(0.42 + streaks * 0.40 + tipFoam * 0.16, 0.36, 0.92) * smoothstep(0.0, 0.06, vStUv.x);
-              }`);
-        };
-      }
+      m.uniforms.uTime = waterU.uTime;
+      m.customProgramCacheKey = () => 'fountain-stream-v2';
       extraMatCache.set(key, m);
       return m;
     };
@@ -5336,7 +5394,8 @@
             new THREE.Vector3(ca * (rImpMain - 0.04), (yAguaMid + yAguaMain) * 0.50, sa * (rImpMain - 0.04)),
             new THREE.Vector3(ca * rImpMain, yAguaMain - 0.02, sa * rImpMain)
           ]);
-          const jetMain = new THREE.Mesh(new THREE.TubeGeometry(curveMain, 14, 0.048, 6, false), matStream);
+          const jetMain = new THREE.Mesh(new THREE.TubeGeometry(curveMain, 20, 0.048, 10, false), matStream);
+          jetMain.renderOrder = 2;
           monumentGroup.add(jetMain);
 
           // Caño de bronce taza superior -> taza media (rotados 45° para ritmo visual)
@@ -5352,7 +5411,8 @@
             new THREE.Vector3(ca2 * 1.02, yAguaTop - 0.26, sa2 * 1.02),
             new THREE.Vector3(ca2 * rImpMid, yAguaMid - 0.02, sa2 * rImpMid)
           ]);
-          const jetMid = new THREE.Mesh(new THREE.TubeGeometry(curveMid, 12, 0.032, 6, false), matStream);
+          const jetMid = new THREE.Mesh(new THREE.TubeGeometry(curveMid, 16, 0.032, 10, false), matStream);
+          jetMid.renderOrder = 2;
           monumentGroup.add(jetMid);
 
           // 4 penachos en arco desde el surtidor cimero hacia la taza superior
@@ -5362,7 +5422,8 @@
             new THREE.Vector3(ca * 0.48, yPilaBase + 4.35, sa * 0.48),
             new THREE.Vector3(ca * 0.56, yAguaTop - 0.02, sa * 0.56)
           ]);
-          const jetCrown = new THREE.Mesh(new THREE.TubeGeometry(curveCrown, 12, 0.026, 6, false), matStream);
+          const jetCrown = new THREE.Mesh(new THREE.TubeGeometry(curveCrown, 16, 0.026, 10, false), matStream);
+          jetCrown.renderOrder = 2;
           monumentGroup.add(jetCrown);
         }
 
@@ -5387,35 +5448,57 @@
         waterTopM.position.y = yAguaTop;
         monumentGroup.add(waterTopM);
 
-        // Partículas animadas de salpicadura y bruma fina en los 4 impactos + corona superior
+        // Salpicaduras suaves tipo neblina/espuma fina en los 4 impactos + taza media + corona superior
         {
-          const nDrops = 136;
+          const nDrops = 148;
           const posArr = new Float32Array(nDrops * 3);
+          const scaleArr = new Float32Array(nDrops);
+          const alphaArr = new Float32Array(nDrops);
           const meta = [];
           const prD = new PRNG(((cfg && cfg.seed) || 77420) ^ 0x2c1b3c);
           for (let i = 0; i < nDrops; i++) {
-            const isCrown = i >= 104;
+            const isCrown = i >= 116;
+            const isMid = !isCrown && i >= 92;
             const k = i % 4;
-            const baseAng = k * Math.PI * 0.5;
+            const baseAng = k * Math.PI * 0.5 + (isMid ? Math.PI * 0.25 : 0);
+            const rObj = isCrown ? 0 : (isMid ? rImpMid : rImpMain);
             meta.push({
               isCrown,
-              cx: isCrown ? 0 : Math.cos(baseAng) * rImpMain,
-              cz: isCrown ? 0 : Math.sin(baseAng) * rImpMain,
+              isMid,
+              cx: Math.cos(baseAng) * rObj,
+              cz: Math.sin(baseAng) * rObj,
               a: prD.next() * Math.PI * 2,
-              spd: isCrown ? (0.45 + prD.next() * 0.38) : (0.35 + prD.next() * 0.55),
-              vY: isCrown ? (1.45 + prD.next() * 0.85) : (0.95 + prD.next() * 0.78),
+              spd: isCrown ? (0.32 + prD.next() * 0.30) : isMid ? (0.22 + prD.next() * 0.24) : (0.30 + prD.next() * 0.44),
+              vY: isCrown ? (1.0 + prD.next() * 0.54) : isMid ? (0.50 + prD.next() * 0.34) : (0.64 + prD.next() * 0.50),
               ph: prD.next(),
-              rate: 1.15 + prD.next() * 0.65
+              rate: 0.78 + prD.next() * 0.46,
+              sizeRel: (isCrown ? 0.85 : isMid ? 0.72 : 1.05) * (0.78 + prD.next() * 0.48)
             });
           }
           const dGeo = new THREE.BufferGeometry();
           dGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+          dGeo.setAttribute('aEscala', new THREE.BufferAttribute(scaleArr, 1));
+          dGeo.setAttribute('aAlfa', new THREE.BufferAttribute(alphaArr, 1));
           const dMat = new THREE.PointsMaterial({
-            color: '#e6f9ff', size: 0.22, map: dropletTex,
-            transparent: true, opacity: 0.76, depthWrite: false, sizeAttenuation: true
+            color: '#eef8fc', size: 0.46, map: dropletTex,
+            transparent: true, opacity: 0.34, depthWrite: false, sizeAttenuation: true
           });
+          dMat.customProgramCacheKey = () => 'village-fountain-mist-v1';
+          dMat.onBeforeCompile = sh => {
+            sh.vertexShader = 'attribute float aEscala;\nattribute float aAlfa;\nvarying float vAlfa;\n' + sh.vertexShader
+              .replace('gl_PointSize = size;', 'gl_PointSize = size * aEscala;\n\tvAlfa = aAlfa;');
+            sh.fragmentShader = 'varying float vAlfa;\n' + sh.fragmentShader
+              .replace('#include <map_particle_fragment>', `#include <map_particle_fragment>
+                {
+                  vec2 dp = gl_PointCoord - 0.5;
+                  float rr = length(dp) * 2.0;
+                  float soft = pow(max(0.0, 1.0 - rr), 1.85) * smoothstep(1.0, 0.22, rr);
+                  diffuseColor.a *= soft * vAlfa;
+                }`);
+          };
           const dPts = new THREE.Points(dGeo, dMat);
           dPts.frustumCulled = false;
+          dPts.renderOrder = 3;
           monumentGroup.add(dPts);
           const animDrops = (elapsed) => {
             const attr = dGeo.attributes.position;
@@ -5423,14 +5506,19 @@
             for (let i = 0; i < nDrops; i++) {
               const m = meta[i];
               const u = (elapsed * m.rate + m.ph) % 1.0;
-              const y0 = m.isCrown ? (yPilaBase + 4.42) : (yAguaMain + 0.03);
-              const gAcc = m.isCrown ? 2.6 : 2.3;
-              const rHor = m.spd * u;
+              const y0 = m.isCrown ? (yPilaBase + 4.42) : m.isMid ? (yAguaMid + 0.03) : (yAguaMain + 0.04);
+              const yMin = m.isCrown ? yAguaTop : m.isMid ? yAguaMid : yAguaMain;
+              const gAcc = m.isCrown ? 1.85 : m.isMid ? 1.35 : 1.45;
+              const rHor = m.spd * (0.22 + 0.78 * Math.sqrt(u));
               arr[i * 3] = m.cx + Math.cos(m.a) * rHor;
-              arr[i * 3 + 1] = Math.max(m.isCrown ? yAguaTop : yAguaMain, y0 + m.vY * u - 0.5 * gAcc * u * u);
+              arr[i * 3 + 1] = Math.max(yMin + 0.02, y0 + m.vY * u - 0.5 * gAcc * u * u);
               arr[i * 3 + 2] = m.cz + Math.sin(m.a) * rHor;
+              scaleArr[i] = m.sizeRel * (0.62 + 1.25 * u);
+              alphaArr[i] = Math.sin(u * Math.PI) * (1.0 - 0.30 * u);
             }
             attr.needsUpdate = true;
+            dGeo.attributes.aEscala.needsUpdate = true;
+            dGeo.attributes.aAlfa.needsUpdate = true;
           };
           animDrops(0);
           this.animatedFountains.push(animDrops);

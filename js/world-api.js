@@ -1,0 +1,2637 @@
+// Capa programática global (window.WorldAPI) para generación rápida de mundos mediante JSON semántico,
+// retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
+// 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
+
+export const WORLD_API_VERSION = '2.0.0';
+
+const DEG = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+
+// --- Biomas reales del motor (con alias semánticos en español e inglés) ---
+const BIOME_MAP = {
+  temperate: 'templado', templado: 'templado', meadow: 'templado', forest: 'templado', bosque: 'templado', green: 'templado',
+  desert: 'desierto', desierto: 'desierto', arid: 'desierto', arido: 'desierto', dunes: 'desierto', canyon: 'desierto',
+  tropical: 'tropical', jungle: 'tropical', selva: 'tropical', island: 'tropical', coastal: 'tropical', fantasy: 'tropical', fantasia: 'tropical', pandora: 'tropical',
+  snow: 'nevado', snowy: 'nevado', arctic: 'nevado', alpine: 'nevado', alpino: 'nevado', winter: 'nevado', nevado: 'nevado',
+  volcanic: 'volcanico', volcano: 'volcanico', basalt: 'volcanico', obsidian: 'volcanico', volcanico: 'volcanico',
+  autumn: 'otono', fall: 'otono', otono: 'otono', otonal: 'otono', autumnal: 'otono'
+};
+
+// --- Tipos de roca de acantilado disponibles en el motor ---
+const ROCK_STYLE_MAP = {
+  auto: { wall: 'auto', cliff: 'auto' },
+  mixed: { wall: 'mezcla', cliff: 'auto' },
+  mezcla: { wall: 'mezcla', cliff: 'auto' },
+  granite: { wall: 'granito', cliff: 'granito_anguloso' },
+  granito: { wall: 'granito', cliff: 'granito_anguloso' },
+  granito_anguloso: { wall: 'granito', cliff: 'granito_anguloso' },
+  limestone: { wall: 'gris', cliff: 'caliza_estratificada' },
+  caliza: { wall: 'gris', cliff: 'caliza_estratificada' },
+  caliza_estratificada: { wall: 'gris', cliff: 'caliza_estratificada' },
+  gray: { wall: 'gris', cliff: 'caliza_estratificada' },
+  grey: { wall: 'gris', cliff: 'caliza_estratificada' },
+  gris: { wall: 'gris', cliff: 'caliza_estratificada' },
+  mossy: { wall: 'musgo', cliff: 'granito_anguloso' },
+  moss: { wall: 'musgo', cliff: 'granito_anguloso' },
+  musgo: { wall: 'musgo', cliff: 'granito_anguloso' },
+  stratified: { wall: 'estratos', cliff: 'caliza_estratificada' },
+  layered: { wall: 'estratos', cliff: 'caliza_estratificada' },
+  estratos: { wall: 'estratos', cliff: 'caliza_estratificada' },
+  sandstone: { wall: 'ocre', cliff: 'caliza_estratificada' },
+  ochre: { wall: 'ocre', cliff: 'caliza_estratificada' },
+  ocre: { wall: 'ocre', cliff: 'caliza_estratificada' },
+  slate: { wall: 'oscura', cliff: 'basalto_columnar' },
+  pizarra: { wall: 'oscura', cliff: 'basalto_columnar' },
+  dark: { wall: 'oscura', cliff: 'basalto_columnar' },
+  oscura: { wall: 'oscura', cliff: 'basalto_columnar' },
+  basalt: { wall: 'oscura', cliff: 'basalto_columnar' },
+  basalto: { wall: 'oscura', cliff: 'basalto_columnar' },
+  basalto_columnar: { wall: 'oscura', cliff: 'basalto_columnar' },
+  volcanic: { wall: 'oscura', cliff: 'volcanica_obsidiana' },
+  obsidian: { wall: 'oscura', cliff: 'volcanica_obsidiana' },
+  obsidiana: { wall: 'oscura', cliff: 'volcanica_obsidiana' },
+  volcanica_obsidiana: { wall: 'oscura', cliff: 'volcanica_obsidiana' },
+  snowy: { wall: 'nevada', cliff: 'granito_anguloso' },
+  nevada: { wall: 'nevada', cliff: 'granito_anguloso' },
+  generic: { wall: 'roca', cliff: 'auto' },
+  roca: { wall: 'roca', cliff: 'auto' },
+  none: { wall: 'auto', cliff: 'ninguna' },
+  ninguna: { wall: 'auto', cliff: 'ninguna' }
+};
+
+// --- Registro extensible de presets locales de skybox/atmósfera (sin APIs externas de imagen) ---
+const SKYBOX_PRESETS = {
+  dynamic_day: {
+    id: 'dynamic_day',
+    label: 'Cielo dinámico diurno',
+    mode: 'dinamico',
+    texture: 'procedural-hdr-clouds',
+    fogColor: '#b4c9d8',
+    horizonHeight: 0,
+    defaultTimeOfDay: 13.5,
+    defaultClouds: 0.42,
+    defaultFogDensity: 0.22,
+    aliases: ['dynamic', 'dinamico', 'default', 'clouds', 'day']
+  },
+  dynamic_golden: {
+    id: 'dynamic_golden',
+    label: 'Hora dorada dinámica',
+    mode: 'dinamico',
+    texture: 'procedural-hdr-clouds',
+    fogColor: '#d7b696',
+    horizonHeight: 0,
+    defaultTimeOfDay: 16.4,
+    defaultClouds: 0.46,
+    defaultFogDensity: 0.26,
+    aliases: ['golden_hour', 'golden', 'atardecer_dinamico']
+  },
+  dynamic_mist: {
+    id: 'dynamic_mist',
+    label: 'Cielo brumoso alpino',
+    mode: 'dinamico',
+    texture: 'procedural-hdr-clouds',
+    fogColor: '#9eb4c4',
+    horizonHeight: 0,
+    defaultTimeOfDay: 10.8,
+    defaultClouds: 0.78,
+    defaultFogDensity: 0.42,
+    aliases: ['mist', 'overcast', 'bruma', 'nublado']
+  },
+  dynamic_night: {
+    id: 'dynamic_night',
+    label: 'Cielo estrellado nocturno',
+    mode: 'dinamico',
+    texture: 'procedural-hdr-stars',
+    fogColor: '#121b2d',
+    horizonHeight: 0,
+    defaultTimeOfDay: 23.0,
+    defaultClouds: 0.24,
+    defaultFogDensity: 0.20,
+    aliases: ['night', 'noche', 'stars']
+  },
+  pandora_islands: {
+    id: 'pandora_islands',
+    label: 'Islas flotantes PBR (bruma húmeda)',
+    mode: 'islas',
+    texture: 'assets/cielos/islas/',
+    fogColor: '#9eb8ca',
+    horizonHeight: 0,
+    defaultTimeOfDay: 15.6,
+    defaultClouds: 0.50,
+    defaultFogDensity: 0.28,
+    aliases: ['floating_islands', 'islands', 'islas', 'pandora', 'avatar', 'fantasy']
+  },
+  pandora_golden: {
+    id: 'pandora_golden',
+    label: 'Islas flotantes PBR (sol dorado)',
+    mode: 'islas',
+    texture: 'assets/cielos/islas/',
+    fogColor: '#c8b29b',
+    horizonHeight: 0,
+    defaultTimeOfDay: 16.6,
+    defaultClouds: 0.44,
+    defaultFogDensity: 0.26,
+    aliases: ['floating_islands_golden', 'islas_doradas']
+  },
+  photo_day: {
+    id: 'photo_day',
+    label: 'Panorama 360° día (local)',
+    mode: 'foto',
+    texture: 'assets/cielos/dia.webp',
+    fogColor: '#b1c6d6',
+    horizonHeight: 0,
+    defaultTimeOfDay: 13.0,
+    defaultClouds: 0.35,
+    defaultFogDensity: 0.24,
+    aliases: ['photo', 'foto', 'panorama', 'hdri', '360']
+  },
+  photo_sunset: {
+    id: 'photo_sunset',
+    label: 'Panorama 360° atardecer (local)',
+    mode: 'foto',
+    texture: 'assets/cielos/atardecer.webp',
+    fogColor: '#d4a686',
+    horizonHeight: 0,
+    defaultTimeOfDay: 17.6,
+    defaultClouds: 0.40,
+    defaultFogDensity: 0.28,
+    aliases: ['foto_atardecer', 'sunset_360']
+  },
+  photo_night: {
+    id: 'photo_night',
+    label: 'Panorama 360° noche (local)',
+    mode: 'foto',
+    texture: 'assets/cielos/noche.webp',
+    fogColor: '#101829',
+    horizonHeight: 0,
+    defaultTimeOfDay: 23.2,
+    defaultClouds: 0.20,
+    defaultFogDensity: 0.22,
+    aliases: ['foto_noche', 'night_360']
+  },
+  procedural_sky: {
+    id: 'procedural_sky',
+    label: 'Atmósfera clásica Sky',
+    mode: 'procedural',
+    texture: 'three-sky-shader',
+    fogColor: '#bcd1e0',
+    horizonHeight: 0,
+    defaultTimeOfDay: 14.0,
+    defaultClouds: 0.35,
+    defaultFogDensity: 0.20,
+    aliases: ['procedural', 'classic', 'sky', 'atmosphere']
+  }
+};
+
+const WEATHER_MAP = {
+  clear: 'despejado', sunny: 'despejado', despejado: 'despejado', none: 'despejado',
+  rain: 'lluvia', rainy: 'lluvia', lluvia: 'lluvia',
+  storm: 'tormenta', thunderstorm: 'tormenta', tormenta: 'tormenta',
+  snow: 'nieve', snowy: 'nieve', nieve: 'nieve',
+  dust: 'polvo', sand: 'polvo', polvo: 'polvo',
+  ash: 'ceniza', volcanic: 'ceniza', ceniza: 'ceniza',
+  fireflies: 'luciernagas', pollen: 'luciernagas', luciernagas: 'luciernagas'
+};
+
+const TIME_OF_DAY_MAP = {
+  midnight: 0.0, night: 23.0, pre_dawn: 5.2, dawn: 6.3, sunrise: 6.8,
+  morning: 9.5, late_morning: 11.0, noon: 12.5, midday: 12.5,
+  afternoon: 14.5, golden_hour: 16.4, late_afternoon: 16.2,
+  sunset: 17.8, dusk: 18.6, twilight: 19.3
+};
+
+const PATH_TYPE_MAP = {
+  dirt: 'tierra', tierra: 'tierra', trail: 'tierra', earth: 'tierra',
+  gravel: 'grava', grava: 'grava',
+  asphalt: 'asfalto', road: 'asfalto', asfalto: 'asfalto',
+  stone: 'piedra', paved: 'piedra', piedra: 'piedra',
+  cobble: 'adoquin', cobblestone: 'adoquin', adoquin: 'adoquin',
+  sand: 'arena', beach: 'arena', arena: 'arena',
+  mud: 'barro', barro: 'barro',
+  snow: 'nieve', nieve: 'nieve',
+  river: 'riachuelo', stream: 'riachuelo', creek: 'riachuelo', riachuelo: 'riachuelo'
+};
+
+// --- Constructores de POIs mapeados a los tipos reales del editor ---
+const POI_SPECS = {
+  stone_arch: {
+    nativeType: 'arco_roca', levelGround: false, focalWeight: 98,
+    defaults: (seed) => ({ vano: 16, alto: 10.5, grosor: 4.5, espesor: 2.6, piedra: 'auto', musgo: true, semilla: seed })
+  },
+  fountain: {
+    nativeType: 'monolito', levelGround: true, baseRadius: 7.5, focalWeight: 100,
+    defaults: (seed) => ({ estilo: 'fuente_antigua', tam: 1.25, piedraPolyHaven: 'stone_wall', musgo: 0.65, luz: true, semilla: seed })
+  },
+  portal: {
+    nativeType: 'portal_magico', levelGround: true, baseRadius: 7.0, focalWeight: 96,
+    defaults: (seed) => ({ estilo: 'arcano', color: '#46c8ff', ancho: 3.8, alto: 5.6, canal: 'santuario', piedraPolyHaven: 'stone_wall', luz: true, semilla: seed })
+  },
+  shrine: {
+    nativeType: 'ruina', levelGround: true, baseRadius: 10.5, focalWeight: 92,
+    defaults: (seed) => ({ estilo: 'templo_ruinas', ancho: 11, alto: 8.5, piedraPolyHaven: 'stone_wall', musgo: 0.8, hiedra: true, escombros: true, semilla: seed })
+  },
+  waterfall: {
+    nativeType: 'cascada', levelGround: false, aquatic: true, focalWeight: 97,
+    defaults: (seed) => ({ ancho: 8, alto: 16, caudal: 1.15, poza: true, roca: 'auto', semilla: seed })
+  },
+  windmill: {
+    nativeType: 'molino', levelGround: true, baseRadius: 9.5, focalWeight: 94,
+    defaults: (seed) => ({ estilo: 'viento', alto: 13, radioAspas: 5.8, velocidad: 1.0, piedraPolyHaven: 'medieval_blocks_05', tejadoPolyHaven: 'roof_slates_02', semilla: seed })
+  },
+  waterwheel: {
+    nativeType: 'molino', levelGround: true, baseRadius: 8.0, focalWeight: 82,
+    defaults: (seed) => ({ estilo: 'noria', alto: 8.5, radioAspas: 4.2, velocidad: 1.0, piedraPolyHaven: 'rustic_stone_wall_02', tejadoPolyHaven: 'wood_planks', semilla: seed })
+  },
+  totem: {
+    nativeType: 'monolito', levelGround: true, baseRadius: 5.8, focalWeight: 85,
+    defaults: (seed) => ({ estilo: 'obelisco_runico', tam: 1.35, colorRunas: '#4ae6ff', piedraPolyHaven: 'stone_wall', musgo: 0.72, luz: true, semilla: seed })
+  },
+  monolith: {
+    nativeType: 'monolito', levelGround: true, baseRadius: 6.0, focalWeight: 82,
+    defaults: (seed) => ({ estilo: 'obelisco_runico', tam: 1.35, colorRunas: '#4ae6ff', piedraPolyHaven: 'stone_wall', musgo: 0.7, luz: true, semilla: seed })
+  },
+  obelisk: {
+    nativeType: 'monolito', levelGround: true, baseRadius: 6.0, focalWeight: 82,
+    defaults: (seed) => ({ estilo: 'obelisco_runico', tam: 1.35, colorRunas: '#4ae6ff', piedraPolyHaven: 'stone_wall', musgo: 0.7, luz: true, semilla: seed })
+  },
+  guardian_statue: {
+    nativeType: 'monolito', levelGround: true, baseRadius: 6.0, focalWeight: 84,
+    defaults: (seed) => ({ estilo: 'estatua_guardian', tam: 1.4, piedraPolyHaven: 'stone_wall', musgo: 0.65, luz: true, semilla: seed })
+  },
+  stone_circle: {
+    nativeType: 'monolito', levelGround: true, baseRadius: 10.5, focalWeight: 86,
+    defaults: (seed) => ({ estilo: 'menhir_circulo', tam: 1.25, piedraPolyHaven: 'rock_wall_04', musgo: 0.8, luz: true, semilla: seed })
+  },
+  house: {
+    nativeType: 'casa_pueblo', levelGround: true, baseRadius: 9.0, focalWeight: 78,
+    defaults: (seed) => ({ semilla: seed })
+  },
+  village_cluster: {
+    nativeType: 'pueblo', levelGround: false, isVillage: true, focalWeight: 90,
+    defaults: (seed) => ({ radio: 42, estilo: 'medieval', semilla: seed })
+  },
+  ruin: {
+    nativeType: 'ruina', levelGround: true, baseRadius: 9.5, focalWeight: 84,
+    defaults: (seed) => ({ estilo: 'arco_roto', ancho: 11, alto: 8.5, piedraPolyHaven: 'medieval_blocks_05', musgo: 0.9, hiedra: true, escombros: true, semilla: seed })
+  },
+  ruins: {
+    nativeType: 'ruina', levelGround: true, baseRadius: 9.5, focalWeight: 84,
+    defaults: (seed) => ({ estilo: 'arco_roto', ancho: 11, alto: 8.5, piedraPolyHaven: 'medieval_blocks_05', musgo: 0.9, hiedra: true, escombros: true, semilla: seed })
+  },
+  watchtower: {
+    nativeType: 'ruina', levelGround: true, baseRadius: 8.5, focalWeight: 86,
+    defaults: (seed) => ({ estilo: 'torre_vigia', ancho: 10, alto: 10.5, piedraPolyHaven: 'stone_wall', musgo: 0.85, hiedra: true, escombros: true, semilla: seed })
+  },
+  gate: {
+    nativeType: 'puerta_monumental', levelGround: true, baseRadius: 8.5, focalWeight: 91,
+    defaults: (seed) => ({ estilo: 'durin', ancho: 6.5, alto: 7.8, grosor: 2.2, modoApertura: 'manual', antorchas: true, semilla: seed })
+  },
+  campfire: {
+    nativeType: 'hoguera', levelGround: true, baseRadius: 5.5, focalWeight: 65,
+    defaults: (seed) => ({ estilo: 'campamento', tam: 1.15, caldero: true, asientos: true, humo: true, semilla: seed })
+  },
+  chest: {
+    nativeType: 'cofre_tesoro', levelGround: true, baseRadius: 3.5, focalWeight: 50,
+    defaults: (seed) => ({ estilo: 'real', tam: 1.2, botin: 'oro', luz: true, semilla: seed })
+  },
+  forest: {
+    nativeType: 'bosque', levelGround: false, isArea: true, focalWeight: 20,
+    defaults: (seed) => ({ radio: 34, densidad: 0.62, especie: 'mixto', semilla: seed })
+  },
+  lake: {
+    nativeType: 'lago', levelGround: false, isArea: true, aquatic: true, focalWeight: 45,
+    defaults: (seed) => ({ radio: 22, profundidad: 4.5, semilla: seed })
+  },
+  cave: {
+    nativeType: 'cueva', levelGround: false, focalWeight: 88,
+    defaults: (seed) => ({ semilla: seed })
+  },
+  bridge: {
+    nativeType: 'puente_colgante', levelGround: false, aquatic: true, focalWeight: 75,
+    defaults: (seed) => ({ estilo: 'cuerda', ancho: 3.4, largo: 22, antorchas: true, semilla: seed })
+  },
+  crystals: {
+    nativeType: 'cristal_magico', levelGround: false, focalWeight: 68,
+    defaults: (seed) => ({ color: 'mithril', tam: 1.6, cantidad: 9, luz: true, semilla: seed })
+  },
+  lava_vent: {
+    nativeType: 'fumarola_lava', levelGround: false, focalWeight: 70,
+    defaults: (seed) => ({ estilo: 'grieta_lava', largo: 12, ancho: 2.8, humo: true, luz: true, semilla: seed })
+  },
+  wildlife: {
+    nativeType: 'fauna', levelGround: false, isFlying: true, focalWeight: 10,
+    defaults: (seed) => ({ especie: 'pajaros', cantidad: 14, radio: 28, altura: 18, semilla: seed })
+  },
+  spawn: {
+    nativeType: 'inicio', levelGround: true, baseRadius: 3.5, focalWeight: 15,
+    defaults: () => ({ color: '#2ecc71' })
+  }
+};
+
+// Anclas relativas de zona expresadas como fracción del semieje del mapa (r = tam * 0.5)
+// Norte = -Z, Sur = +Z, Este = +X, Oeste = -X
+const ZONE_ANCHORS = {
+  center: { fx: 0, fz: 0, prefer: 'flat' },
+  central_plain: { fx: 0, fz: 0.04, prefer: 'flat' },
+  central_meadow: { fx: 0, fz: 0.04, prefer: 'flat' },
+  plaza: { fx: 0, fz: 0, prefer: 'flat' },
+  north: { fx: 0, fz: -0.46, prefer: 'high' },
+  north_cliff: { fx: 0, fz: -0.44, prefer: 'cliff' },
+  north_ridge: { fx: 0, fz: -0.52, prefer: 'high' },
+  north_meadow: { fx: 0, fz: -0.32, prefer: 'flat' },
+  south: { fx: 0, fz: 0.44, prefer: 'low' },
+  south_coast: { fx: 0, fz: 0.46, prefer: 'coast' },
+  south_bay: { fx: 0, fz: 0.52, prefer: 'coast' },
+  south_meadow: { fx: 0, fz: 0.34, prefer: 'flat' },
+  east: { fx: 0.44, fz: 0, prefer: 'flat' },
+  east_meadow: { fx: 0.36, fz: 0.06, prefer: 'flat' },
+  east_hill: { fx: 0.46, fz: -0.10, prefer: 'high' },
+  east_cliff: { fx: 0.48, fz: -0.16, prefer: 'cliff' },
+  east_grove: { fx: 0.40, fz: -0.06, prefer: 'flat' },
+  west: { fx: -0.44, fz: 0, prefer: 'flat' },
+  west_meadow: { fx: -0.36, fz: 0.06, prefer: 'flat' },
+  west_grove: { fx: -0.40, fz: -0.06, prefer: 'flat' },
+  west_hill: { fx: -0.46, fz: -0.10, prefer: 'high' },
+  west_cliff: { fx: -0.48, fz: -0.16, prefer: 'cliff' },
+  northeast: { fx: 0.38, fz: -0.38, prefer: 'high' },
+  northwest: { fx: -0.38, fz: -0.38, prefer: 'high' },
+  southeast: { fx: 0.36, fz: 0.34, prefer: 'flat' },
+  southwest: { fx: -0.36, fz: 0.34, prefer: 'flat' }
+};
+
+const LEVEL_TYPES_NATIVE = new Set([
+  'monolito', 'ruina', 'portal_magico', 'molino', 'puerta_monumental',
+  'casa_pueblo', 'hoguera', 'cofre_tesoro', 'inicio'
+]);
+const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada']);
+const FLOATING_OK_NATIVE = new Set(['fauna', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
+const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'fauna', 'roca', 'arbol', 'camara', 'viento']);
+
+const UI_HIDE_SELECTORS = [
+  '#barra', '#herramientas', '#panel', '#estado', '#modos-transform',
+  '#toast', '#ayuda-modo', '#carga', '#joystick', '#botones-altura',
+  '#ajustes', '#prueba-hud', '#prueba-tactil', '.comparador-capa'
+];
+
+function clamp(v, a, b) {
+  return Math.max(a, Math.min(b, v));
+}
+
+function round2(n) {
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function normalizeKey(str) {
+  return String(str || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s-]+/g, '_');
+}
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function parseJsonOrObj(input, label) {
+  if (typeof input === 'string') {
+    try { return JSON.parse(input); }
+    catch (e) { throw new Error(`WorldAPI.${label}: JSON inválido (${e.message})`); }
+  }
+  if (!input || typeof input !== 'object') {
+    throw new Error(`WorldAPI.${label}: se esperaba un objeto o cadena JSON`);
+  }
+  return input;
+}
+
+function resolveBiome(val) {
+  if (!val) return null;
+  return BIOME_MAP[normalizeKey(val)] || null;
+}
+
+function resolveRockStyle(val) {
+  if (!val) return null;
+  if (typeof val === 'object') {
+    const base = val.style ? resolveRockStyle(val.style) : { wall: 'auto', cliff: 'auto' };
+    const out = Object.assign({}, base);
+    if (val.wall) {
+      const m = ROCK_STYLE_MAP[normalizeKey(val.wall)];
+      out.wall = m ? m.wall : String(val.wall);
+    }
+    if (val.cliff) {
+      const m = ROCK_STYLE_MAP[normalizeKey(val.cliff)];
+      out.cliff = m ? m.cliff : String(val.cliff);
+    }
+    if (val.density != null) out.density = clamp(Number(val.density), 0, 1);
+    if (val.scale != null) out.scale = clamp(Number(val.scale), 0.5, 2.0);
+    return out;
+  }
+  const k = normalizeKey(val);
+  return ROCK_STYLE_MAP[k] || { wall: 'auto', cliff: 'auto' };
+}
+
+function resolveSkyboxPreset(val) {
+  if (!val) return null;
+  if (typeof val === 'object') {
+    const base = resolveSkyboxPreset(val.id || val.preset || val.mode || 'dynamic_day') || SKYBOX_PRESETS.dynamic_day;
+    return Object.assign({}, base, val);
+  }
+  const k = normalizeKey(val);
+  if (SKYBOX_PRESETS[k]) return SKYBOX_PRESETS[k];
+  for (const p of Object.values(SKYBOX_PRESETS)) {
+    if (Array.isArray(p.aliases) && p.aliases.includes(k)) return p;
+  }
+  return SKYBOX_PRESETS.dynamic_day;
+}
+
+function resolveWeather(val) {
+  if (!val) return null;
+  return WEATHER_MAP[normalizeKey(val)] || 'despejado';
+}
+
+function resolveTimeOfDay(val) {
+  if (val == null) return null;
+  if (typeof val === 'number' && Number.isFinite(val)) return ((val % 24) + 24) % 24;
+  const s = String(val).trim();
+  const hhmm = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (hhmm) return clamp(Number(hhmm[1]) + Number(hhmm[2]) / 60, 0, 24);
+  const num = Number(s);
+  if (Number.isFinite(num)) return ((num % 24) + 24) % 24;
+  const mapped = TIME_OF_DAY_MAP[normalizeKey(s)];
+  return mapped != null ? mapped : null;
+}
+
+function resolvePathType(val) {
+  if (!val) return 'tierra';
+  return PATH_TYPE_MAP[normalizeKey(val)] || 'tierra';
+}
+
+function parseVec3(v) {
+  if (!v) return null;
+  if (Array.isArray(v) && v.length >= 3) {
+    const x = Number(v[0]), y = Number(v[1]), z = Number(v[2]);
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) return [x, y, z];
+  }
+  if (typeof v === 'object') {
+    const x = Number(v.x), y = Number(v.y), z = Number(v.z);
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) return [x, y, z];
+  }
+  return null;
+}
+
+function parseXZ(v) {
+  if (!v) return null;
+  if (Array.isArray(v) && v.length >= 2) {
+    const x = Number(v[0]), z = Number(v[v.length >= 3 ? 2 : 1]);
+    if (Number.isFinite(x) && Number.isFinite(z)) return { x, z };
+  }
+  if (typeof v === 'object' && v.x != null && v.z != null) {
+    const x = Number(v.x), z = Number(v.z);
+    if (Number.isFinite(x) && Number.isFinite(z)) return { x, z };
+  }
+  return null;
+}
+
+// Combina campos planos y bloque anidado `atmosphere` con prioridad para lo más específico
+function extractAtmosphere(cfg) {
+  const flat = cfg && typeof cfg === 'object' ? cfg : {};
+  const atm = flat.atmosphere && typeof flat.atmosphere === 'object' ? flat.atmosphere : {};
+  const merged = {};
+  const keys = [
+    'timeOfDay', 'sunAzimuth', 'exposure', 'sunIntensity',
+    'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind'
+  ];
+  for (const k of keys) {
+    if (atm[k] !== undefined) merged[k] = atm[k];
+    else if (flat[k] !== undefined) merged[k] = flat[k];
+  }
+  return merged;
+}
+
+function getSlopeTan(E, esc, x, z) {
+  if (typeof E.pendienteEn === 'function') {
+    const p = E.pendienteEn(esc, x, z);
+    if (Number.isFinite(p)) return p;
+  }
+  const d = Math.max(1, E.paso(esc));
+  const gx = (E.alturaEn(esc, x + d, z) - E.alturaEn(esc, x - d, z)) / (2 * d);
+  const gz = (E.alturaEn(esc, x, z + d) - E.alturaEn(esc, x, z - d)) / (2 * d);
+  return Math.hypot(gx, gz);
+}
+
+function getGradient(E, esc, x, z) {
+  const d = Math.max(1.5, E.paso(esc) * 1.2);
+  const gx = (E.alturaEn(esc, x + d, z) - E.alturaEn(esc, x - d, z)) / (2 * d);
+  const gz = (E.alturaEn(esc, x, z + d) - E.alturaEn(esc, x, z - d)) / (2 * d);
+  return { gx, gz, slope: Math.hypot(gx, gz) };
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function nextFrame() {
+  if (typeof requestAnimationFrame === 'function') {
+    return new Promise(resolve => requestAnimationFrame(() => resolve()));
+  }
+  return sleep(16);
+}
+
+// --- Generación de terrenos semánticos ---
+function applyTerrainBase(E, esc, terrainCfg) {
+  const t = esc.terreno;
+  const tam = t.tam;
+  const half = tam * 0.5;
+  const cfg = terrainCfg && typeof terrainCfg === 'object' ? terrainCfg : {};
+  const seed = Number.isFinite(Number(cfg.seed)) ? Math.max(1, Math.floor(Number(cfg.seed))) : 42;
+  const rawType = normalizeKey(cfg.preset || cfg.type || 'valley_cliff');
+  const reliefScale = clamp(Number(cfg.reliefScale ?? 1.0) || 1.0, 0.3, 2.0);
+  const scale = Number.isFinite(Number(cfg.scale)) ? Number(cfg.scale) : Math.max(90, tam * 0.58);
+  const baseAmp = clamp(tam * 0.14, 24, 64) * reliefScale;
+  const amp = Number.isFinite(Number(cfg.height ?? cfg.amplitude))
+    ? clamp(Number(cfg.height ?? cfg.amplitude), 4, 160)
+    : clamp(baseAmp, 8, 150);
+
+  const nativeTypes = new Set((E.TIPOS_TERRENO || []).map(x => x[0]));
+
+  if (rawType === 'valley_cliff' || rawType === 'valley' || rawType === 'valle') {
+    E.generarTerreno(esc, {
+      tipo: 'valle',
+      semilla: seed,
+      escala: scale,
+      amplitud: amp,
+      octavas: 5,
+      nivelBase: 3.5,
+      riscos: 0.42
+    });
+    const plainR = tam * 0.22;
+    const hCenter = Math.max(3.5, E.alturaEn(esc, 0, 0));
+    E.allanarArea(esc, 0, tam * 0.04, plainR, hCenter, tam * 0.14);
+    // Acantilado escénico al norte y hombros laterales
+    const cliffH = amp * (rawType === 'valley_cliff' ? 0.78 : 0.55);
+    E.esculpir(esc, { modo: 'meseta', x: 0, z: -half * 0.62, radio: tam * 0.36, objetivo: hCenter, alto: cliffH, fuerza: 0.85 });
+    E.esculpir(esc, { modo: 'ruido', x: 0, z: -half * 0.58, radio: tam * 0.34, fuerza: Math.min(5.0, cliffH * 0.15) });
+    E.esculpir(esc, { modo: 'subir', x: -half * 0.52, z: -half * 0.42, radio: tam * 0.28, fuerza: amp * 0.36 });
+    E.esculpir(esc, { modo: 'subir', x: half * 0.52, z: -half * 0.42, radio: tam * 0.28, fuerza: amp * 0.36 });
+    t.agua.activa = false;
+  } else if (rawType === 'cove' || rawType === 'cliff_cove' || rawType === 'acantilados') {
+    E.generarTerreno(esc, {
+      tipo: 'colinas',
+      semilla: seed,
+      escala: scale * 0.9,
+      amplitud: amp * 0.65,
+      octavas: 5,
+      nivelBase: 6,
+      riscos: 0.65
+    });
+    const r = t.res;
+    const h = t.alturas;
+    const p = E.paso(esc);
+    const N = E.crearRuido(seed * 17 + 13);
+    for (let j = 0; j < r; j++) {
+      const z = -half + j * p;
+      const nz = z / half;
+      for (let i = 0; i < r; i++) {
+        const x = -half + i * p;
+        const nx = x / half;
+        const k = j * r + i;
+        const detail = N.fbm(x / (tam * 0.22), z / (tam * 0.22), 4) * (amp * 0.18);
+        const dBay = Math.hypot(nx / 0.62, (nz - 0.68) / 0.55);
+        const bay = clamp(1 - dBay, 0, 1);
+        const northWall = clamp((-nz - 0.12) / 0.42, 0, 1);
+        const sideWall = clamp((Math.abs(nx) - 0.44) / 0.36, 0, 1) * clamp((0.55 - nz) / 0.85, 0, 1);
+        const wall = Math.max(northWall * northWall * (3 - 2 * northWall), sideWall * 0.82);
+        const coveFloor = 3.2 + detail * 0.35;
+        let elev = coveFloor + wall * (amp * 0.95) + detail * (0.4 + wall * 0.8);
+        elev -= bay * bay * (amp * 0.48 + 7.5);
+        h[k] = elev;
+      }
+    }
+    E.allanarArea(esc, 0, half * 0.08, tam * 0.14, 3.8, tam * 0.10);
+    t.agua.activa = true;
+    t.agua.nivel = 0;
+  } else if (rawType === 'island' || rawType === 'isla') {
+    E.generarTerreno(esc, {
+      tipo: 'isla',
+      semilla: seed,
+      escala: scale * 0.9,
+      amplitud: amp * 0.95,
+      octavas: 5,
+      nivelBase: 1.5,
+      riscos: 0.48
+    });
+    const centerH = clamp(E.alturaEn(esc, 0, 0), 5.5, Math.max(8, amp * 0.45));
+    E.allanarArea(esc, 0, 0, tam * 0.14, centerH, tam * 0.11);
+    t.agua.activa = true;
+    t.agua.nivel = 0;
+  } else if (rawType === 'archipelago' || rawType === 'archipielago') {
+    E.generarTerreno(esc, {
+      tipo: 'archipielago',
+      semilla: seed,
+      escala: scale * 0.85,
+      amplitud: amp * 0.95,
+      octavas: 5,
+      nivelBase: 1.5,
+      riscos: 0.45
+    });
+    const centerH = Math.max(6.5, E.alturaEn(esc, 0, 0));
+    E.esculpir(esc, { modo: 'subir', x: 0, z: 0, radio: tam * 0.28, fuerza: Math.max(8, 11 - E.alturaEn(esc, 0, 0)) });
+    E.allanarArea(esc, 0, 0, tam * 0.13, Math.max(5.5, Math.min(centerH, 10)), tam * 0.10);
+    t.agua.activa = true;
+    t.agua.nivel = 0;
+  } else if (rawType === 'highlands' || rawType === 'mountains' || rawType === 'montanas') {
+    E.generarTerreno(esc, {
+      tipo: 'montanas',
+      semilla: seed,
+      escala: scale,
+      amplitud: amp * 1.2,
+      octavas: 6,
+      nivelBase: 6,
+      riscos: 0.72
+    });
+    const midH = clamp(E.alturaEn(esc, 0, 0), 8, amp * 0.7);
+    E.allanarArea(esc, 0, 0, tam * 0.14, midH, tam * 0.14);
+    t.agua.activa = false;
+  } else if (rawType === 'plains' || rawType === 'llanura' || rawType === 'plano') {
+    E.generarTerreno(esc, {
+      tipo: 'colinas',
+      semilla: seed,
+      escala: scale * 1.25,
+      amplitud: Math.max(5, amp * 0.28),
+      octavas: 4,
+      nivelBase: 3.0,
+      riscos: 0.08
+    });
+    const h0 = Math.max(2.8, E.alturaEn(esc, 0, 0));
+    E.allanarArea(esc, 0, 0, tam * 0.24, h0, tam * 0.18);
+    t.agua.activa = false;
+  } else if (nativeTypes.has(rawType)) {
+    E.generarTerreno(esc, {
+      tipo: rawType,
+      semilla: seed,
+      escala: scale,
+      amplitud: amp,
+      octavas: 5,
+      nivelBase: rawType === 'isla' ? 1 : 4,
+      riscos: 0.45
+    });
+    if (rawType === 'isla' || rawType === 'archipielago' || rawType === 'acantilados') {
+      t.agua.activa = true;
+      t.agua.nivel = 0;
+    }
+  } else {
+    E.generarTerreno(esc, {
+      tipo: 'colinas',
+      semilla: seed,
+      escala: scale,
+      amplitud: amp,
+      octavas: 5,
+      nivelBase: 4,
+      riscos: 0.35
+    });
+  }
+
+  E.olvidarRango(esc);
+}
+
+function applyTerrainZones(E, esc, zones) {
+  if (!Array.isArray(zones) || !zones.length) return;
+  const tam = esc.terreno.tam;
+  const half = tam * 0.5;
+
+  for (const raw of zones) {
+    if (!raw) continue;
+    const zCfg = typeof raw === 'string' ? { zone: raw } : raw;
+    const zoneKey = normalizeKey(zCfg.zone || zCfg.area || zCfg.id || '');
+    const anchor = ZONE_ANCHORS[zoneKey] || null;
+
+    let x = 0, z = 0;
+    const explicit = parseXZ(zCfg.pos || (zCfg.x != null && zCfg.z != null ? { x: zCfg.x, z: zCfg.z } : null));
+    if (explicit) {
+      x = zCfg.normalized ? explicit.x * half : explicit.x;
+      z = zCfg.normalized ? explicit.z * half : explicit.z;
+    } else if (anchor) {
+      x = anchor.fx * half;
+      z = anchor.fz * half;
+    }
+
+    let radius = Number(zCfg.radius);
+    if (!Number.isFinite(radius) || radius <= 0) radius = tam * 0.22;
+    else if (radius <= 1.2) radius = radius * half;
+    radius = clamp(radius, 8, tam * 0.65);
+
+    let mode = normalizeKey(zCfg.mode || zCfg.type || '');
+    if (!mode) {
+      if (zoneKey.includes('cliff') || zoneKey.includes('ridge') || zoneKey.includes('hill')) mode = 'cliff';
+      else if (zoneKey.includes('plain') || zoneKey.includes('meadow') || zoneKey === 'center' || zoneKey === 'plaza') mode = 'flatten';
+      else if (zoneKey.includes('bay') || zoneKey.includes('coast') || zoneKey.includes('basin') || zoneKey.includes('canyon')) mode = 'lower';
+      else if (Number(zCfg.delta) < 0) mode = 'lower';
+      else mode = 'raise';
+    }
+
+    const delta = Number.isFinite(Number(zCfg.delta ?? zCfg.height)) ? Number(zCfg.delta ?? zCfg.height) : 18;
+    const currentH = E.alturaEn(esc, x, z);
+
+    if (mode === 'flatten' || mode === 'plain' || mode === 'meadow' || mode === 'aplanar' || mode === 'nivel') {
+      const target = Number.isFinite(Number(zCfg.targetHeight ?? zCfg.elevation))
+        ? Number(zCfg.targetHeight ?? zCfg.elevation)
+        : Math.max(esc.terreno.agua.activa ? esc.terreno.agua.nivel + 2.5 : -Infinity, currentH);
+      E.allanarArea(esc, x, z, radius * 0.72, target, radius * 0.42);
+    } else if (mode === 'plateau' || mode === 'meseta' || mode === 'cliff') {
+      const alto = Math.abs(delta || 20);
+      if (mode === 'cliff') {
+        E.esculpir(esc, { modo: 'meseta', x, z, radio: radius, objetivo: currentH, alto, fuerza: 0.85 });
+        E.esculpir(esc, { modo: 'ruido', x, z, radio: radius * 0.9, fuerza: Math.min(4.5, alto * 0.16) });
+      } else {
+        E.esculpir(esc, { modo: 'meseta', x, z, radio: radius, objetivo: currentH, alto, fuerza: 0.9 });
+      }
+    } else if (mode === 'lower' || mode === 'basin' || mode === 'bay' || mode === 'bajar') {
+      E.esculpir(esc, { modo: 'bajar', x, z, radio: radius, fuerza: Math.abs(delta || 14) });
+    } else if (mode === 'canyon' || mode === 'canon') {
+      E.esculpir(esc, { modo: 'canon', x, z, radio: radius, objetivo: currentH, alto: Math.abs(delta || 16), fuerza: 0.9 });
+    } else if (mode === 'smooth' || mode === 'suavizar') {
+      E.esculpir(esc, { modo: 'suavizar', x, z, radio: radius, fuerza: clamp(Number(zCfg.strength) || 0.8, 0.1, 1) });
+    } else if (mode === 'terrace' || mode === 'terrazas') {
+      E.esculpir(esc, { modo: 'terrazas', x, z, radio: radius, escalon: Number(zCfg.step) || 6, fuerza: 0.8 });
+    } else {
+      E.esculpir(esc, { modo: 'subir', x, z, radio: radius, fuerza: Math.abs(delta || 16) });
+    }
+  }
+  E.olvidarRango(esc);
+}
+
+// --- Resolución inteligente de posición para POIs ---
+function estimatePoiRadius(E, nativeType, props, scale) {
+  const dummy = { tipo: nativeType, props: props || {}, escala: scale || 1 };
+  const r = typeof E.radioElemento === 'function' ? E.radioElemento(dummy) : 6;
+  return Math.max(3, Number.isFinite(r) ? r : 6);
+}
+
+function searchBestZoneSpot(E, esc, anchorX, anchorZ, searchR, prefer, isAquatic, margin, rng) {
+  const half = esc.terreno.tam * 0.5 - margin;
+  const waterActive = !!(esc.terreno.agua && esc.terreno.agua.activa);
+  const waterLvl = waterActive ? esc.terreno.agua.nivel : -1e6;
+
+  let best = { x: clamp(anchorX, -half, half), z: clamp(anchorZ, -half, half), score: -Infinity };
+  const samples = prefer === 'cliff' ? 44 : 28;
+
+  for (let s = 0; s < samples; s++) {
+    const frac = s === 0 ? 0 : Math.sqrt(s / samples);
+    const ang = s * 2.3999632 + (rng ? rng() * 0.25 : 0);
+    const cx = clamp(anchorX + Math.cos(ang) * searchR * frac, -half, half);
+    const cz = clamp(anchorZ + Math.sin(ang) * searchR * frac, -half, half);
+    const h = E.alturaEn(esc, cx, cz);
+    const slope = getSlopeTan(E, esc, cx, cz);
+    const dry = !waterActive || h >= waterLvl + (prefer === 'coast' ? 0.6 : 1.5);
+
+    let score = -frac * 8;
+    if (!isAquatic && !dry) score -= 220 + (waterLvl + 1.5 - h) * 20;
+
+    if (prefer === 'cliff') {
+      const grad = getGradient(E, esc, cx, cz);
+      const toCenterLen = Math.hypot(-cx, -cz) || 1;
+      const downhillToCenter = (-grad.gx * (-cx / toCenterLen) + -grad.gz * (-cz / toCenterLen));
+      score += h * 1.4 + Math.min(slope, 2.0) * 28 + downhillToCenter * 18;
+    } else if (prefer === 'high') {
+      score += h * 1.15 - Math.max(0, slope - 0.55) * 30;
+    } else if (prefer === 'coast') {
+      const distWater = Math.abs(h - (waterActive ? waterLvl + 2.2 : 3.0));
+      score += 24 - distWater * 5.5 - slope * 18;
+    } else if (prefer === 'low') {
+      score += -h * 0.5 - slope * 22;
+    } else {
+      score += -slope * 42 - Math.abs(h - 6) * 0.25;
+    }
+
+    if (score > best.score) best = { x: cx, z: cz, score };
+  }
+  return best;
+}
+
+function deconflictPosition(E, esc, x, z, radius, placedSolids, isArea, isAquatic, margin) {
+  const half = esc.terreno.tam * 0.5 - margin;
+  const waterActive = !!(esc.terreno.agua && esc.terreno.agua.activa);
+  const waterLvl = waterActive ? esc.terreno.agua.nivel : -1e6;
+
+  const isValid = (cx, cz) => {
+    if (Math.abs(cx) > half || Math.abs(cz) > half) return false;
+    if (!isAquatic && waterActive && E.alturaEn(esc, cx, cz) < waterLvl + 0.8) return false;
+    if (isArea) return true;
+    for (const o of placedSolids) {
+      // Garantiza al menos 3.5 m libres entre bordes además de los radios propios
+      const minDist = Math.max(5.5, radius + o.radius + 3.5);
+      if (Math.hypot(cx - o.x, cz - o.z) < minDist) return false;
+    }
+    return true;
+  };
+
+  const bx = clamp(x, -half, half);
+  const bz = clamp(z, -half, half);
+  if (isValid(bx, bz)) return { x: bx, z: bz, nudged: false };
+
+  for (let step = 1; step <= 72; step++) {
+    const dist = 4 + step * 2.8;
+    const ang = step * 2.3999632;
+    const cx = clamp(x + Math.cos(ang) * dist, -half, half);
+    const cz = clamp(z + Math.sin(ang) * dist, -half, half);
+    if (isValid(cx, cz)) return { x: cx, z: cz, nudged: true };
+  }
+  return { x: bx, z: bz, nudged: false };
+}
+
+function resolvePoiSpec(E, rawType) {
+  const key = normalizeKey(rawType);
+  if (POI_SPECS[key]) return Object.assign({ semanticType: key }, POI_SPECS[key]);
+  if (E.TIPOS && E.TIPOS[rawType]) {
+    const def = E.TIPOS[rawType];
+    return {
+      semanticType: key,
+      nativeType: rawType,
+      levelGround: LEVEL_TYPES_NATIVE.has(rawType),
+      isArea: def.forma === 'area',
+      isVillage: rawType === 'pueblo',
+      aquatic: AQUATIC_TYPES_NATIVE.has(rawType),
+      isFlying: FLOATING_OK_NATIVE.has(rawType),
+      focalWeight: def.forma === 'area' ? 30 : 70,
+      defaults: () => ({})
+    };
+  }
+  return null;
+}
+
+function translatePoiProps(semanticType, userProps, baseProps) {
+  const out = Object.assign({}, baseProps);
+  if (!userProps || typeof userProps !== 'object') return out;
+  const alias = {
+    style: 'estilo',
+    width: 'ancho',
+    height: 'alto',
+    depth: 'fondo',
+    length: 'largo',
+    radius: 'radio',
+    span: 'vano',
+    thickness: 'grosor',
+    moss: 'musgo',
+    ivy: 'hiedra',
+    rubble: 'escombros',
+    light: 'luz',
+    channel: 'canal',
+    speed: 'velocidad',
+    density: 'densidad',
+    species: 'especie',
+    seed: 'semilla',
+    stone: 'piedra',
+    rock: 'roca',
+    flow: 'caudal',
+    pool: 'poza',
+    size: 'tam',
+    color: 'color',
+    open: 'abierta',
+    torches: 'antorchas',
+    smoke: 'humo',
+    count: 'cantidad'
+  };
+  for (const [k, v] of Object.entries(userProps)) {
+    const mapped = alias[k] || k;
+    out[mapped] = v;
+  }
+  // Normaliza estilos semánticos de arco/cascada/tótem/fuente
+  if (semanticType === 'fountain' && !out.estilo) out.estilo = 'fuente_antigua';
+  if (semanticType === 'stone_arch' && typeof out.estilo === 'string') {
+    const st = normalizeKey(out.estilo);
+    if (st === 'mossy' || st === 'musgo') { out.musgo = true; out.piedra = 'musgo'; }
+    else if (st === 'tall' || st === 'monumental') { out.vano = Math.max(out.vano || 16, 22); out.alto = Math.max(out.alto || 10.5, 15); }
+    else if (st === 'ruined' || st === 'slate' || st === 'dark') { out.piedra = 'oscura'; }
+    else if (st === 'sandstone' || st === 'desert') { out.piedra = 'ocre'; out.musgo = false; }
+  }
+  if (semanticType === 'waterfall' && typeof out.estilo === 'string') {
+    const st = normalizeKey(out.estilo);
+    if (st === 'tall' || st === 'epic' || st === 'grand') { out.alto = Math.max(out.alto || 16, 24); out.ancho = Math.max(out.ancho || 8, 11); out.caudal = 1.4; }
+    else if (st === 'gentle' || st === 'cascade') { out.ancho = 6; out.caudal = 0.85; }
+    else if (st === 'wide' || st === 'curtain') { out.ancho = 14; out.caudal = 1.3; }
+  }
+  if (semanticType === 'totem' && typeof out.estilo === 'string') {
+    const st = normalizeKey(out.estilo);
+    if (st === 'guardian' || st === 'statue') out.estilo = 'estatua_guardian';
+    else if (st === 'circle' || st === 'druid' || st === 'menhir') out.estilo = 'menhir_circulo';
+    else if (st === 'obelisk' || st === 'runic') out.estilo = 'obelisco_runico';
+  }
+  return out;
+}
+
+// Parsea `near:<poi_id>` tanto en `poi.zone`, `poi.pos`, `poi.position` o `poi.near`
+function parseNearSpec(poi) {
+  if (poi.near && typeof poi.near === 'string') {
+    return poi.near.replace(/^near:/i, '').trim();
+  }
+  for (const field of [poi.zone, poi.pos, poi.position]) {
+    if (typeof field === 'string' && /^near:/i.test(field.trim())) {
+      return field.trim().slice(5).trim();
+    }
+  }
+  return null;
+}
+
+function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
+  const poi = typeof rawPoi === 'string' ? { type: rawPoi } : Object.assign({}, rawPoi);
+  const spec = resolvePoiSpec(E, poi.type);
+  if (!spec) {
+    return { warning: `Tipo de POI desconocido "${poi.type}", omitido.` };
+  }
+
+  const tam = esc.terreno.tam;
+  const half = tam * 0.5;
+  const margin = Math.max(10, tam * 0.06);
+  const seed = Number.isFinite(Number(poi.seed)) ? Number(poi.seed) : (101 + idx * 37);
+
+  const baseProps = spec.defaults ? spec.defaults(seed) : {};
+  const mergedProps = translatePoiProps(spec.semanticType, poi.props, baseProps);
+  for (const directKey of ['radius', 'width', 'height', 'style', 'color', 'channel', 'species', 'density', 'span']) {
+    if (poi[directKey] != null) {
+      Object.assign(mergedProps, translatePoiProps(spec.semanticType, { [directKey]: poi[directKey] }, {}));
+    }
+  }
+
+  const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
+  const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
+
+  // 1) Resolver coordenada inicial: explícita {x,z}/[x,z], near:<id>, o zone
+  let x = 0, z = 0;
+  let prefer = spec.nativeType === 'cascada' ? 'cliff' : 'flat';
+  let searchR = tam * 0.12;
+  let hasExplicitCoords = false;
+
+  const nearTarget = parseNearSpec(poi);
+  const explicit = parseXZ(
+    (typeof poi.pos === 'object' ? poi.pos : null) ||
+    (typeof poi.position === 'object' ? poi.position : null) ||
+    (poi.x != null && poi.z != null ? { x: poi.x, z: poi.z } : null)
+  );
+
+  if (explicit) {
+    x = poi.normalized ? explicit.x * half : explicit.x;
+    z = poi.normalized ? explicit.z * half : explicit.z;
+    hasExplicitCoords = true;
+  } else if (nearTarget) {
+    const ref = placedById.get(normalizeKey(nearTarget));
+    if (ref) {
+      const dist = Number.isFinite(Number(poi.distance)) ? Number(poi.distance) : (radius + ref.radius + 14);
+      const angDeg = Number.isFinite(Number(poi.angle)) ? Number(poi.angle) : (idx * 72 + 28);
+      x = ref.el.x + Math.cos(angDeg * DEG) * dist;
+      z = ref.el.z + Math.sin(angDeg * DEG) * dist;
+      searchR = Math.max(8, dist * 0.25);
+    }
+  } else {
+    const zStr = typeof poi.zone === 'string' ? poi.zone : (typeof poi.pos === 'string' ? poi.pos : (typeof poi.position === 'string' ? poi.position : ''));
+    const zKey = normalizeKey(zStr || (spec.nativeType === 'cascada' ? 'north_cliff' : 'center'));
+    const anchor = ZONE_ANCHORS[zKey] || ZONE_ANCHORS.center;
+    x = anchor.fx * half;
+    z = anchor.fz * half;
+    prefer = spec.nativeType === 'cascada' ? 'cliff' : anchor.prefer;
+    searchR = spec.nativeType === 'cascada' ? tam * 0.24 : tam * 0.16;
+  }
+
+  // 2) Refinar según el relieve local cuando se pidió por zona o cercanía
+  if (!hasExplicitCoords) {
+    const spot = searchBestZoneSpot(E, esc, x, z, searchR, prefer, !!spec.aquatic, margin, rng);
+    x = spot.x;
+    z = spot.z;
+  }
+
+  // 3) Evitar solapamientos graves entre POIs sólidos
+  const resolved = deconflictPosition(E, esc, x, z, radius, placedSolids, !!spec.isArea, !!spec.aquatic, margin);
+  x = resolved.x;
+  z = resolved.z;
+
+  // 4) Nivelación suave del terreno bajo edificios/fuentes/portales/monumentos
+  const shouldLevel = poi.levelGround != null ? !!poi.levelGround : !!spec.levelGround;
+  if (shouldLevel && !spec.isVillage && !spec.isArea) {
+    const baseR = Number.isFinite(Number(poi.levelRadius))
+      ? Number(poi.levelRadius)
+      : Math.max(spec.baseRadius || 6, radius * 1.15);
+    const targetH = E.alturaEn(esc, x, z);
+    const waterActive = !!(esc.terreno.agua && esc.terreno.agua.activa);
+    const safeH = waterActive ? Math.max(targetH, esc.terreno.agua.nivel + 1.2) : targetH;
+    E.allanarArea(esc, x, z, baseR, safeH, Math.max(5.5, baseR * 0.65));
+    // Despejar hierba justo debajo de la base del edificio/fuente/portal
+    if (typeof E.pintarVegetacion === 'function') {
+      E.pintarVegetacion(esc, { x, z, radio: Math.max(3, baseR * 0.72), tipo: 'nada' });
+    }
+  }
+
+  // 5) Crear el elemento nativo en esc.elementos con snapping exacto al suelo (el.y = 0)
+  const bpId = String(poi.id || poi.name || (spec.semanticType + (placedById.has(spec.semanticType) ? '_' + (idx + 1) : '')));
+  mergedProps._bpId = bpId;
+  mergedProps._bpType = spec.semanticType;
+  if (poi.name) mergedProps.nombre = String(poi.name);
+
+  const el = E.crearElemento(esc, spec.nativeType, round2(x), round2(z), mergedProps);
+  if (poi.name) el.nombre = String(poi.name);
+  el.y = Number.isFinite(Number(poi.yOffset)) ? Number(poi.yOffset) : 0;
+  el.escala = scale;
+
+  // 6) Orientación natural
+  if (Number.isFinite(Number(poi.rotation ?? poi.rotY))) {
+    el.rotY = Number(poi.rotation ?? poi.rotY);
+  } else if (spec.nativeType === 'cascada') {
+    const g = getGradient(E, esc, el.x, el.z);
+    if (g.slope > 0.04) el.rotY = round2(Math.atan2(-g.gx, -g.gz) * RAD2DEG);
+    else el.rotY = round2(Math.atan2(-el.x, -el.z) * RAD2DEG);
+  } else if (Math.hypot(el.x, el.z) > 6 && !spec.isArea) {
+    el.rotY = round2(Math.atan2(-el.x, -el.z) * RAD2DEG);
+  }
+
+  if (spec.isVillage && typeof E.prepararPueblo === 'function') {
+    E.prepararPueblo(esc, el);
+  }
+
+  const record = { el, spec, bpId, radius };
+  placedById.set(normalizeKey(bpId), record);
+  if (!placedById.has(spec.semanticType)) placedById.set(spec.semanticType, record);
+  if (poi.name) placedById.set(normalizeKey(poi.name), record);
+  if (!spec.isArea && !spec.isFlying) {
+    placedSolids.push({ id: el.id, bpId, x: el.x, z: el.z, radius });
+  }
+  return record;
+}
+
+// --- Generación automática de caminos entre POIs con borde orgánico y despeje de vegetación ---
+function resolvePathEndpoint(E, esc, ref, placedById) {
+  if (!ref) return null;
+  const xz = parseXZ(ref);
+  if (xz) return { x: xz.x, z: xz.z, radius: 0, el: null };
+  const key = normalizeKey(ref);
+  const found = placedById.get(key);
+  if (found) return { x: found.el.x, z: found.el.z, radius: found.radius, el: found.el, spec: found.spec };
+  for (const el of esc.elementos || []) {
+    const p = el.props || {};
+    if (normalizeKey(el.id) === key || normalizeKey(p._bpId) === key ||
+        normalizeKey(p._bpType) === key || normalizeKey(el.tipo) === key ||
+        normalizeKey(el.nombre) === key) {
+      return { x: el.x, z: el.z, radius: E.radioElemento(el), el };
+    }
+  }
+  const anchor = ZONE_ANCHORS[key];
+  if (anchor) {
+    const half = esc.terreno.tam * 0.5;
+    return { x: anchor.fx * half, z: anchor.fz * half, radius: 0, el: null };
+  }
+  return null;
+}
+
+function clearVegetationAlongPath(E, esc, cam) {
+  if (!cam || cam.tipo === 'riachuelo' || typeof E.pintarVegetacion !== 'function') return;
+  const samples = typeof E.muestrearCamino === 'function' ? E.muestrearCamino(cam, Math.max(1.8, cam.ancho * 0.45)) : (cam.puntos || []);
+  const clearR = Math.max(2.0, cam.ancho * 0.58);
+  const edgeR = Math.max(clearR + 1.2, cam.ancho * 0.78);
+  for (let i = 0; i < samples.length; i++) {
+    const pt = samples[i];
+    E.pintarVegetacion(esc, { x: pt.x, z: pt.z, radio: clearR, tipo: 'nada' });
+    // Borde orgánico sutil de tierra pisada alrededor de caminos empedrados o de tierra
+    if (typeof E.pintar === 'function' && i % 2 === 0 && (cam.tipo === 'tierra' || cam.tipo === 'adoquin' || cam.tipo === 'piedra')) {
+      E.pintar(esc, { x: pt.x, z: pt.z, radio: edgeR, material: 3 });
+    }
+  }
+}
+
+function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
+  if (!pathCfg || typeof pathCfg !== 'object') return null;
+  const tipo = resolvePathType(pathCfg.style || pathCfg.type);
+  const ancho = clamp(Number(pathCfg.width) || (tipo === 'riachuelo' ? 5.5 : 4.2), 1.5, 24);
+  const half = esc.terreno.tam * 0.5 - 6;
+
+  let puntos = null;
+  if (Array.isArray(pathCfg.points) && pathCfg.points.length >= 2) {
+    puntos = pathCfg.points
+      .map(parseXZ)
+      .filter(Boolean)
+      .map(p => ({ x: clamp(p.x, -half, half), z: clamp(p.z, -half, half) }));
+  } else {
+    const a = resolvePathEndpoint(E, esc, pathCfg.from, placedById);
+    const b = resolvePathEndpoint(E, esc, pathCfg.to, placedById);
+    if (!a || !b) return null;
+
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 2) return null;
+
+    const ux = dx / dist, uz = dz / dist;
+    const px = -uz, pz = ux;
+
+    const offsetA = (a.el && a.el.tipo !== 'arco_roca' && a.el.tipo !== 'inicio') ? Math.min(a.radius * 0.85 + 1.5, dist * 0.28) : 0;
+    const offsetB = (b.el && b.el.tipo !== 'arco_roca' && b.el.tipo !== 'inicio') ? Math.min(b.radius * 0.85 + 1.5, dist * 0.28) : 0;
+
+    const sx = a.x + ux * offsetA, sz = a.z + uz * offsetA;
+    const ex = b.x - ux * offsetB, ez = b.z - uz * offsetB;
+    const curveAmp = pathCfg.curve != null
+      ? Number(pathCfg.curve)
+      : Math.min(14, dist * 0.11) * ((idx % 2 === 0 ? 1 : -1) * (0.7 + (rng ? rng() * 0.5 : 0.25)));
+
+    const segs = dist > 60 ? 4 : 3;
+    puntos = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const sway = Math.sin(t * Math.PI) * curveAmp;
+      puntos.push({
+        x: round2(clamp(sx + (ex - sx) * t + px * sway, -half, half)),
+        z: round2(clamp(sz + (ez - sz) * t + pz * sway, -half, half))
+      });
+    }
+  }
+
+  if (!puntos || puntos.length < 2) return null;
+
+  const cam = E.crearCamino(esc, {
+    nombre: pathCfg.name || (pathCfg.from && pathCfg.to ? `${pathCfg.from} → ${pathCfg.to}` : `Camino ${idx + 1}`),
+    tipo,
+    ancho,
+    cerrado: !!pathCfg.closed,
+    puntos
+  });
+
+  if (pathCfg.adjustTerrain !== false && typeof E.ajustarTerrenoACamino === 'function') {
+    E.ajustarTerrenoACamino(esc, cam, { margen: Math.max(4, ancho * 0.9) });
+  }
+  clearVegetationAlongPath(E, esc, cam);
+  return cam;
+}
+
+// --- Aplicar bioma, rocas, skyboxPreset y atmósfera al Escenario ---
+function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
+  const amb = esc.ambiente;
+  const t = esc.terreno;
+  const atm = extractAtmosphere(cfg);
+
+  const biome = resolveBiome(cfg.biome);
+  if (biome) t.bioma = biome;
+
+  if (cfg.rockStyle != null) {
+    const rock = resolveRockStyle(cfg.rockStyle);
+    if (rock) {
+      t.rocaPared = rock.wall;
+      t.acantilado = Object.assign({}, t.acantilado || { tipo: 'auto', densidad: 0.55, escala: 1.0 }, {
+        tipo: rock.cliff,
+        ...(rock.density != null ? { densidad: rock.density } : {}),
+        ...(rock.scale != null ? { escala: rock.scale } : {})
+      });
+    }
+  }
+
+  // Resolver skyboxPreset (o alias skyboxStyle) y aplicar sus valores recomendados si el usuario no los sobrescribe
+  const rawSky = cfg.skyboxPreset ?? cfg.skyboxStyle;
+  let skyPreset = null;
+  if (rawSky != null) {
+    skyPreset = resolveSkyboxPreset(rawSky);
+    if (skyPreset) {
+      amb.cielo = skyPreset.mode;
+      amb.skyboxPreset = skyPreset.id;
+      if (atm.timeOfDay == null && isInitialLoad && skyPreset.defaultTimeOfDay != null) {
+        amb.hora = skyPreset.defaultTimeOfDay;
+      }
+      if (atm.clouds == null && isInitialLoad && skyPreset.defaultClouds != null) {
+        amb.nubes = skyPreset.defaultClouds;
+      }
+      if (atm.fogDensity == null && isInitialLoad && skyPreset.defaultFogDensity != null) {
+        amb.niebla = skyPreset.defaultFogDensity;
+      }
+    }
+  }
+
+  const hora = resolveTimeOfDay(atm.timeOfDay);
+  if (hora != null) amb.hora = hora;
+  if (Number.isFinite(Number(atm.sunAzimuth))) {
+    amb.acimutSol = ((Number(atm.sunAzimuth) % 360) + 360) % 360;
+  }
+  if (Number.isFinite(Number(atm.fogDensity))) amb.niebla = clamp(Number(atm.fogDensity), 0, 1);
+  if (Number.isFinite(Number(atm.exposure))) amb.exposicion = clamp(Number(atm.exposure), 0.25, 2.2);
+  if (Number.isFinite(Number(atm.ambientLight))) amb.intensidadAmbiente = clamp(Number(atm.ambientLight), 0, 2.5);
+  if (Number.isFinite(Number(atm.sunIntensity))) amb.intensidadSol = clamp(Number(atm.sunIntensity), 0, 2.5);
+  if (Number.isFinite(Number(atm.clouds))) amb.nubes = clamp(Number(atm.clouds), 0, 1);
+
+  if (atm.weather != null) amb.clima = resolveWeather(atm.weather);
+  if (Number.isFinite(Number(atm.weatherIntensity))) amb.climaIntensidad = clamp(Number(atm.weatherIntensity), 0, 1);
+  if (Number.isFinite(Number(atm.wind))) amb.viento = clamp(Number(atm.wind), 0, 1);
+
+  if (cfg.grassDensity != null && Number.isFinite(Number(cfg.grassDensity))) {
+    t.hierbaAuto = clamp(Number(cfg.grassDensity), 0, 1);
+  }
+
+  if (cfg.water != null && typeof cfg.water === 'object') {
+    if (cfg.water.active != null) t.agua.activa = !!cfg.water.active;
+    if (Number.isFinite(Number(cfg.water.level))) t.agua.nivel = Number(cfg.water.level);
+    if (cfg.water.color) t.agua.color = String(cfg.water.color);
+  }
+  if (cfg.waterActive != null) t.agua.activa = !!cfg.waterActive;
+  if (Number.isFinite(Number(cfg.waterLevel))) {
+    t.agua.nivel = Number(cfg.waterLevel);
+    if (cfg.waterActive == null) t.agua.activa = true;
+  }
+
+  return { atm, skyPreset };
+}
+
+// Sincroniza el color recomendado de FogExp2 y altura de horizonte del skyboxPreset sobre la escena 3D activa
+function applySkyboxPresetHorizonSync(escena, skyPreset, THREE) {
+  if (!escena || !skyPreset) return;
+  const dia = escena._dia == null ? 1 : escena._dia;
+
+  // Altura de horizonte configurable del domo de cielo activo
+  const hY = Number.isFinite(Number(skyPreset.horizonHeight)) ? Number(skyPreset.horizonHeight) : 0;
+  for (const domo of [escena.cieloDinamico, escena.cieloFoto, escena.cieloIslas]) {
+    if (domo && domo.malla && domo.malla.position) {
+      domo.malla.position.y = hY;
+    }
+  }
+
+  // Sincronización del color de FogExp2 con el horizonte recomendado del preset (respetando el ciclo día/noche)
+  if (skyPreset.fogColor && escena._colorNiebla && typeof escena._colorNiebla.set === 'function') {
+    if (THREE && THREE.Color) {
+      const targetCol = new THREE.Color(skyPreset.fogColor);
+      if (dia < 0.95) targetCol.lerp(new THREE.Color('#0d1526'), (1 - dia) * 0.72);
+      escena._colorNiebla.lerp(targetCol, 0.72);
+    } else if (typeof escena._colorNiebla.set === 'function') {
+      escena._colorNiebla.set(skyPreset.fogColor);
+    }
+    if (escena.scene && escena.scene.fog && escena.scene.fog.color && typeof escena.scene.fog.color.copy === 'function') {
+      escena.scene.fog.color.copy(escena._colorNiebla);
+    }
+    if (escena.scene && escena.scene.background && typeof escena.scene.background.copy === 'function') {
+      escena.scene.background.copy(escena._colorNiebla);
+    }
+    if (escena.cieloDinamico && typeof escena.cieloDinamico.ajustar === 'function') {
+      escena.cieloDinamico.ajustar({ horizonte: escena._colorNiebla, niebla: escena._niebla });
+    }
+    if (escena.cieloIslas && typeof escena.cieloIslas.ajustar === 'function') {
+      escena.cieloIslas.ajustar({ horizonte: escena._colorNiebla, niebla: escena._niebla });
+    }
+    if (typeof escena._actualizarBrumaCalida === 'function') {
+      escena._actualizarBrumaCalida();
+    }
+  }
+}
+
+// --- Selección del POI focal y cálculo de cámara sin obstrucciones ---
+function pickFocalPoi(E, esc) {
+  const els = (esc && esc.elementos) || [];
+  let best = null;
+  let bestScore = -Infinity;
+  for (const el of els) {
+    const bpType = el.props && el.props._bpType;
+    const spec = bpType ? POI_SPECS[bpType] : null;
+    const def = E.TIPOS && E.TIPOS[el.tipo];
+    if (def && def.forma === 'area' && el.tipo !== 'pueblo') continue;
+    if (el.tipo === 'inicio' || el.tipo === 'camara' || el.tipo === 'fauna') continue;
+
+    let score = spec ? spec.focalWeight : (el.tipo === 'monolito' ? 95 : el.tipo === 'arco_roca' ? 98 : 70);
+    const distCenter = Math.hypot(el.x, el.z) / Math.max(1, esc.terreno.tam * 0.5);
+    score -= distCenter * 12;
+    if (score > bestScore) {
+      bestScore = score;
+      best = el;
+    }
+  }
+  return best;
+}
+
+// Comprueba si el segmento de visión (cx,cy,cz) → (fx,fy,fz) está libre de troncos, rocas o POIs intermedios
+function evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx, fy, fz) {
+  let penalty = 0;
+  const dx = fx - cx, dy = fy - cy, dz = fz - cz;
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist < 1) return 100;
+
+  // 1) Comprobar perfil del terreno a lo largo del rayo (5 muestras intermedias)
+  for (let s = 1; s <= 5; s++) {
+    const t = s / 6;
+    const sx = cx + dx * t;
+    const sy = cy + dy * t;
+    const sz = cz + dz * t;
+    const gh = E.alturaEn(esc, sx, sz);
+    if (gh > sy - 0.8) penalty += (gh - sy + 1.2) * 18;
+  }
+
+  // 2) Comprobar cilindros de otros POIs (evita que un edificio o árbol tape la lente)
+  const ux = dx / dist, uz = dz / dist;
+  for (const el of esc.elementos || []) {
+    if (el === focal) continue;
+    if (el.tipo === 'inicio' || el.tipo === 'fauna' || el.tipo === 'camara') continue;
+    const r = el.tipo === 'bosque' ? Math.min(el.props.radio || 20, 26) : E.radioElemento(el);
+    const rx = el.x - cx, rz = el.z - cz;
+    const proj = rx * ux + rz * uz;
+    if (proj <= 0.5 || proj >= dist - 2.0) continue;
+    const perp = Math.abs(rx * uz - rz * ux);
+    if (perp < r + 2.2) {
+      penalty += el.tipo === 'bosque' ? 28 : 55;
+    }
+    // También penaliza si la lente está prácticamente dentro de otro objeto/bosque
+    if (Math.hypot(rx, rz) < r + 2.5) penalty += 45;
+  }
+
+  // 3) Raycast real en Three.js contra elementos, bloques de acantilado y vegetación cercana si están disponibles
+  if (THREE && THREE.Raycaster && THREE.Vector3 && escena) {
+    try {
+      const origin = new THREE.Vector3(cx, cy, cz);
+      const dir = new THREE.Vector3(dx / dist, dy / dist, dz / dist);
+      const ray = new THREE.Raycaster(origin, dir, 0.4, Math.max(1, dist - 3.5));
+      const targets = [];
+      if (escena.bloquesAcantilado && escena.bloquesAcantilado.visible) targets.push(escena.bloquesAcantilado);
+      if (escena.gElementos && escena.gElementos.children) {
+        const focalId = focal ? focal.id : null;
+        for (const child of escena.gElementos.children) {
+          if (child.visible && child.userData && child.userData.elId !== focalId) targets.push(child);
+        }
+      }
+      if (escena.vegetacion && escena.vegetacion.grupo && escena.vegetacion.grupo.visible) {
+        targets.push(escena.vegetacion.grupo);
+      }
+      if (targets.length) {
+        const hits = ray.intersectObjects(targets, true);
+        if (hits.length) {
+          const nearest = hits[0].distance;
+          penalty += nearest < 6 ? 120 : 65;
+        }
+      }
+    } catch (_) {
+      // Fallback silencioso a chequeo geométrico ya calculado
+    }
+  }
+
+  return penalty;
+}
+
+function computeCameraPreset(E, esc, escena, THREE, presetName) {
+  const key = normalizeKey(presetName);
+  const tam = esc.terreno.tam;
+  const waterActive = !!(esc.terreno.agua && esc.terreno.agua.activa);
+  const waterLvl = waterActive ? esc.terreno.agua.nivel : -1e6;
+  const safeGround = (x, z) => Math.max(E.alturaEn(esc, x, z), waterActive ? waterLvl + 0.5 : -1e6);
+  const focal = pickFocalPoi(E, esc);
+
+  if (key === 'hero') {
+    const fx = focal ? focal.x : 0;
+    const fz = focal ? focal.z : 0;
+    const fGround = safeGround(fx, fz);
+    const fRad = focal ? Math.max(5, E.radioElemento(focal)) : 10;
+    const lookY = fGround + (focal ? Math.min(7.5, Math.max(2.4, fRad * 0.42)) : 3.8);
+    const dist = clamp(fRad * 2.2 + 10, 15, Math.min(64, tam * 0.32));
+    const half = tam * 0.5 - 6;
+
+    const baseAng = (focal && focal.tipo === 'cascada') ? ((focal.rotY || 0) * DEG) : (32 * DEG);
+    const candidateAngles = (focal && focal.tipo === 'cascada')
+      ? [baseAng, baseAng + 0.25, baseAng - 0.25, baseAng + 0.45, baseAng - 0.45]
+      : Array.from({ length: 12 }, (_, i) => (22 + i * 30) * DEG);
+
+    let bestChoice = null;
+    let bestScore = -Infinity;
+
+    for (const ang of candidateAngles) {
+      const cx = clamp(fx + Math.sin(ang) * dist, -half, half);
+      const cz = clamp(fz + Math.cos(ang) * dist, -half, half);
+      const gh = E.alturaEn(esc, cx, cz);
+      const camGround = Math.max(gh, waterActive ? waterLvl + 0.6 : -1e6);
+      // Plano cinematográfico bajo a ~2.2 m sobre el suelo
+      const cy = camGround + 2.2;
+
+      const losPenalty = evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx, lookY, fz);
+      const waterPenalty = (waterActive && gh < waterLvl) ? 35 : 0;
+      const heightDiffPenalty = Math.abs(gh - fGround) * 0.45;
+      const score = 100 - losPenalty - waterPenalty - heightDiffPenalty;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestChoice = { cx, cy, cz };
+      }
+    }
+
+    const chosen = bestChoice || { cx: fx + 18, cy: safeGround(fx + 18, fz + 18) + 2.2, cz: fz + 18 };
+    return {
+      preset: 'hero',
+      pos: [round2(chosen.cx), round2(chosen.cy), round2(chosen.cz)],
+      lookAt: [round2(fx), round2(lookY), round2(fz)]
+    };
+  }
+
+  if (key === 'aerial' || key === 'overview' || key === 'top') {
+    const pts = [];
+    for (const el of esc.elementos || []) {
+      const def = E.TIPOS && E.TIPOS[el.tipo];
+      if (def && def.forma === 'area' && el.tipo !== 'pueblo') continue;
+      if (el.tipo === 'fauna') continue;
+      pts.push({ x: el.x, z: el.z, r: E.radioElemento(el) });
+    }
+    let minX = -tam * 0.22, maxX = tam * 0.22, minZ = -tam * 0.22, maxZ = tam * 0.22;
+    if (pts.length) {
+      minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
+      for (const p of pts) {
+        minX = Math.min(minX, p.x - p.r);
+        maxX = Math.max(maxX, p.x + p.r);
+        minZ = Math.min(minZ, p.z - p.r);
+        maxZ = Math.max(maxZ, p.z + p.r);
+      }
+    }
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const span = clamp(Math.max(maxX - minX, maxZ - minZ, tam * 0.30), 48, tam * 0.92);
+    const groundC = safeGround(cx, cz);
+    const horiz = span * 0.82;
+    const elev = horiz; // 45 grados exactos
+    const ang = 34 * DEG;
+    const px = cx + Math.sin(ang) * horiz;
+    const pz = cz + Math.cos(ang) * horiz;
+    const py = Math.max(groundC + elev, safeGround(px, pz) + 18);
+
+    return {
+      preset: 'aerial',
+      pos: [round2(px), round2(py), round2(pz)],
+      lookAt: [round2(cx), round2(groundC + 4), round2(cz)]
+    };
+  }
+
+  if (key === 'walk_start' || key === 'walk' || key === 'eye_level') {
+    const roads = (esc.caminos || []).filter(c => c.tipo !== 'riachuelo' && c.puntos && c.puntos.length >= 2);
+    if (roads.length) {
+      let bestRoad = roads[0];
+      let bestLen = 0;
+      for (const r of roads) {
+        const l = typeof E.largoCamino === 'function' ? E.largoCamino(r) : 0;
+        if (l > bestLen) { bestLen = l; bestRoad = r; }
+      }
+      const samples = typeof E.muestrearCamino === 'function' ? E.muestrearCamino(bestRoad, 2.5) : bestRoad.puntos;
+      if (samples && samples.length >= 2) {
+        const iStart = Math.min(samples.length - 2, Math.max(0, Math.floor(samples.length * 0.14)));
+        const iLook = Math.min(samples.length - 1, Math.max(iStart + 1, Math.floor(samples.length * 0.56)));
+        const p0 = samples[iStart];
+        const p1 = samples[iLook];
+        const g0 = safeGround(p0.x, p0.z);
+        const g1 = safeGround(p1.x, p1.z);
+        return {
+          preset: 'walk_start',
+          pos: [round2(p0.x), round2(g0 + 1.7), round2(p0.z)],
+          lookAt: [round2(p1.x), round2(g1 + 2.1), round2(p1.z)]
+        };
+      }
+    }
+
+    const spawn = (esc.elementos || []).find(e => e.tipo === 'inicio');
+    if (spawn) {
+      const tx = focal ? focal.x : 0;
+      const tz = focal ? focal.z : -20;
+      const g0 = safeGround(spawn.x, spawn.z);
+      const g1 = safeGround(tx, tz);
+      return {
+        preset: 'walk_start',
+        pos: [round2(spawn.x), round2(g0 + 1.7), round2(spawn.z)],
+        lookAt: [round2(tx), round2(g1 + 2.5), round2(tz)]
+      };
+    }
+
+    const fx = focal ? focal.x : 0;
+    const fz = focal ? focal.z : 0;
+    const dist = focal ? clamp(E.radioElemento(focal) + 14, 14, 34) : 20;
+    const px = fx + dist * 0.35;
+    const pz = fz + dist * 0.93;
+    const g0 = safeGround(px, pz);
+    const g1 = safeGround(fx, fz);
+    return {
+      preset: 'walk_start',
+      pos: [round2(px), round2(g0 + 1.7), round2(pz)],
+      lookAt: [round2(fx), round2(g1 + 2.6), round2(fz)]
+    };
+  }
+
+  throw new Error(`WorldAPI.setCamera: preset desconocido "${presetName}". Usa "hero", "aerial", "walk_start" o { pos: [x,y,z], lookAt: [x,y,z] }.`);
+}
+
+// Comprueba si el centro del mapa recibe luz solar directa (elevación solar + bloqueo topográfico)
+function checkDirectSunlightOnCenter(E, esc, escena) {
+  const amb = esc.ambiente || {};
+  const hora = amb.hora == null ? 13 : Number(amb.hora);
+  const t = (hora - 6) / 12;
+  const elevDeg = Math.sin(t * Math.PI) * 70;
+  const sunInt = amb.intensidadSol == null ? 1.0 : Number(amb.intensidadSol);
+
+  if (sunInt <= 0.08) {
+    return { lit: false, reason: 'La intensidad solar (sunIntensity) está prácticamente apagada.' };
+  }
+  if (elevDeg < 4) {
+    return { lit: false, reason: `El sol está bajo el horizonte o muy bajo (${round2(elevDeg)}°, hora ${round2(hora)}h).` };
+  }
+
+  // Vector hacia el sol: usar dirSol vivo si existe o calcularlo desde hora y acimutSol
+  let sx, sy, sz;
+  if (escena && escena.dirSol && Number.isFinite(escena.dirSol.x)) {
+    const l = Math.hypot(escena.dirSol.x, escena.dirSol.y, escena.dirSol.z) || 1;
+    sx = escena.dirSol.x / l;
+    sy = escena.dirSol.y / l;
+    sz = escena.dirSol.z / l;
+  } else {
+    const azimDeg = 30 + (t - 0.5) * 160 + (Number(amb.acimutSol) || 0);
+    const phi = (90 - elevDeg) * DEG;
+    const theta = azimDeg * DEG;
+    sx = Math.sin(phi) * Math.sin(theta);
+    sy = Math.cos(phi);
+    sz = Math.sin(phi) * Math.cos(theta);
+  }
+
+  if (sy <= 0.06) {
+    return { lit: false, reason: `Ángulo solar demasiado rasante sobre el centro (${round2(Math.asin(clamp(sy, -1, 1)) * RAD2DEG)}°).` };
+  }
+
+  const horizLen = Math.hypot(sx, sz);
+  if (horizLen < 0.01) return { lit: true };
+  const ux = sx / horizLen;
+  const uz = sz / horizLen;
+  const tanElev = sy / horizLen;
+  const half = esc.terreno.tam * 0.5 - 4;
+  const hCenter = E.alturaEn(esc, 0, 0) + 1.2;
+
+  for (let d = 12; d <= half; d += 12) {
+    const px = ux * d;
+    const pz = uz * d;
+    if (Math.abs(px) > half || Math.abs(pz) > half) break;
+    const rayY = hCenter + d * tanElev;
+    const terrainY = E.alturaEn(esc, px, pz);
+    if (terrainY > rayY + 1.5) {
+      return {
+        lit: false,
+        reason: `El relieve a ${d} m hacia el sol proyecta sombra directa sobre el centro del mapa (prueba ajustar sunAzimuth o timeOfDay).`
+      };
+    }
+  }
+  return { lit: true };
+}
+
+// --- Esquema JSON autodescriptivo para agentes IA ---
+export function getBlueprintSchema(E) {
+  const nativeBiomes = E && E.BIOMAS ? Object.keys(E.BIOMAS) : ['templado', 'desierto', 'tropical', 'nevado', 'volcanico', 'otono'];
+  const nativeRocks = E && E.ROCAS_PARED ? E.ROCAS_PARED.map(r => r[0]) : ['auto', 'mezcla', 'granito', 'gris', 'musgo', 'estratos', 'ocre', 'oscura', 'nevada', 'roca'];
+  const nativeCliffs = E && E.FORMACIONES_ACANTILADO ? E.FORMACIONES_ACANTILADO.map(f => f[0]) : ['auto', 'caliza_estratificada', 'granito_anguloso', 'basalto_columnar', 'volcanica_obsidiana', 'ninguna'];
+
+  const skyboxPresets = Object.values(SKYBOX_PRESETS).map(p => ({
+    id: p.id,
+    label: p.label,
+    mode: p.mode,
+    texture: p.texture,
+    fogColor: p.fogColor,
+    horizonHeight: p.horizonHeight,
+    defaultTimeOfDay: p.defaultTimeOfDay,
+    defaultFogDensity: p.defaultFogDensity
+  }));
+
+  return {
+    version: WORLD_API_VERSION,
+    description: 'Esquema semántico compacto de window.WorldAPI para generar, parchear, fotografiar y auditar escenarios 3D editables (.escenario.json).',
+    methods: {
+      'WorldAPI.getBlueprintSchema()': 'Devuelve este esquema autodescriptivo y un blueprint de ejemplo mínimo.',
+      'WorldAPI.loadBlueprint(blueprintJson)': 'Valida y genera un mundo completo editable. Devuelve { ok, report } o { ok: false, error }.',
+      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, POIs o caminos sin regenerar el terreno. Devuelve { ok, report }.',
+      'WorldAPI.getCurrentBlueprint()': 'Devuelve una copia del último Blueprint aplicado en memoria.',
+      'WorldAPI.setCamera(presetOrConfig)': 'Posiciona la cámara en "hero", "aerial", "walk_start" o { pos: [x,y,z], lookAt: [x,y,z] }.',
+      'WorldAPI.captureViews(presets, options)': 'Async. Oculta UI, fuerza render WebGL/EffectComposer y devuelve [{ preset, dataUrl }].',
+      'WorldAPI.getSceneReport()': 'Devuelve informe compacto con POIs, pendientes, draw calls, triángulos, vegetación, FPS medios y warnings.',
+      'WorldAPI.registerSkyboxPreset(id, cfg)': 'Registra un preset local adicional de skybox/niebla/horizonte en el registro interno.'
+    },
+    properties: {
+      name: { type: 'string', default: 'Mundo Blueprint' },
+      size: { type: 'number', range: [128, 2048], default: 320, description: 'Tamaño del mapa en metros.' },
+      res: { type: 'number', range: [65, 513], default: 193, description: 'Resolución de la rejilla de alturas.' },
+      biome: {
+        type: 'enum',
+        nativeValues: nativeBiomes,
+        aliases: ['temperate', 'forest', 'bosque', 'arid', 'arido', 'desert', 'alpine', 'alpino', 'snow', 'fantasy', 'fantasia', 'pandora', 'tropical', 'volcanic', 'autumn'],
+        default: 'templado'
+      },
+      skyboxPreset: {
+        type: 'enum',
+        values: Object.keys(SKYBOX_PRESETS),
+        registry: skyboxPresets,
+        default: 'dynamic_day',
+        note: 'Extensible con WorldAPI.registerSkyboxPreset(id, { mode, texture, fogColor, horizonHeight }).'
+      },
+      rockStyle: {
+        type: 'enum | object',
+        values: ['auto', 'granite', 'limestone', 'mossy', 'stratified', 'sandstone', 'slate', 'basalt', 'volcanic', 'obsidian', 'snowy', 'mixed', 'none'],
+        nativeWallRocks: nativeRocks,
+        nativeCliffFormations: nativeCliffs,
+        default: 'auto'
+      },
+      atmosphere: {
+        type: 'object',
+        description: 'También se admiten sus campos directamente en la raíz por compatibilidad.',
+        fields: {
+          timeOfDay: { type: 'number (0..24) | string', default: 15.8 },
+          sunAzimuth: { type: 'number (0..360)', default: 28 },
+          exposure: { type: 'number (0.25..2.2)', default: 1.0 },
+          sunIntensity: { type: 'number (0..2.5)', default: 1.0 },
+          ambientLight: { type: 'number (0..2.5)', default: 1.0 },
+          fogDensity: { type: 'number (0..1)', default: 0.25 },
+          clouds: { type: 'number (0..1)', default: 0.42 },
+          weather: { type: 'enum', values: ['clear', 'rain', 'storm', 'snow', 'dust', 'ash', 'fireflies'], default: 'clear' }
+        }
+      },
+      terrain: {
+        type: 'object',
+        fields: {
+          preset: { type: 'enum', values: ['valley_cliff', 'highlands', 'cove', 'island', 'plains', 'archipelago'], default: 'valley_cliff' },
+          seed: { type: 'integer', default: 42 },
+          reliefScale: { type: 'number', range: [0.3, 2.0], default: 1.0 },
+          zones: {
+            type: 'array (opcional)',
+            itemShape: { zone: 'north_cliff | central_plain | south_bay | ...', mode: 'raise | lower | flatten | cliff | plateau | canyon', height: 'metros', radius: 'fracción <=1.2 o metros' }
+          }
+        }
+      },
+      pois: {
+        type: 'array',
+        itemShape: {
+          id: 'string (identificador único para paths y patch)',
+          type: [
+            'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
+            'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
+            'stone_circle', 'campfire', 'chest', 'forest', 'lake', 'cave', 'bridge', 'crystals', 'spawn'
+          ],
+          zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
+          pos: '{ x, z } o [x, z] (opcional si usas zone)',
+          scale: 'number (0.25..4, defecto 1)',
+          rotation: 'number (grados Y)',
+          style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
+          props: 'object opcional con propiedades avanzadas del constructor'
+        }
+      },
+      paths: {
+        type: 'array',
+        itemShape: {
+          from: '<poi_id> | zone | [x, z]',
+          to: '<poi_id> | zone | [x, z]',
+          style: 'cobblestone | dirt | gravel | stone | sand | river',
+          width: 'number (metros, defecto 4.2)'
+        }
+      }
+    },
+    cameraPresets: ['hero', 'aerial', 'walk_start', '{ pos: [x, y, z], lookAt: [x, y, z] }'],
+    exampleBlueprint: {
+      name: 'Valle del Arco y la Fuente',
+      biome: 'templado',
+      skyboxPreset: 'pandora_islands',
+      rockStyle: 'slate',
+      atmosphere: {
+        timeOfDay: 16.3,
+        sunAzimuth: 35,
+        exposure: 1.0,
+        sunIntensity: 1.1,
+        ambientLight: 1.05,
+        fogDensity: 0.25,
+        clouds: 0.45,
+        weather: 'clear'
+      },
+      terrain: {
+        preset: 'valley_cliff',
+        seed: 77,
+        reliefScale: 1.05
+      },
+      pois: [
+        { id: 'fountain', type: 'fountain', zone: 'center' },
+        { id: 'arch', type: 'stone_arch', zone: 'near:fountain', distance: 26, angle: 170, style: 'mossy' },
+        { id: 'falls', type: 'waterfall', zone: 'north_cliff', style: 'tall' },
+        { id: 'mill', type: 'windmill', zone: 'east_hill' },
+        { id: 'portal', type: 'portal', zone: 'west_grove' },
+        { id: 'grove', type: 'forest', zone: 'northwest', props: { radius: 34, density: 0.6 } }
+      ],
+      paths: [
+        { from: 'portal', to: 'fountain', style: 'dirt', width: 4.0 },
+        { from: 'fountain', to: 'mill', style: 'cobblestone', width: 3.8 }
+      ]
+    }
+  };
+}
+
+// --- Rastreador pasivo ligero de FPS medios ---
+function createFpsTracker() {
+  const state = { fps: null, samples: [], last: 0, running: false };
+  if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function' || typeof performance === 'undefined') {
+    return state;
+  }
+  state.running = true;
+  const tick = (now) => {
+    if (state.last > 0) {
+      const dt = now - state.last;
+      if (dt > 1 && dt < 1000) {
+        state.samples.push(1000 / dt);
+        if (state.samples.length > 30) state.samples.shift();
+        let sum = 0;
+        for (let i = 0; i < state.samples.length; i++) sum += state.samples[i];
+        state.fps = Math.round(sum / state.samples.length);
+      }
+    }
+    state.last = now;
+    if (state.running) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return state;
+}
+
+// --- Constructor principal de window.WorldAPI ---
+export function crearWorldAPI(ctx) {
+  const E = ctx.E || (typeof window !== 'undefined' ? window.Escenario : null);
+  const getEsc = () => (typeof ctx.getEsc === 'function' ? ctx.getEsc() : ctx.esc);
+  const getEscena = () => (typeof ctx.getEscena === 'function' ? ctx.getEscena() : ctx.escena);
+  const getThree = () => ctx.THREE || (typeof window !== 'undefined' && ((window.__editor && window.__editor.THREE) || (window.__visor && window.__visor.THREE))) || null;
+  const fpsTracker = createFpsTracker();
+
+  let currentBlueprint = null;
+
+  function findExistingPoi(esc, idOrKey) {
+    if (!esc || !idOrKey) return null;
+    const key = normalizeKey(idOrKey);
+    return (esc.elementos || []).find(el => {
+      const p = el.props || {};
+      return el.id === idOrKey ||
+        normalizeKey(el.id) === key ||
+        normalizeKey(p._bpId) === key ||
+        normalizeKey(el.nombre) === key;
+    }) || null;
+  }
+
+  function buildPlacedMaps(esc) {
+    const placedById = new Map();
+    const placedSolids = [];
+    for (const el of (esc.elementos || [])) {
+      const p = el.props || {};
+      const bpId = p._bpId || el.id;
+      const bpType = p._bpType || el.tipo;
+      const radius = E.radioElemento(el);
+      const spec = resolvePoiSpec(E, bpType) || { semanticType: bpType, nativeType: el.tipo };
+      const rec = { el, spec, bpId, radius };
+      placedById.set(normalizeKey(el.id), rec);
+      placedById.set(normalizeKey(bpId), rec);
+      if (el.nombre) placedById.set(normalizeKey(el.nombre), rec);
+      if (!placedById.has(normalizeKey(bpType))) placedById.set(normalizeKey(bpType), rec);
+      const def = E.TIPOS && E.TIPOS[el.tipo];
+      if (!(def && def.forma === 'area') && !FLOATING_OK_NATIVE.has(el.tipo)) {
+        placedSolids.push({ id: el.id, bpId, x: el.x, z: el.z, radius });
+      }
+    }
+    return { placedById, placedSolids };
+  }
+
+  function syncSceneEnvironment(esc, escena, atm, skyPreset, forceAll) {
+    if (!escena) return;
+    const amb = esc.ambiente;
+    if ((forceAll || skyPreset) && typeof escena.setCielo === 'function') {
+      escena.setCielo(amb.cielo);
+    }
+    if ((forceAll || atm.sunAzimuth != null) && typeof escena.setAcimutSol === 'function') {
+      escena.setAcimutSol(amb.acimutSol, { persistir: false });
+    }
+    if ((forceAll || atm.exposure != null || atm.ambientLight != null || atm.sunIntensity != null) && typeof escena.setIluminacion === 'function') {
+      escena.setIluminacion({
+        exposicion: amb.exposicion,
+        intensidadAmbiente: amb.intensidadAmbiente,
+        intensidadSol: amb.intensidadSol
+      }, { persistir: false });
+    }
+    if ((forceAll || atm.timeOfDay != null || skyPreset) && typeof escena.setHora === 'function') {
+      escena.setHora(amb.hora);
+    }
+    if ((forceAll || atm.fogDensity != null || skyPreset) && typeof escena.setNiebla === 'function') {
+      escena.setNiebla(amb.niebla);
+    }
+    if ((forceAll || atm.clouds != null || skyPreset) && typeof escena.setNubes === 'function') {
+      escena.setNubes(amb.nubes);
+    }
+    if ((forceAll || atm.weather != null || atm.weatherIntensity != null || atm.wind != null) && typeof escena.setClima === 'function') {
+      escena.setClima(amb.clima, amb.climaIntensidad, amb.viento);
+    }
+    if (skyPreset) {
+      applySkyboxPresetHorizonSync(escena, skyPreset, getThree());
+    }
+  }
+
+  function normalizeBlueprintSnapshot(esc, bp, skyPreset) {
+    const t = esc.terreno;
+    const amb = esc.ambiente;
+    const terrainIn = bp.terrain && typeof bp.terrain === 'object' ? bp.terrain : {};
+    return {
+      name: esc.nombre,
+      size: t.tam,
+      res: t.res,
+      biome: t.bioma,
+      skyboxPreset: (skyPreset && skyPreset.id) || amb.skyboxPreset || amb.cielo || 'dynamic_day',
+      rockStyle: bp.rockStyle != null ? bp.rockStyle : (t.rocaPared || 'auto'),
+      atmosphere: {
+        timeOfDay: round2(amb.hora),
+        sunAzimuth: round2(amb.acimutSol || 0),
+        exposure: round2(amb.exposicion == null ? 1.0 : amb.exposicion),
+        sunIntensity: round2(amb.intensidadSol == null ? 1.0 : amb.intensidadSol),
+        ambientLight: round2(amb.intensidadAmbiente == null ? 1.0 : amb.intensidadAmbiente),
+        fogDensity: round2(amb.niebla),
+        clouds: round2(amb.nubes == null ? 0.42 : amb.nubes),
+        weather: amb.clima || 'despejado'
+      },
+      terrain: {
+        preset: terrainIn.preset || terrainIn.type || 'valley_cliff',
+        seed: (t.gen && t.gen.semilla) || 42,
+        reliefScale: clamp(Number(terrainIn.reliefScale ?? 1.0) || 1.0, 0.3, 2.0),
+        ...(Array.isArray(terrainIn.zones) ? { zones: deepClone(terrainIn.zones) } : {})
+      },
+      pois: (esc.elementos || []).map(el => ({
+        id: (el.props && el.props._bpId) || el.id,
+        type: (el.props && el.props._bpType) || el.tipo,
+        pos: { x: round2(el.x), z: round2(el.z) },
+        scale: round2(el.escala || 1),
+        rotation: round2(el.rotY || 0)
+      })),
+      paths: (esc.caminos || []).map(c => ({
+        id: c.id,
+        name: c.nombre,
+        style: c.tipo,
+        width: c.ancho
+      }))
+    };
+  }
+
+  const worldApi = {
+    version: WORLD_API_VERSION,
+
+    getBlueprintSchema() {
+      return getBlueprintSchema(E);
+    },
+
+    getSkyboxPresets() {
+      return Object.values(SKYBOX_PRESETS).map(p => Object.assign({}, p));
+    },
+
+    registerSkyboxPreset(id, cfg) {
+      if (!id || typeof id !== 'string') throw new Error('WorldAPI.registerSkyboxPreset: id inválido.');
+      const key = normalizeKey(id);
+      const src = cfg && typeof cfg === 'object' ? cfg : {};
+      const validModes = new Set(['dinamico', 'islas', 'foto', 'procedural']);
+      const mode = validModes.has(src.mode) ? src.mode : 'dinamico';
+      SKYBOX_PRESETS[key] = {
+        id: key,
+        label: src.label || id,
+        mode,
+        texture: src.texture || 'local-custom',
+        fogColor: src.fogColor || '#b4c9d8',
+        horizonHeight: Number.isFinite(Number(src.horizonHeight)) ? Number(src.horizonHeight) : 0,
+        defaultTimeOfDay: src.defaultTimeOfDay != null ? Number(src.defaultTimeOfDay) : 14.0,
+        defaultClouds: src.defaultClouds != null ? clamp(Number(src.defaultClouds), 0, 1) : 0.4,
+        defaultFogDensity: src.defaultFogDensity != null ? clamp(Number(src.defaultFogDensity), 0, 1) : 0.25,
+        aliases: Array.isArray(src.aliases) ? src.aliases.map(normalizeKey) : []
+      };
+      return Object.assign({}, SKYBOX_PRESETS[key]);
+    },
+
+    getCurrentBlueprint() {
+      return currentBlueprint ? deepClone(currentBlueprint) : null;
+    },
+
+    loadBlueprint(blueprintJson) {
+      try {
+        if (!E) throw new Error('Escenario core no está disponible.');
+        const bp = parseJsonOrObj(blueprintJson, 'loadBlueprint');
+        const terrainCfg = bp.terrain && typeof bp.terrain === 'object' ? bp.terrain : {};
+        const seed = Number.isFinite(Number(terrainCfg.seed ?? bp.seed))
+          ? Math.max(1, Math.floor(Number(terrainCfg.seed ?? bp.seed)))
+          : 42;
+        const tam = clamp(Number(bp.size) || 320, 128, 2048);
+        const res = clamp(Number(bp.res) || 193, 65, 513);
+        const biome = resolveBiome(bp.biome) || 'templado';
+
+        const esc = E.crearVacio({
+          tam,
+          res,
+          semilla: seed,
+          bioma: biome,
+          plantilla: 'blueprint'
+        });
+        esc.nombre = bp.name ? String(bp.name) : `Mundo Blueprint ${seed}`;
+        esc.terreno.hierbaAuto = bp.grassDensity != null ? clamp(Number(bp.grassDensity), 0, 1) : 0.72;
+        esc.ambiente.hora = 15.8;
+        esc.ambiente.niebla = 0.25;
+        esc.ambiente.nubes = 0.42;
+        esc.ambiente.cielo = 'dinamico';
+        esc.ambiente.acimutSol = 28;
+        esc.ambiente.exposicion = 1.0;
+        esc.ambiente.intensidadSol = 1.0;
+        esc.ambiente.intensidadAmbiente = 1.0;
+
+        // 1) Relieve base + zonas opcionales
+        applyTerrainBase(E, esc, Object.assign({ seed }, terrainCfg));
+        if (Array.isArray(terrainCfg.zones)) {
+          applyTerrainZones(E, esc, terrainCfg.zones);
+        }
+
+        // 2) Bioma, rocas, skyboxPreset y atmósfera
+        const { atm, skyPreset } = applyEnvironmentToScenario(esc, bp, true);
+
+        // 3) Colocar POIs con snapping exacto, anti-solapamiento y nivelación de base
+        const rng = E.mulberry32(seed * 97 + 13);
+        const placedById = new Map();
+        const placedSolids = [];
+        const buildWarnings = [];
+
+        if (Array.isArray(bp.pois)) {
+          bp.pois.forEach((rawPoi, idx) => {
+            const resPoi = placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng);
+            if (resPoi.warning) buildWarnings.push(resPoi.warning);
+          });
+        }
+
+        // 4) Caminos automáticos entre POIs con despeje de vegetación y borde orgánico
+        let createdPathsCount = 0;
+        if (Array.isArray(bp.paths)) {
+          bp.paths.forEach((pCfg, idx) => {
+            const cam = buildPathBetween(E, esc, pCfg, placedById, idx, rng);
+            if (cam) createdPathsCount++;
+            else buildWarnings.push(`Camino #${idx + 1} omitido: no se pudieron resolver los extremos (${pCfg && pCfg.from} -> ${pCfg && pCfg.to}).`);
+          });
+        }
+
+        if (createdPathsCount && typeof E.conectarCaminosPueblo === 'function') {
+          for (const el of esc.elementos) {
+            if (el.tipo === 'pueblo') {
+              if (typeof E.prepararPueblo === 'function') E.prepararPueblo(esc, el);
+              E.conectarCaminosPueblo(esc, el);
+            }
+          }
+        }
+
+        // 5) Abrir mediante el flujo nativo del editor/visor (editable, colisionadores, .escenario.json)
+        if (typeof ctx.abrir === 'function') {
+          ctx.abrir(esc);
+        } else {
+          const escena = getEscena();
+          if (escena && typeof escena.construir === 'function') escena.construir(esc);
+        }
+
+        const escena = getEscena();
+        if (escena) {
+          syncSceneEnvironment(esc, escena, atm, skyPreset, true);
+        }
+        if (typeof ctx.programarGuardado === 'function') ctx.programarGuardado();
+
+        if (ctx.camara) {
+          try { worldApi.setCamera('hero'); } catch (_) { /* noop */ }
+        }
+
+        currentBlueprint = normalizeBlueprintSnapshot(esc, bp, skyPreset);
+        const report = worldApi.getSceneReport();
+        if (buildWarnings.length) {
+          for (const w of buildWarnings) {
+            report.warnings.push({ code: 'BLUEPRINT_NOTE', severity: 'warning', message: w });
+          }
+        }
+        return { ok: true, report };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : String(err) };
+      }
+    },
+
+    patch(partialJson) {
+      try {
+        if (!E) throw new Error('Escenario core no está disponible.');
+        const patch = parseJsonOrObj(partialJson, 'patch');
+        const esc = getEsc();
+        if (!esc) throw new Error('No hay ningún escenario activo.');
+
+        if (typeof ctx.puntoDeshacer === 'function') ctx.puntoDeshacer();
+
+        const escena = getEscena();
+        const patchWarnings = [];
+
+        if (patch.name) esc.nombre = String(patch.name);
+
+        const prevBiome = esc.terreno.bioma;
+        const prevRockWall = esc.terreno.rocaPared;
+        const prevCliff = esc.terreno.acantilado && esc.terreno.acantilado.tipo;
+        const prevWaterActive = esc.terreno.agua && esc.terreno.agua.activa;
+        const prevWaterLevel = esc.terreno.agua && esc.terreno.agua.nivel;
+        const prevWaterColor = esc.terreno.agua && esc.terreno.agua.color;
+        const prevGrass = esc.terreno.hierbaAuto;
+
+        const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
+
+        let terrainDirty = false;
+        let terrainFullRebuild = false;
+        let waterDirty = false;
+        let blocksDirty = false;
+        let roadsDirty = false;
+        let sdkDirty = false;
+
+        if (esc.terreno.bioma !== prevBiome) {
+          terrainFullRebuild = true;
+          blocksDirty = true;
+          waterDirty = true;
+        }
+        if (esc.terreno.rocaPared !== prevRockWall || (esc.terreno.acantilado && esc.terreno.acantilado.tipo !== prevCliff) || patch.rockStyle != null) {
+          terrainDirty = true;
+          blocksDirty = true;
+        }
+        if (esc.terreno.agua.activa !== prevWaterActive || esc.terreno.agua.nivel !== prevWaterLevel || esc.terreno.agua.color !== prevWaterColor) {
+          waterDirty = true;
+          blocksDirty = true;
+        }
+        if (esc.terreno.hierbaAuto !== prevGrass) {
+          if (escena && escena.pradera) escena.pradera.invalidar();
+        }
+
+        if (Array.isArray(patch.terrainZones) && patch.terrainZones.length) {
+          applyTerrainZones(E, esc, patch.terrainZones);
+          terrainDirty = true;
+          blocksDirty = true;
+          sdkDirty = true;
+        }
+
+        // Eliminar POIs por id (removePois o pois con remove: true)
+        const toRemove = Array.isArray(patch.removePois) ? patch.removePois.slice() : [];
+        if (Array.isArray(patch.pois)) {
+          for (const p of patch.pois) {
+            if (p && typeof p === 'object' && p.remove && p.id) toRemove.push(p.id);
+          }
+        }
+        for (const target of toRemove) {
+          const el = findExistingPoi(esc, target);
+          if (!el) { patchWarnings.push(`POI "${target}" no encontrado para eliminar.`); continue; }
+          const idx = esc.elementos.indexOf(el);
+          if (idx >= 0) esc.elementos.splice(idx, 1);
+          if (escena && typeof escena.quitarElemento === 'function') escena.quitarElemento(el.id);
+          sdkDirty = true;
+        }
+
+        const { placedById, placedSolids } = buildPlacedMaps(esc);
+        const rng = E.mulberry32((esc.terreno.gen && esc.terreno.gen.semilla ? esc.terreno.gen.semilla : 42) + esc.elementos.length * 19);
+
+        const handleUpsertPoi = (rawPoi, idx, forceUpdateOnly) => {
+          if (!rawPoi) return;
+          if (typeof rawPoi === 'object' && rawPoi.remove) return;
+          const poi = typeof rawPoi === 'string' ? { type: rawPoi } : rawPoi;
+          const existing = poi.id ? findExistingPoi(esc, poi.id) : null;
+
+          if (existing) {
+            const prevX = existing.x, prevZ = existing.z;
+            const nearTarget = parseNearSpec(poi);
+            const explicit = parseXZ(
+              (typeof poi.pos === 'object' ? poi.pos : null) ||
+              (typeof poi.position === 'object' ? poi.position : null) ||
+              (poi.x != null && poi.z != null ? { x: poi.x, z: poi.z } : null)
+            );
+            const half = esc.terreno.tam * 0.5 - 6;
+
+            if (explicit) {
+              existing.x = round2(clamp(explicit.x, -half, half));
+              existing.z = round2(clamp(explicit.z, -half, half));
+            } else if (nearTarget) {
+              const ref = placedById.get(normalizeKey(nearTarget));
+              if (ref) {
+                const dist = Number.isFinite(Number(poi.distance)) ? Number(poi.distance) : (E.radioElemento(existing) + ref.radius + 14);
+                const angDeg = Number.isFinite(Number(poi.angle)) ? Number(poi.angle) : 45;
+                existing.x = round2(clamp(ref.el.x + Math.cos(angDeg * DEG) * dist, -half, half));
+                existing.z = round2(clamp(ref.el.z + Math.sin(angDeg * DEG) * dist, -half, half));
+              }
+            } else if (poi.zone) {
+              const anchor = ZONE_ANCHORS[normalizeKey(poi.zone)] || ZONE_ANCHORS.center;
+              const spot = searchBestZoneSpot(E, esc, anchor.fx * (esc.terreno.tam * 0.5), anchor.fz * (esc.terreno.tam * 0.5), esc.terreno.tam * 0.14, anchor.prefer, AQUATIC_TYPES_NATIVE.has(existing.tipo), 10, rng);
+              existing.x = round2(spot.x);
+              existing.z = round2(spot.z);
+            }
+            if (poi.yOffset != null && Number.isFinite(Number(poi.yOffset))) existing.y = Number(poi.yOffset);
+            if (poi.rotation != null || poi.rotY != null) existing.rotY = Number(poi.rotation ?? poi.rotY);
+            if (poi.scale != null && Number.isFinite(Number(poi.scale))) existing.escala = clamp(Number(poi.scale), 0.25, 4);
+            if (poi.name) { existing.nombre = String(poi.name); existing.props.nombre = String(poi.name); }
+            if (poi.style != null) {
+              Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, { style: poi.style }, {}));
+            }
+            if (poi.props && typeof poi.props === 'object') {
+              Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, poi.props, {}));
+            }
+            const moved = Math.hypot(existing.x - prevX, existing.z - prevZ) > 0.25;
+            if (moved && (poi.levelGround || (poi.levelGround !== false && LEVEL_TYPES_NATIVE.has(existing.tipo)))) {
+              const rBase = Math.max(6, E.radioElemento(existing) * 1.15);
+              E.allanarArea(esc, existing.x, existing.z, rBase, E.alturaEn(esc, existing.x, existing.z), Math.max(5, rBase * 0.6));
+              if (typeof E.pintarVegetacion === 'function') {
+                E.pintarVegetacion(esc, { x: existing.x, z: existing.z, radio: Math.max(3, rBase * 0.72), tipo: 'nada' });
+              }
+              terrainDirty = true;
+            }
+            if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(existing);
+            sdkDirty = true;
+          } else if (!forceUpdateOnly) {
+            const resPoi = placeSinglePoi(E, esc, poi, esc.elementos.length + idx, placedById, placedSolids, rng);
+            if (resPoi.warning) patchWarnings.push(resPoi.warning);
+            else if (resPoi.el) {
+              if (resPoi.spec.levelGround || resPoi.spec.isVillage) terrainDirty = true;
+              if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(resPoi.el);
+              sdkDirty = true;
+            }
+          } else {
+            patchWarnings.push(`updatePois: POI "${poi.id}" no encontrado.`);
+          }
+        };
+
+        if (Array.isArray(patch.updatePois)) patch.updatePois.forEach((p, i) => handleUpsertPoi(p, i, true));
+        if (Array.isArray(patch.addPois)) patch.addPois.forEach((p, i) => handleUpsertPoi(p, i, false));
+        if (Array.isArray(patch.pois)) patch.pois.forEach((p, i) => handleUpsertPoi(p, i, false));
+
+        // Caminos: reemplazar si replacePaths: true, o añadir
+        if (patch.replacePaths && Array.isArray(patch.paths)) {
+          esc.caminos.length = 0;
+          roadsDirty = true;
+        }
+        const newPaths = Array.isArray(patch.addPaths) ? patch.addPaths : (Array.isArray(patch.paths) ? patch.paths : null);
+        if (newPaths && newPaths.length) {
+          newPaths.forEach((pCfg, idx) => {
+            const cam = buildPathBetween(E, esc, pCfg, placedById, esc.caminos.length + idx, rng);
+            if (cam) {
+              roadsDirty = true;
+              if (pCfg.adjustTerrain !== false) terrainDirty = true;
+              sdkDirty = true;
+            } else {
+              patchWarnings.push(`Camino en patch omitido: extremos inválidos (${pCfg && pCfg.from} -> ${pCfg && pCfg.to}).`);
+            }
+          });
+        }
+
+        if (escena) {
+          if (terrainFullRebuild && typeof escena.construirTerreno === 'function') {
+            escena.construirTerreno();
+          } else if (terrainDirty && typeof escena.actualizarTerreno === 'function') {
+            escena.actualizarTerreno();
+          }
+          if (waterDirty && typeof escena.construirAgua === 'function') {
+            escena.construirAgua();
+          }
+          if (roadsDirty && typeof escena.construirCaminos === 'function') {
+            escena.construirCaminos();
+          }
+          if (blocksDirty && typeof escena._construirBloquesAcantilado === 'function') {
+            escena._construirBloquesAcantilado();
+          }
+          if ((terrainDirty || roadsDirty) && escena.pradera && typeof escena.pradera.invalidar === 'function') {
+            escena.pradera.invalidar();
+          }
+          syncSceneEnvironment(esc, escena, atm, skyPreset, false);
+          if (terrainFullRebuild && typeof escena.setHora === 'function') {
+            escena.setHora(esc.ambiente.hora);
+          }
+          if (sdkDirty && typeof escena.reconstruirSDK === 'function') {
+            escena.reconstruirSDK();
+          }
+        }
+
+        if (typeof ctx.renderPanel === 'function') ctx.renderPanel();
+        if (typeof ctx.programarGuardado === 'function') ctx.programarGuardado();
+
+        currentBlueprint = normalizeBlueprintSnapshot(esc, Object.assign({}, currentBlueprint || {}, patch), skyPreset);
+        const report = worldApi.getSceneReport();
+        if (patchWarnings.length) {
+          for (const w of patchWarnings) {
+            report.warnings.push({ code: 'PATCH_NOTE', severity: 'warning', message: w });
+          }
+        }
+        return { ok: true, report };
+      } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : String(err) };
+      }
+    },
+
+    setCamera(presetOrConfig) {
+      const esc = getEsc();
+      const escena = getEscena();
+      const cam = ctx.camara;
+      const orb = ctx.orbita;
+      if (!esc) throw new Error('WorldAPI.setCamera: no hay ningún escenario activo.');
+
+      let spec;
+      if (typeof presetOrConfig === 'string') {
+        spec = computeCameraPreset(E, esc, escena, getThree(), presetOrConfig);
+      } else if (presetOrConfig && typeof presetOrConfig === 'object') {
+        if (typeof presetOrConfig.preset === 'string') {
+          spec = computeCameraPreset(E, esc, escena, getThree(), presetOrConfig.preset);
+        } else {
+          const pos = parseVec3(presetOrConfig.pos || presetOrConfig.position);
+          const lookAt = parseVec3(presetOrConfig.lookAt || presetOrConfig.target);
+          if (!pos || !lookAt) {
+            throw new Error('WorldAPI.setCamera: usa "hero", "aerial", "walk_start" o { pos: [x,y,z], lookAt: [x,y,z] }.');
+          }
+          if (presetOrConfig.relativeToGround) {
+            pos[1] += E.alturaEn(esc, pos[0], pos[2]);
+            lookAt[1] += E.alturaEn(esc, lookAt[0], lookAt[2]);
+          }
+          spec = { preset: 'custom', pos, lookAt };
+        }
+        if (Number.isFinite(Number(presetOrConfig.fov))) {
+          spec.fov = clamp(Number(presetOrConfig.fov), 25, 110);
+        }
+      } else {
+        spec = computeCameraPreset(E, esc, escena, getThree(), 'hero');
+      }
+
+      if (cam) {
+        if (spec.fov != null && cam.fov !== spec.fov) {
+          cam.fov = spec.fov;
+          cam.updateProjectionMatrix();
+        }
+        cam.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+        if (orb && orb.target) {
+          const prevDamp = orb.enableDamping;
+          orb.enableDamping = false;
+          orb.target.set(spec.lookAt[0], spec.lookAt[1], spec.lookAt[2]);
+          if (typeof orb.update === 'function') orb.update();
+          orb.enableDamping = prevDamp;
+        }
+        if (typeof cam.lookAt === 'function') {
+          cam.lookAt(spec.lookAt[0], spec.lookAt[1], spec.lookAt[2]);
+        }
+        if (typeof cam.updateMatrixWorld === 'function') {
+          cam.updateMatrixWorld(true);
+        }
+      }
+
+      return {
+        preset: spec.preset,
+        pos: spec.pos,
+        lookAt: spec.lookAt,
+        fov: cam ? cam.fov : (spec.fov || 60)
+      };
+    },
+
+    async captureViews(presets = ['hero', 'aerial', 'walk_start'], options = {}) {
+      const esc = getEsc();
+      const escena = getEscena();
+      const cam = ctx.camara;
+      const orb = ctx.orbita;
+      if (!esc || !escena || !escena.renderer || !cam) {
+        throw new Error('WorldAPI.captureViews: escena WebGL o cámara no disponible.');
+      }
+
+      const opts = Object.assign({
+        width: 1024,
+        height: 576,
+        quality: 0.85,
+        format: 'image/jpeg',
+        hideUI: true,
+        settleFrames: 3,
+        maxWaitMs: 2500
+      }, options || {});
+
+      const list = Array.isArray(presets) && presets.length ? presets : ['hero', 'aerial', 'walk_start'];
+      const width = clamp(Math.round(Number(opts.width) || 1024), 64, 4096);
+      const height = clamp(Math.round(Number(opts.height) || 576), 64, 4096);
+      const quality = clamp(Number(opts.quality) || 0.85, 0.1, 1.0);
+      const format = opts.format === 'image/png' ? 'image/png' : 'image/jpeg';
+
+      // Esperar a que assets/sombras/pueblos asíncronos estén listos
+      const t0 = Date.now();
+      while (Date.now() - t0 < opts.maxWaitMs) {
+        const loadingGlb = (escena._cargando || 0) > 0;
+        const loadingVillage = !!escena._cargandoPueblos;
+        const vegPending = escena.vegetacion && escena.vegetacion._cargando > 0;
+        if (!loadingGlb && !loadingVillage && !vegPending) break;
+        await sleep(50);
+      }
+
+      // Guardar visibilidad de overlays/joysticks/UI y ocultarlos temporalmente
+      const hiddenEls = [];
+      if (opts.hideUI && typeof document !== 'undefined') {
+        const seen = new Set();
+        for (const sel of UI_HIDE_SELECTORS) {
+          document.querySelectorAll(sel).forEach(el => {
+            if (seen.has(el)) return;
+            seen.add(el);
+            hiddenEls.push({ el, prevVisibility: el.style.visibility, prevOpacity: el.style.opacity });
+            el.style.visibility = 'hidden';
+          });
+        }
+      }
+
+      const renderer = escena.renderer;
+      const prevSize = { x: renderer.domElement.width, y: renderer.domElement.height };
+      if (typeof renderer.getSize === 'function') {
+        const tmp = { x: 0, y: 0, set(a, b) { this.x = a; this.y = b; return this; } };
+        renderer.getSize(tmp);
+        prevSize.x = tmp.x;
+        prevSize.y = tmp.y;
+      }
+      const prevPixelRatio = typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : 1;
+      const prevCamPos = [cam.position.x, cam.position.y, cam.position.z];
+      const prevCamRot = [cam.rotation.x, cam.rotation.y, cam.rotation.z];
+      const prevCamFov = cam.fov;
+      const prevCamAspect = cam.aspect;
+      const prevOrbTarget = orb && orb.target ? [orb.target.x, orb.target.y, orb.target.z] : null;
+      const prevOrbDamp = orb ? orb.enableDamping : false;
+      const prevAreasVis = escena.gAreas ? escena.gAreas.visible : true;
+      const prevCompActivo = escena.comparador ? escena.comparador.activo : false;
+
+      const results = [];
+      try {
+        if (escena.gAreas) escena.gAreas.visible = false;
+        if (escena.comparador && prevCompActivo) escena.comparador.activo = false;
+
+        if (typeof renderer.setPixelRatio === 'function') renderer.setPixelRatio(1);
+        if (typeof renderer.setSize === 'function') renderer.setSize(width, height, false);
+        cam.aspect = width / Math.max(1, height);
+        if (typeof cam.updateProjectionMatrix === 'function') cam.updateProjectionMatrix();
+
+        if (escena._entornoPendiente) escena._tEntorno = -99;
+        for (let f = 0; f < Math.max(1, opts.settleFrames); f++) {
+          if (typeof escena.actualizar === 'function') escena.actualizar(0.016, cam);
+          await nextFrame();
+        }
+
+        for (const preset of list) {
+          const camInfo = worldApi.setCamera(preset);
+
+          escena._tCsm = 99;
+          if (typeof escena.actualizar === 'function') {
+            escena.actualizar(0.016, cam);
+            escena.actualizar(0.016, cam);
+          }
+          if (typeof cam.updateMatrixWorld === 'function') cam.updateMatrixWorld(true);
+          await nextFrame();
+
+          // Forzar renderizado (EffectComposer si está activo o WebGLRenderer directo) justo antes de toDataURL
+          if (typeof escena.render === 'function') {
+            escena.render(cam);
+          } else if (escena.scene) {
+            renderer.render(escena.scene, cam);
+          }
+
+          const dataUrl = renderer.domElement.toDataURL(format, quality);
+          results.push({
+            preset: typeof preset === 'string' ? preset : (preset && preset.preset) || 'custom',
+            width,
+            height,
+            camera: camInfo,
+            dataUrl
+          });
+        }
+      } finally {
+        if (escena.gAreas) escena.gAreas.visible = prevAreasVis;
+        if (escena.comparador) escena.comparador.activo = prevCompActivo;
+
+        if (typeof renderer.setPixelRatio === 'function') renderer.setPixelRatio(prevPixelRatio);
+        if (typeof ctx.redimensionar === 'function') {
+          ctx.redimensionar();
+        } else {
+          if (typeof renderer.setSize === 'function') renderer.setSize(prevSize.x, prevSize.y, false);
+          cam.aspect = prevCamAspect;
+        }
+
+        cam.fov = prevCamFov;
+        if (typeof cam.updateProjectionMatrix === 'function') cam.updateProjectionMatrix();
+        cam.position.set(prevCamPos[0], prevCamPos[1], prevCamPos[2]);
+        cam.rotation.set(prevCamRot[0], prevCamRot[1], prevCamRot[2]);
+        if (orb && orb.target && prevOrbTarget) {
+          orb.enableDamping = false;
+          orb.target.set(prevOrbTarget[0], prevOrbTarget[1], prevOrbTarget[2]);
+          if (typeof orb.update === 'function') orb.update();
+          orb.enableDamping = prevOrbDamp;
+        }
+        if (typeof cam.updateMatrixWorld === 'function') cam.updateMatrixWorld(true);
+
+        for (const item of hiddenEls) {
+          item.el.style.visibility = item.prevVisibility;
+          item.el.style.opacity = item.prevOpacity;
+        }
+
+        if (typeof escena.render === 'function') {
+          try { escena.render(cam); } catch (_) { /* noop */ }
+        }
+      }
+
+      return results;
+    },
+
+    getSceneReport() {
+      const esc = getEsc();
+      if (!esc) return { error: 'No hay escenario activo.' };
+      const escena = getEscena();
+      const half = esc.terreno.tam * 0.5;
+      const waterActive = !!(esc.terreno.agua && esc.terreno.agua.activa);
+      const waterLvl = waterActive ? esc.terreno.agua.nivel : -Infinity;
+
+      const pois = [];
+      const warnings = [];
+      const solidPois = [];
+
+      for (const el of esc.elementos || []) {
+        const p = el.props || {};
+        const groundY = E.alturaEn(esc, el.x, el.z);
+        const offsetY = Number(el.y || 0);
+        const finalY = groundY + offsetY;
+        const slopeTan = getSlopeTan(E, esc, el.x, el.z);
+        const slopeDeg = Math.atan(slopeTan) * RAD2DEG;
+        const radius = E.radioElemento(el);
+        const def = E.TIPOS && E.TIPOS[el.tipo];
+        const isArea = !!(def && def.forma === 'area');
+        const isAquatic = AQUATIC_TYPES_NATIVE.has(el.tipo) || (el.tipo === 'molino' && p.estilo === 'noria') || (el.tipo === 'fauna' && p.especie === 'peces');
+        const underwater = waterActive && groundY < waterLvl - 0.25;
+        const bpId = p._bpId || el.id;
+
+        const entry = {
+          id: bpId,
+          nativeId: el.id,
+          type: p._bpType || el.tipo,
+          nativeType: el.tipo,
+          name: el.nombre || p.nombre || bpId,
+          x: round2(el.x),
+          y: round2(finalY),
+          z: round2(el.z),
+          groundY: round2(groundY),
+          offsetY: round2(offsetY),
+          slopeDeg: round2(slopeDeg),
+          radius: round2(radius),
+          underwater
+        };
+        pois.push(entry);
+
+        if (Math.abs(el.x) > half - 1 || Math.abs(el.z) > half - 1) {
+          warnings.push({
+            code: 'OUT_OF_BOUNDS',
+            severity: 'error',
+            poiId: bpId,
+            message: `${entry.name} (${bpId}) está fuera de los límites del mapa.`
+          });
+        }
+        if (offsetY > 0.35 && !FLOATING_OK_NATIVE.has(el.tipo)) {
+          warnings.push({
+            code: 'FLOATING_OBJECT',
+            severity: 'warning',
+            poiId: bpId,
+            value: round2(offsetY),
+            message: `${entry.name} (${bpId}) flota +${round2(offsetY)} m sobre el terreno.`
+          });
+        } else if (offsetY < -1.5 && el.tipo !== 'cueva' && el.tipo !== 'lago' && el.tipo !== 'agua') {
+          warnings.push({
+            code: 'BURIED_OBJECT',
+            severity: 'warning',
+            poiId: bpId,
+            value: round2(offsetY),
+            message: `${entry.name} (${bpId}) está enterrado ${round2(offsetY)} m bajo el terreno.`
+          });
+        }
+        if (slopeDeg > 35 && !SLOPE_OK_NATIVE.has(el.tipo) && !isArea) {
+          warnings.push({
+            code: 'EXTREME_SLOPE',
+            severity: 'warning',
+            poiId: bpId,
+            value: round2(slopeDeg),
+            message: `${entry.name} (${bpId}) está sobre una pendiente extrema (${round2(slopeDeg)}° > 35°).`
+          });
+        }
+        if (underwater && !isAquatic && !FLOATING_OK_NATIVE.has(el.tipo)) {
+          warnings.push({
+            code: 'UNDERWATER_POI',
+            severity: 'warning',
+            poiId: bpId,
+            value: round2(waterLvl - groundY),
+            message: `${entry.name} (${bpId}) queda sumergido ${round2(waterLvl - groundY)} m bajo el agua.`
+          });
+        }
+        if (!isArea && !FLOATING_OK_NATIVE.has(el.tipo)) {
+          solidPois.push({ entry, x: el.x, z: el.z, radius });
+        }
+      }
+
+      // Colisiones / distancia menor a 3 m entre dos POIs grandes
+      for (let i = 0; i < solidPois.length; i++) {
+        for (let j = i + 1; j < solidPois.length; j++) {
+          const a = solidPois[i], b = solidPois[j];
+          const centerDist = Math.hypot(a.x - b.x, a.z - b.z);
+          const edgeGap = centerDist - (a.radius + b.radius);
+          const isLargePair = a.radius >= 3.5 && b.radius >= 3.5;
+          if (centerDist < 3.0 || (isLargePair && edgeGap < 3.0 && centerDist < (a.radius + b.radius) * 0.9)) {
+            warnings.push({
+              code: 'POI_OVERLAP',
+              severity: edgeGap < 0 ? 'error' : 'warning',
+              poiId: a.entry.id,
+              otherPoiId: b.entry.id,
+              value: round2(Math.max(0, edgeGap)),
+              message: `Distancia muy corta entre ${a.entry.name} y ${b.entry.name} (centros ${round2(centerDist)} m, margen ${round2(edgeGap)} m).`
+            });
+          }
+        }
+      }
+
+      // Verificación de luz solar directa sobre el centro del mapa
+      const sunCheck = checkDirectSunlightOnCenter(E, esc, escena);
+      if (!sunCheck.lit) {
+        warnings.push({
+          code: 'NO_DIRECT_SUNLIGHT',
+          severity: 'warning',
+          message: `Falta de luz solar directa sobre el centro: ${sunCheck.reason}`
+        });
+      }
+
+      // Estadísticas de renderizado, triángulos e instancias de vegetación
+      let instancedMeshes = 0;
+      let totalInstances = 0;
+      let vegetationInstances = 0;
+      let meshes = 0;
+      let sceneTriangles = 0;
+
+      const countSubtree = (root, cb) => {
+        if (root && typeof root.traverse === 'function') root.traverse(cb);
+      };
+
+      const vegRoots = new Set();
+      if (escena && escena.vegetacion && escena.vegetacion.grupo) vegRoots.add(escena.vegetacion.grupo);
+      if (escena && escena.pradera && escena.pradera.grupo) vegRoots.add(escena.pradera.grupo);
+      const isUnderVeg = (obj) => {
+        let cur = obj;
+        while (cur) {
+          if (vegRoots.has(cur)) return true;
+          cur = cur.parent;
+        }
+        return false;
+      };
+
+      if (escena && escena.scene) {
+        countSubtree(escena.scene, obj => {
+          if (!obj.visible) return;
+          if (obj.isInstancedMesh) {
+            instancedMeshes++;
+            const count = obj.count || 0;
+            totalInstances += count;
+            if (isUnderVeg(obj)) vegetationInstances += count;
+            const g = obj.geometry;
+            if (g) {
+              const tris = g.index ? g.index.count / 3 : (g.attributes && g.attributes.position ? g.attributes.position.count / 3 : 0);
+              sceneTriangles += Math.round(tris * count);
+            }
+          } else if (obj.isMesh) {
+            meshes++;
+            const g = obj.geometry;
+            if (g) {
+              const tris = g.index ? g.index.count / 3 : (g.attributes && g.attributes.position ? g.attributes.position.count / 3 : 0);
+              sceneTriangles += Math.round(tris);
+            }
+          }
+        });
+      }
+
+      const rInfo = escena && escena.renderer && escena.renderer.info;
+      const drawCalls = rInfo && rInfo.render ? rInfo.render.calls : 0;
+      const renderedTriangles = rInfo && rInfo.render ? rInfo.render.triangles : sceneTriangles;
+      const geometries = rInfo && rInfo.memory ? rInfo.memory.geometries : 0;
+      const textures = rInfo && rInfo.memory ? rInfo.memory.textures : 0;
+
+      let avgFps = fpsTracker.fps;
+      if (avgFps == null && escena && escena.monitorFps && Number.isFinite(escena.monitorFps.fps)) {
+        avgFps = Math.round(escena.monitorFps.fps);
+      }
+
+      const paths = (esc.caminos || []).map(c => ({
+        id: c.id,
+        name: c.nombre,
+        style: c.tipo,
+        width: c.ancho,
+        pointsCount: (c.puntos || []).length,
+        length: round2(typeof E.largoCamino === 'function' ? E.largoCamino(c) : 0)
+      }));
+
+      return {
+        scenario: {
+          id: esc.id,
+          name: esc.nombre,
+          biome: esc.terreno.bioma,
+          rockStyle: esc.terreno.rocaPared,
+          cliffFormation: esc.terreno.acantilado ? esc.terreno.acantilado.tipo : 'auto',
+          skyboxPreset: esc.ambiente.skyboxPreset || esc.ambiente.cielo,
+          size: esc.terreno.tam,
+          res: esc.terreno.res,
+          timeOfDay: round2(esc.ambiente.hora),
+          sunAzimuth: round2(esc.ambiente.acimutSol || 0),
+          fogDensity: round2(esc.ambiente.niebla),
+          directSunlightCenter: sunCheck.lit,
+          waterActive,
+          waterLevel: waterActive ? round2(waterLvl) : null
+        },
+        pois,
+        paths,
+        stats: {
+          poisCount: pois.length,
+          pathsCount: paths.length,
+          meshes,
+          drawCalls,
+          triangles: renderedTriangles || sceneTriangles,
+          instancedMeshes,
+          instances: totalInstances,
+          vegetationInstances,
+          geometries,
+          textures,
+          avgFps
+        },
+        warnings
+      };
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.WorldAPI = worldApi;
+  }
+  return worldApi;
+}

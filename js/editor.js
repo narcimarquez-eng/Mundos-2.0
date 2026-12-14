@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import {
-  Escena3D, EDIFICIOS, PILARES_META, PERFILES_RENDIMIENTO, BIOMAS_PBR,
+  Escena3D, EDIFICIOS, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
   esTodoFotorrealista, esSinRealismo, estadoPolyHaven,
   limpiarCachePolyHaven, crearOverlayComparador,
   POLYHAVEN_CURADOS, urlMiniaturaPolyHaven, cargarCatalogoPolyHaven
 } from './escena-3d.js';
 import { ModoPrueba } from './modo-prueba.js';
 import { crearMundoAPI } from './api.js';
+import { initModalIA } from './ia-modal.js';
 
 const E = window.Escenario, A = window.Almacen, CAT = window.CatalogoRPG || [];
 const $ = id => document.getElementById(id);
@@ -2329,6 +2330,10 @@ function panelEscenario() {
       escena.setPerfilRendimiento(v); renderPanel(); programarGuardado();
       aviso('Perfil: ' + (PERFILES_RENDIMIENTO[v] || {}).nombre);
     }),
+    selector('Resolución (Pixel ratio)', String(foto.pixelRatio == null ? 'auto' : foto.pixelRatio), PIXEL_RATIOS, v => {
+      escena.setPixelRatio(v); renderPanel(); programarGuardado();
+      aviso('Resolución: ' + renderer.getPixelRatio().toFixed(2) + '×');
+    }),
     casilla('Auto-ajuste por FPS (mantiene fluidez)', !!foto.autoFps, v => {
       escena.setFotorrealismo({ autoFps: v }); renderPanel(); programarGuardado();
     }),
@@ -2359,7 +2364,7 @@ function panelEscenario() {
     deslizador('Brillo / exposición', esc.ambiente.exposicion == null ? 1.0 : esc.ambiente.exposicion, 0.35, 2.0, 0.05, (v, fin) => { escena.setIluminacion({ exposicion: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Intensidad del sol', esc.ambiente.intensidadSol == null ? 1.0 : esc.ambiente.intensidadSol, 0, 2.2, 0.05, (v, fin) => { escena.setIluminacion({ intensidadSol: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Luz ambiental / sombras', esc.ambiente.intensidadAmbiente == null ? 1.0 : esc.ambiente.intensidadAmbiente, 0, 2.2, 0.05, (v, fin) => { escena.setIluminacion({ intensidadAmbiente: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
-    selector('Cielo', esc.ambiente.cielo === 'foto' ? 'foto' : esc.ambiente.cielo === 'procedural' ? 'procedural' : 'dinamico', [['dinamico', 'Dinámico (nubes animadas + sol HDR + estrellas)'], ['foto', 'Fotos 360° (con deriva y halo solar)'], ['procedural', 'Atmósfera clásica (Sky)']], v => { esc.ambiente.cielo = v; escena.setCielo(v); renderPanel(); programarGuardado(); }),
+    selector('Cielo', esc.ambiente.cielo === 'foto' ? 'foto' : esc.ambiente.cielo === 'islas' ? 'islas' : esc.ambiente.cielo === 'procedural' ? 'procedural' : 'dinamico', [['dinamico', 'Dinámico (nubes animadas + sol HDR + estrellas)'], ['islas', 'Islas flotantes PBR (relieve + sol dinámico)'], ['foto', 'Fotos 360° (con deriva y halo solar)'], ['procedural', 'Atmósfera clásica (Sky)']], v => { esc.ambiente.cielo = v; escena.setCielo(v); renderPanel(); programarGuardado(); }),
         deslizador('Nubes', esc.ambiente.nubes == null ? 0.45 : esc.ambiente.nubes, 0, 1, 0.01, (v, fin) => { esc.ambiente.nubes = v; escena.setNubes(v); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Niebla', esc.ambiente.niebla, 0, 1, 0.01, (v, fin) => { esc.ambiente.niebla = v; escena.setNiebla(v); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     selector('Clima dinámico', esc.ambiente.clima || 'despejado', E.CLIMAS, v => { esc.ambiente.clima = v; escena.setClima(v); renderPanel(); programarGuardado(); }),
@@ -2842,9 +2847,11 @@ window.addEventListener('beforeunload', () => { if (esc) { clearTimeout(guardarT
 // Acceso público de API y depuración desde la consola / integraciones
 window.__editor = { get esc() { return esc; }, escena, camara, orbita, prueba, get sdk() { return escena.sdk; }, THREE, abrir: abrirEscenario, guardar: guardarYa, enfocar, seleccionar, usarHerramienta, alternarPrueba };
 crearMundoAPI({
-  modo: 'editor', E, A,
+  modo: 'editor', E, A, THREE,
   getEsc: () => esc,
   getEscena: () => escena,
   camara, orbita, prueba,
-  abrir: abrirEscenario, guardar: guardarYa, enfocar, seleccionar, alternarPrueba
+  abrir: abrirEscenario, guardar: guardarYa, enfocar, seleccionar, alternarPrueba,
+  renderPanel, programarGuardado, puntoDeshacer, redimensionar
 });
+initModalIA({ aviso });

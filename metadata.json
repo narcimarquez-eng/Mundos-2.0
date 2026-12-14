@@ -1,0 +1,8 @@
+{
+  "name": "Creador de Escenarios 3D",
+  "description": "Editor y visor de escenarios 3D fotorrealistas con WorldAPI semántico y generador asistido por IA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

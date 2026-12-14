@@ -69,6 +69,7 @@ function sincronizarUIFoto() {
     if (chk) chk.checked = !!f[k];
   }
   if ($('sel-perfil')) $('sel-perfil').value = f.perfil || 'equilibrado';
+  if ($('sel-pixel-ratio')) $('sel-pixel-ratio').value = String(f.pixelRatio == null ? 'auto' : f.pixelRatio);
   if ($('chk-autofps')) $('chk-autofps').checked = !!f.autoFps;
   if ($('chk-csm')) $('chk-csm').checked = f.csm !== false;
   if ($('chk-bloom')) $('chk-bloom').checked = f.bloom !== false;
@@ -347,6 +348,11 @@ $('sel-perfil').addEventListener('change', e => {
   escena.setPerfilRendimiento(e.target.value);
   aviso('Perfil: ' + (PERFILES_RENDIMIENTO[e.target.value] || {}).nombre);
 });
+$('sel-pixel-ratio').addEventListener('change', e => {
+  if (!escena) return;
+  escena.setPixelRatio(e.target.value);
+  aviso('Resolución: ' + renderer.getPixelRatio().toFixed(2) + '×');
+});
 $('chk-autofps').addEventListener('change', e => { if (escena) escena.setFotorrealismo({ autoFps: e.target.checked }); });
 $('chk-csm').addEventListener('change', e => { if (escena) escena.setFotorrealismo({ csm: e.target.checked }); });
 $('chk-bloom').addEventListener('change', e => { if (escena) escena.setFotorrealismo({ bloom: e.target.checked }); });
@@ -390,7 +396,7 @@ function rellenarAjustes() {
   const sol = esc.ambiente.intensidadSol == null ? 1.0 : esc.ambiente.intensidadSol; $('inp-sol').value = sol; $('val-sol').textContent = Math.round(sol * 100) + '%';
   const amb = esc.ambiente.intensidadAmbiente == null ? 1.0 : esc.ambiente.intensidadAmbiente; $('inp-amb').value = amb; $('val-amb').textContent = Math.round(amb * 100) + '%';
   const nb = esc.ambiente.nubes == null ? 0.4 : esc.ambiente.nubes; $('inp-nubes').value = nb; $('val-nubes').textContent = Math.round(nb * 100) + '%';
-  $('sel-cielo').value = esc.ambiente.cielo === 'foto' ? 'foto' : esc.ambiente.cielo === 'procedural' ? 'procedural' : 'dinamico';
+  $('sel-cielo').value = esc.ambiente.cielo === 'foto' ? 'foto' : esc.ambiente.cielo === 'islas' ? 'islas' : esc.ambiente.cielo === 'procedural' ? 'procedural' : 'dinamico';
   $('inp-niebla').value = esc.ambiente.niebla; $('val-niebla').textContent = Math.round(esc.ambiente.niebla * 100) + '%';
   $('sel-clima').value = esc.ambiente.clima || 'despejado';
   const ci = esc.ambiente.climaIntensidad == null ? 0.55 : esc.ambiente.climaIntensidad;
@@ -504,9 +510,9 @@ function mostrar(nuevo) {
 // Acceso público de API y depuración desde la consola / integraciones
 window.__visor = { get esc() { return esc; }, get escena() { return escena; }, camara, orbita, usarModo, mirada, THREE };
 crearMundoAPI({
-  modo: 'visor', E, A,
+  modo: 'visor', E, A, THREE,
   getEsc: () => esc,
   getEscena: () => escena,
   camara, orbita,
-  abrir: mostrar, usarModo
+  abrir: mostrar, usarModo, redimensionar
 });

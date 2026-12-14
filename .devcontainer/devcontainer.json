@@ -1,0 +1,17 @@
+{
+  "name": "Creador de Escenarios 3D",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Editor de Escenarios 3D",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "postCreateCommand": "npm install",
+  "secrets": {
+    "GEMINI_API_KEY": {
+      "description": "Clave de API de Gemini (Settings -> Secrets and variables -> Codespaces) usada por server.js en /api/ai/*."
+    }
+  }
+}

@@ -24,11 +24,18 @@
     const s = cfg && typeof cfg === 'object' ? cfg : {};
     const perfil = ['movil', 'equilibrado', 'cinematografico'].includes(s.perfil) ? s.perfil : 'equilibrado';
     const packPbr = typeof s.packPbr === 'string' && s.packPbr ? s.packPbr : 'auto';
-    return {
+    const res = {
       ibl: s.ibl !== false, pbr: s.pbr !== false, geometria: s.geometria !== false, atmosfera: s.atmosfera !== false, post: s.post !== false,
       csm: s.csm !== false, bloom: s.bloom !== false, ssao: !!s.ssao,
       perfil, packPbr, autoFps: !!s.autoFps
     };
+    if (s.pixelRatio === 'nativo') {
+      res.pixelRatio = 'nativo';
+    } else if (s.pixelRatio != null && s.pixelRatio !== '' && s.pixelRatio !== 'auto') {
+      const pr = Number(s.pixelRatio);
+      if (Number.isFinite(pr) && pr >= 0.5 && pr <= 3) res.pixelRatio = Math.round(pr * 100) / 100;
+    }
+    return res;
   }
 
   // ---------------------------------------------------------------------------

@@ -1,0 +1,53 @@
+name: Desplegar en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar URL pública del servidor de IA (sin secretos en el cliente)
+        env:
+          AI_API_BASE_URL: ${{ vars.AI_API_BASE_URL }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const base = (process.env.AI_API_BASE_URL || "").trim().replace(/\/+$/, "");
+            const content = "// Generado por GitHub Actions desde vars.AI_API_BASE_URL (nunca contiene claves privadas)\nwindow.WORLD_AI_API_BASE = " + JSON.stringify(base) + ";\n";
+            fs.writeFileSync("js/ai-config.js", content, "utf8");
+          '
+
+      - name: Preparar artefacto estático
+        run: |
+          mkdir -p _site
+          cp -r index.html visor.html creador-de-pueblos.html css js assets glb public _site/ 2>/dev/null || true
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

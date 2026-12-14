@@ -379,7 +379,7 @@ const TEX = {}, MATS = {};
 let pbrRocasActivo = true;
 const ATMO_ROCA = {
   uNeblinaCalida: { value: 0.65 },
-  uColorBrumaCalida: { value: new THREE.Color('#e2cfb2') },
+  uColorBrumaCalida: { value: new THREE.Color('#b6c8d6') },
   uBaseAltura: { value: 4.5 }
 };
 export function setAtmosferaRocas(intensidad, color, baseAltura) {
@@ -389,7 +389,7 @@ export function setAtmosferaRocas(intensidad, color, baseAltura) {
 }
 export function setPBRRocas(activo) {
   pbrRocasActivo = !!activo;
-  const ns = pbrRocasActivo ? 1.28 : 0.0;
+  const ns = pbrRocasActivo ? 1.56 : 0.0;
   for (const m of Object.values(MATS)) {
     if (m.normalScale) m.normalScale.set(ns, ns);
     m.roughness = pbrRocasActivo ? 0.90 : 0.72;
@@ -415,7 +415,7 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
   if (!PIEDRAS.some(p => p[0] === piedra) || piedra === 'mezcla') piedra = 'granito';
   const clave = piedra + (metrosPorFoto || 2.2) + (tinte ? '#' + tinte.getHexString() : '');
   if (MATS[clave]) return MATS[clave];
-  const ns = pbrRocasActivo ? 1.28 : 0.0;
+  const ns = pbrRocasActivo ? 1.56 : 0.0;
   const m = new THREE.MeshStandardMaterial({
     map: textura(piedra), normalMap: textura(piedra, true), normalScale: new THREE.Vector2(ns, ns),
     vertexColors: true, roughness: pbrRocasActivo ? 0.90 : 0.72, metalness: 0,
@@ -475,12 +475,23 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
         vec4 cRoca = texture2D(map, pRoca.zy) * bRoca.x + texture2D(map, pRoca.xz) * bRoca.y + texture2D(map, pRoca.xy) * bRoca.z;
         vec4 c2Roca = texture2D(map, qX) * bRoca.x + texture2D(map, qY) * bRoca.y + texture2D(map, qZ) * bRoca.z;
         vec3 colRoca = mix(cRoca.rgb, c2Roca.rgb, wMacroR);
-        float varMinR = ruidoRoca(vPosRoca.xy * 0.045 + vec2(vPosRoca.z * 0.035, 3.7));
-        colRoca *= mix(vec3(0.96, 0.95, 0.94), vec3(1.08, 1.02, 0.95), varMinR);
+        // Variación mineral pizarra fría + contraste de vetas/grietas para evitar bloques lisos y pardos
+        float varMinR = ruidoRoca(vPosRoca.xy * 0.055 + vec2(vPosRoca.z * 0.045, 3.7));
+        float grietaR = smoothstep(0.18, 0.84, ruidoRoca(vPosRoca.xz * 0.16 + vec2(vPosRoca.y * 0.24, -1.9)));
+        float lumRoca = dot(colRoca, vec3(0.299, 0.587, 0.114));
+        vec3 pizarraR = vec3(lumRoca) * mix(vec3(0.84, 0.88, 0.93), vec3(0.97, 0.99, 1.02), varMinR);
+        colRoca = mix(colRoca, pizarraR, 0.42);
+        colRoca *= mix(0.80, 1.14, grietaR);
         if (uNieveRoca > 0.5) {
           float nNieve = (ruidoRoca(vPosRoca.xz * 0.42 + 2.1) - 0.5) * 0.26;
           float mantoNieve = smoothstep(0.46, 0.84, nRoca.y + nNieve);
           colRoca = mix(colRoca, vec3(0.89, 0.93, 0.97), mantoNieve * 0.68);
+        } else {
+          // Parches orgánicos de musgo oscuro en caras superiores de las rocas (normal Y alta)
+          float nMusgoR = ruidoRoca(vPosRoca.xz * 0.28 + 5.4) * 0.62 + ruidoRoca(vPosRoca.xz * 0.92 - 3.1) * 0.38;
+          float parMusgoR = smoothstep(0.46, 0.80, nRoca.y + (nMusgoR - 0.48) * 0.42) * smoothstep(0.28, 0.72, nMusgoR);
+          vec3 colMusgoR = mix(vec3(0.16, 0.24, 0.13), vec3(0.24, 0.32, 0.18), varMinR);
+          colRoca = mix(colRoca, colMusgoR, parMusgoR * 0.52);
         }
         diffuseColor *= vec4(colRoca * uGananciaRoca, cRoca.a);`)
       .replace('#include <normal_fragment_maps>', `
@@ -494,28 +505,45 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
           vec3 wRoca = normalize(nx.zyx * bRoca.x + ny.xzy * bRoca.y + nz.xyz * bRoca.z);
           normal = normalize((viewMatrix * vec4(wRoca, 0.0)).xyz);
         }`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        {
+          // Suelo mínimo de luz ambiental/IBL en caras en sombra para no empastar a negro y conservar el relieve del normalMap
+          vec3 nPertW = normalize((vec4(geometryNormal, 0.0) * viewMatrix).xyz);
+          float relieveSky = clamp(0.56 + 0.44 * (nPertW.y * 0.68 + 0.32), 0.36, 1.12);
+          float relieveFacet = 0.86 + 0.24 * clamp(dot(nPertW, normalize(vec3(0.45, 0.75, -0.48))) * 0.5 + 0.5, 0.0, 1.0);
+          float facRelieve = relieveSky * relieveFacet;
+          vec3 cieloRef = vec3(0.24, 0.28, 0.34);
+          #if ( NUM_HEMI_LIGHTS > 0 )
+            cieloRef = max(hemisphereLights[ 0 ].skyColor * 0.55 + hemisphereLights[ 0 ].groundColor * 0.45, vec3(0.05));
+          #endif
+          float luzDirL = dot(reflectedLight.directDiffuse, vec3(0.299, 0.587, 0.114));
+          float enSombra = 1.0 - smoothstep(0.02, 0.32, luzDirL);
+          vec3 pisoAmb = cieloRef * (0.48 * facRelieve);
+          irradiance = max(irradiance, pisoAmb * (0.65 + 0.35 * enSombra));
+          iblIrradiance = max(iblIrradiance, pisoAmb * (0.38 + 0.32 * enSombra));
+        }`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
         {
-          float dCamR = length(cameraPosition - vPosRoca);
           if (uNeblinaCalida > 0.001) {
-            float fDistR = smoothstep(28.0, 145.0, dCamR);
-            float altRelR = smoothstep(7.0, 44.0, vPosRoca.y - uBaseAltura);
-            float brumaR = clamp((fDistR * 0.22 + fDistR * altRelR * 0.24) * uNeblinaCalida, 0.0, 0.34);
+            float dCamR = length(cameraPosition - vPosRoca);
+            float fDistR = smoothstep(26.0, 138.0, dCamR);
+            float altRelR = smoothstep(5.0, 40.0, vPosRoca.y - uBaseAltura);
+            float brumaR = clamp((fDistR * 0.24 + fDistR * altRelR * 0.22) * uNeblinaCalida, 0.0, 0.38);
             gl_FragColor.rgb = mix(gl_FragColor.rgb, uColorBrumaCalida, brumaR);
+            // Perspectiva aérea suave sincronizada con el horizonte del skybox en rocas y riscos lejanos
+            float fLejosR = smoothstep(72.0, 310.0, dCamR);
+            float altHorizR = smoothstep(3.0, 52.0, vPosRoca.y - uBaseAltura);
+            float brumaHorizR = clamp(fLejosR * (0.44 + 0.34 * altHorizR) * smoothstep(0.0, 0.35, uNeblinaCalida) * (0.62 + 0.38 * uNeblinaCalida), 0.0, 0.78);
+            #ifdef USE_FOG
+              vec3 colHorizR = mix(uColorBrumaCalida, fogColor, 0.84);
+            #else
+              vec3 colHorizR = uColorBrumaCalida;
+            #endif
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizR, brumaHorizR);
           }
-          // Degradado sutil de bruma atmosférica solo en rocas/montañas lejanas (>110m)
-          float fLejosR = smoothstep(110.0, 380.0, dCamR);
-          float altHorizR = smoothstep(4.0, 58.0, vPosRoca.y - uBaseAltura);
-          float brumaHorizR = clamp(fLejosR * (0.28 + 0.30 * altHorizR) * (0.55 + 0.45 * uNeblinaCalida), 0.0, 0.56);
-          #ifdef USE_FOG
-            vec3 colHorizR = mix(uColorBrumaCalida, fogColor, 0.72);
-          #else
-            vec3 colHorizR = uColorBrumaCalida;
-          #endif
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizR, brumaHorizR);
         }`);
   };
-  m.customProgramCacheKey = () => 'roca-triplanar-v4';
+  m.customProgramCacheKey = () => 'roca-triplanar-v7';
   return (MATS[clave] = m);
 }
 

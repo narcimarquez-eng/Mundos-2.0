@@ -4,6 +4,13 @@ Editor y visor 3D profesional para diseñar, explorar y exportar **escenarios ju
 
 Incluye un **Modo Prueba interactivo** (a pie o en vehículo 4×4 con física real por superficie, puertas monumentales, portales de teletransporte, cofres del tesoro, monolitos/fuentes de bendición y linterna en cuevas), un **motor de vegetación con árboles `.glb` y 8 especies `EZ-Tree` con texturas fotográficas PBR 1K reales y variación orgánica aleatoria**, un **SDK físico reutilizable** y una **API completa** ([ver `docs/API.md`](docs/API.md)).
 
+> **Agentes IA (Google Antigravity / codificación asistida):** lee primero **[`AGENTS.md`](AGENTS.md)** antes de modificar código o generar mundos.
+> 1. Instala y arranca con `npm install && npm run dev` (puerto `3000`, accesible en LAN en `0.0.0.0:3000`) y abre `http://localhost:3000/`.
+> 2. Consulta los valores válidos con `window.WorldAPI.getBlueprintSchema()` o usa `mundos/ejemplo-pandora.blueprint.json` como plantilla.
+> 3. Genera un mundo con `window.WorldAPI.loadBlueprint(json)` y retócalo sin regenerar el terreno con `window.WorldAPI.patch(partialJson)`.
+> 4. Audita siempre con `window.WorldAPI.getSceneReport()` + `await window.WorldAPI.captureViews(['hero', 'aerial', 'walk_start'])`.
+> 5. Guarda el Blueprint final en `mundos/<nombre>.blueprint.json` y verifica el proyecto con `npm run build && npm test`.
+
 ---
 
 ## Mapa rápido de funcionalidades
@@ -129,3 +136,19 @@ MundoAPI.terreno.configurarPraderaAuto({ hierba: true, flores: true, hierbaAlta:
 ```
 
 Consulta la referencia completa en **[`docs/API.md`](docs/API.md)** y **[`docs/FORMATO-ESCENARIO.md`](docs/FORMATO-ESCENARIO.md)**.
+
+---
+
+## Configurar la API de Gemini directamente en GitHub
+
+La clave `GEMINI_API_KEY` se lee **siempre en el servidor (`server.js`)** mediante `@google/genai` y nunca se guarda en el repositorio (`.env` está en `.gitignore`). Puedes configurarla directamente desde GitHub según cómo ejecutes el proyecto:
+
+1. **GitHub Codespaces (listo con `.devcontainer/devcontainer.json`)**:
+   - En tu repositorio de GitHub ve a **Settings → Secrets and variables → Codespaces → New repository secret**.
+   - Crea el secreto `GEMINI_API_KEY` con tu clave de Gemini y abre un Codespace: `npm start` la detectará automáticamente.
+2. **Despliegue de `server.js` desde GitHub (Cloud Run, Render, Railway, Fly.io) o local**:
+   - Define el secreto `GEMINI_API_KEY` en **Settings → Secrets and variables → Actions** (o en las variables de entorno de tu plataforma conectada al repo), o crea un `.env` local a partir de `.env.example`.
+3. **GitHub Pages (estático, mediante `.github/workflows/deploy-pages.yml`)**:
+   - GitHub Pages no ejecuta Node.js y por seguridad no debe llevar `GEMINI_API_KEY` en archivos públicos.
+   - Puedes usar el modo **Puente JSON (Sin API / 0 €)** sin servidor, o crear en GitHub la variable pública **Settings → Secrets and variables → Actions → Variables → `AI_API_BASE_URL`** apuntando a tu instancia desplegada de `server.js` (donde vive `GEMINI_API_KEY` con `AI_CORS_ORIGIN=https://<tu-usuario>.github.io`).
+

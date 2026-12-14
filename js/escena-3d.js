@@ -18,10 +18,11 @@ import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoc
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
 import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
+import { CieloIslasPBR } from './cielo-islas.js';
 import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
 import {
-  PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, BIOMAS_PBR,
-  normalizarPilares, esTodoFotorrealista, esSinRealismo,
+  PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
+  normalizarPilares, esTodoFotorrealista, esSinRealismo, resolverPixelRatio,
   crearLuzRebote, direccionSolRasante, actualizarLuzRebote,
   SistemaSombrasCascada, MonitorFPS,
   categoriaDeTextura, asegurarUV2, vincularMaterialPBR, estadoPolyHaven,
@@ -41,8 +42,8 @@ import {
   crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearMolinoReal
 } from './accidentes-geo.js';
 export {
-  PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, BIOMAS_PBR,
-  normalizarPilares, esTodoFotorrealista, esSinRealismo,
+  PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
+  normalizarPilares, esTodoFotorrealista, esSinRealismo, resolverPixelRatio,
   estadoPolyHaven, limpiarCachePolyHaven, crearOverlayComparador,
   POLYHAVEN_CURADOS, urlMiniaturaPolyHaven, cargarCatalogoPolyHaven, crearMaterialPolyHaven,
   MundoSDK, FISICA_MATERIAL, FISICA_CAMINO, SistemaClima, AudioEntorno
@@ -1821,10 +1822,13 @@ export class Escena3D {
     this.cieloDinamico = new CieloDinamico({ brillo: 2.15 });
     this.cieloDinamico.malla.visible = true;
     this.scene.add(this.cieloDinamico.malla);
-    // Cielo con fotos 360° de nubes reales (opción secundaria) y Sky clásico procedural
+    // Cielo con fotos 360° de nubes reales, cielo PBR de islas flotantes y Sky clásico procedural
     this.cieloFoto = new CieloFoto(this.o.rutaCielos);
     this.cieloFoto.malla.visible = false;
     this.scene.add(this.cieloFoto.malla);
+    this.cieloIslas = new CieloIslasPBR(this.o.rutaCielos);
+    this.cieloIslas.malla.visible = false;
+    this.scene.add(this.cieloIslas.malla);
     this.modoCielo = 'dinamico';
     this.sol = new THREE.DirectionalLight('#fff4e0', 2.4);
     this.sol.castShadow = this.o.calidad !== 'baja';
@@ -1865,7 +1869,7 @@ export class Escena3D {
     });
     // Pilar 5: ACESFilmicToneMapping, sRGB, iluminación física, PCFShadowMap y órbita suave
     aplicarPostprocesado(this.renderer, this.sol, this.o.controles, this.fotorrealismo.post, {
-      calidad: this.o.calidad, perfil: this.fotorrealismo.perfil, dia: 1, scene: this.scene
+      calidad: this.o.calidad, perfil: this.fotorrealismo.perfil, pixelRatio: this.fotorrealismo.pixelRatio, dia: 1, scene: this.scene
     });
     this.iluminacion = { exposicion: 1.0, intensidadSol: 1.0, intensidadAmbiente: 1.0 };
     this.estadoLuzDia = {
@@ -1897,6 +1901,7 @@ export class Escena3D {
     } else if (this.cieloDinamico && amb) {
       this.cieloDinamico.ajustar({ nubes: amb.nubes == null ? 0.45 : amb.nubes });
     }
+    this._aplicarHorizonteYAtmosfera();
   }
   setAudioActivo(v) {
     return this.audio ? this.audio.setActivo(v) : false;
@@ -1994,19 +1999,26 @@ export class Escena3D {
     const bioma = this.esc && this.esc.terreno && this.esc.terreno.bioma;
     const sueloHemi = bioma === 'nevado' ? '#9bb2c9' : bioma === 'desierto' ? '#8f724d' : bioma === 'otono' ? '#7a5c3c' : bioma === 'volcanico' ? '#494240' : '#4f6443';
     this.hemi.groundColor.set(sueloHemi).lerp(new THREE.Color('#4a5e78'), horaDorada * 0.22).lerp(new THREE.Color('#161b26'), 1 - diaLuz);
-    const nieblaDia = bioma === 'desierto' ? '#dfd0b8' : bioma === 'nevado' ? '#cfdeec' : bioma === 'otono' ? '#d4c8b4' : '#c6d5de';
-    const nieblaTarde = new THREE.Color(nieblaDia).lerp(new THREE.Color('#e8d2b0'), calidezTarde * (bioma === 'nevado' ? 0.35 : 0.72));
-    const niebla = nieblaTarde.lerp(new THREE.Color('#e6a77a'), ocaso * (1 - horaDorada * 0.35)).lerp(new THREE.Color('#0c1220'), 1 - diaLuz);
+    this._dia = diaLuz; this._ocaso = ocaso; this._calidezTarde = calidezTarde;
+    this._horaDorada = horaDorada; this._mediodia = mediodia;
+    const niebla = this._calcularColorHorizonte(diaLuz, ocaso, calidezTarde, horaDorada);
     this._colorNiebla.copy(niebla);
     if (this.scene.fog) this.scene.fog.color.copy(niebla);
     this.scene.background = niebla.clone();
-    this._dia = diaLuz; this._ocaso = ocaso; this._calidezTarde = calidezTarde;
-    this._horaDorada = horaDorada; this._mediodia = mediodia;
     if (this.terreno) this._luzTerreno(this.terreno.material);
     this._actualizarBrumaCalida();
+    this._sincronizarAtmosferaVegetacion();
     if (!ibl) this.scene.environment = null;
     else if (this._ajustarLuzCielo) this._ajustarLuzCielo();
     this.cieloFoto.ajustar(diaLuz, ocaso, sun, niebla);
+    if (this.cieloIslas) {
+      this.cieloIslas.ajustar({
+        dia: diaLuz, ocaso, horaDorada, dirSol: sun, colorSol: this.sol.color, horizonte: niebla,
+        niebla: this._niebla,
+        brillo: (this.fotorrealismo.post ? 1.65 : 1.35) * THREE.MathUtils.clamp(0.50 + 0.50 * mAmb * fAmbMediodia, 0.4, 1.7),
+        realismo: this.fotorrealismo.atmosfera
+      });
+    }
     if (this.cieloDinamico) {
       this.cieloDinamico.ajustar({
         dia: diaLuz, ocaso, dirSol: sun, colorSol: this.sol.color, horizonte: niebla,
@@ -2024,9 +2036,11 @@ export class Escena3D {
     if (this.post) this.post.actualizarAtmosfera(diaLuz, ocaso, calidezTarde, mediodia);
     this._colocarSol();
     if (this.atmosferaVol) {
+      const nAtm = this._niebla == null ? 0.35 : THREE.MathUtils.clamp(this._niebla, 0, 1);
+      this.atmosferaVol.visible = !!(this.fotorrealismo.atmosfera && nAtm > 0.002);
       actualizarAtmosferaVolumetrica(this.atmosferaVol, {
         colorHorizonte: niebla, colorSol: this.sol.color, dirSol: sun,
-        intensidad: (0.25 + 0.75 * (this._niebla || 0.35)) * (0.2 + 0.8 * diaLuz) * THREE.MathUtils.clamp(0.4 + 0.6 * mSol, 0.2, 1.8)
+        intensidad: nAtm * (0.2 + 0.8 * diaLuz) * THREE.MathUtils.clamp(0.4 + 0.6 * mSol, 0.2, 1.8)
       });
     }
     this.estadoLuzDia = {
@@ -2041,27 +2055,83 @@ export class Escena3D {
     this._notificarLuzElementos();
     if (this._profCueva > 0.001) this._aplicarOclusionCueva();
   }
-  // modo: 'dinamico' (nubes animadas + sol HDR + estrellas, por defecto), 'foto' (fotos 360°) o 'procedural' (Sky clásico)
+  _calcularColorHorizonte(diaLuz, ocaso, calidezTarde, horaDorada) {
+    const bioma = this.esc && this.esc.terreno && this.esc.terreno.bioma;
+    const clima = this.esc && this.esc.ambiente && this.esc.ambiente.clima;
+    const modo = this.modoCielo || 'dinamico';
+    // Tono gris-azulado brumoso sincronizado con el horizonte del skybox activo
+    let nieblaDia;
+    if (modo === 'islas') {
+      nieblaDia = bioma === 'desierto' ? '#c2c8cc' : '#9eb8ca';
+    } else if (modo === 'foto') {
+      nieblaDia = bioma === 'desierto' ? '#cfc9be' : '#b1c6d6';
+    } else {
+      nieblaDia = bioma === 'desierto' ? '#d8cbb7' : bioma === 'nevado' ? '#c9dbe9' : bioma === 'otono' ? '#c5c2b9' : bioma === 'volcanico' ? '#9fa9b3' : '#b4c9d8';
+    }
+    const col = new THREE.Color(nieblaDia);
+    if (clima === 'lluvia' || clima === 'tormenta' || clima === 'niebla') {
+      col.lerp(new THREE.Color('#97aebf'), clima === 'tormenta' ? 0.45 : 0.28);
+    }
+    const calidezPeso = modo === 'islas' ? 0.22 : (bioma === 'nevado' ? 0.20 : 0.36);
+    const colTarde = modo === 'islas' ? '#bfc6c8' : '#d6cab8';
+    col.lerp(new THREE.Color(colTarde), (calidezTarde || 0) * calidezPeso);
+    const colOcaso = modo === 'islas' ? '#c8a38f' : '#d9a482';
+    col.lerp(new THREE.Color(colOcaso), (ocaso || 0) * (1 - (horaDorada || 0) * 0.35) * (modo === 'islas' ? 0.68 : 0.85));
+    col.lerp(new THREE.Color('#0d1526'), 1 - (diaLuz == null ? 1 : diaLuz));
+    return col;
+  }
+  _aplicarHorizonteYAtmosfera() {
+    const dia = this._dia == null ? 1 : this._dia;
+    const niebla = this._calcularColorHorizonte(dia, this._ocaso || 0, this._calidezTarde || 0, this._horaDorada || 0);
+    this._colorNiebla.copy(niebla);
+    if (this.scene.fog) this.scene.fog.color.copy(niebla);
+    this.scene.background = niebla.clone();
+    if (this.cieloFoto) this.cieloFoto.ajustar(dia, this._ocaso || 0, this.dirSol || new THREE.Vector3(0.4, 0.7, 0.4), niebla);
+    if (this.cieloIslas) this.cieloIslas.ajustar({ horizonte: niebla, niebla: this._niebla });
+    if (this.cieloDinamico) this.cieloDinamico.ajustar({ horizonte: niebla, niebla: this._niebla });
+    if (this.atmosferaVol) actualizarAtmosferaVolumetrica(this.atmosferaVol, { colorHorizonte: niebla });
+    this._actualizarBrumaCalida();
+    this._sincronizarAtmosferaVegetacion();
+  }
+  _sincronizarAtmosferaVegetacion() {
+    if (!this.vegetacion || !this.vegetacion.setAtmosferaFria) return;
+    const modo = this.modoCielo || 'dinamico';
+    const bioma = this.esc && this.esc.terreno && this.esc.terreno.bioma;
+    const clima = this.esc && this.esc.ambiente && this.esc.ambiente.clima;
+    const nv = this._niebla == null ? 0.25 : THREE.MathUtils.clamp(this._niebla, 0, 1);
+    const ocaso = this._ocaso || 0;
+    let frio = modo === 'islas' ? 0.76 : modo === 'foto' ? 0.42 : (bioma === 'nevado' ? 0.44 : bioma === 'desierto' ? 0.0 : 0.14);
+    frio += nv * 0.42;
+    if (clima === 'niebla' || clima === 'lluvia' || clima === 'tormenta' || clima === 'nieve') frio += 0.34;
+    frio = THREE.MathUtils.clamp(frio * (1 - 0.28 * ocaso), 0, 1);
+    this.vegetacion.setAtmosferaFria(frio);
+  }
+  // modo: 'dinamico' (nubes animadas + sol HDR + estrellas, por defecto), 'foto' (fotos 360°), 'islas' (islas flotantes PBR) o 'procedural' (Sky clásico)
   setCielo(modo) {
-    this.modoCielo = modo === 'foto' ? 'foto' : modo === 'procedural' ? 'procedural' : 'dinamico';
-    if (this.modoCielo === 'foto') this.cieloFoto.cargar(() => { this._entornoPendiente = true; if (this.entornoAgua) this.entornoAgua.ultima = null; });
+    this.modoCielo = modo === 'foto' ? 'foto' : modo === 'islas' ? 'islas' : modo === 'procedural' ? 'procedural' : 'dinamico';
+    const alCargar = () => { this._entornoPendiente = true; if (this.entornoAgua) this.entornoAgua.ultima = null; };
+    if (this.modoCielo === 'foto') this.cieloFoto.cargar(alCargar);
+    if (this.modoCielo === 'islas' && this.cieloIslas) this.cieloIslas.cargar(alCargar);
     this._mostrarCielo();
+    this._aplicarHorizonteYAtmosfera();
     this._entornoPendiente = true;
     if (this.entornoAgua) this.entornoAgua.ultima = null;
   }
   _mostrarCielo() {
     const din = this.modoCielo === 'dinamico';
     const foto = this.modoCielo === 'foto';
+    const islas = this.modoCielo === 'islas';
     if (this.cieloDinamico) this.cieloDinamico.malla.visible = din;
     this.cieloFoto.malla.visible = foto;
-    this.cielo.visible = !din && !foto && (this._dia == null ? 1 : this._dia) > 0.02;
+    if (this.cieloIslas) this.cieloIslas.malla.visible = islas;
+    this.cielo.visible = !din && !foto && !islas && (this._dia == null ? 1 : this._dia) > 0.02;
   }
-  // Fuerza de las sombras de nubes (0–1): en dinámico y procedural sigue al deslizador de nubes; en fotos, suave constante.
+  // Fuerza de las sombras de nubes (0–1): en dinámico y procedural sigue al deslizador de nubes; en fotos/islas, suave constante.
   _sombraNubes() {
     if (!this.fotorrealismo.atmosfera) return 0;
     const a = this.esc && this.esc.ambiente;
     if (!a || a.sombrasNubes === false || this.o.sombrasNubes === false) return 0;
-    const base = this.modoCielo === 'foto' ? 0.8 : Math.min(1, (a.nubes == null ? 0.45 : a.nubes) * 1.6);
+    const base = (this.modoCielo === 'foto' || this.modoCielo === 'islas') ? 0.65 : Math.min(1, (a.nubes == null ? 0.45 : a.nubes) * 1.6);
     return base * (a.sombrasNubes == null ? 1 : +a.sombrasNubes) * (this._dia == null ? 1 : this._dia);
   }
   _ajustarLuzCielo() {
@@ -2104,27 +2174,30 @@ export class Escena3D {
     return m;
   }
   setNiebla(n) { // 0–1
-    this._niebla = n;
+    const nv = n == null ? 0.35 : THREE.MathUtils.clamp(Number(n), 0, 1);
+    this._niebla = nv;
     if (!this.fotorrealismo.atmosfera) {
       this.scene.fog = null;
-      this._actualizarBrumaCalida();
-      return;
-    }
-    const tam = this.esc ? this.esc.terreno.tam : 1024;
-    const dens = calcularDensidadFogExp2(n, tam);
-    if (!this.scene.fog || !this.scene.fog.isFogExp2) {
-      this.scene.fog = new THREE.FogExp2(this._colorNiebla, dens);
     } else {
-      this.scene.fog.color.copy(this._colorNiebla);
-      this.scene.fog.density = dens;
+      const tam = this.esc ? this.esc.terreno.tam : 1024;
+      const dens = calcularDensidadFogExp2(nv, tam);
+      if (!this.scene.fog || !this.scene.fog.isFogExp2) {
+        this.scene.fog = new THREE.FogExp2(this._colorNiebla, dens);
+      } else {
+        this.scene.fog.color.copy(this._colorNiebla);
+        this.scene.fog.density = dens;
+      }
     }
-    if (this.cieloDinamico) this.cieloDinamico.ajustar({ niebla: n, horizonte: this._colorNiebla });
+    if (this.cieloDinamico) this.cieloDinamico.ajustar({ niebla: nv, horizonte: this._colorNiebla });
+    if (this.cieloIslas) this.cieloIslas.ajustar({ niebla: nv, horizonte: this._colorNiebla });
     if (this.atmosferaVol) {
+      this.atmosferaVol.visible = !!(this.fotorrealismo.atmosfera && nv > 0.002);
       actualizarAtmosferaVolumetrica(this.atmosferaVol, {
-        intensidad: (0.25 + 0.75 * (n || 0.35)) * (0.2 + 0.8 * (this._dia == null ? 1 : this._dia))
+        intensidad: nv * (0.2 + 0.8 * (this._dia == null ? 1 : this._dia))
       });
     }
     this._actualizarBrumaCalida();
+    this._sincronizarAtmosferaVegetacion();
   }
   _actualizarBrumaCalida() {
     const activo = !!(this.fotorrealismo && this.fotorrealismo.atmosfera);
@@ -2132,16 +2205,23 @@ export class Escena3D {
     const oc = this._ocaso || 0;
     const ct = this._calidezTarde == null ? 0.45 : this._calidezTarde;
     const nieblaVal = this._niebla == null ? 0.25 : this._niebla;
+    const nC = THREE.MathUtils.clamp(nieblaVal, 0, 1);
     const pCueva = THREE.MathUtils.clamp(this._profCueva || 0, 0, 1);
     const fCueva = Math.pow(1 - pCueva, 1.5);
     const bioma = this.esc && this.esc.terreno && this.esc.terreno.bioma;
-    const colBase = bioma === 'nevado' ? '#d4deea' : bioma === 'volcanico' ? '#c8a894' : '#e6d3b2';
-    if (!this._colorBrumaCalida) this._colorBrumaCalida = new THREE.Color(colBase);
-    this._colorBrumaCalida.set(colBase)
-      .lerp(new THREE.Color('#ebb17d'), Math.max(oc, ct * 0.42))
-      .lerp(new THREE.Color('#182236'), 1 - dia);
-    const intensidad = activo
-      ? (0.48 + 0.52 * THREE.MathUtils.clamp(nieblaVal, 0, 1)) * (0.22 + 0.78 * dia) * (0.72 + 0.28 * ct) * fCueva
+    // Sincronizado con el horizonte gris-azulado del skybox activo para fundir las colinas lejanas
+    if (!this._colorBrumaCalida) this._colorBrumaCalida = new THREE.Color('#b6c8d6');
+    if (this._colorNiebla) {
+      this._colorBrumaCalida.copy(this._colorNiebla);
+      if (oc > 0.02) this._colorBrumaCalida.lerp(new THREE.Color('#dfb089'), oc * 0.24);
+    } else {
+      const colBase = bioma === 'desierto' ? '#d4c8b4' : bioma === 'nevado' ? '#cadbe9' : '#b2c7d6';
+      this._colorBrumaCalida.set(colBase)
+        .lerp(new THREE.Color('#dfb089'), oc * 0.35)
+        .lerp(new THREE.Color('#131d30'), 1 - dia);
+    }
+    const intensidad = (activo && nC > 0.001)
+      ? Math.pow(nC, 0.72) * (0.24 + 0.76 * dia) * (0.82 + 0.18 * ct) * fCueva
       : 0;
     let baseAltura = 4.0;
     if (this.esc && this.esc.terreno) {
@@ -2154,6 +2234,7 @@ export class Escena3D {
       if (uT.uNeblinaCalida) uT.uNeblinaCalida.value = intensidad;
       if (uT.uColorBrumaCalida) uT.uColorBrumaCalida.value.copy(this._colorBrumaCalida);
       if (uT.uBaseAltura) uT.uBaseAltura.value = baseAltura;
+      if (uT.uHumidoLadera) uT.uHumidoLadera.value = (bioma === 'desierto' || bioma === 'volcanico') ? 0.12 : 1.0;
     }
     setAtmosferaRocas(intensidad, this._colorBrumaCalida, baseAltura);
   }
@@ -2266,13 +2347,18 @@ export class Escena3D {
   getComparadorDividido() {
     return { activo: this.comparador.activo, split: this.comparador.split };
   }
+  setPixelRatio(valor) {
+    return this.setFotorrealismo({ pixelRatio: valor });
+  }
   setFotorrealismo(parcial, opts) {
     opts = opts || {};
     const antes = Object.assign({}, this.fotorrealismo);
     const sig = normalizarPilares(Object.assign({}, this.fotorrealismo, parcial));
     this.fotorrealismo = sig;
     if (this.esc && this.esc.ambiente && opts.persistir !== false) {
-      this.esc.ambiente.fotorrealismo = Object.assign({}, sig);
+      const guardado = Object.assign({}, sig);
+      if (guardado.pixelRatio === 'auto') delete guardado.pixelRatio;
+      this.esc.ambiente.fotorrealismo = guardado;
     }
 
     // Mejora 4: Pack PBR Poly Haven 2K por bioma (con caché IndexedDB)
@@ -2335,6 +2421,7 @@ export class Escena3D {
     aplicarPostprocesado(this.renderer, this.sol, this.o.controles, sig.post, {
       calidad: this.o.calidad,
       perfil: sig.perfil,
+      pixelRatio: sig.pixelRatio,
       dia: this._dia == null ? 1 : this._dia,
       scene: this.scene
     });
@@ -4250,13 +4337,14 @@ export class Escena3D {
     const luzCielo = this.o.luzCielo !== false && this.fotorrealismo.ibl;
     if ((this.matsAgua.length || luzCielo) && this._entornoPendiente && this.reloj - (this._tEntorno || -9) > 1.5) {
       this._entornoPendiente = false; this._tEntorno = this.reloj;
-      const domo = this.modoCielo === 'dinamico' ? this.cieloDinamico : (this.modoCielo === 'foto' ? this.cieloFoto : null);
+      const domo = this.modoCielo === 'dinamico' ? this.cieloDinamico : (this.modoCielo === 'foto' ? this.cieloFoto : (this.modoCielo === 'islas' ? this.cieloIslas : null));
       const tex = this.entornoAgua.actualizar(this.cielo, this._colorNiebla || this.scene.background, false, domo);
       for (const m of this.matsAgua) { if (!m.envMap) m.needsUpdate = true; m.envMap = tex; }
       if (luzCielo) { this.scene.environment = tex; this._ajustarLuzCielo(); }
     }
     if (this.cieloDinamico && this.cieloDinamico.malla.visible) this.cieloDinamico.actualizar(this.reloj);
     if (this.cieloFoto && this.cieloFoto.malla.visible) this.cieloFoto.actualizar(this.reloj);
+    if (this.cieloIslas && this.cieloIslas.malla.visible) this.cieloIslas.actualizar(this.reloj);
     if (this.clima) this.clima.actualizar(dt, camara, this._zonasViento());
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
