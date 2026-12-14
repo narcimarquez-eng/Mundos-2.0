@@ -584,7 +584,7 @@ function applyTerrainBase(E, esc, terrainCfg) {
     E.allanarArea(esc, 0, tam * 0.04, plainR, hCenter, tam * 0.14);
     // Acantilado escénico al norte y hombros laterales
     const cliffH = amp * (rawType === 'valley_cliff' ? 0.78 : 0.55);
-    E.esculpir(esc, { modo: 'meseta', x: 0, z: -half * 0.62, radio: tam * 0.36, objetivo: hCenter, alto: cliffH, fuerza: 0.85 });
+    E.esculpir(esc, { modo: 'meseta', x: 0, z: -half * 0.62, radio: tam * 0.36, objetivo: hCenter, alto: cliffH, fuerza: 0.85, talud: 0.24, irregular: 0.12, semilla: seed });
     E.esculpir(esc, { modo: 'ruido', x: 0, z: -half * 0.58, radio: tam * 0.34, fuerza: Math.min(5.0, cliffH * 0.15) });
     E.esculpir(esc, { modo: 'subir', x: -half * 0.52, z: -half * 0.42, radio: tam * 0.28, fuerza: amp * 0.36 });
     E.esculpir(esc, { modo: 'subir', x: half * 0.52, z: -half * 0.42, radio: tam * 0.28, fuerza: amp * 0.36 });
@@ -709,6 +709,32 @@ function applyTerrainBase(E, esc, terrainCfg) {
   E.olvidarRango(esc);
 }
 
+// Rampa recta de anchura `width` entre A y B con hombros suavizados; alturas de extremos muestreadas si no se dan.
+function applyRamp(E, esc, ax, az, bx, bz, width, hA, hB) {
+  const t = esc.terreno, r = t.res, h = t.alturas, p = t.tam / (r - 1), m = t.tam / 2;
+  const ha = Number.isFinite(hA) ? hA : E.alturaEn(esc, ax, az);
+  const hb = Number.isFinite(hB) ? hB : E.alturaEn(esc, bx, bz);
+  const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+  if (L2 < 1) return;
+  const shoulder = width * 0.9;
+  const reach = width * 0.5 + shoulder;
+  const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach + m) / p)), i1 = Math.min(r - 1, Math.ceil((Math.max(ax, bx) + reach + m) / p));
+  const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach + m) / p)), j1 = Math.min(r - 1, Math.ceil((Math.max(az, bz) + reach + m) / p));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = -m + i * p, z = -m + j * p;
+    const u = ((x - ax) * dx + (z - az) * dz) / L2;
+    if (u < -0.08 || u > 1.08) continue;
+    const uc = clamp(u, 0, 1);
+    const d = Math.hypot(x - (ax + dx * uc), z - (az + dz * uc));
+    if (d > reach) continue;
+    let w = d <= width * 0.5 ? 1 : 1 - (d - width * 0.5) / shoulder;
+    w = w * w * (3 - 2 * w);
+    if (u < 0) w *= 1 + u / 0.08; else if (u > 1) w *= 1 - (u - 1) / 0.08;
+    const k = j * r + i;
+    h[k] = h[k] + ((ha + (hb - ha) * uc) - h[k]) * clamp(w, 0, 1);
+  }
+}
+
 function applyTerrainZones(E, esc, zones) {
   if (!Array.isArray(zones) || !zones.length) return;
   const tam = esc.terreno.tam;
@@ -747,6 +773,22 @@ function applyTerrainZones(E, esc, zones) {
     const delta = Number.isFinite(Number(zCfg.delta ?? zCfg.height)) ? Number(zCfg.delta ?? zCfg.height) : 18;
     const currentH = E.alturaEn(esc, x, z);
 
+    // Talud natural configurable (fracción del radio). Evita los bordes verticales tipo «tarta».
+    const talud = Number.isFinite(Number(zCfg.talud ?? zCfg.slopeWidth)) ? clamp(Number(zCfg.talud ?? zCfg.slopeWidth), 0.05, 0.6) : null;
+    const irregular = Number.isFinite(Number(zCfg.irregular)) ? clamp(Number(zCfg.irregular), 0, 0.25) : 0.1;
+    const semZona = Math.floor(Math.abs(x * 13.1 + z * 7.7)) + 3;
+
+    if (mode === 'ramp' || mode === 'rampa') {
+      // Rampa transitable entre (x,z) y (toX,toZ): interpola la altura de los extremos con pendiente constante
+      const to = parseXZ(zCfg.to || (zCfg.toX != null && zCfg.toZ != null ? { x: zCfg.toX, z: zCfg.toZ } : null));
+      if (to) {
+        const tx = zCfg.normalized ? to.x * half : to.x, tz = zCfg.normalized ? to.z * half : to.z;
+        const width = clamp(Number(zCfg.width) || 10, 3, 60);
+        applyRamp(E, esc, x, z, tx, tz, width, Number(zCfg.fromHeight), Number(zCfg.toHeight));
+      }
+      continue;
+    }
+
     if (mode === 'flatten' || mode === 'plain' || mode === 'meadow' || mode === 'aplanar' || mode === 'nivel') {
       const target = Number.isFinite(Number(zCfg.targetHeight ?? zCfg.elevation))
         ? Number(zCfg.targetHeight ?? zCfg.elevation)
@@ -755,10 +797,10 @@ function applyTerrainZones(E, esc, zones) {
     } else if (mode === 'plateau' || mode === 'meseta' || mode === 'cliff') {
       const alto = Math.abs(delta || 20);
       if (mode === 'cliff') {
-        E.esculpir(esc, { modo: 'meseta', x, z, radio: radius, objetivo: currentH, alto, fuerza: 0.85 });
+        E.esculpir(esc, { modo: 'meseta', x, z, radio: radius, objetivo: currentH, alto, fuerza: 0.85, talud: talud ?? 0.18, irregular, semilla: semZona });
         E.esculpir(esc, { modo: 'ruido', x, z, radio: radius * 0.9, fuerza: Math.min(4.5, alto * 0.16) });
       } else {
-        E.esculpir(esc, { modo: 'meseta', x, z, radio: radius, objetivo: currentH, alto, fuerza: 0.9 });
+        E.esculpir(esc, { modo: 'meseta', x, z, radio: radius, objetivo: currentH, alto, fuerza: 0.9, talud: talud ?? 0.32, irregular, semilla: semZona });
       }
     } else if (mode === 'lower' || mode === 'basin' || mode === 'bay' || mode === 'bajar') {
       E.esculpir(esc, { modo: 'bajar', x, z, radio: radius, fuerza: Math.abs(delta || 14) });
@@ -939,6 +981,12 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     if (!out.resolution) out.resolution = '1k';
     if (out.targetHeight != null) out.targetHeight = Math.max(0, Number(out.targetHeight) || 0);
   }
+  // Bosques: el Blueprint usa density 0–1 (fracción) pero el motor espera «árboles cada 1000 m²» (0.2–40).
+  // Valores <= 1.5 se interpretan como fracción y se traducen a 2–14 árboles/1000 m²; valores mayores, literales.
+  if (semanticType === 'forest' && out.densidad != null && Number.isFinite(Number(out.densidad))) {
+    const dv = Number(out.densidad);
+    out.densidad = dv <= 1.5 ? round2(2 + clamp(dv, 0, 1) * 12) : clamp(dv, 0.2, 40);
+  }
   // Normaliza estilos semánticos de arco/cascada/tótem/fuente
   if (semanticType === 'fountain' && !out.estilo) out.estilo = 'fuente_antigua';
   if (semanticType === 'stone_arch' && typeof out.estilo === 'string') {
@@ -976,6 +1024,112 @@ function parseNearSpec(poi) {
   return null;
 }
 
+// Asienta un lago: nivela un anillo a la cota baja de su orilla (percentil 25) con transición amplia y
+// después usa excavarLago del núcleo (vaso, orilla de arena y reborde que contiene el agua).
+function settleLakeBasin(E, esc, el) {
+  const R = Number(el.props && el.props.radio) || 22;
+  const samples = [];
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2;
+    samples.push(E.alturaEn(esc, el.x + Math.cos(a) * R * 1.1, el.z + Math.sin(a) * R * 1.1));
+  }
+  samples.sort((a, b) => a - b);
+  const target = samples[Math.floor(samples.length * 0.25)];
+  const spread = samples[samples.length - 1] - samples[0];
+  if (spread > 0.6) {
+    E.allanarArea(esc, el.x, el.z, R * 1.3, target, Math.max(10, R * 0.8 + spread * 1.6));
+  }
+  if (typeof E.excavarLago === 'function') E.excavarLago(esc, el);
+  if (typeof E.pintarVegetacion === 'function') {
+    E.pintarVegetacion(esc, { x: el.x, z: el.z, radio: R * 1.15, tipo: 'nada' });
+  }
+  if (typeof E.olvidarRango === 'function') E.olvidarRango(esc);
+}
+
+const MAX_SLOPE_TAN = Math.tan(35 * DEG);
+const CAVE_MIN_SLOPE_TAN = Math.tan(30 * DEG);
+
+// Busca la posición válida más cercana según el tipo: las cuevas necesitan pared (pendiente >= 30°),
+// el resto de POIs no exentos no pueden quedar en pendientes > 35°. Devuelve { x, z, moved, dist, reason }.
+function fixPoiSlope(E, esc, nativeType, x, z, radius, placedSolids, margin, explicit, allowSteep) {
+  const out = { x, z, moved: false, dist: 0, reason: '' };
+  if (allowSteep || FLOATING_OK_NATIVE.has(nativeType) || AQUATIC_TYPES_NATIVE.has(nativeType)) return out;
+  const half = esc.terreno.tam * 0.5 - margin;
+  const isCave = nativeType === 'cueva';
+  if (!isCave && SLOPE_OK_NATIVE.has(nativeType)) return out;
+  // Pendiente media del entorno de la base (más fiable que un punto)
+  const slopeAround = (cx, cz, r) => {
+    let s = getSlopeTan(E, esc, cx, cz), n = 1;
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2;
+      s += getSlopeTan(E, esc, cx + Math.cos(a) * r, cz + Math.sin(a) * r); n++;
+    }
+    return s / n;
+  };
+  const rProbe = Math.max(2, Math.min(radius * 0.6, 8));
+  const ok = (cx, cz) => isCave ? getSlopeTan(E, esc, cx, cz) >= CAVE_MIN_SLOPE_TAN : slopeAround(cx, cz, rProbe) <= MAX_SLOPE_TAN;
+  if (ok(x, z)) return out;
+  const free = (cx, cz) => {
+    if (Math.abs(cx) > half || Math.abs(cz) > half) return false;
+    for (const o of placedSolids) if (Math.hypot(cx - o.x, cz - o.z) < Math.max(5, radius + o.radius + 2)) return false;
+    return true;
+  };
+  const maxDist = isCave ? 70 : (explicit ? 26 : 48);
+  for (let step = 1; step <= 140; step++) {
+    const dist = step * (maxDist / 140);
+    const ang = step * 2.3999632;
+    const cx = x + Math.cos(ang) * dist, cz = z + Math.sin(ang) * dist;
+    if (free(cx, cz) && ok(cx, cz)) {
+      return { x: cx, z: cz, moved: true, dist, reason: isCave ? 'cueva encajada en la pared de roca más cercana' : 'pendiente > 35° bajo la base' };
+    }
+  }
+  out.reason = isCave ? 'no hay pared de roca cerca; la cueva queda expuesta en terreno suave' : 'sin hueco con pendiente <= 35° cerca; se nivela la base';
+  return out;
+}
+
+// Desciende por la línea de máxima pendiente hasta el pie de la pared (pendiente < ~14°). Cascadas y cuevas se
+// construyen desde el pie y buscan la roca hacia su -Z local, así no quedan colgadas en mitad del acantilado
+// ni con las bóvedas expuestas sobre la cima. Devuelve null si alrededor no hay una pared real (> 6 m de desnivel).
+function snapToCliffFoot(E, esc, x, z) {
+  const half = esc.terreno.tam * 0.5 - 4;
+  let cx = x, cz = z;
+  // Si estamos en terreno suave, buscar primero la pared más cercana subiendo (máx. 40 m)
+  if (getSlopeTan(E, esc, cx, cz) < 0.45) {
+    let best = null;
+    for (let step = 1; step <= 80 && !best; step++) {
+      const dist = step * 0.5;
+      for (let a = 0; a < 16; a++) {
+        const ang = a / 16 * Math.PI * 2;
+        const px = x + Math.cos(ang) * dist, pz = z + Math.sin(ang) * dist;
+        if (getSlopeTan(E, esc, px, pz) >= 0.9) { best = { x: px, z: pz }; break; }
+      }
+    }
+    if (!best) return null;
+    cx = best.x; cz = best.z;
+  }
+  const h0 = E.alturaEn(esc, cx, cz);
+  for (let i = 0; i < 120; i++) {
+    const g = getGradient(E, esc, cx, cz);
+    if (g.slope < 0.25) break;
+    const gl = Math.hypot(g.gx, g.gz) || 1;
+    cx = clamp(cx - g.gx / gl * 0.75, -half, half);
+    cz = clamp(cz - g.gz / gl * 0.75, -half, half);
+  }
+  // ¿hay pared detrás? (desnivel real subiendo unos metros)
+  const g = getGradient(E, esc, cx + 0.01, cz + 0.01);
+  let up = { gx: g.gx, gz: g.gz };
+  let ul = Math.hypot(up.gx, up.gz);
+  if (ul < 1e-4) {
+    const g2 = getGradient(E, esc, (cx + x) * 0.5, (cz + z) * 0.5);
+    up = { gx: g2.gx, gz: g2.gz }; ul = Math.hypot(up.gx, up.gz) || 1;
+  }
+  const behindH = E.alturaEn(esc, cx + up.gx / ul * 14, cz + up.gz / ul * 14);
+  const footH = E.alturaEn(esc, cx, cz);
+  if (behindH - footH < 6 && h0 - footH < 6) return null;
+  // Dos metros hacia fuera del pie para que la poza o la boca no se metan en la roca
+  return { x: cx - up.gx / ul * 2, z: cz - up.gz / ul * 2, rotY: Math.atan2(-up.gx / ul, -up.gz / ul) * RAD2DEG, wall: behindH - footH };
+}
+
 function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const poi = typeof rawPoi === 'string' ? { type: rawPoi } : Object.assign({}, rawPoi);
   const spec = resolvePoiSpec(E, poi.type);
@@ -1003,7 +1157,8 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
 
   // 1) Resolver coordenada inicial: explícita {x,z}/[x,z], near:<id>, o zone
   let x = 0, z = 0;
-  let prefer = spec.nativeType === 'cascada' ? 'cliff' : 'flat';
+  const prefersCliff = spec.nativeType === 'cascada' || spec.nativeType === 'cueva';
+  let prefer = prefersCliff ? 'cliff' : 'flat';
   let searchR = tam * 0.12;
   let hasExplicitCoords = false;
 
@@ -1033,8 +1188,8 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
     const anchor = ZONE_ANCHORS[zKey] || ZONE_ANCHORS.center;
     x = anchor.fx * half;
     z = anchor.fz * half;
-    prefer = spec.nativeType === 'cascada' ? 'cliff' : anchor.prefer;
-    searchR = spec.nativeType === 'cascada' ? tam * 0.24 : tam * 0.16;
+    prefer = prefersCliff ? 'cliff' : anchor.prefer;
+    searchR = prefersCliff ? tam * 0.24 : tam * 0.16;
   }
 
   // 2) Refinar según el relieve local cuando se pidió por zona o cercanía
@@ -1048,6 +1203,29 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const resolved = deconflictPosition(E, esc, x, z, radius, placedSolids, !!spec.isArea, !!spec.aquatic, margin);
   x = resolved.x;
   z = resolved.z;
+
+  // 3b) Pendiente válida: cuevas encajadas en una pared de roca; el resto fuera de pendientes > 35°
+  const notes = [];
+  const fixed = fixPoiSlope(E, esc, spec.nativeType, x, z, radius, placedSolids, margin, hasExplicitCoords, poi.allowSteep === true);
+  if (fixed.moved) {
+    notes.push(`POI "${poi.id || spec.semanticType}" recolocado ${fixed.dist.toFixed(1)} m: ${fixed.reason}.`);
+    x = fixed.x; z = fixed.z;
+  } else if (fixed.reason) {
+    notes.push(`POI "${poi.id || spec.semanticType}": ${fixed.reason}.`);
+  }
+
+  // 3c) Cascadas y cuevas al pie de la pared de roca, orientadas hacia fuera
+  let footRotY = null;
+  if ((spec.nativeType === 'cascada' || spec.nativeType === 'cueva') && poi.snapToCliff !== false) {
+    const foot = snapToCliffFoot(E, esc, x, z);
+    if (foot) {
+      const d = Math.hypot(foot.x - x, foot.z - z);
+      if (d > 1.5) notes.push(`POI "${poi.id || spec.semanticType}" llevado ${d.toFixed(1)} m al pie del acantilado (pared de ${foot.wall.toFixed(0)} m).`);
+      x = foot.x; z = foot.z; footRotY = foot.rotY;
+    } else if (spec.nativeType === 'cueva') {
+      notes.push(`POI "${poi.id || 'cueva'}": no hay acantilado cerca; la cueva queda expuesta en terreno suave.`);
+    }
+  }
 
   // 4) Nivelación suave del terreno bajo edificios/fuentes/portales/monumentos
   const shouldLevel = poi.levelGround != null ? !!poi.levelGround : !!spec.levelGround;
@@ -1069,6 +1247,13 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const bpId = String(poi.id || poi.name || (spec.semanticType + (placedById.has(spec.semanticType) ? '_' + (idx + 1) : '')));
   mergedProps._bpId = bpId;
   mergedProps._bpType = spec.semanticType;
+  // Configuración semántica original (sin colocación) para que getCurrentBlueprint() sea recargable sin pérdidas
+  const cfgKeep = {};
+  for (const k of Object.keys(poi)) {
+    if (['id', 'type', 'zone', 'near', 'distance', 'angle', 'pos', 'position', 'x', 'z', 'normalized', 'scale', 'rotation', 'rotY'].includes(k)) continue;
+    cfgKeep[k] = poi[k];
+  }
+  if (Object.keys(cfgKeep).length) mergedProps._bpCfg = deepClone(cfgKeep);
   if (poi.name) mergedProps.nombre = String(poi.name);
 
   const el = E.crearElemento(esc, spec.nativeType, round2(x), round2(z), mergedProps);
@@ -1079,6 +1264,8 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   // 6) Orientación natural
   if (Number.isFinite(Number(poi.rotation ?? poi.rotY))) {
     el.rotY = Number(poi.rotation ?? poi.rotY);
+  } else if (footRotY != null) {
+    el.rotY = round2(footRotY);
   } else if (spec.nativeType === 'cascada') {
     const g = getGradient(E, esc, el.x, el.z);
     if (g.slope > 0.04) el.rotY = round2(Math.atan2(-g.gx, -g.gz) * RAD2DEG);
@@ -1091,7 +1278,12 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
     E.prepararPueblo(esc, el);
   }
 
-  const record = { el, spec, bpId, radius };
+  // Lagos: asentar el vaso en una terraza horizontal (evita que una ladera corte el agua) y excavarlo con orilla suave
+  if (spec.nativeType === 'lago' && poi.carveBasin !== false) {
+    settleLakeBasin(E, esc, el);
+  }
+
+  const record = { el, spec, bpId, radius, notes };
   placedById.set(normalizeKey(bpId), record);
   if (!placedById.has(spec.semanticType)) placedById.set(spec.semanticType, record);
   if (poi.name) placedById.set(normalizeKey(poi.name), record);
@@ -1147,6 +1339,7 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
   const half = esc.terreno.tam * 0.5 - 6;
 
   let puntos = null;
+  let refA = null, refB = null;
   if (Array.isArray(pathCfg.points) && pathCfg.points.length >= 2) {
     puntos = pathCfg.points
       .map(parseXZ)
@@ -1156,6 +1349,8 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
     const a = resolvePathEndpoint(E, esc, pathCfg.from, placedById);
     const b = resolvePathEndpoint(E, esc, pathCfg.to, placedById);
     if (!a || !b) return null;
+    refA = a.el ? String((a.el.props && a.el.props._bpId) || a.el.id) : null;
+    refB = b.el ? String((b.el.props && b.el.props._bpId) || b.el.id) : null;
 
     const dx = b.x - a.x;
     const dz = b.z - a.z;
@@ -1188,6 +1383,16 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
 
   if (!puntos || puntos.length < 2) return null;
 
+  // Sin duplicados: un camino nuevo entre los mismos POIs (en cualquier sentido) sustituye al anterior
+  if (refA && refB) {
+    for (let i = esc.caminos.length - 1; i >= 0; i--) {
+      const c = esc.caminos[i];
+      if (!c || !c._bpFrom || !c._bpTo) continue;
+      const same = (c._bpFrom === refA && c._bpTo === refB) || (c._bpFrom === refB && c._bpTo === refA);
+      if (same && c.tipo === tipo) esc.caminos.splice(i, 1);
+    }
+  }
+
   const cam = E.crearCamino(esc, {
     nombre: pathCfg.name || (pathCfg.from && pathCfg.to ? `${pathCfg.from} → ${pathCfg.to}` : `Camino ${idx + 1}`),
     tipo,
@@ -1195,6 +1400,8 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
     cerrado: !!pathCfg.closed,
     puntos
   });
+
+  if (refA && refB) { cam._bpFrom = refA; cam._bpTo = refB; }
 
   if (pathCfg.adjustTerrain !== false && typeof E.ajustarTerrenoACamino === 'function') {
     E.ajustarTerrenoACamino(esc, cam, { margen: Math.max(4, ancho * 0.9) });
@@ -1340,6 +1547,9 @@ function pickFocalPoi(E, esc) {
   return best;
 }
 
+let _losCamera = null;
+function setLineOfSightCamera(cam) { _losCamera = cam || null; }
+
 // Comprueba si el segmento de visión (cx,cy,cz) → (fx,fy,fz) está libre de troncos, rocas o POIs intermedios
 function evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx, fy, fz) {
   let penalty = 0;
@@ -1380,6 +1590,8 @@ function evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx
       const origin = new THREE.Vector3(cx, cy, cz);
       const dir = new THREE.Vector3(dx / dist, dy / dist, dz / dist);
       const ray = new THREE.Raycaster(origin, dir, 0.4, Math.max(1, dist - 3.5));
+      // Los Sprites (etiquetas, partículas) exigen cámara en el raycast; sin ella Three.js llena la consola de errores
+      if (_losCamera) ray.camera = _losCamera;
       const targets = [];
       if (escena.bloquesAcantilado && escena.bloquesAcantilado.visible) targets.push(escena.bloquesAcantilado);
       if (escena.gElementos && escena.gElementos.children) {
@@ -1406,12 +1618,40 @@ function evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx
   return penalty;
 }
 
+function setBlueprintCameras(esc, cams, merge) {
+  if (!esc || !cams || typeof cams !== 'object') return;
+  const prev = merge && esc._bpCameras ? esc._bpCameras : {};
+  const next = Object.assign({}, prev);
+  for (const [k, v] of Object.entries(cams)) {
+    const key = normalizeKey(k);
+    if (v === null || v === false) delete next[key];
+    else if (v && typeof v === 'object') next[key] = deepClone(v);
+  }
+  // No enumerable: no se mezcla con el .escenario.json exportado (solo vive en el Blueprint)
+  Object.defineProperty(esc, '_bpCameras', { value: next, writable: true, configurable: true, enumerable: false });
+}
+
 function computeCameraPreset(E, esc, escena, THREE, presetName) {
   const key = normalizeKey(presetName);
   const tam = esc.terreno.tam;
   const waterActive = !!(esc.terreno.agua && esc.terreno.agua.activa);
   const waterLvl = waterActive ? esc.terreno.agua.nivel : -1e6;
   const safeGround = (x, z) => Math.max(E.alturaEn(esc, x, z), waterActive ? waterLvl + 0.5 : -1e6);
+  // Cámaras fijadas por el Blueprint (`cameras: { hero: { pos, lookAt } }`) tienen prioridad sobre las automáticas
+  const ov = esc._bpCameras && esc._bpCameras[key];
+  if (ov) {
+    const pos = parseVec3(ov.pos || ov.position);
+    const lookAt = parseVec3(ov.lookAt || ov.target);
+    if (pos && lookAt) {
+      if (ov.relativeToGround) {
+        pos[1] += E.alturaEn(esc, pos[0], pos[2]);
+        lookAt[1] += E.alturaEn(esc, lookAt[0], lookAt[2]);
+      }
+      const out = { preset: key, pos: pos.map(round2), lookAt: lookAt.map(round2) };
+      if (Number.isFinite(Number(ov.fov))) out.fov = clamp(Number(ov.fov), 25, 110);
+      return out;
+    }
+  }
   const focal = pickFocalPoi(E, esc);
 
   if (key === 'hero') {
@@ -1431,18 +1671,20 @@ function computeCameraPreset(E, esc, escena, THREE, presetName) {
     let bestChoice = null;
     let bestScore = -Infinity;
 
-    for (const ang of candidateAngles) {
-      const cx = clamp(fx + Math.sin(ang) * dist, -half, half);
-      const cz = clamp(fz + Math.cos(ang) * dist, -half, half);
+    // Plano cinematográfico bajo (2.2 m) preferido; si queda tapado se prueban alturas y distancias mayores
+    const lifts = [2.2, 5.5, 11];
+    const distMul = [1, 1.45];
+    for (const dm of distMul) for (const lift of lifts) for (const ang of candidateAngles) {
+      const cx = clamp(fx + Math.sin(ang) * dist * dm, -half, half);
+      const cz = clamp(fz + Math.cos(ang) * dist * dm, -half, half);
       const gh = E.alturaEn(esc, cx, cz);
       const camGround = Math.max(gh, waterActive ? waterLvl + 0.6 : -1e6);
-      // Plano cinematográfico bajo a ~2.2 m sobre el suelo
-      const cy = camGround + 2.2;
+      const cy = camGround + lift;
 
       const losPenalty = evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx, lookY, fz);
       const waterPenalty = (waterActive && gh < waterLvl) ? 35 : 0;
       const heightDiffPenalty = Math.abs(gh - fGround) * 0.45;
-      const score = 100 - losPenalty - waterPenalty - heightDiffPenalty;
+      const score = 100 - losPenalty - waterPenalty - heightDiffPenalty - (lift - 2.2) * 1.2 - (dm - 1) * 8;
 
       if (score > bestScore) {
         bestScore = score;
@@ -1496,6 +1738,30 @@ function computeCameraPreset(E, esc, escena, THREE, presetName) {
 
   if (key === 'walk_start' || key === 'walk' || key === 'eye_level') {
     const roads = (esc.caminos || []).filter(c => c.tipo !== 'riachuelo' && c.puntos && c.puntos.length >= 2);
+    // Preferente: a pie desde el punto de inicio, mirando a lo largo del camino que sale de él (o al POI focal)
+    const spawnEl = (esc.elementos || []).find(e => e.tipo === 'inicio');
+    if (spawnEl) {
+      const g0 = safeGround(spawnEl.x, spawnEl.z);
+      let tx = focal ? focal.x : 0, tz = focal ? focal.z : 0;
+      for (const r of roads) {
+        const a = r.puntos[0], b = r.puntos[r.puntos.length - 1];
+        const fromA = Math.hypot(a.x - spawnEl.x, a.z - spawnEl.z) < 14;
+        const fromB = Math.hypot(b.x - spawnEl.x, b.z - spawnEl.z) < 14;
+        if (!fromA && !fromB) continue;
+        const far = fromA ? b : a;
+        const d = Math.hypot(far.x - spawnEl.x, far.z - spawnEl.z) || 1;
+        const look = Math.min(d, 60);
+        tx = spawnEl.x + (far.x - spawnEl.x) / d * look;
+        tz = spawnEl.z + (far.z - spawnEl.z) / d * look;
+        break;
+      }
+      const g1 = safeGround(tx, tz);
+      return {
+        preset: 'walk_start',
+        pos: [round2(spawnEl.x), round2(g0 + 1.7), round2(spawnEl.z)],
+        lookAt: [round2(tx), round2(Math.max(g1, g0) + 2.4), round2(tz)]
+      };
+    }
     if (roads.length) {
       let bestRoad = roads[0];
       let bestLen = 0;
@@ -1685,9 +1951,10 @@ export function getBlueprintSchema(E) {
           preset: { type: 'enum', values: ['valley_cliff', 'highlands', 'cove', 'island', 'plains', 'archipelago'], default: 'valley_cliff' },
           seed: { type: 'integer', default: 42 },
           reliefScale: { type: 'number', range: [0.3, 2.0], default: 1.0 },
+          snowLine: { type: 'number (m, opcional)', description: 'Cota de nieve. Por defecto solo el bioma nevado tiene nieve en cumbres.' },
           zones: {
             type: 'array (opcional)',
-            itemShape: { zone: 'north_cliff | central_plain | south_bay | ...', mode: 'raise | lower | flatten | cliff | plateau | canyon', height: 'metros', radius: 'fracción <=1.2 o metros' }
+            itemShape: { zone: 'north_cliff | central_plain | south_bay | ...', mode: 'raise | lower | flatten | cliff | plateau | canyon | ramp', talud: '0.05–0.6 (anchura del talud natural, fracción del radio)', to: '{x,z} destino de una rampa (mode ramp)', width: 'anchura de rampa en m', height: 'metros', radius: 'fracción <=1.2 o metros' }
           }
         }
       },
@@ -1931,16 +2198,18 @@ export function crearWorldAPI(ctx) {
         preset: terrainIn.preset || terrainIn.type || 'valley_cliff',
         seed: (t.gen && t.gen.semilla) || 42,
         reliefScale: clamp(Number(terrainIn.reliefScale ?? 1.0) || 1.0, 0.3, 2.0),
+        ...(Number.isFinite(Number(terrainIn.snowLine)) ? { snowLine: Number(terrainIn.snowLine) } : {}),
         ...(Array.isArray(terrainIn.zones) ? { zones: deepClone(terrainIn.zones) } : {})
       },
       pois: (esc.elementos || []).map(el => {
-        const base = {
+        const base = Object.assign({}, el.props && el.props._bpCfg ? deepClone(el.props._bpCfg) : {}, {
           id: (el.props && el.props._bpId) || el.id,
           type: (el.props && el.props._bpType) || (el.tipo === 'asset_cc0' ? 'asset' : el.tipo),
           pos: { x: round2(el.x), z: round2(el.z) },
           scale: round2(el.escala || 1),
           rotation: round2(el.rotY || 0)
-        };
+        });
+        if (el.tipo === 'lago') base.carveBasin = false; // el relieve ya está excavado: no volver a hundirlo al recargar
         if (el.tipo === 'asset_cc0' && el.props) {
           base.source = el.props.source || 'polyhaven';
           base.assetId = el.props.assetId || el.props.polyHavenId || '';
@@ -1948,12 +2217,14 @@ export function crearWorldAPI(ctx) {
         }
         return base;
       }),
-      paths: (esc.caminos || []).map(c => ({
-        id: c.id,
-        name: c.nombre,
-        style: c.tipo,
-        width: c.ancho
-      }))
+      ...(Array.isArray(bp.terrainZones) ? { terrainZones: deepClone(bp.terrainZones) } : {}),
+      ...(esc._bpCameras && Object.keys(esc._bpCameras).length ? { cameras: deepClone(esc._bpCameras) } : {}),
+      paths: (esc.caminos || []).map(c => {
+        const out = { id: c.id, name: c.nombre, style: c.tipo, width: c.ancho };
+        if (c._bpFrom && c._bpTo) { out.from = c._bpFrom; out.to = c._bpTo; }
+        else out.points = (c.puntos || []).map(p => ({ x: round2(p.x), z: round2(p.z) }));
+        return out;
+      })
     };
   }
 
@@ -2040,9 +2311,18 @@ export function crearWorldAPI(ctx) {
         if (Array.isArray(terrainCfg.zones)) {
           applyTerrainZones(E, esc, terrainCfg.zones);
         }
+        if (Array.isArray(bp.terrainZones)) {
+          applyTerrainZones(E, esc, bp.terrainZones);
+        }
 
         // 2) Bioma, rocas, skyboxPreset y atmósfera
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, bp, true);
+        // Cota de nieve: solo el bioma nevado conserva la nieve automática en cumbres; en el resto, las mesetas y
+        // colinas no se pintan de blanco salvo que el Blueprint fije terrain.snowLine (metros).
+        if (Number.isFinite(Number(terrainCfg.snowLine))) esc.terreno.cotaNieve = Number(terrainCfg.snowLine);
+        else if (esc.terreno.bioma !== 'nevado') esc.terreno.cotaNieve = 100000;
+        else delete esc.terreno.cotaNieve;
+        if (bp.cameras) setBlueprintCameras(esc, bp.cameras, false);
 
         // 3) Colocar POIs con snapping exacto, anti-solapamiento y nivelación de base
         const rng = E.mulberry32(seed * 97 + 13);
@@ -2054,6 +2334,7 @@ export function crearWorldAPI(ctx) {
           bp.pois.forEach((rawPoi, idx) => {
             const resPoi = placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng);
             if (resPoi.warning) buildWarnings.push(resPoi.warning);
+            if (resPoi.notes && resPoi.notes.length) buildWarnings.push(...resPoi.notes);
           });
         }
 
@@ -2130,6 +2411,7 @@ export function crearWorldAPI(ctx) {
         const prevGrass = esc.terreno.hierbaAuto;
 
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
+        if (patch.cameras) setBlueprintCameras(esc, patch.cameras, true);
 
         let terrainDirty = false;
         let terrainFullRebuild = false;
@@ -2174,6 +2456,7 @@ export function crearWorldAPI(ctx) {
           }
         }
         const removedIds = new Set();
+        const removedRefs = new Set();
         let removedAssetCC0 = false;
         for (const req of removalRequests) {
           const matches = findPoisMatchingRemoval(esc, req);
@@ -2185,6 +2468,8 @@ export function crearWorldAPI(ctx) {
           for (const el of matches) {
             if (removedIds.has(el.id)) continue;
             removedIds.add(el.id);
+            removedRefs.add(String(el.id));
+            if (el.props && el.props._bpId) removedRefs.add(String(el.props._bpId));
             const idx = esc.elementos.indexOf(el);
             if (idx >= 0) esc.elementos.splice(idx, 1);
             if (el.tipo === 'asset_cc0') removedAssetCC0 = true;
@@ -2197,6 +2482,15 @@ export function crearWorldAPI(ctx) {
             }
             sdkDirty = true;
           }
+        }
+        // Caminos huérfanos: los que salían o llegaban a un POI eliminado desaparecen con él
+        if (removedRefs.size) {
+          const before = esc.caminos.length;
+          for (let i = esc.caminos.length - 1; i >= 0; i--) {
+            const c = esc.caminos[i];
+            if (c && (removedRefs.has(c._bpFrom) || removedRefs.has(c._bpTo))) esc.caminos.splice(i, 1);
+          }
+          if (esc.caminos.length !== before) { roadsDirty = true; sdkDirty = true; }
         }
         if (removedAssetCC0 && escena && typeof escena._programarSyncAssetsCC0 === 'function') {
           if (!esc.elementos.some(e => e && e.tipo === 'asset_cc0') && typeof escena._limpiarAssetsInstanciados === 'function') {
@@ -2267,6 +2561,7 @@ export function crearWorldAPI(ctx) {
             const resPoi = placeSinglePoi(E, esc, poi, esc.elementos.length + idx, placedById, placedSolids, rng);
             if (resPoi.warning) patchWarnings.push(resPoi.warning);
             else if (resPoi.el) {
+              if (resPoi.notes && resPoi.notes.length) patchWarnings.push(...resPoi.notes);
               if (resPoi.spec.levelGround || resPoi.spec.isVillage) terrainDirty = true;
               if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(resPoi.el);
               sdkDirty = true;
@@ -2353,6 +2648,7 @@ export function crearWorldAPI(ctx) {
       const cam = ctx.camara;
       const orb = ctx.orbita;
       if (!esc) throw new Error('WorldAPI.setCamera: no hay ningún escenario activo.');
+      setLineOfSightCamera(cam);
 
       let spec;
       if (typeof presetOrConfig === 'string') {

@@ -1611,7 +1611,7 @@ registrarDibujo('pueblo', (el, ctx) => {
   // Muralla poligonal fortificada con torres robustas y tejados de pizarra oscura (maqueta lejana)
   if (cfg.hasWalls) {
     const bioM = (ctx.esc && ctx.esc.terreno && ctx.esc.terreno.bioma) || 'templado';
-    const colMuralla = bioM === 'volcanico' ? '#565250' : (bioM === 'desierto' ? '#b89f78' : (bioM === 'nevado' ? '#9ba2aa' : '#858077'));
+    const colMuralla = bioM === 'volcanico' ? '#565250' : (bioM === 'desierto' ? '#b89f78' : (bioM === 'nevado' ? '#a19c96' : '#8c8378'));
     const rm = R * 0.90, segs = 12;
     const pts = [];
     for (let k = 0; k < segs; k++) {
@@ -1630,7 +1630,7 @@ registrarDibujo('pueblo', (el, ctx) => {
       }
       const yt = yLocal(p0.x, p0.z);
       const t = new THREE.CylinderGeometry(3.4, 4.1, 13.5, 8); t.translate(p0.x, yt + 3.8, p0.z); geos.push(pintarGeo(t, colMuralla, 0.08, k + 99));
-      const tr = new THREE.ConeGeometry(4.0, 4.6, 8); tr.translate(p0.x, yt + 12.6, p0.z); geos.push(pintarGeo(tr, '#4f555d', 0.06, k + 199));
+      const tr = new THREE.ConeGeometry(4.0, 4.6, 8); tr.translate(p0.x, yt + 12.6, p0.z); geos.push(pintarGeo(tr, '#4a4541', 0.06, k + 199)); // pizarra envejecida cálida (sin tono azulado)
     }
   }
   if (geos.length) { const mq = malla(unir(geos), MAT_VC); mq.userData.maqueta = true; g.add(mq); }

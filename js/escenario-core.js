@@ -1377,9 +1377,20 @@
           case 'ruido': h[k] += N.ruido(x * 0.08, z * 0.08) * f0 * w; break;
           case 'meseta': {
             // Sube hasta objetivo + alto con una pared vertical en el borde del pincel
-            const d = Math.hypot(x - op.x, z - op.z), borde = Math.max(p * 1.2, op.radio * 0.12);
+            // Opcional: talud (fracción del radio, 0.05–0.6) para un borde natural en vez de pared tipo «tarta»,
+            // e irregular (0–0.25) para un contorno ondulado. Sin ellos se mantiene la pared vertical clásica del editor.
+            const d = Math.hypot(x - op.x, z - op.z);
+            const fracT = op.talud == null ? 0.12 : clamp(op.talud, 0.05, 0.6);
+            let radioEf = op.radio;
+            if (op.irregular) {
+              const ang = Math.atan2(z - op.z, x - op.x), sem = (op.semilla || 7) * 0.37;
+              const ond = Math.sin(ang * 3 + sem) * 0.55 + Math.sin(ang * 7 + sem * 2.1) * 0.3 + Math.sin(ang * 13 + sem * 3.3) * 0.15;
+              radioEf = op.radio * (1 - clamp(op.irregular, 0, 0.25) * (0.5 + 0.5 * ond));
+            }
+            const borde = Math.max(p * 1.2, radioEf * fracT);
             const meta = op.objetivo + (op.alto == null ? 15 : op.alto);
-            const pared = 1 - suaveEntre(op.radio - borde, op.radio, d);
+            let pared = 1 - suaveEntre(radioEf - borde, radioEf, d);
+            if (op.talud != null) pared = pared * pared * (3 - 2 * pared); // perfil en S más suave (pie y hombro redondeados)
             if (meta > h[k]) h[k] = lerp(h[k], meta, pared * clamp(f0 * 3, 0, 1));
             break;
           }

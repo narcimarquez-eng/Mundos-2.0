@@ -1,0 +1,128 @@
+// Pruebas de window.WorldAPI sin navegador: loadBlueprint, patch, caminos, lagos, cuevas/cascadas, bosques,
+// cota de nieve y Blueprint recargable. `three` se sustituye por un stub mínimo (solo lo usa el registro de assets).
+const test = require('node:test');
+const assert = require('node:assert');
+const { register } = require('node:module');
+
+const STUB = 'data:text/javascript,' + encodeURIComponent(`
+  export const Cache = { enabled: false };
+  export class Group {} export class Box3 {} export class Vector3 {}
+  export class GLTFLoader {} export class DRACOLoader {} export const MeshoptDecoder = {};
+  export function clone() { return null; }
+  export default {};
+`);
+register('data:text/javascript,' + encodeURIComponent(`
+  export async function resolve(spec, ctx, next) {
+    if (spec === 'three' || spec.startsWith('three/')) return { url: ${JSON.stringify(STUB)}, shortCircuit: true };
+    return next(spec, ctx);
+  }
+`));
+
+const E = require('../js/escenario-core.js');
+
+async function nuevaAPI() {
+  const { crearWorldAPI } = await import('../js/world-api.js');
+  const ctx = { E, esc: null };
+  ctx.abrir = esc => { ctx.esc = esc; };
+  return { api: crearWorldAPI(ctx), ctx };
+}
+
+const BASE = {
+  name: 'Prueba', size: 256, res: 129, biome: 'temperate',
+  terrain: {
+    preset: 'plains', seed: 5,
+    zones: [
+      { mode: 'plateau', pos: { x: 0, z: -80 }, radius: 50, height: 20, talud: 0.4 },
+      { mode: 'cliff', pos: { x: 95, z: -60 }, radius: 40, height: 26, talud: 0.15 }
+    ]
+  },
+  pois: [
+    { id: 'inicio', type: 'spawn', pos: { x: 0, z: 100 } },
+    { id: 'fuente', type: 'fountain', pos: { x: 0, z: 40 } },
+    { id: 'hoguera', type: 'campfire', pos: { x: 20, z: 50 } },
+    { id: 'lago', type: 'lake', pos: { x: -60, z: 30 }, radius: 16 },
+    { id: 'bosque', type: 'forest', pos: { x: -70, z: -40 }, radius: 24, density: 0.5 },
+    { id: 'cascada', type: 'waterfall', pos: { x: 75, z: -40 } }
+  ],
+  paths: [
+    { from: 'inicio', to: 'fuente', style: 'cobble' },
+    { from: 'fuente', to: 'hoguera', style: 'dirt' }
+  ]
+};
+
+test('loadBlueprint genera el mundo y getCurrentBlueprint() es recargable sin perder caminos ni props', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const r = api.loadBlueprint(BASE);
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  assert.strictEqual(ctx.esc.caminos.length, 2);
+  const bp = api.getCurrentBlueprint();
+  for (const p of bp.paths) assert.ok((p.from && p.to) || (p.points && p.points.length >= 2), 'cada camino conserva sus extremos');
+  const bosque = bp.pois.find(p => p.id === 'bosque');
+  assert.strictEqual(bosque.density, 0.5, 'las props semánticas viajan en el snapshot');
+  const r2 = api.loadBlueprint(bp);
+  assert.strictEqual(r2.ok, true);
+  assert.strictEqual(ctx.esc.caminos.length, 2, 'al recargar el snapshot se rehacen los mismos caminos');
+});
+
+test('patch(): borrar un POI elimina sus caminos y addPaths no duplica el mismo tramo', async () => {
+  const { api, ctx } = await nuevaAPI();
+  api.loadBlueprint(BASE);
+  api.patch({ addPaths: [{ from: 'fuente', to: 'hoguera', style: 'dirt' }] });
+  assert.strictEqual(ctx.esc.caminos.length, 2, 'el tramo fuente-hoguera se sustituye, no se duplica');
+  api.patch({ pois: [{ id: 'hoguera', remove: true }] });
+  assert.ok(!ctx.esc.elementos.some(e => e.props && e.props._bpId === 'hoguera'));
+  assert.strictEqual(ctx.esc.caminos.length, 1, 'el camino que llegaba a la hoguera borrada desaparece');
+  api.patch({ paths: [{ from: 'inicio', to: 'fuente', style: 'stone' }] });
+  assert.strictEqual(ctx.esc.caminos.length, 1, 'paths reemplaza');
+});
+
+test('bosques: density 0–1 se traduce a árboles/1000 m² del motor', async () => {
+  const { api, ctx } = await nuevaAPI();
+  api.loadBlueprint(BASE);
+  const b = ctx.esc.elementos.find(e => e.tipo === 'bosque');
+  assert.ok(b.props.densidad >= 6 && b.props.densidad <= 10, 'densidad ' + b.props.densidad);
+});
+
+test('templado sin nieve en las mesetas; snowLine explícito la fija', async () => {
+  const { api, ctx } = await nuevaAPI();
+  api.loadBlueprint(BASE);
+  assert.strictEqual(ctx.esc.terreno.cotaNieve, 100000);
+  api.loadBlueprint(Object.assign({}, BASE, { terrain: Object.assign({}, BASE.terrain, { snowLine: 30 }) }));
+  assert.strictEqual(ctx.esc.terreno.cotaNieve, 30);
+});
+
+test('lago asentado: la orilla queda a nivel y el agua no la desborda', async () => {
+  const { api, ctx } = await nuevaAPI();
+  api.loadBlueprint(BASE);
+  const lago = ctx.esc.elementos.find(e => e.tipo === 'lago');
+  const nivel = E.alturaEn(ctx.esc, lago.x, lago.z) + lago.props.nivel;
+  const R = lago.props.radio;
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2;
+    const h = E.alturaEn(ctx.esc, lago.x + Math.cos(a) * R * 1.4, lago.z + Math.sin(a) * R * 1.4);
+    assert.ok(h >= nivel - 0.05, 'orilla por encima del agua en el ángulo ' + k);
+  }
+});
+
+test('la cascada se coloca al pie de la pared y mirando hacia fuera', async () => {
+  const { api, ctx } = await nuevaAPI();
+  api.loadBlueprint(BASE);
+  const c = ctx.esc.elementos.find(e => e.tipo === 'cascada');
+  const g = E.pendienteEn ? E.pendienteEn(ctx.esc, c.x, c.z) : 0;
+  assert.ok(g < 0.6, 'el pie es casi llano (pendiente ' + g + ')');
+  const rot = (c.rotY || 0) * Math.PI / 180;
+  const detras = E.alturaEn(ctx.esc, c.x - Math.sin(rot) * 12, c.z - Math.cos(rot) * 12);
+  assert.ok(detras - E.alturaEn(ctx.esc, c.x, c.z) > 6, 'hay pared de roca detrás (−Z local)');
+});
+
+test('meseta con talud: borde transitable comparado con la pared clásica', () => {
+  const crearMeseta = talud => {
+    const esc = E.crearVacio({ tam: 200, res: 101, semilla: 1, bioma: 'templado', plantilla: 'blueprint' });
+    E.esculpir(esc, Object.assign({ modo: 'meseta', x: 0, z: 0, radio: 60, objetivo: 0, alto: 20, fuerza: 1 }, talud != null ? { talud } : {}));
+    let maxP = 0;
+    for (let x = 20; x < 62; x += 1) maxP = Math.max(maxP, Math.abs(E.alturaEn(esc, x + 0.5, 0) - E.alturaEn(esc, x - 0.5, 0)));
+    return maxP;
+  };
+  const clasica = crearMeseta(null), suave = crearMeseta(0.45);
+  assert.ok(suave < clasica * 0.5, `talud ${suave.toFixed(2)} vs pared ${clasica.toFixed(2)}`);
+});
