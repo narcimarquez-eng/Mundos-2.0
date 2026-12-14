@@ -38,7 +38,9 @@ jobs:
       - name: Preparar artefacto estático
         run: |
           mkdir -p _site
-          cp -r index.html visor.html creador-de-pueblos.html css js assets glb public _site/ 2>/dev/null || true
+          cp -r index.html visor.html creador-de-pueblos.html css js assets glb public mundos _site/ 2>/dev/null || true
+          # El Modo Aventura («⚔️ Jugar Aventura») carga su mapa desde mundos/: falla el despliegue si falta
+          test -f _site/mundos/cronicas-umbral-roto.blueprint.json
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
