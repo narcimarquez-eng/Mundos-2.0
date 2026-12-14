@@ -1,0 +1,920 @@
+// Crónicas del Umbral Roto — orquestador del Modo Aventura (Action-RPG en tercera persona).
+// Se carga bajo demanda desde el editor (botón «⚔️ Jugar Aventura»), genera el mapa con window.WorldAPI, toma el
+// control de la cámara y del bucle mientras está activo y lo devuelve todo (escenario, cámara, órbita) al salir.
+import * as THREE from 'three';
+import {
+  AJUSTES, CLAVE_GUARDADO, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza,
+  recibirDano, ganarEsencia, activarSobrecarga, beberVial, descansar, crearPartida, sellosActivos,
+  serializarPartida, deserializarPartida, objetivoActual
+} from './estado.js';
+import { AudioAventura } from './audio.js';
+import { VFX } from './vfx.js';
+import { Jugador, CamaraAventura } from './jugador.js';
+import { GestorEnemigos } from './enemigos.js';
+import { HUD } from './hud.js';
+import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
+
+const RUTA_BLUEPRINT = 'mundos/cronicas-umbral-roto.blueprint.json';
+const NOMBRE_SELLO = { bosque: 'Sello del Bosque', cascada: 'Sello de la Cascada', bastion: 'Sello del Bastión' };
+const COLOR_SELLO = { bosque: '#b8ff7a', cascada: '#7fe8ff', bastion: '#ffb04a' };
+const ICONO_SELLO = { bosque: '🌿', cascada: '💧', bastion: '🔥' };
+
+const SPAWNS = [
+  ['centinela', -10, 204], // centinela errante junto a la puerta sur (primer combate)
+  ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146], ['acolito', -162, -176],
+  ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30],
+  ['acolito', 196, -36], ['acolito', 138, -46], ['centinela', 150, -6],
+  ['centinela', -7, -56], ['centinela', 7, -56]
+];
+
+const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.9, timeOfDay: 18.2, fogDensity: 0.42, clouds: 0.95, exposure: 0.95, sunIntensity: 0.55, ambientLight: 0.9, wind: 0.9 } };
+const ATM_ALBA = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 7.1, sunAzimuth: 105, fogDensity: 0.13, clouds: 0.22, exposure: 1.18, sunIntensity: 1.5, ambientLight: 1.2, wind: 0.2 } };
+const ATM_BASE = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 16.8, sunAzimuth: 245, fogDensity: 0.18, clouds: 0.35, exposure: 1.12, sunIntensity: 1.4, ambientLight: 1.15, wind: 0.3 } };
+
+function cargarCss() {
+  if (document.getElementById('css-aventura')) return;
+  const l = document.createElement('link');
+  l.id = 'css-aventura'; l.rel = 'stylesheet'; l.href = 'css/aventura.css';
+  document.head.appendChild(l);
+}
+
+export class ModoAventura {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.escena = ctx.escena;
+    this.camara = ctx.camara;
+    this.renderer = ctx.renderer;
+    this.scene = ctx.escena.scene;
+    this.E = window.Escenario;
+    this.activo = false;
+    this.estado = 'cargando'; // cargando | titulo | juego | pausa | muerto | cine
+    this.teclas = new Set();
+    this.cola = [];
+    this.tGuardado = 0;
+    this.hitStop = 0;
+    this.lanzas = [];
+    this.fijado = null;
+    this.regionActual = null;
+    this._tRegionCheck = 0;
+    this._fps = { n: 0, t: 0, txt: '' };
+    this._v1 = new THREE.Vector3(); this._v2 = new THREE.Vector3(); this._v3 = new THREE.Vector3();
+    this.fase = null; // null | 'jefe' | 'jefe2'
+    this.pilares = {};
+    this._etiquetas = [];
+    this._listeners = [];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Entrada y salida
+  // ---------------------------------------------------------------------------
+  async entrar() {
+    cargarCss();
+    this.activo = true;
+    this.prevEsc = this.ctx.getEsc();
+    this.prevCam = { pos: this.camara.position.clone(), target: this.ctx.orbita ? this.ctx.orbita.target.clone() : null, fov: this.camara.fov };
+    if (this.ctx.orbita) this.ctx.orbita.enabled = false;
+    if (this.ctx.ocultarAyudas) this.ctx.ocultarAyudas();
+    document.body.classList.add('en-aventura');
+    this.ctx.redimensionar && this.ctx.redimensionar();
+    this.audio = new AudioAventura();
+    this.hud = new HUD({ mute: () => this.alternarSilencio(), salir: () => this.confirmarSalir(), ayuda: () => this.mostrarControles() });
+    this.hud.mostrarTitulo([]);
+    this.hud.cargando('Forjando el reino…');
+    this._escucharEntrada();
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+    try {
+      const resp = await fetch(RUTA_BLUEPRINT, { cache: 'no-store' });
+      if (!resp.ok) throw new Error('No se pudo leer ' + RUTA_BLUEPRINT);
+      const bp = await resp.json();
+      if (!window.WorldAPI) throw new Error('WorldAPI no está disponible');
+      const res = window.WorldAPI.loadBlueprint(bp);
+      if (!res || !res.ok) throw new Error((res && res.error) || 'loadBlueprint falló');
+    } catch (err) {
+      console.error('[Aventura]', err);
+      this.hud.cargando('');
+      this.hud.panel('No se pudo cargar el reino', `<p>${String(err.message || err)}</p>`, [{ texto: 'Volver al editor', accion: () => this.salir() }]);
+      return;
+    }
+    if (!this.activo) return;
+    this.esc = this.ctx.getEsc();
+    // id estable: las sucesivas partidas reutilizan el mismo escenario guardado en lugar de duplicarlo
+    if (this.esc && this.esc !== this.prevEsc) this.esc.id = 'aventura-cronicas-umbral-roto';
+    if (!this.escena.sdk && this.escena.reconstruirSDK) this.escena.reconstruirSDK();
+    this.sdk = this.escena.sdk;
+    this._ocultarEtiquetas(true);
+    // aros de áreas del editor fuera del juego
+    if (this.escena.gAreas) { this._areasPrev = this.escena.gAreas.visible; this.escena.gAreas.visible = false; }
+    this.camara.fov = 62; this.camara.updateProjectionMatrix();
+    const alturaEn = (x, z) => this.E.alturaEn(this.esc, x, z);
+    this.vfx = new VFX(this.scene, alturaEn);
+    this.vfx.setAltoPantalla(this.renderer.domElement.clientHeight || innerHeight);
+    this.mundo = new MundoAventura({
+      E: this.E, esc: this.esc, scene: this.scene, vfx: this.vfx, audio: this.audio,
+      callbacks: {
+        sello: n => this.activarSello(n),
+        aviso: (t, d) => this.hud.aviso(t, d),
+        reliquia: r => this.obtenerReliquia(r)
+      }
+    });
+    this.enemigos = new GestorEnemigos({
+      scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio,
+      callbacks: {
+        danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
+        muerte: e => this.alMorirEnemigo(e),
+        golpeJefe: () => this.camAv.sacudir(0.7),
+        faseJefe: n => this.faseJefe(n)
+      }
+    });
+    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene });
+    this.jugador.setVisible(false);
+    this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
+    this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
+    this.estado = 'titulo';
+    this._tPanorama = 0;
+    this.hud.cargando('');
+    this.menuTitulo();
+  }
+
+  menuTitulo() {
+    const botones = [];
+    if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
+    botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.comenzar(true) });
+    botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
+    botones.push({ texto: 'Volver al editor', secundario: true, accion: () => this.salir() });
+    this.hud.mostrarTitulo(botones);
+  }
+
+  comenzar(nueva) {
+    this.audio.iniciar();
+    this.audio.ui();
+    this.hud.cerrarPanel();
+    this.partida = nueva || !this.guardado ? crearPartida() : this.guardado;
+    this.j = crearEstadoJugador(this.partida);
+    this.mundo.sincronizar(this.partida);
+    for (const s of SELLOS) if (this.partida.sellos[s] && !this.pilares[s]) this._crearPilar(s);
+    if (sellosActivos(this.partida) >= 3) this.mundo.abrirUmbral();
+    this._poblarEnemigos();
+    // posición inicial
+    let x = this.mundo.spawn.x, z = this.mundo.spawn.z;
+    const h = this.partida.ultimaHoguera && this.mundo.hogueras.find(q => q.id === this.partida.ultimaHoguera);
+    if (!nueva && this.partida.pos) { x = this.partida.pos.x; z = this.partida.pos.z; }
+    else if (h) { x = h.x + 3; z = h.z + 3; }
+    this.jugador.colocar(x, z, Math.PI);
+    this.jugador.setVisible(true);
+    this.camAv.yaw = Math.PI; this.camAv.pitch = 0.28; this.camAv._inicializada = false;
+    if (this.partida.jefeDerrotado) this._patch(ATM_ALBA);
+    this.estado = 'juego';
+    this.fase = null;
+    this.regionActual = null;
+    this.hud.ocultarTitulo();
+    this.hud.setJuegoVisible(true);
+    this.hud.aviso(nueva ? 'El Umbral se resquebraja. Reactiva los tres Sellos Antiguos.' : 'Retomas tu travesía…', 4);
+    this.guardar();
+    this._bloquearPuntero();
+  }
+
+  _poblarEnemigos() {
+    this.enemigos.quitarTodos();
+    this.fijado = null;
+    for (const [tipo, x, z] of SPAWNS) this.enemigos.crear(tipo, x, z);
+    this.jefe = null;
+    if (sellosActivos(this.partida) >= 3 && !this.partida.jefeDerrotado) this._crearJefe();
+  }
+
+  _crearJefe() {
+    const a = this.mundo.arena;
+    const e = this.enemigos.crear('guardian', a.x, a.z - 8);
+    e.arena = a; e.estado = 'dormido'; e.yaw = 0; e.modelo.rotation.y = 0;
+    this.jefe = e;
+    this.fase = null;
+  }
+
+  confirmarSalir() {
+    if (this.estado === 'titulo' || this.estado === 'cargando') { this.salir(); return; }
+    this._soltarPuntero();
+    const prev = this.estado;
+    this.estado = 'pausa';
+    this.hud.panel('¿Volver al editor?', '<p>La partida se guarda automáticamente en este navegador. Podrás continuar desde el título.</p>', [
+      { texto: 'Guardar y salir', accion: () => { this.guardar(); this.salir(); } },
+      { texto: 'Seguir jugando', secundario: true, accion: () => { this.hud.cerrarPanel(); this.estado = prev === 'pausa' ? 'juego' : prev; this._bloquearPuntero(); } }
+    ]);
+  }
+
+  salir() {
+    if (!this.activo) return;
+    this.activo = false;
+    try { if (this.partida && this.estado !== 'titulo') this.guardar(); } catch (e) { /* noop */ }
+    this._soltarPuntero();
+    for (const [obj, ev, fn, opt] of this._listeners) obj.removeEventListener(ev, fn, opt);
+    this._listeners.length = 0;
+    for (const l of this.lanzas) this._quitarLanza(l);
+    this.lanzas.length = 0;
+    if (this.enemigos) this.enemigos.destruir();
+    if (this.mundo) this.mundo.destruir();
+    if (this.jugador) this.jugador.destruir();
+    if (this.vfx) this.vfx.destruir();
+    if (this._geoLanza) { this._geoLanza.dispose(); this._matLanza.dispose(); }
+    if (this.audio) this.audio.detener();
+    if (this.hud) this.hud.destruir();
+    this._ocultarEtiquetas(false);
+    if (this.escena.gAreas && this._areasPrev != null) this.escena.gAreas.visible = this._areasPrev;
+    document.body.classList.remove('en-aventura', 'av-en-cine');
+    this.camara.fov = this.prevCam.fov; this.camara.updateProjectionMatrix();
+    if (this.prevEsc && this.ctx.abrir && this.prevEsc !== this.ctx.getEsc()) {
+      try { this.ctx.abrir(this.prevEsc, false); } catch (e) { console.warn('[Aventura] no se pudo reabrir el escenario anterior', e); }
+    }
+    this.camara.position.copy(this.prevCam.pos);
+    if (this.ctx.orbita) { if (this.prevCam.target) this.ctx.orbita.target.copy(this.prevCam.target); this.ctx.orbita.enabled = true; this.ctx.orbita.update(); }
+    this.ctx.redimensionar && this.ctx.redimensionar();
+    this.ctx.alSalir && this.ctx.alSalir();
+  }
+
+  _ocultarEtiquetas(ocultar) {
+    if (ocultar) {
+      this._etiquetas = [];
+      this.scene.traverse(o => { if (o.userData && o.userData.etiqueta && o.visible) { o.visible = false; this._etiquetas.push(o); } });
+    } else {
+      for (const o of this._etiquetas) o.visible = true;
+      this._etiquetas = [];
+    }
+  }
+
+  _patch(p) {
+    try { if (window.WorldAPI) window.WorldAPI.patch(JSON.parse(JSON.stringify(p))); } catch (e) { console.warn('[Aventura] patch', e); }
+  }
+
+  guardar() {
+    if (!this.partida || !this.j) return;
+    try { localStorage.setItem(CLAVE_GUARDADO, serializarPartida(this.partida, this.j, this.jugador.pos)); } catch (e) { /* sin almacenamiento */ }
+    this.tGuardado = 0;
+  }
+
+  alternarSilencio() {
+    this.silencio = !this.silencio;
+    this.audio.setSilencio(this.silencio);
+    this.hud.silencio(this.silencio);
+  }
+
+  mostrarControles() {
+    const volver = this.estado === 'titulo' ? () => this.hud.cerrarPanel() : () => this.pausa();
+    this._soltarPuntero();
+    if (this.estado === 'juego') this.estado = 'pausa';
+    this.hud.panel('Controles', this.hud.htmlControles(), [{ texto: 'Volver', accion: volver }]);
+  }
+
+  pausa() {
+    if (this.estado !== 'juego' && this.estado !== 'pausa') return;
+    this.estado = 'pausa';
+    this._soltarPuntero();
+    const n = sellosActivos(this.partida);
+    this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
+      { texto: 'Continuar', accion: () => this.reanudar() },
+      { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
+      { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
+      { texto: 'Guardar y volver al editor', secundario: true, accion: () => { this.guardar(); this.salir(); } }
+    ]);
+  }
+
+  reanudar() {
+    this.hud.cerrarPanel();
+    this.estado = 'juego';
+    this._bloquearPuntero();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Entrada
+  // ---------------------------------------------------------------------------
+  _on(obj, ev, fn, opt) { obj.addEventListener(ev, fn, opt); this._listeners.push([obj, ev, fn, opt]); }
+
+  _bloquearPuntero() {
+    const c = this.renderer.domElement;
+    try { const r = c.requestPointerLock && c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* sin pointer lock */ }
+  }
+  _soltarPuntero() { if (document.pointerLockElement) document.exitPointerLock(); }
+
+  _escucharEntrada() {
+    const c = this.renderer.domElement;
+    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    this._on(window, 'keydown', e => {
+      if (!this.activo) return;
+      if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
+      if (teclasJuego.has(e.code)) e.preventDefault();
+      if (e.code === 'Escape') { if (this.estado === 'pausa' && !document.pointerLockElement) this.reanudar(); else if (this.estado === 'juego') this.pausa(); return; }
+      if (e.code === 'KeyM') { this.alternarSilencio(); return; }
+      if (e.repeat) { this.teclas.add(e.code); return; }
+      this.teclas.add(e.code);
+      if (this.estado !== 'juego') return;
+      const acc = { Space: 'saltar', AltLeft: 'esquiva', AltRight: 'esquiva', ControlLeft: 'esquiva', ControlRight: 'esquiva', Tab: 'fijar', KeyQ: 'sobrecarga', KeyR: 'vial', KeyE: 'usar', KeyV: 'vista' }[e.code];
+      if (acc) this.cola.push(acc);
+    });
+    this._on(window, 'keyup', e => { this.teclas.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
+    this._on(window, 'blur', () => this.teclas.clear());
+    this._on(c, 'mousedown', e => {
+      if (!this.activo || this.estado !== 'juego') return;
+      // primer clic: captura el ratón; si el navegador no concede el bloqueo, los clics siguientes atacan igualmente
+      if (!document.pointerLockElement && !this._lockIntentado) { this._lockIntentado = true; this._bloquearPuntero(); if (e.button !== 2) return; }
+      if (e.button === 0) this.cola.push('golpe');
+      else if (e.button === 2) this.cola.push('lanza');
+      else if (e.button === 1) { e.preventDefault(); this.cola.push('fijar'); }
+    });
+    this._on(c, 'auxclick', e => e.preventDefault());
+    this._on(document, 'mousemove', e => {
+      if (!this.activo || this.estado !== 'juego' || !this.camAv) return;
+      if (document.pointerLockElement === c) this.camAv.girar(e.movementX || 0, e.movementY || 0);
+      else if (e.buttons & 2) this.camAv.girar((e.movementX || 0) * 1.4, (e.movementY || 0) * 1.4);
+    });
+    this._on(c, 'wheel', e => { if (this.activo && this.camAv && this.estado === 'juego') { e.preventDefault(); this.camAv.zoom(e.deltaY); } }, { passive: false });
+    this._on(document, 'pointerlockchange', () => {
+      if (!this.activo) return;
+      if (!document.pointerLockElement && this.estado === 'juego' && !this.hud.panelAbierto) this.pausa();
+    });
+    this._on(window, 'resize', () => { if (this.vfx) this.vfx.setAltoPantalla(this.renderer.domElement.clientHeight || innerHeight); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bucle
+  // ---------------------------------------------------------------------------
+  actualizar(dtReal) {
+    if (!this.activo) return;
+    const dt = Math.min(0.05, dtReal);
+    this.hud.tick(dt);
+    this._medirFps(dtReal);
+    if (this.estado === 'cargando') return;
+    if (this.estado === 'titulo') { this._panorama(dt); this.vfx.actualizar(dt); return; }
+    if (this.estado === 'pausa') { this.hud.prompt(null); return; }
+
+    const dtJ = this.hitStop > 0 ? dt * 0.06 : dt;
+    if (this.hitStop > 0) this.hitStop -= dt;
+    this.partida.tiempoJuego += dt;
+
+    if (this.estado === 'juego') this._procesarCola();
+    else this.cola.length = 0;
+
+    // Movimiento relativo a la cámara
+    const enCine = this.estado === 'cine' || !!this.camAv.cinematica;
+    let mx = 0, mz = 0;
+    if (!enCine && this.estado === 'juego') {
+      const t = this.teclas;
+      const f = (t.has('KeyW') || t.has('ArrowUp') ? 1 : 0) - (t.has('KeyS') || t.has('ArrowDown') ? 1 : 0);
+      const r = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);
+      const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
+      mx = fx * f - fz * r; mz = fz * f + fx * r;
+    }
+    const largo = Math.hypot(mx, mz);
+    const mag = Math.min(1, largo);
+    if (largo > 0) { mx /= largo; mz /= largo; }
+    const correr = this.teclas.has('ShiftLeft') || this.teclas.has('ShiftRight');
+    let yawForzado = null;
+    if (this.fijado && this.jugador.ataque) yawForzado = Math.atan2(this.fijado.pos.x - this.jugador.pos.x, this.fijado.pos.z - this.jugador.pos.z);
+    else if (this.jugador.ataque || this.jugador.lanzando > 0) yawForzado = this.camAv.yaw;
+    const saltar = this._saltoPendiente; this._saltoPendiente = false;
+    const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
+    if (r.pisada) this.audio.paso(this.jugador.superficie);
+    actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
+    if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);
+    if (this.j.sobrecarga > 0 && Math.random() < dt * 30) {
+      const p = this.jugador.pos;
+      this.vfx.emitir(p.x, p.y + 1.2, p.z, { color: '#ffc04a', vel: 0.8, subida: 1.4, vida: 0.7, tam: 0.18, dispersion: 0.8 });
+    }
+    const enArena = this.fase === 'jefe' || this.fase === 'jefe2';
+    this.mundo.limitar(this.jugador.pos, this.jugador.vel, this.partida, enArena);
+
+    this._actualizarAtaque(dtJ);
+    this._actualizarLanzas(dtJ);
+    this.enemigos.actualizar(enCine ? 0 : dtJ, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo }, this.camara);
+    this.mundo.actualizar(dtJ, this.partida);
+    this._comprobarJefe();
+    this._actualizarFijado();
+
+    // Cámara
+    if (this.camAv.cinematica == null && this.estado === 'cine') this._finCine();
+    this.camAv.actualizar(dt, this.jugador, this.fijado ? this._v3.set(this.fijado.pos.x, this.fijado.pos.y, this.fijado.pos.z) : null);
+
+    // Ambiente, región y HUD
+    this._tRegionCheck -= dt;
+    if (this._tRegionCheck <= 0) { this._tRegionCheck = 0.5; this._actualizarRegion(); }
+    this.vfx.ambiente(this.jugador.pos, this.regionActual ? this.regionActual.id : 'valle', dt, this.fase === 'jefe2' ? 0.4 : 1);
+    this.vfx.actualizar(dtJ);
+    this._actualizarHud();
+
+    this.tGuardado += dt;
+    if (this.tGuardado > 25 && this.estado === 'juego' && !this.fase) this.guardar();
+  }
+
+  _medirFps(dt) {
+    const f = this._fps; f.n++; f.t += dt;
+    if (f.t >= 1) { f.txt = Math.round(f.n / f.t) + ' FPS'; f.n = 0; f.t = 0; this.hud.fps(f.txt); this.fpsMedio = parseInt(f.txt, 10); }
+  }
+
+  _panorama(dt) {
+    this._tPanorama += dt;
+    const a = this._tPanorama * 0.035 + 0.6;
+    const cx = 0, cz = -40, R = 210;
+    const x = cx + Math.sin(a) * R, z = cz + Math.cos(a) * R;
+    const y = Math.max(this.E.alturaEn(this.esc, x, z) + 30, 75);
+    this.camara.position.set(x, y, z);
+    this.camara.lookAt(0, this.mundo.cimaY + 6, -150);
+  }
+
+  _procesarCola() {
+    const j = this.j, ju = this.jugador;
+    while (this.cola.length) {
+      const a = this.cola.shift();
+      if (a === 'saltar') this._saltoPendiente = true;
+      else if (a === 'golpe') {
+        if (ju.bebiendo > 0 || ju.aturdido > 0) continue;
+        const coste = AJUSTES.costeGolpe[ju.ataque ? Math.min(2, ju.ataque.paso + 1) : 0];
+        if (ju.ataque) { ju.iniciarGolpe(); continue; }
+        if (!gastarEstamina(j, coste)) { this.hud.aviso('Sin aliento…', 0.8); continue; }
+        ju.iniciarGolpe();
+      } else if (a === 'esquiva') {
+        if (ju.dash > 0 || ju.aturdido > 0) continue;
+        if (!gastarEstamina(j, AJUSTES.costeEsquiva)) continue;
+        const dir = this._v1.set(0, 0, 0);
+        const t = this.teclas;
+        const f = (t.has('KeyW') ? 1 : 0) - (t.has('KeyS') ? 1 : 0), r = (t.has('KeyD') ? 1 : 0) - (t.has('KeyA') ? 1 : 0);
+        const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
+        dir.set(fx * f - fz * r, 0, fz * f + fx * r);
+        ju.iniciarEsquiva(dir);
+        j.iframes = AJUSTES.iframesEsquiva;
+        this.vfx.fantasma(ju.modelo);
+        this.audio.esquiva();
+      } else if (a === 'lanza') this._lanzar();
+      else if (a === 'fijar') this._alternarFijado();
+      else if (a === 'sobrecarga') this._sobrecarga();
+      else if (a === 'vial') {
+        if (beberVial(j)) {
+          ju.bebiendo = 0.9;
+          const p = ju.pos;
+          this.vfx.emitir(p.x, p.y + 1, p.z, { n: 40, color: '#9affc0', vel: 1.5, subida: 2.4, vida: 1.1, tam: 0.22, dispersion: 0.9 });
+          this.audio.ui();
+          this.hud.aviso('Vial de Éter', 1);
+        } else this.hud.aviso(j.viales <= 0 ? 'No quedan viales: descansa en una hoguera' : 'Ya tienes la vida completa', 1.4);
+      } else if (a === 'usar') this._usar();
+      else if (a === 'vista') { this.camAv.primeraPersona = !this.camAv.primeraPersona; ju.setVisible(!this.camAv.primeraPersona); }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Combate
+  // ---------------------------------------------------------------------------
+  _actualizarAtaque(dt) {
+    const ju = this.jugador;
+    const r = ju.actualizarAtaque(dt);
+    if (!r) return;
+    if (r.nuevoPaso != null) {
+      if (!gastarEstamina(this.j, AJUSTES.costeGolpe[r.nuevoPaso])) { ju.ataque = null; return; }
+      return;
+    }
+    if (!r.activo) return;
+    const a = ju.ataque;
+    if (!a) return;
+    const sc = this.j.sobrecarga > 0;
+    if (r.empieza) {
+      this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc);
+      this.audio.tajo(a.paso, sc);
+      const n = this.enemigos.reflejarOrbes(ju.pos, ju.yaw, sc ? 4.2 : 3.2);
+      if (n) { this.hud.aviso('¡Orbe devuelto!', 1); this.hitStop = 0.05; }
+      // cristales de enlace del jefe
+      const f = ju.adelante(this._v2);
+      const pg = this._v1.set(ju.pos.x + f.x * 2, ju.pos.y + 2.4, ju.pos.z + f.z * 2);
+      const re = this.mundo.golpearEnlace(pg, sc ? 4 : 3);
+      if (re) this._resultadoEnlace(re);
+    }
+    const alcance = sc ? 4.0 : 2.8;
+    const arcoMedio = a.paso === 2 ? 0.55 : 1.15;
+    for (const e of this.enemigos.lista) {
+      if (e.muerto || a.golpeados.has(e)) continue;
+      const dx = e.pos.x - ju.pos.x, dz = e.pos.z - ju.pos.z, d = Math.hypot(dx, dz);
+      if (d > alcance + e.radio) continue;
+      if (e.tipo !== 'guardian' && Math.abs(e.pos.y - ju.pos.y) > 3) continue;
+      let dif = Math.atan2(dx, dz) - ju.yaw;
+      dif = Math.atan2(Math.sin(dif), Math.cos(dif));
+      if (Math.abs(dif) > arcoMedio && d > e.radio + 0.6) continue;
+      a.golpeados.add(e);
+      const dano = danoGolpe(this.j, a.paso);
+      const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos);
+      if (ok) {
+        ganarEsencia(this.j, 'golpe');
+        this.hitStop = a.paso === 2 ? 0.11 : 0.065;
+        this.camAv.sacudir(a.paso === 2 ? 0.45 : 0.22);
+      }
+    }
+  }
+
+  _sobrecarga() {
+    if (!activarSobrecarga(this.j)) { this.hud.aviso('La esencia rúnica aún no está completa', 1.4); return; }
+    const p = this.jugador.pos;
+    this.jugador.setSobrecarga(true);
+    this.audio.sobrecarga(); this.audio.onda();
+    this.vfx.onda(p.x, p.z, { radio: AJUSTES.radioOnda * 1.3, dur: 0.55, color: '#ffc44a' });
+    this.vfx.emitir(p.x, p.y + 1, p.z, { n: 120, color: '#ffd36a', vel: 10, vida: 0.9, tam: 0.3, gravedad: 2 });
+    this.camAv.sacudir(0.7);
+    this.hitStop = 0.12;
+    for (const e of this.enemigos.lista) {
+      if (e.muerto) continue;
+      const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+      if (d < AJUSTES.radioOnda + e.radio) this.enemigos.golpear(e, AJUSTES.danoOnda, 'onda', p);
+    }
+    const re = this.mundo.golpearEnlace(this._v1.set(p.x, p.y + 2.4, p.z), AJUSTES.radioOnda + 1);
+    if (re) this._resultadoEnlace(re);
+    this.hud.aviso('¡Sobrecarga Rúnica!', 1.6);
+  }
+
+  _lanzar() {
+    const ju = this.jugador;
+    if (ju.lanzando > 0 || ju.bebiendo > 0 || ju.dash > 0) return;
+    if (!gastarEstamina(this.j, AJUSTES.costeLanza)) { this.hud.aviso('Sin aliento…', 0.8); return; }
+    ju.lanzando = 0.35;
+    const origen = new THREE.Vector3(ju.pos.x, ju.pos.y + 1.55, ju.pos.z);
+    const f = ju.adelante(this._v1);
+    origen.addScaledVector(f, 0.6);
+    let objetivo;
+    if (this.fijado) objetivo = new THREE.Vector3(this.fijado.pos.x, this.fijado.pos.y + this.fijado.modelo.userData.altura * 0.55, this.fijado.pos.z);
+    else {
+      const dir = this.camAv.direccionMira(this._v2);
+      objetivo = this.camara.position.clone().addScaledVector(dir, 90);
+      // ayuda de puntería: el objetivo de puzle o enemigo más alineado con la mira
+      let mejor = null, mejorAng = 0.07;
+      const cands = this.mundo.objetivosLanza(this.partida).slice();
+      for (const e of this.enemigos.lista) if (!e.muerto) cands.push(new THREE.Vector3(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.55, e.pos.z));
+      for (const c of cands) {
+        const v = this._v3.copy(c).sub(this.camara.position);
+        const d = v.length(); if (d > 85) continue;
+        const ang = v.normalize().angleTo(dir);
+        if (ang < mejorAng) { mejorAng = ang; mejor = c; }
+      }
+      if (mejor) objetivo = mejor.clone();
+    }
+    const vel = objetivo.sub(origen).normalize().multiplyScalar(58);
+    if (!this._geoLanza) {
+      this._geoLanza = new THREE.CylinderGeometry(0.05, 0.12, 1.6, 6).rotateX(Math.PI / 2);
+      this._matLanza = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.4, 3.0), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    }
+    const m = new THREE.Mesh(this._geoLanza, this._matLanza);
+    m.position.copy(origen);
+    m.lookAt(origen.clone().add(vel));
+    this.scene.add(m);
+    this.lanzas.push({ m, vel, vida: 1.4 });
+    this.audio.lanza();
+    this.vfx.destello(origen, '#9fe8ff', 1.4);
+  }
+
+  _quitarLanza(l) { this.scene.remove(l.m); }
+
+  _actualizarLanzas(dt) {
+    const pasos = 3;
+    for (let i = this.lanzas.length - 1; i >= 0; i--) {
+      const l = this.lanzas[i];
+      l.vida -= dt;
+      let fin = l.vida <= 0;
+      for (let s = 0; s < pasos && !fin; s++) {
+        l.m.position.addScaledVector(l.vel, dt / pasos);
+        const p = l.m.position;
+        // enemigos
+        for (const e of this.enemigos.lista) {
+          if (e.muerto) continue;
+          const alto = e.modelo.userData.altura;
+          if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < e.radio + 0.55 && p.y > e.pos.y - 0.3 && p.y < e.pos.y + alto + 0.3) {
+            if (this.enemigos.golpear(e, danoLanza(this.j), 'lanza', this.jugador.pos)) ganarEsencia(this.j, 'golpe');
+            fin = true; break;
+          }
+        }
+        if (fin) break;
+        const re = this.mundo.golpearEnlace(p, 2.2);
+        if (re) { this._resultadoEnlace(re); fin = true; break; }
+        if (this.mundo.impactoLanza(p, this.partida)) { ganarEsencia(this.j, 'cristal'); fin = true; break; }
+        if (p.y < this.E.alturaEn(this.esc, p.x, p.z)) { this.vfx.chispas(p, '#9fe8ff', 10); fin = true; }
+      }
+      if (Math.random() < 0.8) this.vfx.emitir(l.m.position.x, l.m.position.y, l.m.position.z, { color: '#8fe8ff', vel: 0.3, vida: 0.35, tam: 0.22 });
+      if (fin) { this.vfx.destello(l.m.position, '#9fe8ff', 1.8); this._quitarLanza(l); this.lanzas.splice(i, 1); }
+    }
+  }
+
+  _alternarFijado() {
+    if (this.fijado) { this.fijado = null; return; }
+    const ju = this.jugador;
+    let mejor = null, mejorP = Infinity;
+    const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
+    for (const e of this.enemigos.lista) {
+      if (e.muerto) continue;
+      const dx = e.pos.x - ju.pos.x, dz = e.pos.z - ju.pos.z, d = Math.hypot(dx, dz);
+      if (d > 30) continue;
+      const frente = (dx * fx + dz * fz) / (d || 1);
+      const p = d * (1.6 - frente);
+      if (p < mejorP) { mejorP = p; mejor = e; }
+    }
+    this.fijado = mejor;
+    if (!mejor) this.hud.aviso('Ningún enemigo cerca', 0.9);
+  }
+
+  _actualizarFijado() {
+    const f = this.fijado;
+    if (f && (f.muerto || Math.hypot(f.pos.x - this.jugador.pos.x, f.pos.z - this.jugador.pos.z) > 36)) this.fijado = null;
+    if (!this.fijado) { this.hud.fijado(null); return; }
+    const p = this._v2.set(f.pos.x, f.pos.y + f.modelo.userData.altura * 0.55, f.pos.z).project(this.camara);
+    if (p.z > 1) { this.hud.fijado(null); return; }
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.hud.fijado({ x: r.left + (p.x * 0.5 + 0.5) * r.width, y: r.top + (-p.y * 0.5 + 0.5) * r.height });
+  }
+
+  danarJugador(d, desde, tipo) {
+    if (this.estado !== 'juego' || this.j.muerto) return;
+    const ef = recibirDano(this.j, d);
+    if (ef <= 0) {
+      if (this.jugador.dash > 0) this.hud.aviso('Esquiva perfecta', 0.7);
+      return;
+    }
+    this.hud.danio();
+    this.audio.impactoCarne();
+    this.camAv.sacudir(tipo === 'sismo' || tipo === 'aplastar' ? 0.9 : 0.4);
+    if (desde) {
+      const dx = this.jugador.pos.x - desde.x, dz = this.jugador.pos.z - desde.z, l = Math.hypot(dx, dz) || 1;
+      const k = tipo === 'barrido' || tipo === 'aplastar' ? 11 : 5;
+      this.jugador.vel.x += dx / l * k; this.jugador.vel.z += dz / l * k;
+      if (k > 6) this.jugador.vel.y = 4;
+    }
+    if (tipo !== 'orbe') { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
+    this.j.iframes = Math.max(this.j.iframes, 0.25);
+    if (this.j.muerto) this._muerte();
+  }
+
+  _muerte() {
+    this.estado = 'muerto';
+    this.fijado = null;
+    this.hud.aviso('Has caído…', 3);
+    this.hud.velo(true);
+    this.audio.error();
+    setTimeout(() => {
+      if (!this.activo) return;
+      descansar(this.j);
+      const h = this.partida.ultimaHoguera && this.mundo.hogueras.find(q => q.id === this.partida.ultimaHoguera);
+      const s = h ? { x: h.x + 3, z: h.z + 3 } : this.mundo.spawn;
+      if (this.fase) this._reiniciarJefe();
+      this._revivirEnemigos();
+      this.jugador.colocar(s.x, s.z, this.jugador.yaw);
+      this.jugador.ataque = null; this.jugador.aturdido = 0;
+      this.camAv._inicializada = false;
+      this.hud.velo(false);
+      this.estado = 'juego';
+      this.hud.aviso(h ? 'Despiertas junto a la ' + h.nombre : 'Despiertas a las puertas de la Ciudadela', 2.5);
+      this.guardar();
+    }, 2600);
+  }
+
+  _revivirEnemigos() {
+    const jefe = this.jefe;
+    this._poblarEnemigos();
+    if (jefe && !this.jefe && !this.partida.jefeDerrotado && sellosActivos(this.partida) >= 3) this._crearJefe();
+  }
+
+  alMorirEnemigo(e) {
+    if (this.fijado === e) this.fijado = null;
+    if (e.tipo === 'guardian') { this._victoria(); return; }
+    ganarEsencia(this.j, 'muerte');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Jefe final
+  // ---------------------------------------------------------------------------
+  _comprobarJefe() {
+    const e = this.jefe;
+    if (!e || e.muerto) return;
+    const a = this.mundo.arena;
+    const d = Math.hypot(this.jugador.pos.x - a.x, this.jugador.pos.z - a.z);
+    if (!this.fase && d < a.r - 3 && this.estado === 'juego') {
+      this.fase = 'jefe';
+      e.estado = 'transicion'; e.tEstado = 0;
+      this.mundo.cerrarArena(true);
+      this.audio.rugido();
+      this.audio.setAmbiente({ tension: 1 });
+      this.camAv.sacudir(1);
+      this.hud.region('Guardián Colosal del Umbral', 'Custodio de la grieta');
+      this.guardar();
+    }
+    if (this.fase) this.hud.jefe('Guardián Colosal del Umbral', e.vida / e.vidaMax, e.invulnerable);
+  }
+
+  faseJefe(n) {
+    if (n !== 2 || !this.jefe) return;
+    this.fase = 'jefe2';
+    this.jefe.invulnerable = true;
+    this.audio.rugido();
+    this.camAv.sacudir(1.2);
+    this._patch(ATM_TORMENTA);
+    this.mundo.crearEnlaces(this.jefe);
+    this.hud.aviso('¡El Guardián invoca la tormenta! Destruye los tres Cristales de Enlace', 4.5);
+  }
+
+  _resultadoEnlace(r) {
+    this.camAv.sacudir(0.3);
+    this.hitStop = 0.06;
+    if (r === 'roto' && this.jefe) {
+      this.jefe.invulnerable = false;
+      this.jefe.estado = 'aturdido'; this.jefe.tEstado = 0; this.jefe.tAturdido = 6;
+      this.audio.impactoMetal(true);
+      this.hud.aviso('¡El escudo se ha quebrado! El Guardián está expuesto', 3);
+    } else if (r === 'destruido') this.hud.aviso(`Cristal de Enlace destruido (${3 - this.mundo.enlaces.length}/3)`, 1.8);
+  }
+
+  _reiniciarJefe() {
+    this.mundo.quitarEnlaces();
+    this.mundo.cerrarArena(false);
+    this.hud.jefe(null);
+    if (this.fase === 'jefe2') this._patch(ATM_BASE);
+    this.fase = null;
+    this.audio.setAmbiente({ tension: 0 });
+  }
+
+  _victoria() {
+    this.partida.jefeDerrotado = true;
+    this.fase = null;
+    this.mundo.quitarEnlaces();
+    this.mundo.cerrarArena(false);
+    this.hud.jefe(null);
+    this.audio.setAmbiente({ tension: 0 });
+    this.audio.victoria();
+    this._patch(ATM_ALBA);
+    const pt = this.mundo.portal;
+    this.vfx.pilarSello(new THREE.Vector3(pt.x, pt.y, pt.z), new THREE.Vector3(pt.x, pt.y, pt.z), '#ffe08a');
+    this.guardar();
+    this.estado = 'cine';
+    this.hud.cine(true);
+    const base = new THREE.Vector3(pt.x, this.mundo.cimaY, pt.z);
+    this.camAv.iniciarCinematica(new THREE.Vector3(pt.x + 38, this.mundo.cimaY + 22, pt.z + 70), base.clone().setY(base.y + 26), 2.6, 3.2);
+    this._alFinCine = () => {
+      const min = Math.floor(this.partida.tiempoJuego / 60);
+      this.estado = 'pausa';
+      this._soltarPuntero();
+      this.hud.panel('El Umbral ha sido sellado', `<p>El Guardián Colosal se desmorona y un amanecer dorado baña el reino por primera vez en siglos.</p>
+        <p style="text-align:center">Tiempo: <b>${min} min</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
+        { texto: 'Seguir explorando', accion: () => this.reanudar() },
+        { texto: 'Volver al editor', secundario: true, accion: () => this.salir() }
+      ]);
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sellos y cinemáticas
+  // ---------------------------------------------------------------------------
+  _crearPilar(s) {
+    const b = this.mundo.altarSellos[s], pt = this.mundo.portal;
+    this.pilares[s] = this.vfx.pilarSello(new THREE.Vector3(b.x, b.y, b.z), new THREE.Vector3(pt.x, pt.y, pt.z), COLOR_SELLO[s]);
+  }
+
+  activarSello(s) {
+    if (this.partida.sellos[s]) return;
+    this.partida.sellos[s] = true;
+    ganarEsencia(this.j, 'sello');
+    this.j.vida = this.j.vidaMax;
+    this._crearPilar(s);
+    this.audio.sello();
+    this.guardar();
+    const b = this.mundo.altarSellos[s], pt = this.mundo.portal;
+    const dx = b.x - pt.x, dz = b.z - pt.z, l = Math.hypot(dx, dz) || 1;
+    const hacia = new THREE.Vector3(b.x + dx / l * 70 + dz / l * 25, b.y + 28, b.z + dz / l * 70 - dx / l * 25);
+    const mirar = new THREE.Vector3(b.x + (pt.x - b.x) * 0.25, b.y + 70, b.z + (pt.z - b.z) * 0.25);
+    this.estado = 'cine';
+    this.fijado = null;
+    this.hud.cine(true);
+    this.j.iframes = 99;
+    this.camAv.iniciarCinematica(hacia, mirar, 1.6, 3.0);
+    const n = sellosActivos(this.partida);
+    this._alFinCine = () => {
+      this.hud.region(NOMBRE_SELLO[s] + ' reactivado', `${ICONO_SELLO[s]}  ${n}/3 sellos`);
+      if (n >= 3) this._abrirUmbral();
+    };
+  }
+
+  _abrirUmbral() {
+    this.mundo.abrirUmbral();
+    if (!this.jefe && !this.partida.jefeDerrotado) this._crearJefe();
+    const a = this.mundo.arco;
+    this.estado = 'cine';
+    this.hud.cine(true);
+    this.j.iframes = 99;
+    this.audio.carga();
+    this.camAv.iniciarCinematica(new THREE.Vector3(a.x + 26, a.y + 14, a.z + 46), new THREE.Vector3(a.x, a.y + 12, a.z - 20), 1.8, 2.4);
+    this._alFinCine = () => this.hud.aviso('Las barreras del Umbral se disuelven. El Portal Ancestral te espera en la cumbre.', 4.5);
+  }
+
+  _finCine() {
+    this.hud.cine(false);
+    this.estado = 'juego';
+    this.j.iframes = 0.5;
+    const f = this._alFinCine; this._alFinCine = null;
+    if (f) f();
+  }
+
+  obtenerReliquia(r) {
+    const info = RELIQUIAS[r];
+    const vidaAntes = this.j.vidaMax, estAntes = this.j.estaminaMax;
+    const nuevo = crearEstadoJugador({ reliquias: this.partida.reliquias, esencia: this.j.esencia, viales: this.j.viales });
+    this.j.vidaMax = nuevo.vidaMax; this.j.estaminaMax = nuevo.estaminaMax; this.j.danoExtra = nuevo.danoExtra;
+    this.j.vida += this.j.vidaMax - vidaAntes; this.j.estamina += this.j.estaminaMax - estAntes;
+    this.hud.region(info.nombre, info.desc);
+    this.guardar();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Hogueras e interacción
+  // ---------------------------------------------------------------------------
+  _usar() {
+    const obj = this.mundo.interactuable(this.jugador.pos, this.partida);
+    if (!obj) return;
+    if (obj.tipo === 'hoguera') this._hoguera(obj.h);
+    else this.mundo.usar(obj, this.partida, this.j);
+  }
+
+  _hoguera(h) {
+    descansar(this.j);
+    if (!this.partida.hogueras.includes(h.id)) this.partida.hogueras.push(h.id);
+    this.partida.ultimaHoguera = h.id;
+    this.audio.fuego();
+    if (!this.fase) this._revivirEnemigos();
+    this.guardar();
+    this.estado = 'pausa';
+    this._soltarPuntero();
+    const destinos = this.mundo.hogueras.filter(q => q.id !== h.id && this.partida.hogueras.includes(q.id));
+    const botones = destinos.map(q => ({ texto: 'Viajar: ' + q.nombre.replace('Hoguera de la ', '').replace('Hoguera del ', ''), secundario: true, accion: () => this._viajar(q) }));
+    botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() });
+    this.hud.panel(h.nombre, '<p style="text-align:center">Descansas junto al fuego. Vida, estamina y viales restaurados; la partida se ha guardado.<br><small>Los enemigos del reino han vuelto a alzarse.</small></p>', botones);
+  }
+
+  _viajar(q) {
+    this.hud.cerrarPanel();
+    this.hud.velo(true);
+    this.estado = 'muerto';
+    setTimeout(() => {
+      if (!this.activo) return;
+      this.jugador.colocar(q.x + 3, q.z + 3, this.jugador.yaw);
+      this.camAv._inicializada = false;
+      this.partida.ultimaHoguera = q.id;
+      this.guardar();
+      this.hud.velo(false);
+      this.estado = 'juego';
+      this._bloquearPuntero();
+    }, 900);
+  }
+
+  _actualizarRegion() {
+    const p = this.jugador.pos;
+    for (const h of this.mundo.hogueras) {
+      if (!this.partida.hogueras.includes(h.id) && Math.hypot(p.x - h.x, p.z - h.z) < 10) {
+        this.partida.hogueras.push(h.id);
+        this.hud.aviso('Hoguera descubierta: ' + h.nombre, 2.6);
+        this.audio.fuego();
+      }
+    }
+    const r = regionEn(p.x, p.z);
+    if (r && r !== this.regionActual) {
+      this.regionActual = r;
+      if (!this.fase) this.hud.region(r.nombre, r.sub);
+      this.audio.setAmbiente({ viento: r.id === 'cumbre' ? 1 : 0.5, cristal: r.id === 'cascada' ? 1 : 0 });
+    }
+  }
+
+  _pista() {
+    const r = this.regionActual && this.regionActual.id;
+    const p = this.partida;
+    if (r === 'bosque' && !p.sellos.bosque) return 'Gira los tótems (E o Lanza): el haz debe recorrer los tres y llegar al santuario';
+    if (r === 'cascada' && !p.sellos.cascada) return p.resonancia.activo ? `Dispara a los cristales en orden (${p.resonancia.progreso}/3) · ${Math.ceil(p.resonancia.tiempo)} s` : 'Toca el pedestal junto al lago y repite la melodía con la Lanza Arcana';
+    if (r === 'bastion' && !p.sellos.bastion) return `Enciende los Braseros del Juramento (${p.braseros.encendidos.filter(Boolean).length}/3)`;
+    return null;
+  }
+
+  _actualizarHud() {
+    const n = sellosActivos(this.partida);
+    this.hud.actualizar(this.j, this.partida, n);
+    this.hud.objetivo(this._pista() || objetivoActual(this.partida, this.fase));
+    // Brújula
+    const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
+    const rumbo = (Math.atan2(fx, -fz) * 180 / Math.PI + 360) % 360;
+    const p = this.jugador.pos;
+    const marcas = [];
+    const add = (id, icono, x, z, tenue) => {
+      const dx = x - p.x, dz = z - p.z;
+      marcas.push({ id, icono, rumbo: (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dist: Math.hypot(dx, dz), tenue });
+    };
+    for (const s of SELLOS) if (!this.partida.sellos[s]) { const b = this.mundo.altarSellos[s]; add('s-' + s, ICONO_SELLO[s], b.x, b.z); }
+    if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
+    for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) add('h-' + h.id, '🕯️', h.x, h.z, true);
+    for (const c of this.mundo.cofres) if (!c.abierto && Math.hypot(c.x - p.x, c.z - p.z) < 70) add('c-' + c.id, '◈', c.x, c.z);
+    this.hud.brujula(rumbo, marcas);
+    // Interacción
+    const obj = this.estado === 'juego' ? this.mundo.interactuable(p, this.partida) : null;
+    this.hud.prompt(obj ? obj.texto : null);
+  }
+}
+
+let instancia = null;
+
+export async function iniciarAventura(ctx) {
+  if (instancia && instancia.activo) return instancia;
+  instancia = new ModoAventura(Object.assign({}, ctx, { alSalir: () => { instancia = null; ctx.alSalir && ctx.alSalir(); } }));
+  await instancia.entrar();
+  return instancia;
+}
+
+export function aventuraActiva() { return instancia; }
+export { REGIONES };

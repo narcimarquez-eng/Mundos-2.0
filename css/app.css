@@ -371,6 +371,16 @@ body.en-prueba #vista { left: 0; right: 0; bottom: 0; }
   display: block;
 }
 
+/* --- Botón «⚔️ Jugar Aventura» (Modo Aventura, js/aventura/) --- */
+#barra .btn-aventura {
+  border-color: rgba(214, 166, 74, 0.7);
+  background: linear-gradient(180deg, #3a2c1a 0%, #1f1a14 100%);
+  color: #ffd98a;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+#barra .btn-aventura:hover { border-color: #ffd27a; box-shadow: 0 0 14px rgba(255, 190, 90, 0.35); }
+
 /* --- Botón y modal "Generar con IA" (WorldAPI) --- */
 #barra .btn-ia-top {
   border-color: rgba(224, 164, 58, 0.55);

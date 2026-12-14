@@ -1,0 +1,458 @@
+// Mundo del Modo Aventura: localiza los POIs del Blueprint «Crónicas del Umbral Roto» y añade la capa jugable
+// (puzles de los 3 Sellos, hogueras, cofres, barreras rúnicas, arena del jefe y cristales de enlace).
+// Todo lo que crea vive en un grupo propio y se libera en destruir().
+import * as THREE from 'three';
+import {
+  girarTotem, cadenaTotems, iniciarResonancia, golpearCristal, actualizarResonancia, encenderBrasero, ganarEsencia
+} from './estado.js';
+
+export const REGIONES = [
+  { id: 'cumbre', nombre: 'Cumbre del Umbral', sub: 'Donde el cielo se quiebra', x: 0, z: -190, r: 80 },
+  { id: 'bastion', nombre: 'Bastión de las Ruinas Caídas', sub: 'Juramentos de fuego olvidados', x: -150, z: -150, r: 82 },
+  { id: 'cascada', nombre: 'Cuenca de la Cascada Esmeralda', sub: 'El agua aún recuerda las canciones', x: 170, z: -50, r: 92 },
+  { id: 'bosque', nombre: 'Bosque de los Monolitos', sub: 'Los tótems guardan la luz primera', x: -180, z: 15, r: 88 },
+  { id: 'valle', nombre: 'Bastión del Valle', sub: 'Último refugio de los Guardianes', x: 0, z: 110, r: 140 }
+];
+
+const HOGUERAS = [
+  ['hoguera_aldea', 'Hoguera de la Ciudadela'], ['hoguera_bosque', 'Hoguera del Bosque'],
+  ['hoguera_cascada', 'Hoguera de la Cascada'], ['hoguera_bastion', 'Hoguera del Bastión'], ['hoguera_cumbre', 'Hoguera del Arco']
+];
+
+const RELIQUIAS = {
+  corazon: { nombre: 'Corazón de Granito', desc: '+25 de vida máxima' },
+  aliento: { nombre: 'Aliento del Viento', desc: '+25 de estamina máxima' },
+  filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' }
+};
+export { RELIQUIAS };
+
+const NOTAS_RES = [0, 2, 4];
+
+function matStd(c, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8, metalness: 0.1 }, extra || {})); }
+
+export class MundoAventura {
+  constructor(o) {
+    this.E = o.E; this.esc = o.esc; this.scene = o.scene; this.vfx = o.vfx; this.audio = o.audio;
+    this.al = o.callbacks || {};
+    this.grupo = new THREE.Group(); this.grupo.name = 'aventura-mundo';
+    this.scene.add(this.grupo);
+    this._mats = [];
+    this._v = new THREE.Vector3();
+    this.t = 0;
+    const m = (c, e) => { const x = matStd(c, e); this._mats.push(x); return x; };
+    this.M = {
+      hierro: m('#2c2b2a', { metalness: 0.85, roughness: 0.5 }),
+      bronce: m('#8a6a3a', { metalness: 0.9, roughness: 0.35 }),
+      piedra: m('#7a7065', { roughness: 0.95 }),
+      madera: m('#4a3423', { roughness: 0.85 }),
+      oro: m('#d6a64a', { metalness: 1, roughness: 0.3, emissive: new THREE.Color('#3a2200'), emissiveIntensity: 0.4 }),
+      runaApagada: m('#4a6a78', { emissive: new THREE.Color('#1b4e66'), emissiveIntensity: 0.6, roughness: 0.3 }),
+      runaVerde: m('#b8ff9a', { emissive: new THREE.Color('#7dff6a'), emissiveIntensity: 3, toneMapped: false }),
+      cristal: m('#aef3ff', { emissive: new THREE.Color('#2fc6ff'), emissiveIntensity: 1.6, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.92 }),
+      enlace: m('#c9f6ff', { emissive: new THREE.Color('#40d8ff'), emissiveIntensity: 3, toneMapped: false })
+    };
+    this._localizar();
+    this._crearTotems();
+    this._crearResonancia();
+    this._crearBraseros();
+    this._crearCofres();
+    this._crearBarreras();
+    this.enlaces = [];
+  }
+
+  alturaEn(x, z) { return this.E.alturaEn(this.esc, x, z); }
+
+  poi(id) {
+    const el = (this.esc.elementos || []).find(e => e.props && e.props._bpId === id);
+    if (!el) return null;
+    return { x: el.x, z: el.z, y: this.alturaEn(el.x, el.z), el };
+  }
+
+  _localizar() {
+    const p = (id, x, z) => this.poi(id) || { x, z, y: this.alturaEn(x, z) };
+    this.spawn = p('inicio', 0, 218);
+    this.portal = p('portal_ancestral', 0, -212);
+    this.arco = p('arco_titanes', 0, -70);
+    this.hogueras = HOGUERAS.map(([id, nombre]) => { const q = this.poi(id); return q && { id, nombre, x: q.x, z: q.z, y: q.y }; }).filter(Boolean);
+    this.altarSellos = { bosque: p('santuario_druida', -182, 18), cascada: p('lago_esmeralda', 158, -30), bastion: p('fortaleza_caida', -182, -168) };
+    this.cimaY = this.alturaEn(0, -185);
+    this.arena = { x: 0, z: -184, r: 27 };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Puzle 1 — Tótems del bosque
+  // ---------------------------------------------------------------------------
+  _crearTotems() {
+    const ids = ['totem_1', 'totem_2', 'totem_3'];
+    const def = [[-204, 0], [-160, 0], [-182, 46]];
+    this.nodosTotem = ids.map((id, i) => {
+      const q = this.poi(id) || { x: def[i][0], z: def[i][1], y: this.alturaEn(def[i][0], def[i][1]) };
+      return new THREE.Vector3(q.x, q.y + 6.2, q.z);
+    });
+    const alt = this.altarSellos.bosque;
+    this.nodosTotem.push(new THREE.Vector3(alt.x, alt.y + 3.2, alt.z));
+    this.cabezales = [];
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      g.position.copy(this.nodosTotem[i]);
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.09, 8, 28), this.M.bronce); aro.rotation.x = Math.PI / 2;
+      const prisma = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), i === 0 ? this.M.runaVerde : this.M.runaApagada);
+      prisma.scale.set(0.7, 0.7, 2.2);
+      const punta = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 6).rotateX(Math.PI / 2), this.M.oro); punta.position.z = 1.15;
+      g.add(aro, prisma, punta);
+      g.userData = { prisma, yawObj: 0 };
+      this.grupo.add(g);
+      this.cabezales.push(g);
+    }
+    this.hacesTotem = [0, 1, 2].map(() => this.vfx.haz('#a8ff7a'));
+  }
+
+  _actualizarTotems(partida, dt) {
+    const p = partida.totems;
+    const cad = cadenaTotems(p);
+    for (let i = 0; i < 3; i++) {
+      const g = this.cabezales[i];
+      const obj = this.nodosTotem[p.apunta[i]];
+      const yawObj = Math.atan2(obj.x - g.position.x, obj.z - g.position.z);
+      let d = ((yawObj - g.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      g.rotation.y += d * (1 - Math.exp(-6 * dt));
+      g.position.y = this.nodosTotem[i].y + Math.sin(this.t * 1.6 + i) * 0.12;
+      g.userData.prisma.material = cad.recorrido.includes(i) ? this.M.runaVerde : this.M.runaApagada;
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = cad.recorrido[k], b = cad.recorrido[k + 1];
+      if (b == null) this.hacesTotem[k].ocultar();
+      else this.hacesTotem[k].set(this.nodosTotem[a], this.nodosTotem[b]);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Puzle 2 — Cristales de resonancia de la cascada
+  // ---------------------------------------------------------------------------
+  _crearResonancia() {
+    const def = [[132, -4], [196, -24], [214, -102]];
+    this.cristales = ['cristal_1', 'cristal_2', 'cristal_3'].map((id, i) => {
+      const q = this.poi(id) || { x: def[i][0], z: def[i][1], y: this.alturaEn(def[i][0], def[i][1]) };
+      const mat = this.M.cristal.clone(); this._mats.push(mat);
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), mat);
+      m.scale.set(0.8, 1.7, 0.8);
+      m.position.set(q.x, q.y + 4.2, q.z);
+      this.grupo.add(m);
+      return { m, mat, base: m.position.clone(), brillo: 0 };
+    });
+    const px = 128, pz = -20, py = this.alturaEn(px, pz);
+    const g = new THREE.Group(); g.position.set(px, py, pz);
+    const fuste = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 1.3, 8), this.M.piedra); fuste.position.y = 0.65;
+    const tapa = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.6, 0.25, 8), this.M.bronce); tapa.position.y = 1.4;
+    const gema = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), this.M.enlace); gema.position.y = 1.9;
+    g.add(fuste, tapa, gema);
+    g.userData.gema = gema;
+    this.grupo.add(g);
+    this.pedestal = g;
+    this.secuenciaDemo = null; // { i, t }
+  }
+
+  _mostrarSecuencia(partida) {
+    this.secuenciaDemo = { k: 0, t: -0.4, sec: partida.resonancia.secuencia.slice() };
+  }
+
+  _actualizarResonancia(partida, dt) {
+    const p = partida.resonancia;
+    if (this.secuenciaDemo) {
+      const s = this.secuenciaDemo;
+      s.t += dt;
+      if (s.t >= 0.75) {
+        s.t = 0;
+        if (s.k < s.sec.length) { const i = s.sec[s.k]; this.cristales[i].brillo = 1; this.audio && this.audio.cristal(NOTAS_RES[i]); s.k++; }
+        else { this.secuenciaDemo = null; iniciarResonancia(p); this.al.aviso && this.al.aviso('¡Ahora! Dispara la Lanza a los cristales en el mismo orden', 3.5); }
+      }
+    }
+    if (actualizarResonancia(p, dt)) { this.audio && this.audio.error(); this.al.aviso && this.al.aviso('La resonancia se ha disipado… vuelve al pedestal', 3); }
+    for (let i = 0; i < 3; i++) {
+      const c = this.cristales[i];
+      c.brillo = Math.max(0, c.brillo - dt * 1.6);
+      c.m.rotation.y += dt * (0.6 + c.brillo * 4);
+      c.m.position.y = c.base.y + Math.sin(this.t * 1.3 + i * 2) * 0.25;
+      const listo = p.resuelto || (p.activo && p.secuencia.indexOf(i) < p.progreso);
+      c.mat.emissive.set(listo ? '#ffc65a' : '#2fc6ff');
+      c.mat.emissiveIntensity = 1.4 + c.brillo * 6 + (p.activo ? 0.6 : 0);
+    }
+    this.pedestal.userData.gema.rotation.y += dt * 2;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Puzle 3 — Braseros del Juramento
+  // ---------------------------------------------------------------------------
+  _crearBraseros() {
+    const pos = [[-100, -84], [-141, -126], [-158, -146]];
+    this.braseros = pos.map(([x, z]) => {
+      const y = this.alturaEn(x, z);
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      for (let k = 0; k < 3; k++) {
+        const a = k / 3 * Math.PI * 2;
+        const pata = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.5, 5), this.M.hierro);
+        pata.position.set(Math.cos(a) * 0.45, 0.7, Math.sin(a) * 0.45); pata.rotation.z = Math.cos(a) * 0.18; pata.rotation.x = -Math.sin(a) * 0.18;
+        g.add(pata);
+      }
+      const cuenco = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.45, 0.55, 12, 1, true), this.M.hierro); cuenco.position.y = 1.55;
+      cuenco.material.side = THREE.DoubleSide;
+      const brasas = new THREE.Mesh(new THREE.CircleGeometry(0.72, 12).rotateX(-Math.PI / 2), matStd('#1a1410', { emissive: new THREE.Color('#ff5a1a'), emissiveIntensity: 0 }));
+      this._mats.push(brasas.material);
+      brasas.position.y = 1.6;
+      const luz = new THREE.PointLight('#ff9a3a', 0, 18, 2); luz.position.y = 2.4;
+      g.add(cuenco, brasas, luz);
+      this.grupo.add(g);
+      return { g, brasas, luz, x, z, y, p: new THREE.Vector3(x, y + 1.8, z) };
+    });
+  }
+
+  _actualizarBraseros(partida, dt) {
+    for (let i = 0; i < 3; i++) {
+      const b = this.braseros[i], on = partida.braseros.encendidos[i];
+      b.luz.intensity = on ? 24 + Math.sin(this.t * 13 + i) * 4 + Math.random() * 3 : 0;
+      b.brasas.material.emissiveIntensity = on ? 2.5 : 0;
+      if (on && Math.random() < dt * 30) this.vfx.emitir(b.x + (Math.random() - 0.5) * 0.8, b.y + 1.8, b.z + (Math.random() - 0.5) * 0.8, { color: Math.random() < 0.5 ? '#ff8a2a' : '#ffd36a', vel: 0.6, subida: 3.2, vida: 0.9, tam: 0.45 });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cofres de reliquias
+  // ---------------------------------------------------------------------------
+  _crearCofres() {
+    const q = this.poi('cofre_reliquia');
+    const lista = [
+      { id: 'cofre_cascada', x: q ? q.x + 2.2 : 208, z: q ? q.z + 1.5 : -46, reliquia: 'corazon' },
+      { id: 'cofre_bosque', x: -216, z: -34, reliquia: 'filo' },
+      { id: 'cofre_bastion', x: -152, z: -180, reliquia: 'aliento' }
+    ];
+    this.cofres = lista.map(c => {
+      const y = this.alturaEn(c.x, c.z);
+      const g = new THREE.Group(); g.position.set(c.x, y, c.z);
+      g.rotation.y = Math.atan2(-c.x, -c.z);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 0.8), this.M.madera); base.position.y = 0.35;
+      const tapaPiv = new THREE.Group(); tapaPiv.position.set(0, 0.7, -0.4);
+      const tapa = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.3, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), this.M.madera); tapa.position.z = 0.4;
+      tapaPiv.add(tapa);
+      for (const s of [-0.5, 0.5]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.74, 0.84), this.M.oro); f.position.set(s, 0.36, 0); g.add(f); }
+      const cerr = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.06), this.M.oro); cerr.position.set(0, 0.62, 0.42);
+      g.add(base, tapaPiv, cerr);
+      this.grupo.add(g);
+      return Object.assign(c, { y, g, tapaPiv, abierto: false, tAbrir: 0 });
+    });
+  }
+
+  _actualizarCofres(dt) {
+    for (const c of this.cofres) {
+      if (c.abierto && c.tAbrir < 1) { c.tAbrir = Math.min(1, c.tAbrir + dt * 1.5); c.tapaPiv.rotation.x = -c.tAbrir * 1.9; }
+      if (!c.abierto && Math.random() < dt * 4) this.vfx.emitir(c.x, c.y + 1, c.z, { color: '#ffd36a', vel: 0.3, subida: 0.8, vida: 1.2, tam: 0.12, dispersion: 1.2 });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Barreras del Umbral y arena
+  // ---------------------------------------------------------------------------
+  _crearBarreras() {
+    const a = this.arco;
+    this.barreraArco = this.vfx.barreraPlano(new THREE.Vector3(a.x, a.y - 0.5, a.z), 19, 16, 0, '#8fdcff');
+    this.barreraCima = this.vfx.barreraCilindro(new THREE.Vector3(this.portal.x, this.cimaY - 16, -195), 66, 46, '#8fdcff');
+    this.barreraArena = null;
+  }
+
+  abrirUmbral() {
+    if (this.barreraArco) { this.vfx.disolverBarrera(this.barreraArco); this.barreraArco = null; }
+    if (this.barreraCima) { this.vfx.disolverBarrera(this.barreraCima); this.barreraCima = null; }
+  }
+
+  cerrarArena(v) {
+    if (v && !this.barreraArena) this.barreraArena = this.vfx.barreraCilindro(new THREE.Vector3(this.arena.x, this.cimaY - 4, this.arena.z), this.arena.r + 3, 26, '#ff9a4a');
+    if (!v && this.barreraArena) { this.vfx.disolverBarrera(this.barreraArena); this.barreraArena = null; }
+  }
+
+  // Empuja al jugador fuera de las zonas cerradas. Devuelve true si ha habido empuje.
+  limitar(pos, vel, partida, enArena) {
+    let empuje = false;
+    if (this.barreraCima) {
+      const dx = pos.x - this.portal.x, dz = pos.z + 195, d = Math.hypot(dx, dz);
+      if (d < 66.5 && pos.y > this.cimaY - 12) {
+        const k = 66.5 / (d || 1);
+        pos.x = this.portal.x + dx * k; pos.z = -195 + dz * k;
+        vel.x = dx / (d || 1) * 6; vel.z = dz / (d || 1) * 6;
+        empuje = true;
+      }
+    }
+    if (this.barreraArco && Math.abs(pos.x - this.arco.x) < 10 && pos.z < this.arco.z + 0.6 && pos.z > this.arco.z - 4) {
+      pos.z = this.arco.z + 0.7; vel.z = 6; empuje = true;
+    }
+    if (enArena && this.barreraArena) {
+      const dx = pos.x - this.arena.x, dz = pos.z - this.arena.z, d = Math.hypot(dx, dz), R = this.arena.r + 2.2;
+      if (d > R) { pos.x = this.arena.x + dx / d * R; pos.z = this.arena.z + dz / d * R; vel.x *= -0.3; vel.z *= -0.3; empuje = true; }
+    }
+    return empuje;
+  }
+
+  // Cristales de Enlace (fase 2 del jefe)
+  crearEnlaces(jefe) {
+    this.quitarEnlaces();
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + 0.5;
+      const x = this.arena.x + Math.cos(a) * (this.arena.r - 5), z = this.arena.z + Math.sin(a) * (this.arena.r - 5);
+      const y = this.alturaEn(x, z);
+      const g = new THREE.Group(); g.position.set(x, y, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 0.8, 6), this.M.piedra); base.position.y = 0.4;
+      const c = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), this.M.enlace); c.scale.set(0.8, 2.0, 0.8); c.position.y = 3.2;
+      g.add(base, c);
+      this.grupo.add(g);
+      const haz = this.vfx.haz('#7fe8ff');
+      this.enlaces.push({ g, c, haz, vida: 3, p: new THREE.Vector3(x, y + 3.2, z), jefe });
+      this.vfx.destello(new THREE.Vector3(x, y + 3.2, z), '#9fe8ff', 6);
+    }
+  }
+
+  quitarEnlaces() {
+    for (const e of this.enlaces) { this.grupo.remove(e.g); e.haz.ocultar(); e.g.traverse(o => o.geometry && o.geometry.dispose()); }
+    this.enlaces.length = 0;
+  }
+
+  // Devuelve true si el golpe ha dado a un cristal de enlace; 'roto' si el último ha caído
+  golpearEnlace(p, radio) {
+    for (let i = this.enlaces.length - 1; i >= 0; i--) {
+      const e = this.enlaces[i];
+      if (Math.hypot(p.x - e.p.x, p.z - e.p.z) > radio || Math.abs(p.y - e.p.y) > 4.5) continue;
+      e.vida--;
+      this.vfx.chispas(e.p, '#9fe8ff', 24);
+      this.audio && this.audio.cristal(4 - e.vida);
+      if (e.vida <= 0) {
+        this.vfx.emitir(e.p.x, e.p.y, e.p.z, { n: 80, color: '#8fe8ff', vel: 9, vida: 1.2, tam: 0.4, gravedad: 6 });
+        this.grupo.remove(e.g); e.haz.ocultar(); e.g.traverse(o => o.geometry && o.geometry.dispose());
+        this.enlaces.splice(i, 1);
+        return this.enlaces.length === 0 ? 'roto' : 'destruido';
+      }
+      return 'golpe';
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Interacción (E) y Lanza Arcana
+  // ---------------------------------------------------------------------------
+  interactuable(pos, partida) {
+    let mejor = null, bd = 1e9;
+    const prueba = (d, max, obj) => { if (d < max && d < bd) { bd = d; mejor = obj; } };
+    const d2 = (x, z) => Math.hypot(pos.x - x, pos.z - z);
+    for (const h of this.hogueras) prueba(d2(h.x, h.z), 4.2, { tipo: 'hoguera', h, texto: `<span class="av-tecla">E</span> Descansar en la ${h.nombre}` });
+    for (const c of this.cofres) if (!c.abierto) prueba(d2(c.x, c.z), 2.8, { tipo: 'cofre', c, texto: '<span class="av-tecla">E</span> Abrir el cofre' });
+    if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, { tipo: 'totem', i, texto: '<span class="av-tecla">E</span> Girar el tótem rúnico' });
+    if (!partida.sellos.cascada) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
+    if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'brasero', i, texto: '<span class="av-tecla">E</span> Encender el brasero del Juramento' }); });
+    return mejor;
+  }
+
+  // Ejecuta la acción de un interactuable que no sea hoguera (las hogueras las gestiona el juego)
+  usar(obj, partida, jugadorEstado) {
+    if (obj.tipo === 'totem') this._girar(obj.i, partida);
+    else if (obj.tipo === 'pedestal') this._pedestal(partida);
+    else if (obj.tipo === 'brasero') this._encender(obj.i, partida);
+    else if (obj.tipo === 'cofre') this._abrirCofre(obj.c, partida, jugadorEstado);
+  }
+
+  _girar(i, partida) {
+    if (partida.sellos.bosque) return;
+    girarTotem(partida.totems, i);
+    this.audio && this.audio.carga();
+    this.vfx.chispas(this.nodosTotem[i], '#b8ff9a', 16);
+    if (partida.totems.resuelto) this.al.sello && this.al.sello('bosque');
+  }
+
+  _pedestal(partida) {
+    if (partida.sellos.cascada || this.secuenciaDemo || partida.resonancia.activo) return;
+    this.audio && this.audio.ui();
+    this.al.aviso && this.al.aviso('Escucha el orden de los cristales…', 2.4);
+    this._mostrarSecuencia(partida);
+  }
+
+  _encender(i, partida) {
+    if (!encenderBrasero(partida.braseros, i)) return;
+    const b = this.braseros[i];
+    this.audio && this.audio.fuego();
+    this.vfx.emitir(b.x, b.y + 1.8, b.z, { n: 50, color: '#ff9a3a', vel: 4, subida: 3, vida: 1, tam: 0.5 });
+    const n = partida.braseros.encendidos.filter(Boolean).length;
+    if (partida.braseros.resuelto) this.al.sello && this.al.sello('bastion');
+    else this.al.aviso && this.al.aviso(`Brasero del Juramento encendido (${n}/3)`, 2.4);
+  }
+
+  _abrirCofre(c, partida, j) {
+    if (c.abierto) return;
+    c.abierto = true;
+    if (!partida.cofres.includes(c.id)) partida.cofres.push(c.id);
+    this.vfx.emitir(c.x, c.y + 1, c.z, { n: 70, color: '#ffd36a', vel: 5, subida: 3, vida: 1.3, tam: 0.3, gravedad: 3 });
+    this.audio && this.audio.sello();
+    if (j) ganarEsencia(j, 'cofre');
+    if (c.reliquia && !partida.reliquias.includes(c.reliquia)) {
+      partida.reliquias.push(c.reliquia);
+      this.al.reliquia && this.al.reliquia(c.reliquia);
+    }
+  }
+
+  // Impacto de la Lanza Arcana en el punto p. Devuelve true si ha activado algo.
+  impactoLanza(p, partida) {
+    if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) if (p.distanceTo(this.nodosTotem[i]) < 1.8) { this._girar(i, partida); return true; }
+    if (!partida.sellos.cascada) for (let i = 0; i < 3; i++) {
+      const c = this.cristales[i];
+      if (p.distanceTo(c.m.position) < 2.0) {
+        c.brillo = 1;
+        this.audio && this.audio.cristal(NOTAS_RES[i]);
+        this.vfx.chispas(c.m.position, '#9fe8ff', 20);
+        const r = golpearCristal(partida.resonancia, i);
+        if (r === 'resuelto') this.al.sello && this.al.sello('cascada');
+        else if (r === 'fallo') { this.audio && this.audio.error(); this.al.aviso && this.al.aviso('Disonancia… vuelve al pedestal para escuchar de nuevo', 3); }
+        else if (r === 'inactivo') this.al.aviso && this.al.aviso('El cristal vibra, pero sin canción. Toca el pedestal junto al lago', 3);
+        return true;
+      }
+    }
+    if (!partida.sellos.bastion) for (let i = 0; i < 3; i++) if (!partida.braseros.encendidos[i] && p.distanceTo(this.braseros[i].p) < 1.8) { this._encender(i, partida); return true; }
+    return false;
+  }
+
+  // Objetivos de la lanza (para ayudar a apuntar: el proyectil se curva levemente hacia ellos)
+  objetivosLanza(partida) {
+    const out = [];
+    if (!partida.sellos.bosque) out.push(...this.nodosTotem.slice(0, 3));
+    if (!partida.sellos.cascada) out.push(...this.cristales.map(c => c.m.position));
+    if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) out.push(b.p); });
+    for (const e of this.enlaces) out.push(e.p);
+    return out;
+  }
+
+  sincronizar(partida) {
+    for (const c of this.cofres) if (partida.cofres.includes(c.id)) { c.abierto = true; c.tAbrir = 1; c.tapaPiv.rotation.x = -1.9; }
+    if (partida.sellos.bosque) partida.totems.resuelto = true;
+  }
+
+  actualizar(dt, partida) {
+    this.t += dt;
+    this._actualizarTotems(partida, dt);
+    this._actualizarResonancia(partida, dt);
+    this._actualizarBraseros(partida, dt);
+    this._actualizarCofres(dt);
+    for (const e of this.enlaces) {
+      e.c.rotation.y += dt * 1.5;
+      if (e.jefe && !e.jefe.muerto) {
+        const n = e.jefe.modelo.userData.nucleo;
+        n.getWorldPosition(this._v);
+        e.haz.set(e.p, this._v);
+      }
+    }
+  }
+
+  destruir() {
+    this.quitarEnlaces();
+    this.scene.remove(this.grupo);
+    this.grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    for (const m of this._mats) m.dispose();
+  }
+}
+
+export function regionEn(x, z) {
+  for (const r of REGIONES) if (Math.hypot(x - r.x, z - r.z) < r.r) return r;
+  return null;
+}

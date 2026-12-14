@@ -1,0 +1,633 @@
+// Enemigos del Modo Aventura con ataques telegrafiados y justos:
+//  · Centinela Caído (cuerpo a cuerpo): carga el arma proyectando un sector ámbar en el suelo, golpea y queda
+//    expuesto (ventana de castigo).
+//  · Acólito de Cristal (distancia): flota, canaliza un orbe con un aro de aviso; la Lanza Arcana interrumpe el
+//    casteo y un tajo de espada devuelve el orbe.
+//  · Guardián Colosal del Umbral (jefe, 2 fases): barrido amplio, golpe sísmico con onda que hay que saltar o
+//    esquivar y aplastamiento sobre la posición del jugador; en la fase 2 se protege con un escudo arcano.
+import * as THREE from 'three';
+
+const mats = {};
+function mat(clave, fn) { return mats[clave] || (mats[clave] = fn()); }
+const M = {
+  hierroOsc: () => mat('hierroOsc', () => new THREE.MeshStandardMaterial({ color: '#2a2b2f', roughness: 0.55, metalness: 0.85 })),
+  oxido: () => mat('oxido', () => new THREE.MeshStandardMaterial({ color: '#5a3f2c', roughness: 0.8, metalness: 0.4 })),
+  ambar: () => mat('ambar', () => new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: new THREE.Color('#ff8a1e'), emissiveIntensity: 3, toneMapped: false })),
+  tunica: () => mat('tunica', () => new THREE.MeshStandardMaterial({ color: '#2b2140', roughness: 0.9, metalness: 0, side: THREE.DoubleSide })),
+  cristal: () => mat('cristal', () => new THREE.MeshStandardMaterial({ color: '#9ff3ff', emissive: new THREE.Color('#3fd0ff'), emissiveIntensity: 2.4, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.92, toneMapped: false })),
+  piedra: () => mat('piedra', () => new THREE.MeshStandardMaterial({ color: '#6d665d', roughness: 0.92, metalness: 0.05 })),
+  piedraOsc: () => mat('piedraOsc', () => new THREE.MeshStandardMaterial({ color: '#3f3a35', roughness: 0.95, metalness: 0.05 })),
+  nucleo: () => mat('nucleo', () => new THREE.MeshStandardMaterial({ color: '#ffd38a', emissive: new THREE.Color('#ff6a1a'), emissiveIntensity: 3.5, toneMapped: false }))
+};
+
+function sombra(o) { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
+
+function crearCentinela() {
+  const g = new THREE.Group();
+  const cuerpo = new THREE.Group(); g.add(cuerpo);
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.95, 8), M.hierroOsc()); torso.position.y = 1.55; cuerpo.add(torso);
+  const pecho = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.5), M.oxido()); pecho.position.set(0, 1.78, 0.04); cuerpo.add(pecho);
+  const casco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.42, 8), M.hierroOsc()); casco.position.y = 2.32; cuerpo.add(casco);
+  const cimera = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.32, 8), M.hierroOsc()); cimera.position.y = 2.68; cuerpo.add(cimera);
+  for (const s of [-1, 1]) {
+    const ojo = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.03), M.ambar()); ojo.position.set(0.07 * s, 2.34, 0.22); cuerpo.add(ojo);
+    const hom = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), M.oxido()); hom.position.set(0.48 * s, 2.0, 0); cuerpo.add(hom);
+  }
+  const faldon = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.5, 0.55, 8, 1, true), M.oxido()); faldon.position.y = 0.95; cuerpo.add(faldon);
+  const piernas = [];
+  for (const s of [-1, 1]) {
+    const p = new THREE.Group(); p.position.set(0.18 * s, 1.05, 0); g.add(p);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 1.0, 6), M.hierroOsc()); m.position.y = -0.52; p.add(m);
+    piernas.push(p);
+  }
+  // Brazo con mandoble pesado
+  const brazo = new THREE.Group(); brazo.position.set(0.5, 1.95, 0); cuerpo.add(brazo);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.8, 6), M.hierroOsc()); ant.position.y = -0.38; brazo.add(ant);
+  const arma = new THREE.Group(); arma.position.y = -0.78; brazo.add(arma);
+  const hoja = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 1.9), M.oxido()); hoja.position.z = 1.0; arma.add(hoja);
+  const filo = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 1.75), M.ambar()); filo.position.set(0.07, 0, 1.0); arma.add(filo);
+  const guarda = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.08), M.hierroOsc()); guarda.position.z = 0.06; arma.add(guarda);
+  arma.rotation.x = -0.4;
+  const brazoI = new THREE.Group(); brazoI.position.set(-0.5, 1.95, 0); cuerpo.add(brazoI);
+  const escudo = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.62), M.oxido()); escudo.position.set(-0.08, -0.55, 0.12); brazoI.add(escudo);
+  g.scale.setScalar(1.05);
+  g.userData = { cuerpo, piernas, brazo, arma, altura: 2.8 };
+  return sombra(g);
+}
+
+function crearAcolito() {
+  const g = new THREE.Group();
+  const cuerpo = new THREE.Group(); g.add(cuerpo);
+  const tunica = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.7, 10, 1, true), M.tunica()); tunica.position.y = 0.95; cuerpo.add(tunica);
+  const capucha = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), M.tunica()); capucha.position.y = 1.85; cuerpo.add(capucha);
+  const cara = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), M.cristal()); cara.position.set(0, 1.78, 0.08); cuerpo.add(cara);
+  const manos = [];
+  for (const s of [-1, 1]) {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), M.cristal()); m.position.set(0.45 * s, 1.3, 0.25); cuerpo.add(m); manos.push(m);
+  }
+  const fragmentos = new THREE.Group(); fragmentos.position.y = 1.2; cuerpo.add(fragmentos);
+  for (let i = 0; i < 5; i++) {
+    const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), M.cristal());
+    const a = i / 5 * Math.PI * 2; f.position.set(Math.cos(a) * 0.85, Math.sin(i * 1.7) * 0.3, Math.sin(a) * 0.85); f.scale.y = 2.2;
+    fragmentos.add(f);
+  }
+  const luz = new THREE.PointLight('#5fd8ff', 6, 9, 2); luz.position.y = 1.5; cuerpo.add(luz);
+  g.userData = { cuerpo, manos, fragmentos, luz, altura: 2.2 };
+  return sombra(g);
+}
+
+function crearGuardian() {
+  const g = new THREE.Group();
+  const cuerpo = new THREE.Group(); g.add(cuerpo);
+  const roca = (w, h, d, m) => { const geo = new THREE.DodecahedronGeometry(1, 0); geo.scale(w, h, d); return new THREE.Mesh(geo, m || M.piedra()); };
+  const torso = roca(2.4, 2.6, 1.7); torso.position.y = 6.2; cuerpo.add(torso);
+  const pecho = roca(1.9, 1.3, 1.4, M.piedraOsc()); pecho.position.set(0, 7.2, 0.6); cuerpo.add(pecho);
+  const nucleo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 1), M.nucleo()); nucleo.position.set(0, 6.4, 1.45); cuerpo.add(nucleo);
+  const cabeza = roca(0.95, 0.85, 0.9, M.piedraOsc()); cabeza.position.set(0, 9.25, 0.2); cuerpo.add(cabeza);
+  for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), M.ambar()); o.position.set(0.32 * s, 9.35, 0.95); cuerpo.add(o); }
+  const corona = new THREE.Group(); corona.position.y = 10.1; cuerpo.add(corona);
+  for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.1, 5), M.cristal()); const a = i / 6 * Math.PI * 2; c.position.set(Math.cos(a) * 0.7, 0.2, Math.sin(a) * 0.7); c.rotation.z = Math.cos(a) * 0.4; c.rotation.x = -Math.sin(a) * 0.4; corona.add(c); }
+  const brazos = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(2.7 * s, 7.6, 0); cuerpo.add(piv);
+    const hom = roca(1.3, 1.1, 1.2, M.piedraOsc()); piv.add(hom);
+    const sup = roca(0.75, 1.9, 0.75); sup.position.y = -2.0; piv.add(sup);
+    const puno = roca(1.25, 1.15, 1.25, M.piedraOsc()); puno.position.y = -4.1; piv.add(puno);
+    const vena = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.4, 0.12), M.nucleo()); vena.position.set(0, -2.2, 0.72); piv.add(vena);
+    brazos.push(piv);
+  }
+  const piernas = [];
+  for (const s of [-1, 1]) {
+    const p = new THREE.Group(); p.position.set(1.2 * s, 4.0, 0); g.add(p);
+    const m = roca(0.95, 2.1, 0.95); m.position.y = -1.9; p.add(m);
+    piernas.push(p);
+  }
+  const escudo = new THREE.Mesh(new THREE.SphereGeometry(6.2, 32, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.4, 2.4), transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  escudo.position.y = 6.2; escudo.visible = false; g.add(escudo);
+  const luz = new THREE.PointLight('#ff8a3a', 30, 26, 2); luz.position.set(0, 6.5, 2.5); cuerpo.add(luz);
+  g.userData = { cuerpo, brazos, piernas, nucleo, escudo, luz, altura: 10.5 };
+  return sombra(g);
+}
+
+const TIPOS = {
+  centinela: { vida: 70, radio: 0.7, vel: 2.4, velPersigue: 4.6, aggro: 17, rango: 2.9, crear: crearCentinela },
+  acolito: { vida: 42, radio: 0.6, vel: 2.0, velPersigue: 3.4, aggro: 24, rango: 15, crear: crearAcolito },
+  guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
+};
+
+export class Enemigo {
+  constructor(tipo, x, z, opts) {
+    const def = TIPOS[tipo];
+    this.tipo = tipo;
+    this.def = def;
+    this.vidaMax = (opts && opts.vida) || def.vida;
+    this.vida = this.vidaMax;
+    this.modelo = def.crear();
+    this.pos = new THREE.Vector3(x, 0, z);
+    this.home = new THREE.Vector3(x, 0, z);
+    this.yaw = Math.random() * Math.PI * 2;
+    this.estado = 'patrulla';
+    this.t = 0;
+    this.tEstado = 0;
+    this.flash = 0;
+    this.telegrafo = null;
+    this.muerto = false;
+    this.tMuerto = 0;
+    this.objPatrulla = null;
+    this.ataqueActual = null;
+    this.invulnerable = false;
+    this.fase = 1;
+    this.radio = def.radio;
+    this.fase2Lista = false;
+    this.id = Math.random().toString(36).slice(2);
+  }
+}
+
+export class GestorEnemigos {
+  constructor(opts) {
+    this.scene = opts.scene;
+    this.E = opts.E;
+    this.esc = opts.esc;
+    this.vfx = opts.vfx;
+    this.audio = opts.audio;
+    this.al = opts.callbacks; // { danarJugador(d, desde, tipo), muerte(enemigo), golpeJefe(), faseJefe(n) }
+    this.lista = [];
+    this.orbes = [];
+    this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
+    this.scene.add(this.grupo);
+    this._tmp = new THREE.Vector3();
+    this.jefe = null;
+    this._barras = new Map();
+  }
+
+  alturaEn(x, z) { return this.E.alturaEn(this.esc, x, z); }
+
+  crear(tipo, x, z, opts) {
+    const e = new Enemigo(tipo, x, z, opts);
+    e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' ? 1.2 : 0);
+    e.modelo.position.copy(e.pos);
+    this.grupo.add(e.modelo);
+    this.lista.push(e);
+    if (tipo === 'guardian') this.jefe = e;
+    this._crearBarra(e);
+    return e;
+  }
+
+  _crearBarra(e) {
+    const g = new THREE.Group();
+    const ancho = e.tipo === 'guardian' ? 0 : 1.4; // el jefe usa la barra grande del HUD
+    if (!ancho) { this._barras.set(e, null); return; }
+    const fondo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.12), new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: 0.75, depthTest: false, toneMapped: false }));
+    const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));
+    barra.position.x = -ancho / 2; barra.position.z = 0.001;
+    fondo.renderOrder = 30; barra.renderOrder = 31;
+    g.add(fondo, barra);
+    g.visible = false;
+    this.grupo.add(g);
+    this._barras.set(e, { g, barra, ancho });
+  }
+
+  quitarTodos() {
+    for (const e of this.lista) this._quitarModelo(e);
+    this.lista.length = 0;
+    for (const o of this.orbes) this._quitarOrbe(o);
+    this.orbes.length = 0;
+    this.jefe = null;
+  }
+
+  _quitarModelo(e) {
+    this.grupo.remove(e.modelo);
+    if (e.telegrafo) { this.vfx.quitar(e.telegrafo); e.telegrafo = null; }
+    const b = this._barras.get(e);
+    if (b) { this.grupo.remove(b.g); b.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    this._barras.delete(e);
+    e.modelo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight) o.dispose && o.dispose(); });
+  }
+
+  destruir() {
+    this.quitarTodos();
+    this.scene.remove(this.grupo);
+    for (const k of Object.keys(mats)) { mats[k].dispose(); delete mats[k]; }
+  }
+
+  vivos() { return this.lista.filter(e => !e.muerto); }
+
+  masCercano(pos, maxD, filtro) {
+    let best = null, bd = maxD || 30;
+    for (const e of this.lista) {
+      if (e.muerto || (filtro && !filtro(e))) continue;
+      const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  // Daño al enemigo. fuente: 'espada' | 'lanza' | 'onda'
+  golpear(e, dano, fuente, desde) {
+    if (e.muerto) return false;
+    if (e.invulnerable) {
+      this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.6, e.pos.z), '#9fe6ff', 10);
+      this.audio && this.audio.impactoMetal(false);
+      return false;
+    }
+    e.vida -= dano;
+    e.flash = 0.12;
+    const alto = e.modelo.userData.altura;
+    this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + alto * 0.55, e.pos.z), fuente === 'lanza' ? '#8fe8ff' : '#ffd27a', fuente === 'onda' ? 30 : 18);
+    if (this.audio) { if (e.tipo === 'acolito') this.audio.cristal(2); else this.audio.impactoMetal(dano > 25); }
+    // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
+    if (e.tipo === 'acolito' && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
+      this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0;
+    } else if (e.tipo === 'centinela' && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= 16) {
+      e.estado = 'aturdido'; e.tEstado = 0;
+    }
+    // empuje
+    if (desde && e.tipo !== 'guardian') {
+      const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
+      e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
+    }
+    if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
+    if (e.vida <= 0) {
+      e.vida = 0; e.muerto = true; e.tMuerto = 0;
+      this._cancelarTelegrafo(e);
+      this.vfx.emitir(e.pos.x, e.pos.y + alto * 0.5, e.pos.z, { n: e.tipo === 'guardian' ? 220 : 50, color: e.tipo === 'acolito' ? '#7fe0ff' : '#ffb24a', vel: e.tipo === 'guardian' ? 14 : 6, vida: 1.4, tam: 0.35, gravedad: 4, dispersion: alto * 0.4 });
+      if (this.al.muerte) this.al.muerte(e);
+    } else if (e.tipo === 'guardian' && e.fase === 1 && e.vida <= e.vidaMax * 0.5) {
+      e.fase = 2; e.fase2Lista = false;
+      this._cancelarTelegrafo(e);
+      e.estado = 'transicion'; e.tEstado = 0;
+      if (this.al.faseJefe) this.al.faseJefe(2);
+    }
+    return true;
+  }
+
+  _cancelarTelegrafo(e) {
+    if (e.telegrafo) { this.vfx.quitar(e.telegrafo); e.telegrafo = null; }
+    e.ataqueActual = null;
+  }
+
+  // Reflejo de orbes con la espada: el juego llama aquí al golpear con un tajo activo
+  reflejarOrbes(pos, yaw, rango) {
+    let n = 0;
+    for (const o of this.orbes) {
+      if (o.reflejado) continue;
+      const dx = o.m.position.x - pos.x, dz = o.m.position.z - pos.z, dy = o.m.position.y - (pos.y + 1.2);
+      if (Math.hypot(dx, dz, dy * 0.5) > rango) continue;
+      if (o.origen && !o.origen.muerto) {
+        o.reflejado = true;
+        o.objetivo = o.origen;
+        o.vel.multiplyScalar(-1.6);
+        o.m.material.color.set(new THREE.Color(2.2, 1.6, 0.6));
+        this.vfx.destello(o.m.position, '#ffe7a0', 2);
+        n++;
+      }
+    }
+    return n;
+  }
+
+  _lanzarOrbe(e, objetivoPos, dano) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 1.8, 2.6), toneMapped: false }));
+    const ud = e.modelo.userData;
+    m.position.set(e.pos.x, e.pos.y + (ud.altura || 2) * 0.65, e.pos.z);
+    const dir = this._tmp.set(objetivoPos.x - m.position.x, objetivoPos.y + 1.1 - m.position.y, objetivoPos.z - m.position.z).normalize();
+    this.grupo.add(m);
+    this.orbes.push({ m, vel: dir.clone().multiplyScalar(13), vida: 4.5, origen: e, dano: dano || 15, reflejado: false, objetivo: null });
+  }
+
+  _quitarOrbe(o) { this.grupo.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); }
+
+  // jugador: { pos, iframes(), enAire }
+  actualizar(dt, jugador, cam) {
+    const jp = jugador.pos;
+    for (const e of this.lista) {
+      e.t += dt; e.tEstado += dt;
+      if (e.flash > 0) e.flash -= dt;
+      if (e.muerto) {
+        e.tMuerto += dt;
+        const k = Math.min(1, e.tMuerto / 1.2);
+        e.modelo.position.y = e.pos.y - k * (e.tipo === 'guardian' ? 6 : 1.6);
+        e.modelo.rotation.z = k * 0.6;
+        if (e.tMuerto > 1.4) e.modelo.visible = false;
+        const b = this._barras.get(e); if (b) b.g.visible = false;
+        continue;
+      }
+      const dx = jp.x - e.pos.x, dz = jp.z - e.pos.z;
+      const dist = Math.hypot(dx, dz);
+      // Sin actualizar la IA lejos del jugador (rendimiento)
+      if (dist > 90 && e.tipo !== 'guardian') { this._posar(e, dt, 0); continue; }
+      if (e.tipo === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
+      else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
+      else this._iaGuardian(e, dt, jugador, dist, dx, dz);
+      this._barra(e, cam, dist);
+    }
+    this._actualizarOrbes(dt, jugador);
+    // separación sencilla entre enemigos
+    for (let i = 0; i < this.lista.length; i++) for (let j = i + 1; j < this.lista.length; j++) {
+      const a = this.lista[i], b = this.lista[j];
+      if (a.muerto || b.muerto) continue;
+      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.radio + b.radio + 0.3;
+      if (d < min && d > 1e-3) { const p = (min - d) * 0.5; a.pos.x -= dx / d * p; a.pos.z -= dz / d * p; b.pos.x += dx / d * p; b.pos.z += dz / d * p; }
+    }
+  }
+
+  _barra(e, cam, dist) {
+    const b = this._barras.get(e);
+    if (!b) return;
+    const visible = dist < 30 && (e.vida < e.vidaMax || e.estado !== 'patrulla');
+    b.g.visible = visible;
+    if (!visible) return;
+    b.g.position.set(e.pos.x, e.pos.y + e.modelo.userData.altura + 0.5, e.pos.z);
+    b.g.quaternion.copy(cam.quaternion);
+    b.barra.scale.x = Math.max(0.001, e.vida / e.vidaMax);
+  }
+
+  _mover(e, dt, objX, objZ, vel) {
+    const dx = objX - e.pos.x, dz = objZ - e.pos.z, d = Math.hypot(dx, dz);
+    if (d > 0.05) {
+      const s = Math.min(d, vel * dt);
+      e.pos.x += dx / d * s; e.pos.z += dz / d * s;
+      this._girarHacia(e, Math.atan2(dx, dz), dt, 6);
+    }
+    return d;
+  }
+
+  _girarHacia(e, yawObj, dt, k) {
+    let d = ((yawObj - e.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    e.yaw += d * (1 - Math.exp(-k * dt));
+  }
+
+  _posar(e, dt, velMov) {
+    const flot = e.tipo === 'acolito' ? 1.2 + Math.sin(e.t * 2) * 0.25 : 0;
+    e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + flot;
+    e.modelo.position.copy(e.pos);
+    e.modelo.rotation.y = e.yaw;
+    const ud = e.modelo.userData;
+    if (ud.piernas) {
+      const s = Math.sin(e.t * (e.tipo === 'guardian' ? 2.5 : 7)) * Math.min(0.5, velMov * 0.12);
+      ud.piernas[0].rotation.x = s; ud.piernas[1].rotation.x = -s;
+    }
+    if (ud.fragmentos) ud.fragmentos.rotation.y += dt * 1.6;
+    // destello rojo-blanco al recibir daño
+    const f = e.flash > 0;
+    if (f !== e._flashAplicado) {
+      e._flashAplicado = f;
+      e.modelo.traverse(o => { if (o.isMesh && o.material && o.material.emissive && !o.userData.esEscudo) { if (f) { o.userData._em = o.material; o.material = o.material.clone(); o.material.emissive.set('#ffffff'); o.material.emissiveIntensity = 0.8; } else if (o.userData._em) { o.material.dispose(); o.material = o.userData._em; o.userData._em = null; } } });
+    }
+  }
+
+  // --- Centinela ---
+  _iaCentinela(e, dt, jugador, dist, dx, dz) {
+    const def = e.def;
+    let velMov = 0;
+    const ud = e.modelo.userData;
+    switch (e.estado) {
+      case 'patrulla': {
+        if (!e.objPatrulla || e.tEstado > 6) {
+          const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7;
+          e.objPatrulla = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; e.tEstado = 0;
+        }
+        const d = this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, def.vel);
+        velMov = d > 0.3 ? def.vel : 0;
+        if (dist < def.aggro) { e.estado = 'persigue'; e.tEstado = 0; }
+        break;
+      }
+      case 'persigue': {
+        if (dist > def.aggro * 2.2 || Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 45) { e.estado = 'patrulla'; e.tEstado = 0; break; }
+        if (dist > def.rango * 0.85) { this._mover(e, dt, jugador.pos.x, jugador.pos.z, def.velPersigue); velMov = def.velPersigue; }
+        else this._girarHacia(e, Math.atan2(dx, dz), dt, 8);
+        if (dist < def.rango && e.tEstado > 0.35) {
+          e.estado = 'prepara'; e.tEstado = 0;
+          e.ataqueActual = { tipo: 'tajo', dur: 0.95 };
+          e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 3.6, arco: Math.PI * 0.62, yaw: e.yaw, dur: 0.95, color: '#ffae2e' });
+        }
+        break;
+      }
+      case 'prepara': {
+        // carga el arma hacia atrás (alzada) mientras el sector se llena
+        const k = Math.min(1, e.tEstado / e.ataqueActual.dur);
+        ud.brazo.rotation.x = -k * 2.6;
+        if (e.telegrafo) { e.telegrafo.obj.position.x = e.pos.x; e.telegrafo.obj.position.z = e.pos.z; e.telegrafo.obj.rotation.y = e.yaw; }
+        if (e.tEstado >= e.ataqueActual.dur) {
+          e.estado = 'ataca'; e.tEstado = 0;
+          this.vfx.quitar(e.telegrafo); e.telegrafo = null;
+          // impacto: sector delante del centinela
+          const ang = Math.atan2(jugador.pos.x - e.pos.x, jugador.pos.z - e.pos.z);
+          let dif = Math.abs(((ang - e.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+          if (dist < 3.8 && dif < Math.PI * 0.33) this.al.danarJugador(18, e.pos, 'tajo');
+          this.vfx.chispas(this._tmp.set(e.pos.x + Math.sin(e.yaw) * 2.2, e.pos.y + 0.3, e.pos.z + Math.cos(e.yaw) * 2.2), '#ffb347', 14);
+          if (this.audio) this.audio.impactoMetal(true);
+        }
+        break;
+      }
+      case 'ataca': {
+        ud.brazo.rotation.x += (0.6 - ud.brazo.rotation.x) * Math.min(1, dt * 25);
+        if (e.tEstado > 0.25) { e.estado = 'recupera'; e.tEstado = 0; }
+        break;
+      }
+      case 'recupera': { // ventana de castigo
+        ud.brazo.rotation.x += (0.3 - ud.brazo.rotation.x) * Math.min(1, dt * 3);
+        ud.cuerpo.rotation.x = 0.18;
+        if (e.tEstado > 1.15) { ud.cuerpo.rotation.x = 0; e.estado = 'persigue'; e.tEstado = 0; }
+        break;
+      }
+      case 'aturdido': {
+        ud.cuerpo.rotation.x = -0.15;
+        if (e.tEstado > 0.45) { ud.cuerpo.rotation.x = 0; e.estado = 'persigue'; e.tEstado = 0.2; }
+        break;
+      }
+    }
+    if (e.estado !== 'prepara' && e.estado !== 'ataca' && e.estado !== 'recupera') ud.brazo.rotation.x += (-0.2 - ud.brazo.rotation.x) * Math.min(1, dt * 5);
+    this._posar(e, dt, velMov);
+  }
+
+  // --- Acólito ---
+  _iaAcolito(e, dt, jugador, dist, dx, dz) {
+    const def = e.def;
+    let velMov = 0;
+    const ud = e.modelo.userData;
+    switch (e.estado) {
+      case 'patrulla': {
+        if (!e.objPatrulla || e.tEstado > 7) { const a = Math.random() * Math.PI * 2; e.objPatrulla = { x: e.home.x + Math.cos(a) * 5, z: e.home.z + Math.sin(a) * 5 }; e.tEstado = 0; }
+        this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, def.vel);
+        if (dist < def.aggro) { e.estado = 'persigue'; e.tEstado = 0; }
+        break;
+      }
+      case 'persigue': {
+        if (dist > def.aggro * 2) { e.estado = 'patrulla'; e.tEstado = 0; break; }
+        // mantener distancia 9–14 m orbitando
+        const lado = Math.sin(e.t * 0.6 + e.home.x) > 0 ? 1 : -1;
+        const nx = dx / (dist || 1), nz = dz / (dist || 1);
+        let ox = e.pos.x, oz = e.pos.z;
+        if (dist < 9) { ox -= nx * 4; oz -= nz * 4; } else if (dist > 14) { ox += nx * 4; oz += nz * 4; }
+        ox += -nz * lado * 2; oz += nx * lado * 2;
+        this._mover(e, dt, ox, oz, def.velPersigue);
+        this._girarHacia(e, Math.atan2(dx, dz), dt, 6);
+        if (e.tEstado > 2.2 && dist < 22) {
+          e.estado = 'prepara'; e.tEstado = 0; e.ataqueActual = { dur: 1.15 };
+          e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 1.6, dur: 1.15, color: '#5fd8ff' });
+          if (this.audio) this.audio.carga();
+        }
+        break;
+      }
+      case 'prepara': {
+        const k = e.tEstado / e.ataqueActual.dur;
+        for (const m of ud.manos) m.scale.setScalar(1 + k * 1.8);
+        ud.luz.intensity = 6 + k * 30;
+        this._girarHacia(e, Math.atan2(dx, dz), dt, 8);
+        if (e.telegrafo) { e.telegrafo.obj.position.x = e.pos.x; e.telegrafo.obj.position.z = e.pos.z; }
+        if (Math.random() < dt * 20) this.vfx.emitir(e.pos.x, e.pos.y + 1.3, e.pos.z, { color: '#7fe8ff', vel: 1.5, vida: 0.5, tam: 0.2, dispersion: 1.2 });
+        if (e.tEstado >= e.ataqueActual.dur) {
+          this._cancelarTelegrafo(e);
+          for (const m of ud.manos) m.scale.setScalar(1);
+          ud.luz.intensity = 6;
+          this._lanzarOrbe(e, jugador.pos, 15);
+          if (this.audio) this.audio.lanza();
+          e.estado = 'persigue'; e.tEstado = 0;
+        }
+        break;
+      }
+      case 'aturdido': {
+        for (const m of ud.manos) m.scale.setScalar(1);
+        ud.luz.intensity = 3;
+        ud.cuerpo.rotation.z = Math.sin(e.tEstado * 20) * 0.1;
+        if (e.tEstado > 1.3) { ud.cuerpo.rotation.z = 0; ud.luz.intensity = 6; e.estado = 'persigue'; e.tEstado = 0; }
+        break;
+      }
+    }
+    this._posar(e, dt, velMov);
+  }
+
+  // --- Guardián Colosal ---
+  _iaGuardian(e, dt, jugador, dist, dx, dz) {
+    const ud = e.modelo.userData;
+    const arena = e.arena;
+    ud.nucleo.rotation.y += dt * 1.5;
+    ud.escudo.visible = e.invulnerable;
+    if (e.invulnerable) { ud.escudo.material.opacity = 0.22 + Math.sin(e.t * 4) * 0.08; ud.escudo.rotation.y += dt * 0.3; }
+    if (e.estado === 'dormido') { this._posar(e, dt, 0); return; }
+    if (e.estado === 'transicion') {
+      // rugido y alzado de brazos mientras el cielo cambia
+      ud.brazos[0].rotation.z = -Math.min(1, e.tEstado) * 1.8; ud.brazos[1].rotation.z = Math.min(1, e.tEstado) * 1.8;
+      if (e.tEstado > 3.2) { ud.brazos[0].rotation.z = 0; ud.brazos[1].rotation.z = 0; e.estado = 'persigue'; e.tEstado = 0; }
+      this._posar(e, dt, 0);
+      return;
+    }
+    if (e.estado === 'aturdido') {
+      ud.cuerpo.rotation.x = 0.35;
+      if (e.tEstado > (e.tAturdido || 4)) { ud.cuerpo.rotation.x = 0; e.estado = 'persigue'; e.tEstado = 0; }
+      this._posar(e, dt, 0);
+      return;
+    }
+    const rapido = e.fase === 2 ? 0.78 : 1;
+    let velMov = 0;
+    if (e.estado === 'persigue') {
+      // no salir de la arena
+      const objX = arena ? THREE.MathUtils.clamp(jugador.pos.x, arena.x - arena.r, arena.x + arena.r) : jugador.pos.x;
+      const objZ = arena ? THREE.MathUtils.clamp(jugador.pos.z, arena.z - arena.r, arena.z + arena.r) : jugador.pos.z;
+      if (dist > 6) { this._mover(e, dt, objX, objZ, e.def.velPersigue * (e.fase === 2 ? 1.25 : 1)); velMov = 2; }
+      else this._girarHacia(e, Math.atan2(dx, dz), dt, 3);
+      if (e.tEstado > 1.0 * rapido) {
+        const r = Math.random();
+        let tipo;
+        if (dist < 8.5) tipo = r < 0.55 ? 'barrido' : 'sismo';
+        else tipo = r < 0.55 ? 'aplastar' : 'sismo';
+        this._iniciarAtaqueJefe(e, tipo, jugador, rapido);
+      }
+    } else if (e.estado === 'prepara') {
+      const a = e.ataqueActual;
+      const k = Math.min(1, e.tEstado / a.dur);
+      if (a.tipo === 'barrido') { ud.brazos[1].rotation.x = -k * 1.4; ud.brazos[1].rotation.z = k * 1.2; ud.cuerpo.rotation.y = k * 0.6; }
+      else if (a.tipo === 'sismo') { ud.brazos[0].rotation.x = -k * 2.8; ud.brazos[1].rotation.x = -k * 2.8; }
+      else { ud.brazos[0].rotation.x = -k * 2.2; this._girarHacia(e, Math.atan2(dx, dz), dt, 2); }
+      if (e.tEstado >= a.dur) this._golpeJefe(e, a, jugador);
+    } else if (e.estado === 'ataca') {
+      const a = e.ataqueActual;
+      if (a && a.onda) {
+        // la onda sísmica viaja: daña si el jugador está en la banda y en el suelo
+        const r = a.onda.radio;
+        const d = Math.hypot(jugador.pos.x - a.cx, jugador.pos.z - a.cz);
+        if (!a.dano && Math.abs(d - r) < 1.0 && !jugador.enAire && r > 2) { a.dano = true; this.al.danarJugador(22, e.pos, 'sismo'); }
+        if (!a.onda.vivo) a.onda = null;
+      }
+      for (const b of ud.brazos) { b.rotation.x *= 1 - Math.min(1, dt * 4); b.rotation.z *= 1 - Math.min(1, dt * 4); }
+      ud.cuerpo.rotation.y *= 1 - Math.min(1, dt * 4);
+      if (e.tEstado > 0.7) { e.estado = 'recupera'; e.tEstado = 0; }
+    } else if (e.estado === 'recupera') {
+      ud.cuerpo.rotation.x = 0.12; // ventana de castigo clara
+      if (e.tEstado > 1.5 * rapido) { ud.cuerpo.rotation.x = 0; e.estado = 'persigue'; e.tEstado = 0; }
+    }
+    this._posar(e, dt, velMov);
+  }
+
+  _iniciarAtaqueJefe(e, tipo, jugador, rapido) {
+    e.estado = 'prepara'; e.tEstado = 0;
+    const dur = (tipo === 'barrido' ? 1.25 : tipo === 'sismo' ? 1.4 : 1.1) * rapido;
+    e.ataqueActual = { tipo, dur };
+    if (tipo === 'barrido') e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 8.5, arco: Math.PI * 1.1, yaw: e.yaw, dur, color: '#ff9a2e' });
+    else if (tipo === 'sismo') e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 4.5, dur, color: '#ff6a1e' });
+    else {
+      e.ataqueActual.x = jugador.pos.x; e.ataqueActual.z = jugador.pos.z;
+      e.telegrafo = this.vfx.telegrafo(jugador.pos.x, jugador.pos.z, { radio: 3.8, dur, color: '#ff4a1e' });
+    }
+    if (this.audio) this.audio.carga();
+  }
+
+  _golpeJefe(e, a, jugador) {
+    this._cancelarTelegrafo(e);
+    e.ataqueActual = a;
+    e.estado = 'ataca'; e.tEstado = 0;
+    const jp = jugador.pos;
+    if (a.tipo === 'barrido') {
+      const d = Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z);
+      const ang = Math.atan2(jp.x - e.pos.x, jp.z - e.pos.z);
+      const dif = Math.abs(((ang - e.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+      if (d < 8.8 && dif < Math.PI * 0.56) this.al.danarJugador(26, e.pos, 'barrido');
+      this.vfx.onda(e.pos.x, e.pos.z, { radio: 8.5, dur: 0.35, color: '#ffb04a' });
+    } else if (a.tipo === 'sismo') {
+      if (Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z) < 4.5) this.al.danarJugador(30, e.pos, 'sismo');
+      a.cx = e.pos.x; a.cz = e.pos.z;
+      a.onda = this.vfx.onda(e.pos.x, e.pos.z, { radio: 24, dur: 1.6, color: '#ff7a2a' });
+      a.dano = false;
+      this.vfx.emitir(e.pos.x, e.pos.y + 0.5, e.pos.z, { n: 80, color: '#c9a27a', vel: 10, vida: 1.0, tam: 0.5, gravedad: 9, dispersion: 4 });
+    } else {
+      e.pos.x += (a.x - e.pos.x) * 0.25; e.pos.z += (a.z - e.pos.z) * 0.25;
+      if (Math.hypot(jp.x - a.x, jp.z - a.z) < 3.8) this.al.danarJugador(32, e.pos, 'aplastar');
+      this.vfx.onda(a.x, a.z, { radio: 5, dur: 0.4, color: '#ff5a2a' });
+      this.vfx.emitir(a.x, this.alturaEn(a.x, a.z) + 0.5, a.z, { n: 60, color: '#d8b07a', vel: 9, vida: 0.9, tam: 0.45, gravedad: 10, dispersion: 2 });
+    }
+    if (this.audio) this.audio.onda();
+    if (this.al.golpeJefe) this.al.golpeJefe(a.tipo);
+  }
+
+  _actualizarOrbes(dt, jugador) {
+    for (let i = this.orbes.length - 1; i >= 0; i--) {
+      const o = this.orbes[i];
+      o.vida -= dt;
+      if (o.objetivo && !o.objetivo.muerto) {
+        // orbe reflejado: vuelve al acólito
+        const t = o.objetivo;
+        const dir = this._tmp.set(t.pos.x - o.m.position.x, t.pos.y + 1.2 - o.m.position.y, t.pos.z - o.m.position.z);
+        const d = dir.length();
+        o.vel.copy(dir.normalize().multiplyScalar(22));
+        if (d < 1.2) { this.golpear(t, 30, 'lanza', null); this._quitarOrbe(o); this.orbes.splice(i, 1); continue; }
+      } else if (!o.reflejado) {
+        // ligero seguimiento al jugador
+        const dir = this._tmp.set(jugador.pos.x - o.m.position.x, jugador.pos.y + 1.1 - o.m.position.y, jugador.pos.z - o.m.position.z).normalize();
+        o.vel.lerp(dir.multiplyScalar(13), Math.min(1, dt * 0.9));
+      }
+      o.m.position.addScaledVector(o.vel, dt);
+      o.m.rotation.y += dt * 6;
+      if (Math.random() < dt * 40) this.vfx.emitir(o.m.position.x, o.m.position.y, o.m.position.z, { color: o.reflejado ? '#ffe08a' : '#7fe8ff', vel: 0.4, vida: 0.35, tam: 0.3 });
+      const jp = jugador.pos;
+      if (!o.reflejado && Math.hypot(o.m.position.x - jp.x, o.m.position.z - jp.z) < 0.8 && Math.abs(o.m.position.y - (jp.y + 1)) < 1.2) {
+        this.al.danarJugador(o.dano, o.m.position, 'orbe');
+        this.vfx.destello(o.m.position, '#8fe8ff', 2.5);
+        this._quitarOrbe(o); this.orbes.splice(i, 1); continue;
+      }
+      if (o.vida <= 0 || o.m.position.y < this.alturaEn(o.m.position.x, o.m.position.z)) {
+        this.vfx.destello(o.m.position, '#8fe8ff', 1.5);
+        this._quitarOrbe(o); this.orbes.splice(i, 1);
+      }
+    }
+  }
+}

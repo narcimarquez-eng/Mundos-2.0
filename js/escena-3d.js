@@ -263,6 +263,7 @@ export function crearEtiqueta(texto, opts) {
   const alto = opts.alto || 3;
   s.scale.set(alto * w / c.height, alto, 1);
   s.renderOrder = 10;
+  s.userData.etiqueta = true; // marca para que los modos de juego (Aventura) puedan ocultar las etiquetas del editor
   if (opts.tamPantalla) { s.material.sizeAttenuation = false; s.scale.set(opts.tamPantalla * w / c.height, opts.tamPantalla, 1); }
   return s;
 }

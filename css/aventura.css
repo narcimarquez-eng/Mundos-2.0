@@ -1,0 +1,131 @@
+/* Modo Aventura — Crónicas del Umbral Roto: HUD minimalista e inmersivo */
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap');
+
+body.en-aventura #barra,
+body.en-aventura #herramientas,
+body.en-aventura #panel,
+body.en-aventura .barra-herr,
+body.en-aventura aside,
+body.en-aventura #modos,
+body.en-aventura #estado,
+body.en-aventura #modos-transform,
+body.en-aventura #toast { display: none !important; }
+body.en-aventura #vista { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; }
+
+#av-hud { position: fixed; inset: 0; pointer-events: none; z-index: 900; font-family: 'Cinzel', Georgia, 'Times New Roman', serif; color: #f3e6c8; user-select: none; }
+#av-hud * { box-sizing: border-box; }
+#av-hud .av-oculto { display: none !important; }
+#av-hud button { pointer-events: auto; font-family: inherit; cursor: pointer; }
+
+/* Pantalla de título */
+.av-titulo { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(ellipse at center, rgba(10,8,6,0.05) 0%, rgba(10,8,6,0.55) 70%, rgba(5,4,3,0.85) 100%); pointer-events: auto; transition: opacity 1.2s ease; }
+.av-titulo.av-fuera { opacity: 0; pointer-events: none; }
+.av-titulo h1 { margin: 0; font-size: clamp(34px, 6.2vw, 86px); font-weight: 900; letter-spacing: 0.08em; text-align: center; line-height: 1.02;
+  background: linear-gradient(180deg, #fff4d6 0%, #f2c66d 45%, #a8742a 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(0,0,0,0.85)) drop-shadow(0 0 30px rgba(255,190,90,0.35)); }
+.av-titulo .av-sub { font-size: clamp(13px, 1.5vw, 19px); letter-spacing: 0.42em; text-transform: uppercase; color: #d7c19a; text-shadow: 0 2px 8px #000; }
+.av-titulo .av-orn { width: min(520px, 70vw); height: 2px; background: linear-gradient(90deg, transparent, #e0b45a, transparent); }
+.av-menu { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; min-width: 280px; }
+.av-btn { background: linear-gradient(180deg, rgba(40,30,20,0.82), rgba(20,14,9,0.88)); border: 1px solid rgba(224,180,90,0.55); color: #f5e3bd;
+  padding: 12px 26px; font-size: 16px; letter-spacing: 0.18em; text-transform: uppercase; border-radius: 3px; transition: all 0.18s ease;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,230,170,0.15); }
+.av-btn:hover { border-color: #ffd27a; color: #fff6dc; box-shadow: 0 0 22px rgba(255,190,90,0.4), inset 0 1px 0 rgba(255,230,170,0.3); transform: translateY(-1px); }
+.av-btn.av-sec { font-size: 13px; padding: 9px 20px; opacity: 0.85; }
+.av-cargando { font-size: 14px; letter-spacing: 0.3em; color: #e8d3a6; text-shadow: 0 2px 6px #000; min-height: 20px; }
+
+/* Brújula */
+.av-brujula { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(620px, 70vw); height: 34px; overflow: hidden;
+  background: linear-gradient(90deg, transparent, rgba(10,8,5,0.55) 15%, rgba(10,8,5,0.55) 85%, transparent);
+  border-top: 1px solid rgba(224,180,90,0.35); border-bottom: 1px solid rgba(224,180,90,0.35); }
+.av-brujula .av-cinta { position: absolute; inset: 0; }
+.av-brujula .av-card { position: absolute; top: 7px; transform: translateX(-50%); font-size: 14px; font-weight: 700; color: #f1dcaa; text-shadow: 0 1px 3px #000; }
+.av-brujula .av-tick { position: absolute; top: 24px; width: 1px; height: 7px; background: rgba(241,220,170,0.45); }
+.av-brujula .av-marca { position: absolute; top: 3px; transform: translateX(-50%); font-size: 17px; filter: drop-shadow(0 0 4px rgba(0,0,0,0.9)); transition: opacity 0.2s; }
+.av-brujula .av-marca small { display: block; font-size: 9px; text-align: center; color: #fff; font-family: system-ui, sans-serif; margin-top: -3px; }
+.av-brujula::after { content: ''; position: absolute; left: 50%; top: 0; width: 2px; height: 100%; background: linear-gradient(#ffd27a, transparent); transform: translateX(-50%); }
+
+/* Objetivo */
+.av-objetivo { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.08em; color: #f3e2b8;
+  text-shadow: 0 2px 6px #000, 0 0 12px rgba(0,0,0,0.8); white-space: nowrap; }
+.av-objetivo::before { content: '◆ '; color: #e0b45a; }
+
+/* Barras */
+.av-estado { position: absolute; left: 28px; bottom: 28px; display: flex; flex-direction: column; gap: 7px; width: min(340px, 40vw); }
+.av-barra { position: relative; height: 14px; background: rgba(10,8,6,0.72); border: 1px solid rgba(224,180,90,0.45); border-radius: 2px; overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+.av-barra > i { position: absolute; left: 0; top: 0; bottom: 0; transition: width 0.12s linear; }
+.av-barra > b { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,240,220,0.5); transition: width 0.6s ease 0.25s; }
+.av-vida > i { background: linear-gradient(180deg, #e04848, #8e1d1d); }
+.av-est > i { background: linear-gradient(180deg, #9ad46a, #4c7d2a); }
+.av-est { height: 9px; width: 85%; }
+.av-esencia { height: 9px; width: 70%; }
+.av-esencia > i { background: linear-gradient(90deg, #2fb8ff, #ffd36a); box-shadow: 0 0 10px rgba(255,210,110,0.6); }
+.av-esencia.av-llena { animation: av-pulso 0.9s ease-in-out infinite; border-color: #ffd27a; }
+.av-esencia.av-activa > i { background: linear-gradient(90deg, #ffb02e, #fff0b0); }
+@keyframes av-pulso { 0%,100% { box-shadow: 0 0 6px rgba(255,210,110,0.4); } 50% { box-shadow: 0 0 18px rgba(255,210,110,0.95); } }
+.av-fila { display: flex; gap: 14px; align-items: center; font-size: 14px; color: #f0dfb6; text-shadow: 0 1px 4px #000; margin-top: 4px; }
+.av-fila span { display: inline-flex; gap: 6px; align-items: center; }
+.av-fila .av-ico { font-size: 18px; }
+.av-tecla { display: inline-block; min-width: 18px; padding: 0 5px; border: 1px solid rgba(240,220,170,0.6); border-radius: 3px; font-family: system-ui, sans-serif; font-size: 11px; line-height: 17px; text-align: center; background: rgba(0,0,0,0.45); }
+
+/* Sellos */
+.av-sellos { position: absolute; right: 28px; bottom: 28px; display: flex; gap: 10px; align-items: center; }
+.av-sello { width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(224,180,90,0.45); background: radial-gradient(circle, rgba(30,24,16,0.9), rgba(10,8,6,0.9));
+  display: flex; align-items: center; justify-content: center; font-size: 20px; filter: grayscale(1) brightness(0.6); transition: all 0.6s ease; }
+.av-sello.av-on { filter: none; border-color: #ffd27a; box-shadow: 0 0 18px rgba(255,200,90,0.75), inset 0 0 12px rgba(255,200,90,0.45); }
+.av-sellos .av-cont { font-size: 18px; letter-spacing: 0.1em; text-shadow: 0 2px 6px #000; margin-left: 6px; }
+
+/* Retícula */
+.av-reticula { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+.av-reticula::before, .av-reticula::after { content: ''; position: absolute; background: rgba(255,240,210,0.85); box-shadow: 0 0 4px #000; }
+.av-reticula::before { left: 10px; top: 3px; width: 2px; height: 16px; }
+.av-reticula::after { left: 3px; top: 10px; width: 16px; height: 2px; }
+.av-reticula.av-fijado::before, .av-reticula.av-fijado::after { background: #ffb347; }
+.av-fijo { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid #ffb347; border-radius: 50%; box-shadow: 0 0 12px rgba(255,170,60,0.8); transform: rotate(45deg); }
+
+/* Jefe */
+.av-jefe { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(720px, 76vw); text-align: center; }
+.av-jefe .av-nombre { font-size: 18px; letter-spacing: 0.24em; text-transform: uppercase; color: #ffdca0; text-shadow: 0 2px 8px #000; margin-bottom: 6px; }
+.av-jefe .av-barra { height: 16px; }
+.av-jefe .av-barra > i { background: linear-gradient(180deg, #ff8a3a, #8e2a10); }
+.av-jefe.av-escudo .av-barra > i { background: linear-gradient(180deg, #8fe8ff, #2a6a9e); }
+
+/* Región, avisos, prompts, notas */
+.av-region { position: absolute; top: 24%; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 1.4s ease; }
+.av-region.av-ver { opacity: 1; }
+.av-region h2 { margin: 0; font-size: clamp(28px, 4.2vw, 58px); font-weight: 700; letter-spacing: 0.12em; color: #fff0cc; text-shadow: 0 3px 16px #000, 0 0 30px rgba(255,200,110,0.35); }
+.av-region p { margin: 8px 0 0; font-size: 15px; letter-spacing: 0.4em; text-transform: uppercase; color: #dcc495; text-shadow: 0 2px 8px #000; }
+.av-aviso { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-size: clamp(16px, 1.8vw, 24px); letter-spacing: 0.08em; color: #fff2d0;
+  text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity 0.4s ease; }
+.av-aviso.av-ver { opacity: 1; }
+.av-prompt { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); padding: 8px 18px; background: rgba(10,8,6,0.66); border: 1px solid rgba(224,180,90,0.5);
+  border-radius: 3px; font-size: 15px; letter-spacing: 0.06em; text-shadow: 0 1px 3px #000; }
+.av-danio { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(170,0,0,0.55) 100%); opacity: 0; transition: opacity 0.35s ease; }
+.av-danio.av-ver { opacity: 1; transition: opacity 0.05s; }
+.av-velo { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.8s ease; }
+.av-velo.av-ver { opacity: 1; }
+.av-cine { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.6s ease; }
+.av-cine.av-arriba { top: 0; } .av-cine.av-abajo { bottom: 0; }
+body.av-en-cine .av-cine { height: 10vh; }
+body.av-en-cine #av-hud .av-estado, body.av-en-cine #av-hud .av-sellos, body.av-en-cine #av-hud .av-brujula,
+body.av-en-cine #av-hud .av-objetivo, body.av-en-cine #av-hud .av-reticula, body.av-en-cine #av-hud .av-prompt { opacity: 0; }
+
+.av-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,4,3,0.6); pointer-events: auto; }
+.av-caja { min-width: min(520px, 86vw); max-width: 720px; max-height: 82vh; overflow: auto; padding: 26px 32px; background: linear-gradient(180deg, rgba(34,26,18,0.96), rgba(16,12,8,0.97));
+  border: 1px solid rgba(224,180,90,0.6); box-shadow: 0 20px 60px rgba(0,0,0,0.75), inset 0 0 40px rgba(0,0,0,0.5); border-radius: 4px; }
+.av-caja h3 { margin: 0 0 14px; font-size: 24px; letter-spacing: 0.14em; color: #ffdca0; text-align: center; }
+.av-caja p, .av-caja li { font-family: Georgia, serif; font-size: 15px; line-height: 1.55; color: #ecdcbc; }
+.av-caja .av-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+.av-controles { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-family: system-ui, sans-serif; font-size: 14px; color: #ecdcbc; }
+.av-controles .av-tecla { font-size: 12px; justify-self: end; }
+
+.av-esquina { position: absolute; top: 14px; right: 16px; display: flex; gap: 8px; }
+.av-mini { background: rgba(10,8,6,0.6); border: 1px solid rgba(224,180,90,0.45); color: #f3e2b8; padding: 6px 10px; border-radius: 3px; font-size: 13px; }
+.av-fps { position: absolute; top: 16px; left: 16px; font-family: system-ui, sans-serif; font-size: 11px; color: rgba(255,240,210,0.6); }
+
+@media (max-width: 720px) {
+  .av-estado { left: 12px; bottom: 14px; }
+  .av-sellos { right: 12px; bottom: 14px; }
+  .av-sello { width: 34px; height: 34px; font-size: 15px; }
+}
