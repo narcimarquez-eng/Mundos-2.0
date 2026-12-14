@@ -756,6 +756,16 @@ export class MundoSDK {
           }
           break;
         }
+        case 'asset_cc0': {
+          const rA = Math.max(0.45, Number(p._radioCol) || ((Number(p.targetHeight) || 1.6) * 0.42)) * s;
+          const hA = Math.max(0.6, Number(p._altoCol) || Number(p.targetHeight) || 1.8) * s;
+          this._agregarColisionador({
+            id: el.id, tipo: 'asset_cc0', forma: 'cilindro',
+            x: el.x, z: el.z, yMin: baseY - 0.5, yMax: baseY + hA,
+            radio: rA, transitable: false, superficie: 'piedra'
+          });
+          break;
+        }
         case 'andamio':
           for (const h of p.niveles || [1.4, 2.8]) {
             this._agregarColisionador({
@@ -880,13 +890,16 @@ export class MundoSDK {
           const hz = b.hv || b.halfW || b.hz || 0;
           if (!isFinite(w.x) || !isFinite(w.z) || !(hx > 0.15) || !(hz > 0.15)) continue;
           const baseY = this.E.alturaEn(this.esc, w.x, w.z);
+          const h0Pueblo = this.E.alturaEn(this.esc, px0, pz0);
+          const yMin = b.yMinLocal != null ? (h0Pueblo + b.yMinLocal) : (baseY - 1.5);
+          const yMax = b.yMaxLocal != null ? (h0Pueblo + b.yMaxLocal) : (baseY + (b.h || b.alto || 3.5));
           const localAng = (b.ux != null && b.uz != null) ? Math.atan2(-b.uz, b.ux) : (b.rotY || b.rot || 0);
           const ang = localAng - rPueblo;
           this._agregarColisionador({
-            id: id + '_c' + i, origen: 'pueblo', tipo: 'edificio', forma: 'obb',
-            x: w.x, z: w.z, yMin: baseY - 1.5, yMax: baseY + (b.h || b.alto || 3.5),
+            id: id + '_c' + i, origen: 'pueblo', tipo: b.wall ? 'muro' : 'edificio', forma: 'obb',
+            x: w.x, z: w.z, yMin, yMax,
             hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), rotY: ang,
-            transitable: false, superficie: 'piedra'
+            transitable: !!b.transitable, superficie: b.superficie || 'piedra'
           });
           continue;
         }
@@ -898,12 +911,15 @@ export class MundoSDK {
         if (!isFinite(lx) || !isFinite(lz) || !(hx > 0.15) || !(hz > 0.15)) continue;
         const w = aMundo(lx, lz);
         const baseY = this.E.alturaEn(this.esc, w.x, w.z);
+        const h0Pueblo = this.E.alturaEn(this.esc, px0, pz0);
+        const yMin = b.yMinLocal != null ? (h0Pueblo + b.yMinLocal) : (baseY - 1.5);
+        const yMax = b.yMaxLocal != null ? (h0Pueblo + b.yMaxLocal) : (baseY + (b.h || b.alto || 7.5));
         const ang = (b.rotY || b.rot || 0) - rPueblo;
         this._agregarColisionador({
-          id: id + '_c' + i, origen: 'pueblo', tipo: 'edificio', forma: 'obb',
-          x: w.x, z: w.z, yMin: baseY - 1.5, yMax: baseY + (b.h || b.alto || 7.5),
+          id: id + '_c' + i, origen: 'pueblo', tipo: b.wall ? 'muro' : 'edificio', forma: 'obb',
+          x: w.x, z: w.z, yMin, yMax,
           hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), rotY: ang,
-          transitable: false, superficie: 'piedra'
+          transitable: !!b.transitable, superficie: b.superficie || 'piedra'
         });
       }
     }

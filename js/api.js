@@ -1,6 +1,7 @@
 // API pública unificada (window.MundoAPI) para controlar el Creador y Visor de Escenarios 3D
 // desde scripts, consolas, integraciones de juegos o herramientas externas.
 import { PRESETS_EZ_TREE, crearArbolEzGroup } from './arboles-ez.js';
+import { PRESETS_PROC_TREE, crearArbolProcGroup, listarCatalogoProcThreeTree } from './arboles-procthree.js';
 import { crearWorldAPI } from './world-api.js';
 
 export const API_VERSION = '2.0.0';
@@ -20,11 +21,11 @@ export function obtenerCapacidades(E) {
     campos: (t.campos || []).map(c => ({ clave: c.k, nombre: c.n, tipo: c.t }))
   }));
   const especiesArboles = (E.ESPECIES || []).map(([id, nombre]) => {
-    const glb = (E.ARBOLES_GLB && E.ARBOLES_GLB[id]) || (E.ARBOLES_EZ && E.ARBOLES_EZ[id]);
+    const glb = (E.ARBOLES_GLB && E.ARBOLES_GLB[id]) || (E.ARBOLES_EZ && E.ARBOLES_EZ[id]) || (E.ARBOLES_PROC && E.ARBOLES_PROC[id]);
     return {
       id,
       nombre,
-      motor: glb ? (glb.ezTree ? 'ez-tree' : 'glb') : (id === 'mixto' ? 'bioma' : 'procedural-sencillo'),
+      motor: glb ? (glb.procTree ? 'procthreetree' : (glb.ezTree ? 'ez-tree' : 'glb')) : (id === 'mixto' ? 'bioma' : 'procedural-sencillo'),
       altoDefecto: glb ? glb.alto : 10
     };
   });
@@ -36,6 +37,7 @@ export function obtenerCapacidades(E) {
     tiposElementos: tipos,
     especiesArboles,
     presetsEzTree: Object.keys(PRESETS_EZ_TREE),
+    presetsProcTree: Object.keys(PRESETS_PROC_TREE),
     biomas: Object.keys(E.BIOMAS || {}),
     materialesTerreno: E.MATERIALES || [],
     rocasPared: E.ROCAS_PARED || [],
@@ -328,7 +330,10 @@ export function crearMundoAPI(ctx) {
     arboles: {
       especies: () => obtenerCapacidades(E)?.especiesArboles || [],
       presetsEzTree: () => JSON.parse(JSON.stringify(PRESETS_EZ_TREE)),
-      crearArbolEz: (preset, opts) => crearArbolEzGroup(preset || 'cerezo', opts)
+      presetsProcTree: () => JSON.parse(JSON.stringify(PRESETS_PROC_TREE)),
+      catalogoProcThreeTree: () => listarCatalogoProcThreeTree(),
+      crearArbolEz: (preset, opts) => crearArbolEzGroup(preset || 'cerezo', opts),
+      crearArbolProc: (preset, opts) => crearArbolProcGroup(preset || 'ptt_jacaranda', opts)
     }
   };
 

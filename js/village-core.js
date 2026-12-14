@@ -1,3 +1,5 @@
+import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './muralla-fortificada.js';
+
 (function () {
   const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/)/i.test(r) ? (globalThis.MUNDOS_BASE || '') : '') + r; // MUNDOS_BASE: carpeta de esta copia (p. ej. 'vendor/mundos/')
   "use strict";
@@ -1820,6 +1822,8 @@
       return getStreetMaterialById(STREET_TEXTURES[seed % STREET_TEXTURES.length].id, { alphaBorde: false });
     };
 
+    const fortWallFactory = crearFabricaMaterialesMuralla(THREE);
+
     // --- MATERIALES PBR FOTOGRÁFICOS PARA PLAZA, FUENTES Y EDIFICIOS GRANDES (integrados con el visor actual) ---
     const extraTexCache = new Map();
     const extraMatCache = new Map();
@@ -2604,6 +2608,13 @@
           if (!o.material || Array.isArray(o.material) || o.material.transparent) return;
           const g = o.geometry;
           if (!g || !g.attributes.position) return;
+          const mwe = o.matrixWorld.elements;
+          let matOk = true;
+          for (let mi = 0; mi < 16; mi++) { if (!Number.isFinite(mwe[mi])) { matOk = false; break; } }
+          if (!matOk) return;
+          const posArr = g.attributes.position.array;
+          if (!posArr || !posArr.length) return;
+          for (let pi = 0; pi < posArr.length; pi++) { if (!Number.isFinite(posArr[pi])) return; }
           const key = o.material.uuid + '|' + (o.castShadow ? 1 : 0) + '|' + (o.receiveShadow ? 1 : 0);
           if (!lotes.has(key)) lotes.set(key, { mat: o.material, cast: !!o.castShadow, recv: !!o.receiveShadow, items: [] });
           lotes.get(key).items.push(o);
@@ -2620,13 +2631,15 @@
           totalI += g.index ? g.index.count : g.attributes.position.count;
         });
         if (!totalV) return;
+        const hasColor = !!(lote.mat && lote.mat.vertexColors) || lote.items.some(o => !!(o.geometry && o.geometry.attributes && o.geometry.attributes.color));
         const pos = new Float32Array(totalV * 3);
         const nrm = new Float32Array(totalV * 3);
         const uv = new Float32Array(totalV * 2);
+        const col = hasColor ? new Float32Array(totalV * 3) : null;
         const idx = totalV > 65535 ? new Uint32Array(totalI) : new Uint16Array(totalI);
         let vOff = 0, iOff = 0;
         lote.items.forEach(o => {
-          const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+          const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = g.attributes.color;
           const cnt = P.count, mw = o.matrixWorld;
           nMat.getNormalMatrix(mw);
           for (let i = 0; i < cnt; i++) {
@@ -2638,6 +2651,10 @@
               nrm[k * 3] = vTmp.x; nrm[k * 3 + 1] = vTmp.y; nrm[k * 3 + 2] = vTmp.z;
             }
             if (U) { uv[k * 2] = U.getX(i); uv[k * 2 + 1] = U.getY(i); }
+            if (col) {
+              if (C) { col[k * 3] = C.getX(i); col[k * 3 + 1] = C.getY(i); col[k * 3 + 2] = C.getZ(i); }
+              else { col[k * 3] = 1; col[k * 3 + 1] = 1; col[k * 3 + 2] = 1; }
+            }
           }
           if (g.index) {
             const I = g.index.array;
@@ -2655,6 +2672,7 @@
         merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         merged.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
         merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        if (col) merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
         merged.setIndex(new THREE.BufferAttribute(idx, 1));
         merged.computeBoundingSphere();
         const mesh = new THREE.Mesh(merged, lote.mat);
@@ -2742,7 +2760,7 @@
         this.objects.forEach(obj => {
           if (this.scene) this.scene.remove(obj);
           obj.traverse(c => {
-            if (c.geometry && !kitGeos.has(c.geometry) && !sharedTreeGeos.has(c.geometry) && c.geometry !== rockGeoCache && !(c.geometry.userData && (c.geometry.userData.casasGLB || c.geometry.userData.puenteGLB))) {
+            if (c.geometry && !kitGeos.has(c.geometry) && !sharedTreeGeos.has(c.geometry) && c.geometry !== rockGeoCache && !(c.geometry.userData && (c.geometry.userData.casasGLB || c.geometry.userData.puenteGLB || c.geometry.userData.compartida))) {
               c.geometry.dispose();
             }
             if ((c.isSprite || c.isPoints) && c.material) {
@@ -3122,10 +3140,11 @@
         }).catch(err => console.warn('Casas GLB no disponibles:', err));
       }
 
-      // Piezas sueltas junto a las casas GLB: barriles, leñera, tocón, banco y farol, según la casa
+      // Piezas sueltas junto a las casas GLB: barriles, leñera, tocón, banco y farola Poly Haven
       colocarPiezasGLB(colocadas, HW, HD, ficha) {
         const L = window.CasasGLBLib;
         const piezas = [];
+        const farolasGLB = [];
         colocadas.forEach(c => {
           const r = L.hash01(c.z * 1.31, c.x * 0.77);
           const e = c.matriz.elements;
@@ -3144,13 +3163,110 @@
           } else if (r > 0.45) {
             poner('banco', -lado * (ax + 0.5), az * 0.1, lado * Math.PI / 2);
           }
-          if (r > 0.82) poner('farol', lado * (ax + 0.5), az + 1.0, 0, 0.8);
+          if (r > 0.82) {
+            const fx = c.x + (lado * (ax + 0.5)) * cos + (az + 1.0) * sin;
+            const fz = c.z - (lado * (ax + 0.5)) * sin + (az + 1.0) * cos;
+            farolasGLB.push({ x: fx, y: this.getTerrainHeight(fx, fz), z: fz, rot, scale: 0.9 });
+          }
         });
+        if (farolasGLB.length) {
+          this.montarFarolasPolyHaven(farolasGLB, [], null, { targetHeight: 3.8 });
+        }
         if (!piezas.length) return;
         return L.construirPiezas(THREE, piezas).then(grupo => {
           if (this._fichaGLB !== ficha) return;
           this.scene.add(grupo);
           this.objects.push(grupo);
+        });
+      }
+
+      // Sustituye las farolas procedurales del pueblo por instancias PBR del modelo Poly Haven `street_lamp_01`
+      // manteniendo un núcleo emisivo cálido sincronizado con el ciclo día/noche y fallback instantáneo si no hay red.
+      montarFarolasPolyHaven(lampSpecs, fallbackMeshes, esfera, opts) {
+        if (!lampSpecs || !lampSpecs.length || !this.scene) return;
+        const reg = typeof window !== 'undefined' ? window.AssetRegistry : null;
+        if (!reg || typeof reg.loadModel !== 'function') return;
+        const token = this._genToken;
+        const targetHeight = (opts && Number(opts.targetHeight)) || 4.05;
+        this._loadingPolyLamps = (this._loadingPolyLamps || 0) + 1;
+        reg.loadModel(
+          { source: 'polyhaven', assetId: 'street_lamp_01' },
+          { resolution: '1k', targetHeight }
+        ).then(rec => {
+          if (!rec || !rec.parts || !rec.parts.length || this._genToken !== token || !this.scene) return;
+
+          const yAxis = new THREE.Vector3(0, 1, 0);
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          const scl = new THREE.Vector3();
+          const elemMat = new THREE.Matrix4();
+          const finalMat = new THREE.Matrix4();
+
+          for (const part of rec.parts) {
+            if (!part || !part.geometry || !part.material) continue;
+            part.geometry.userData = Object.assign({}, part.geometry.userData, { compartida: true });
+            const im = new THREE.InstancedMesh(part.geometry, part.material, lampSpecs.length);
+            im.name = 'farola_polyhaven_pueblo';
+            im.castShadow = part.castShadow !== false;
+            im.receiveShadow = true;
+            im.userData.esFarolaCC0 = true;
+
+            for (let i = 0; i < lampSpecs.length; i++) {
+              const l = lampSpecs[i];
+              const sc = Number.isFinite(l.scale) ? l.scale : 1;
+              // Base hundida 4 cm en el suelo para apoyo firme en calles con pendiente
+              pos.set(l.x, l.y - 0.04, l.z);
+              quat.setFromAxisAngle(yAxis, l.rot || 0);
+              scl.setScalar(sc);
+              elemMat.compose(pos, quat, scl);
+              finalMat.multiplyMatrices(elemMat, part.localMatrix);
+              im.setMatrixAt(i, finalMat);
+            }
+            im.instanceMatrix.needsUpdate = true;
+            im.computeBoundingSphere();
+            if (esfera) im.boundingSphere = esfera;
+            this.scene.add(im);
+            this.objects.push(im);
+          }
+
+          // Foco interior cálido dentro del farol de cristal (reacciona a setLevels al anochecer)
+          const bulbGeo = new THREE.OctahedronGeometry(0.105, 1);
+          bulbGeo.scale(0.85, 1.38, 0.85);
+          const iBulb = new THREE.InstancedMesh(bulbGeo, matGlassGlow, lampSpecs.length);
+          iBulb.name = 'farola_polyhaven_bulbo';
+          iBulb.castShadow = false;
+          iBulb.receiveShadow = false;
+          iBulb.userData.esFarolaCC0 = true;
+          const bulbYRatio = 0.845;
+          for (let i = 0; i < lampSpecs.length; i++) {
+            const l = lampSpecs[i];
+            const sc = Number.isFinite(l.scale) ? l.scale : 1;
+            pos.set(l.x, l.y - 0.04 + targetHeight * bulbYRatio * sc, l.z);
+            quat.identity();
+            scl.setScalar(sc);
+            elemMat.compose(pos, quat, scl);
+            iBulb.setMatrixAt(i, elemMat);
+          }
+          iBulb.instanceMatrix.needsUpdate = true;
+          iBulb.computeBoundingSphere();
+          if (esfera) iBulb.boundingSphere = esfera;
+          this.scene.add(iBulb);
+          this.objects.push(iBulb);
+
+          // Ocultar y retirar la geometría de reserva una vez montado el modelo Poly Haven
+          if (Array.isArray(fallbackMeshes)) {
+            for (const m of fallbackMeshes) {
+              if (!m) continue;
+              m.visible = false;
+              if (m.parent) m.parent.remove(m);
+              const idxObj = this.objects.indexOf(m);
+              if (idxObj >= 0) this.objects.splice(idxObj, 1);
+            }
+          }
+        }).catch(err => {
+          console.warn('Farolas Poly Haven (street_lamp_01) no disponibles, usando reserva:', err);
+        }).finally(() => {
+          this._loadingPolyLamps = Math.max(0, (this._loadingPolyLamps || 1) - 1);
         });
       }
 
@@ -3213,6 +3329,8 @@
       // Calzada enrasada al nivel del suelo: subdividida transversalmente (segW = 4) con perfil abombado
       // suave y bordes prácticamente a cota cero (sin muros verticales laterales).
       buildConformingRoadMesh(puntos, width, yOffset = 0.034, matCalle = null, opts = {}) {
+        if (!Array.isArray(puntos) || puntos.length < 2) return new THREE.Group();
+        width = (Number.isFinite(Number(width)) && Number(width) > 0) ? Number(width) : 6;
         const surfMat = matCalle || matAtlas;
         const usesTileTex = surfMat !== matAtlas;
         const points = [];
@@ -3287,8 +3405,8 @@
             // En ladera transversal, eleva ligeramente el lado bajo hacia la cota del eje creando un bancal vial
             const wy = (benchBlend > 0 ? (groundY + (hCenter - groundY) * benchBlend) : groundY) + elev;
 
-            if (j === 0) leftEdgePts.push({ x: wx, yTop: wy, yGround: groundY, accLen });
-            if (j === segW) rightEdgePts.push({ x: wx, yTop: wy, yGround: groundY, accLen });
+            if (j === 0) leftEdgePts.push({ x: wx, z: wz, yTop: wy, yGround: groundY, accLen });
+            if (j === segW) rightEdgePts.push({ x: wx, z: wz, yTop: wy, yGround: groundY, accLen });
 
             const vIdx = i * cols + j;
             positions[vIdx * 3] = wx;
@@ -3333,6 +3451,8 @@
             if (dropA < 0.12 && dropB < 0.12) continue;
             const yBotA = Math.min(a.yGround - 0.35, a.yTop - 0.25);
             const yBotB = Math.min(b.yGround - 0.35, b.yTop - 0.25);
+            if (!Number.isFinite(a.x) || !Number.isFinite(a.z) || !Number.isFinite(b.x) || !Number.isFinite(b.z) ||
+                !Number.isFinite(a.yTop) || !Number.isFinite(b.yTop) || !Number.isFinite(yBotA) || !Number.isFinite(yBotB)) continue;
             const base = vCount;
             rPos.push(
               a.x, a.yTop + 0.04, a.z,
@@ -4416,14 +4536,16 @@
       addExitSigns(group, paths) {
         const matWood = matSignWood;
         paths.forEach(p => {
+          if (!p || !Array.isArray(p.points) || !p.points.length) return;
           // Cartel junto al camino, poco después de salir de la muralla
           let idx = p.points.findIndex(q => Math.hypot(q.x, q.z) > this.townRadius + 34);
           if (idx < 1) idx = Math.min(p.points.length - 1, 2);
           const q = p.points[idx], q0 = p.points[idx - 1] || q;
           const dx = q.x - q0.x, dz = q.z - q0.z, len = Math.hypot(dx, dz) || 1;
-          const side = this.cfg.roadWidth * 0.5 + 1.6;
+          const side = (Number(this.cfg && this.cfg.roadWidth) || 6) * 0.5 + 1.6;
           const sx = q.x - dz / len * side, sz = q.z + dx / len * side;
           const sy = this.getTerrainHeight(sx, sz);
+          if (!Number.isFinite(sx) || !Number.isFinite(sz) || !Number.isFinite(sy)) return;
 
           const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.2, 8), matWood);
           post.position.set(sx, sy + 1.6, sz);
@@ -4739,6 +4861,20 @@
 
       generate(cfg) {
         this.clear();
+        cfg = Object.assign({
+          seed: 101,
+          size: 3,
+          roadWidth: 7,
+          curve: 4,
+          houseDensity: 75,
+          specialCount: 1,
+          maxFloors: 2,
+          treeDensity: 35,
+          relief: 0
+        }, cfg || {});
+        if (!Number.isFinite(Number(cfg.size))) cfg.size = 3;
+        if (!Number.isFinite(Number(cfg.roadWidth)) || Number(cfg.roadWidth) <= 0) cfg.roadWidth = 7;
+        if (!Number.isFinite(Number(cfg.curve))) cfg.curve = 4;
         if (!this.opts.noLights) {
           this.scene.add(this.plazaLight);
           this.scene.add(this.forgeLight);
@@ -5542,568 +5678,26 @@
         roadsGroup.add(monumentGroup);
         }
 
-        // 5. MURALLAS FORTIFICADAS CON ALMENAS, TORRES, PUERTAS ENCAJADAS Y PUENTES COLGANTES
+        // 5. MURALLA PERIMETRAL MEDIEVAL/FANTASÍA PBR (polígono fortificado, zócalo en talud, contrafuertes, adarve, torres y gatehouses)
         let wallGroup = null;
         if (cfg.hasWalls) {
           wallGroup = new THREE.Group();
-          const TWO_PI = Math.PI * 2;
-          const normAng = a => ((a % TWO_PI) + TWO_PI) % TWO_PI;
-          const angDist = (a, b) => {
-            let d = Math.abs(normAng(a) - normAng(b));
-            return d > Math.PI ? TWO_PI - d : d;
-          };
-          const cutIntervals = (intervals, oMinRaw, oMaxRaw) => {
-            const cutSingle = (arr, c0, c1) => {
-              const out = [];
-              arr.forEach(([s0, s1]) => {
-                if (c1 <= s0 || c0 >= s1) { out.push([s0, s1]); return; }
-                if (c0 > s0) out.push([s0, Math.min(s1, c0)]);
-                if (c1 < s1) out.push([Math.max(s0, c1), s1]);
-              });
-              return out;
-            };
-            const span = oMaxRaw - oMinRaw;
-            if (span >= TWO_PI) return [];
-            const c0 = normAng(oMinRaw), c1 = c0 + span;
-            if (c1 <= TWO_PI) return cutSingle(intervals, c0, c1);
-            return cutSingle(cutSingle(intervals, c0, TWO_PI), 0, c1 - TWO_PI);
-          };
-
-          // Detectar intersecciones reales de calles y caminos de salida con la circunferencia de la muralla
-          const intersectCircle = (pts, rad, width) => {
-            const hits = [];
-            if (!pts || pts.length < 2) return hits;
-            for (let k = 0; k < pts.length - 1; k++) {
-              const p0 = pts[k], p1 = pts[k + 1];
-              const r0 = Math.hypot(p0.x, p0.z), r1 = Math.hypot(p1.x, p1.z);
-              if ((r0 - rad) * (r1 - rad) <= 0) {
-                const denom = (r1 - r0);
-                const t = Math.abs(denom) > 1e-5 ? Math.max(0, Math.min(1, (rad - r0) / denom)) : 0.5;
-                let hx = p0.x + (p1.x - p0.x) * t;
-                let hz = p0.z + (p1.z - p0.z) * t;
-                const hl = Math.hypot(hx, hz) || 1;
-                hx = hx / hl * rad;
-                hz = hz / hl * rad;
-                hits.push({ x: hx, z: hz, ang: normAng(Math.atan2(hz, hx)), width: width || cfg.roadWidth });
-              }
-            }
-            return hits;
-          };
-
-          const wallGates = [];
-          const pushGateCandidate = (h) => {
-            if (cfg.hasRiver && Math.abs(h.x - this.getRiverX(h.z)) < RIVER_WIDTH * 0.85) return;
-            if (wallGates.some(g => Math.hypot(g.x - h.x, g.z - h.z) < 14)) return;
-            wallGates.push(h);
-          };
-          (this.editables.streets || []).forEach(st => {
-            if (!st || (st.id && st.id.startsWith('acceso-'))) return;
-            intersectCircle(st.pts, townRadius, st.width).forEach(pushGateCandidate);
+          construirMurallaFortificada(THREE, {
+            wallGroup,
+            cfg,
+            townRadius,
+            edit,
+            styleObj,
+            streets: this.editables.streets,
+            exitPaths: this.exitPaths,
+            getTerrainHeight: (x, z) => this.getTerrainHeight(x, z),
+            getRiverX: (z) => this.getRiverX(z),
+            riverWidth: RIVER_WIDTH,
+            colliders: this.colliders,
+            editablesWalls: this.editables.walls,
+            matsFactory: fortWallFactory,
+            construirTablero: (grp, pA, pB, o) => this.construirTablero(grp, pA, pB, o)
           });
-          (this.exitPaths || []).forEach(p => {
-            intersectCircle(p.points, townRadius, cfg.roadWidth * 0.92).forEach(pushGateCandidate);
-          });
-
-          // Detectar exactamente dónde cruza el río la circunferencia de la muralla (Norte y Sur)
-          const wallRiverCrossings = [];
-          if (cfg.hasRiver) {
-            [Math.PI * 1.5, Math.PI * 0.5].forEach(angMid0 => {
-              let bestAng = angMid0, bestDiff = Infinity;
-              for (let da = -0.85; da <= 0.85; da += 0.005) {
-                const th = angMid0 + da;
-                const rx = Math.cos(th) * townRadius, rz = Math.sin(th) * townRadius;
-                const diff = Math.abs(rx - this.getRiverX(rz));
-                if (diff < bestDiff) { bestDiff = diff; bestAng = th; }
-              }
-              if (bestDiff > 4.5) return;
-              const bankHalf = RIVER_WIDTH * 0.78;
-              let thL = bestAng, thR = bestAng;
-              while (thL > bestAng - 0.65 && Math.abs(Math.cos(thL) * townRadius - this.getRiverX(Math.sin(thL) * townRadius)) < bankHalf) thL -= 0.005;
-              while (thR < bestAng + 0.65 && Math.abs(Math.cos(thR) * townRadius - this.getRiverX(Math.sin(thR) * townRadius)) < bankHalf) thR += 0.005;
-              const pA = { x: Math.cos(thL) * townRadius, z: Math.sin(thL) * townRadius, ang: normAng(thL) };
-              const pB = { x: Math.cos(thR) * townRadius, z: Math.sin(thR) * townRadius, ang: normAng(thR) };
-              if (Math.hypot(pB.x - pA.x, pB.z - pA.z) >= RIVER_WIDTH * 1.05) {
-                wallRiverCrossings.push({ pA, pB, thMin: thL, thMax: thR });
-              }
-            });
-          }
-
-          // Intervalos de apertura en el perímetro (encajan al milímetro con pilares de puertas y torres de puente)
-          const openingIntervals = [];
-          wallGates.forEach(g => {
-            g.halfClear = Math.max(4.4, g.width * 0.56);
-            g.pillarW = 2.4;
-            const dAng = (g.halfClear + 0.35) / townRadius;
-            openingIntervals.push([g.ang - dAng, g.ang + dAng]);
-          });
-          wallRiverCrossings.forEach(rc => {
-            const towerInset = 0.8 / townRadius;
-            openingIntervals.push([rc.thMin + towerInset, rc.thMax - towerInset]);
-          });
-
-          const wallSegs = 36;
-          for (let i = 0; i < wallSegs; i++) {
-            // Tramo quitado a mano: no se dibuja ni su torre ni sus colisionadores
-            if (edit.removedWalls.has(i)) continue;
-            const a1 = (i / wallSegs) * TWO_PI;
-            const a2 = ((i + 1) / wallSegs) * TWO_PI;
-
-            // Puerta manual editada (solo si el tramo completo no está en un hueco)
-            const fullMx = Math.cos((a1 + a2) * 0.5) * townRadius;
-            const fullMz = Math.sin((a1 + a2) * 0.5) * townRadius;
-            let pieces = [[a1, a2]];
-            openingIntervals.forEach(([oMin, oMax]) => { pieces = cutIntervals(pieces, oMin, oMax); });
-            if (!pieces.length) continue;
-
-            this.editables.walls.push({ id: i, x: fullMx, z: fullMz });
-
-            if (edit.gates.has(i) && pieces.length === 1 && Math.abs((pieces[0][1] - pieces[0][0]) - (a2 - a1)) < 0.005) {
-              const wy = this.getTerrainHeight(fullMx, fullMz);
-              const wallRot = -((a1 + a2) * 0.5) + Math.PI / 2;
-              const tx = Math.sin((a1 + a2) * 0.5), tz = -Math.cos((a1 + a2) * 0.5);
-              [-1, 1].forEach(sd => {
-                const pG = new THREE.BoxGeometry(1.6, 8.5, 2.6);
-                mapUVBand(pG, 0.25, 0.50);
-                const pM = new THREE.Mesh(pG, matAtlas);
-                pM.position.set(fullMx + tx * 3.2 * sd, wy + 4.25, fullMz + tz * 3.2 * sd);
-                pM.rotation.y = wallRot;
-                pM.castShadow = pM.receiveShadow = true;
-                wallGroup.add(pM);
-                this.colliders.push({ type: 'circle', x: fullMx + tx * 3.2 * sd, z: fullMz + tz * 3.2 * sd, r: 1.3 });
-              });
-              const lG = new THREE.BoxGeometry(8.0, 1.6, 2.6);
-              mapUVBand(lG, 0.25, 0.50);
-              const lM = new THREE.Mesh(lG, matAtlas);
-              lM.position.set(fullMx, wy + 7.6, fullMz);
-              lM.rotation.y = wallRot;
-              lM.castShadow = true;
-              wallGroup.add(lM);
-              continue;
-            }
-
-            let towerPlacedForSeg = false;
-            pieces.forEach(([sa, sb]) => {
-              const segArc = sb - sa;
-              if (segArc * townRadius < 0.7) return;
-              const midA = (sa + sb) * 0.5;
-              const mx = Math.cos(midA) * townRadius;
-              const mz = Math.sin(midA) * townRadius;
-              const wy = this.getTerrainHeight(mx, mz);
-              const segLen = segArc * townRadius + 0.45;
-              const wallRot = -midA + Math.PI / 2;
-
-              // El tramo baja hasta el punto más bajo del terreno bajo sus dos extremos (en una ladera no queda en el aire)
-              const dirX = Math.sin(midA), dirZ = -Math.cos(midA);
-              const yExt = Math.min(
-                this.getTerrainHeight(mx + dirX * segLen / 2, mz + dirZ * segLen / 2),
-                this.getTerrainHeight(mx - dirX * segLen / 2, mz - dirZ * segLen / 2),
-                wy
-              );
-              const wTop = wy + 6.95, wBase = yExt - 0.6;
-              const esPalisade = !!styleObj.palisade;
-              const tStyle = styleObj.towerStyle || 'round';
-
-              if (esPalisade) {
-                // Empalizada de troncos puntiagudos para asentamientos de frontera con muralla
-                const palG = new THREE.Group();
-                palG.position.set(mx, 0, mz);
-                palG.rotation.y = wallRot;
-                const nLogs = Math.max(2, Math.round(segLen / 1.1));
-                const stepL = segLen / nLogs;
-                for (let li = 0; li < nLogs; li++) {
-                  const lx = -segLen * 0.5 + (li + 0.5) * stepL;
-                  const logH = (wTop - wBase) - 0.6 + ((li % 3) * 0.25);
-                  const logG = new THREE.CylinderGeometry(0.42, 0.48, logH, 6);
-                  mapUVBand(logG, 0.0, 0.25);
-                  const logM = new THREE.Mesh(logG, matAtlas);
-                  logM.position.set(lx, wBase + logH * 0.5, 0);
-                  logM.castShadow = logM.receiveShadow = true;
-                  palG.add(logM);
-                  const tipM = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.9, 6), matSignWood);
-                  tipM.position.set(lx, wBase + logH + 0.45, 0);
-                  tipM.castShadow = true;
-                  palG.add(tipM);
-                }
-                [wy + 2.2, wy + 4.8].forEach(by => {
-                  const braceM = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.36, 1.15), matSignWood);
-                  braceM.position.set(0, by, 0);
-                  braceM.castShadow = true;
-                  palG.add(braceM);
-                });
-                wallGroup.add(palG);
-              } else {
-                const wG = new THREE.BoxGeometry(segLen, wTop - wBase, 2.4);
-                mapUVBand(wG, 0.25, 0.50);
-                const wM = new THREE.Mesh(wG, matAtlas);
-                wM.position.set(mx, (wTop + wBase) / 2, mz);
-                wM.rotation.y = wallRot;
-                wM.castShadow = wM.receiveShadow = true;
-                wallGroup.add(wM);
-
-                // Almenas exteriores (merlones) y contrafuertes sobre el tramo de muralla
-                if (segLen >= 2.2) {
-                  const detailG = new THREE.Group();
-                  detailG.position.set(mx, wy, mz);
-                  detailG.rotation.y = wallRot;
-
-                  // Cornisa superior saliente del adarve
-                  const cornG = new THREE.BoxGeometry(segLen, 0.35, 2.75);
-                  mapUVBand(cornG, 0.25, 0.50);
-                  const cornM = new THREE.Mesh(cornG, matAtlas);
-                  cornM.position.set(0, 6.95, 0);
-                  cornM.castShadow = true;
-                  detailG.add(cornM);
-
-                  // Merlones (almenas) espaciados a lo largo de la muralla exterior
-                  const nMerlons = Math.max(1, Math.floor(segLen / 2.2));
-                  const mStep = segLen / nMerlons;
-                  for (let mi = 0; mi < nMerlons; mi++) {
-                    const mOffX = -segLen * 0.5 + (mi + 0.5) * mStep;
-                    const mG = new THREE.BoxGeometry(Math.min(1.15, mStep * 0.56), 1.05, 0.72);
-                    mapUVBand(mG, 0.25, 0.50);
-                    const mMesh = new THREE.Mesh(mG, matAtlas);
-                    mMesh.position.set(mOffX, 7.62, 0.92);
-                    mMesh.castShadow = true;
-                    detailG.add(mMesh);
-
-                    // Remate triangular para estilos enano/fortificado o élfico
-                    if (tStyle === 'square' || tStyle === 'spire') {
-                      const capG = new THREE.BoxGeometry(Math.min(1.28, mStep * 0.62), 0.22, 0.84);
-                      mapUVBand(capG, 0.75, 1.00);
-                      const capM = new THREE.Mesh(capG, matAtlas);
-                      capM.position.set(mOffX, 8.24, 0.92);
-                      detailG.add(capM);
-                    }
-                  }
-
-                  // Contrafuerte exterior central si el tramo es largo
-                  if (segLen >= 5.2 && i % 2 === 1) {
-                    const butH = (wTop - wBase) * 0.82;
-                    const butG = new THREE.BoxGeometry(1.05, butH, 0.85);
-                    mapUVBand(butG, 0.25, 0.50);
-                    const butM = new THREE.Mesh(butG, matAtlas);
-                    butM.position.set(0, (wTop + wBase) * 0.5 - wy - 0.5, 1.35);
-                    butM.castShadow = butM.receiveShadow = true;
-                    detailG.add(butM);
-                  }
-                  wallGroup.add(detailG);
-                }
-              }
-
-              if (i % 3 === 0 && !towerPlacedForSeg && segArc * townRadius >= 3.0) {
-                const nearGateOrBridge = wallGates.some(g => angDist(midA, g.ang) * townRadius < g.halfClear + g.pillarW + 2.8)
-                  || wallRiverCrossings.some(rc => angDist(midA, rc.pA.ang) * townRadius < 4.5 || angDist(midA, rc.pB.ang) * townRadius < 4.5);
-                if (!nearGateOrBridge) {
-                  towerPlacedForSeg = true;
-                  if (esPalisade) {
-                    // Atalaya de madera de frontera
-                    const tG = new THREE.BoxGeometry(4.4, 9.6, 4.4);
-                    mapUVBand(tG, 0.0, 0.25);
-                    const tM = new THREE.Mesh(tG, matAtlas);
-                    tM.position.set(mx, wy + 4.4, mz);
-                    tM.rotation.y = wallRot;
-                    tM.castShadow = tM.receiveShadow = true;
-                    wallGroup.add(tM);
-
-                    const tRoofG = new THREE.ConeGeometry(3.5, 3.2, 4);
-                    mapConeRoofUV(tRoofG, 4, 2);
-                    const tRoofM = new THREE.Mesh(tRoofG, getStyleStaticRoofMaterial());
-                    tRoofM.position.set(mx, wy + 10.7, mz);
-                    tRoofM.rotation.y = wallRot + Math.PI * 0.25;
-                    tRoofM.castShadow = true;
-                    wallGroup.add(tRoofM);
-                    this.colliders.push({ type: 'circle', x: mx, z: mz, r: 3.1 });
-                  } else if (tStyle === 'square') {
-                    // Bastión cuadrado almenado con brasero en la cima (enano / fortificado)
-                    const bG = new THREE.BoxGeometry(5.5, 11.8, 5.5);
-                    mapUVBand(bG, 0.25, 0.50);
-                    const bM = new THREE.Mesh(bG, matAtlas);
-                    bM.position.set(mx, wy + 5.2, mz);
-                    bM.rotation.y = wallRot;
-                    bM.castShadow = bM.receiveShadow = true;
-                    wallGroup.add(bM);
-
-                    const corG = new THREE.BoxGeometry(6.1, 0.7, 6.1);
-                    mapUVBand(corG, 0.25, 0.50);
-                    const corM = new THREE.Mesh(corG, matAtlas);
-                    corM.position.set(mx, wy + 11.1, mz);
-                    corM.rotation.y = wallRot;
-                    corM.castShadow = true;
-                    wallGroup.add(corM);
-
-                    const topGroup = new THREE.Group();
-                    topGroup.position.set(mx, wy + 11.85, mz);
-                    topGroup.rotation.y = wallRot;
-                    [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5], [0, 2.5], [0, -2.5], [2.5, 0], [-2.5, 0]].forEach(([ax, az]) => {
-                      const alG = new THREE.BoxGeometry(1.05, 1.0, 1.05);
-                      mapUVBand(alG, 0.25, 0.50);
-                      const alM = new THREE.Mesh(alG, matAtlas);
-                      alM.position.set(ax, 0, az);
-                      alM.castShadow = true;
-                      topGroup.add(alM);
-                    });
-                    const brazierBase = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 0.9, 6), matIron);
-                    brazierBase.position.y = 0.05;
-                    topGroup.add(brazierBase);
-                    const flameM = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), matGlassGlow);
-                    flameM.position.y = 0.75;
-                    topGroup.add(flameM);
-                    wallGroup.add(topGroup);
-                    this.colliders.push({ type: 'circle', x: mx, z: mz, r: 3.4 });
-                  } else if (tStyle === 'spire') {
-                    // Torre octogonal estilizada con aguja alta y cristal (L2 / élfico)
-                    const tG = new THREE.CylinderGeometry(2.35, 2.85, 13.0, 8);
-                    mapUVBand(tG, 0.25, 0.50);
-                    const tM = new THREE.Mesh(tG, matAtlas);
-                    tM.position.set(mx, wy + 5.8, mz);
-                    tM.castShadow = tM.receiveShadow = true;
-                    wallGroup.add(tM);
-
-                    const ringG = new THREE.CylinderGeometry(2.85, 2.55, 0.85, 8);
-                    mapUVBand(ringG, 0.25, 0.50);
-                    const ringM = new THREE.Mesh(ringG, matAtlas);
-                    ringM.position.set(mx, wy + 12.1, mz);
-                    ringM.castShadow = true;
-                    wallGroup.add(ringM);
-
-                    const tRoofG = new THREE.ConeGeometry(3.05, 5.4, 8);
-                    mapConeRoofUV(tRoofG, 4, 2);
-                    const tRoofM = new THREE.Mesh(tRoofG, getStyleStaticRoofMaterial());
-                    tRoofM.position.set(mx, wy + 15.1, mz);
-                    tRoofM.castShadow = true;
-                    wallGroup.add(tRoofM);
-
-                    if (cfg.hasMagic) {
-                      const finM = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), matMagicCrystal);
-                      finM.position.set(mx, wy + 18.2, mz);
-                      wallGroup.add(finM);
-                    }
-                    this.colliders.push({ type: 'circle', x: mx, z: mz, r: 3.0 });
-                  } else {
-                    // Torreón circular medieval con matacán saliente
-                    const tG = new THREE.CylinderGeometry(2.7, 3.1, 11.5, 12);
-                    mapUVBand(tG, 0.25, 0.50);
-                    const tM = new THREE.Mesh(tG, matAtlas);
-                    tM.position.set(mx, wy + 5.2, mz);
-                    tM.castShadow = tM.receiveShadow = true;
-                    wallGroup.add(tM);
-
-                    const corbG = new THREE.CylinderGeometry(3.15, 2.8, 0.75, 12);
-                    mapUVBand(corbG, 0.25, 0.50);
-                    const corbM = new THREE.Mesh(corbG, matAtlas);
-                    corbM.position.set(mx, wy + 10.75, mz);
-                    corbM.castShadow = true;
-                    wallGroup.add(corbM);
-
-                    const tRoofG = new THREE.ConeGeometry(3.4, 3.8, 12);
-                    mapConeRoofUV(tRoofG, 5, 2);
-                    const tRoofM = new THREE.Mesh(tRoofG, getStyleStaticRoofMaterial());
-                    tRoofM.position.set(mx, wy + 12.8, mz);
-                    tRoofM.castShadow = true;
-                    wallGroup.add(tRoofM);
-
-                    this.colliders.push({ type: 'circle', x: mx, z: mz, r: 3.1 });
-                  }
-                }
-              }
-
-              const nCols = Math.max(2, Math.ceil(segLen / 2.4));
-              for (let k = 0; k <= nCols; k++) {
-                const t = (k / nCols - 0.5) * segLen;
-                this.colliders.push({ type: 'circle', x: mx + Math.sin(midA) * t, z: mz - Math.cos(midA) * t, r: 1.3, wall: true });
-              }
-            });
-          }
-
-          // 5b. ARCOS CON PUERTA ENORME ABIERTA ENCAJADOS EXACTAMENTE EN LOS HUECOS DE LA MURALLA
-          const construirArcoPuertaMuralla = (gate) => {
-            const gx = gate.x, gz = gate.z, rotY = -gate.ang + Math.PI / 2;
-            const gy = this.getTerrainHeight(gx, gz);
-            const gGate = new THREE.Group();
-            gGate.position.set(gx, gy, gz);
-            gGate.rotation.y = rotY;
-            const halfW = gate.halfClear;
-            const pillarW = gate.pillarW;
-            const pilH = 7.4;
-
-            // Pilares de piedra que empalman directamente con los extremos del muro
-            [-halfW - pillarW * 0.5, halfW + pillarW * 0.5].forEach(px => {
-              const pG = new THREE.BoxGeometry(pillarW, pilH + 1.6, 3.1);
-              mapUVBand(pG, 0.25, 0.50);
-              const pM = new THREE.Mesh(pG, matAtlas);
-              pM.position.set(px, (pilH - 1.2) / 2, 0);
-              pM.castShadow = pM.receiveShadow = true;
-              gGate.add(pM);
-
-              const capG = new THREE.BoxGeometry(pillarW + 0.4, 0.75, 3.5);
-              mapUVBand(capG, 0.25, 0.50);
-              const capM = new THREE.Mesh(capG, matAtlas);
-              capM.position.set(px, pilH + 0.4, 0);
-              capM.castShadow = true;
-              gGate.add(capM);
-
-              const wp = new THREE.Vector3(px, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-              this.colliders.push({ type: 'circle', x: gx + wp.x, z: gz + wp.z, r: 1.5, wall: true });
-            });
-
-            // Arco de piedra segmentado sobre la calzada
-            const archR = halfW + 0.45;
-            const archSegs = 9;
-            for (let s = 0; s < archSegs; s++) {
-              const a = (s + 0.5) / archSegs * Math.PI;
-              const ax = Math.cos(a) * archR;
-              const ay = pilH - 1.3 + Math.sin(a) * (archR * 0.56);
-              const vG = new THREE.BoxGeometry((Math.PI * archR) / archSegs + 0.35, 1.45, 2.9);
-              mapUVBand(vG, 0.25, 0.50);
-              const vM = new THREE.Mesh(vG, matAtlas);
-              vM.position.set(ax, ay, 0);
-              vM.rotation.z = a - Math.PI / 2;
-              vM.castShadow = vM.receiveShadow = true;
-              gGate.add(vM);
-            }
-
-            // Dintel superior ancho con todas las almenas apoyadas dentro del dintel
-            const totalW = (halfW + pillarW) * 2;
-            const lintelY = pilH + archR * 0.56 - 0.3;
-            const lG = new THREE.BoxGeometry(totalW, 1.4, 3.0);
-            mapUVBand(lG, 0.25, 0.50);
-            const lM = new THREE.Mesh(lG, matAtlas);
-            lM.position.set(0, lintelY, 0);
-            lM.castShadow = true;
-            gGate.add(lM);
-            const alSpan = totalW * 0.5 - 0.8;
-            for (let m = -3; m <= 3; m++) {
-              const alG = new THREE.BoxGeometry(1.1, 1.0, 1.0);
-              mapUVBand(alG, 0.25, 0.50);
-              const alM = new THREE.Mesh(alG, matAtlas);
-              alM.position.set((m / 3) * alSpan, lintelY + 1.15, 0.95);
-              alM.castShadow = true;
-              gGate.add(alM);
-            }
-
-            // Dos hojas de puerta enormes de madera con herrajes, abiertas hacia afuera dejando todo el paso libre
-            const doorW = halfW - 0.15;
-            const doorH = pilH - 0.5;
-            [-1, 1].forEach(sd => {
-              const pivot = new THREE.Group();
-              pivot.position.set(sd * halfW, 0, 1.2);
-              pivot.rotation.y = sd * (Math.PI * 0.40);
-              const hoja = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.38), matSignWood);
-              hoja.position.set(-sd * (doorW * 0.5), doorH * 0.5, 0);
-              hoja.castShadow = hoja.receiveShadow = true;
-              pivot.add(hoja);
-              [1.2, doorH * 0.5, doorH - 1.1].forEach(hy => {
-                const herraje = new THREE.Mesh(new THREE.BoxGeometry(doorW * 0.94, 0.26, 0.46), matIron);
-                herraje.position.set(-sd * (doorW * 0.5), hy, 0);
-                pivot.add(herraje);
-              });
-              gGate.add(pivot);
-            });
-
-            // Estandartes colgantes y braseros en lo alto de los pilares de la puerta
-            [-halfW - pillarW * 0.5, halfW + pillarW * 0.5].forEach(px => {
-              const barra = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.10, 0.10), matIron);
-              barra.position.set(px, pilH - 0.8, 1.85);
-              const tela = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.5, 0.08), matBanner);
-              tela.position.set(px, pilH - 2.1, 1.85);
-              tela.castShadow = true;
-              const cuenco = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.28, 0.42, 8), matIron);
-              cuenco.position.set(px, pilH + 0.98, 0);
-              const brasa = new THREE.Mesh(new THREE.SphereGeometry(0.30, 8, 6), matGlassGlow);
-              brasa.position.set(px, pilH + 1.18, 0);
-              gGate.add(barra, tela, cuenco, brasa);
-            });
-
-            wallGroup.add(gGate);
-          };
-          wallGates.forEach(construirArcoPuertaMuralla);
-
-          // 5c. PUENTES COLGANTES QUE UNEN Y CIERRAN AMBAS PARTES DE LA MURALLA SOBRE EL RÍO
-          const construirPuenteColganteMuralla = (rc) => {
-            const pA = rc.pA, pB = rc.pB;
-            const dx = pB.x - pA.x, dz = pB.z - pA.z;
-            const L = Math.hypot(dx, dz) || 1;
-            const ux = dx / L, uz = dz / L;
-            const angBridge = -Math.atan2(dz, dx);
-
-            const yGroundA = this.getTerrainHeight(pA.x, pA.z);
-            const yGroundB = this.getTerrainHeight(pB.x, pB.z);
-            const yDeckA = yGroundA + 6.35;
-            const yDeckB = yGroundB + 6.35;
-            const yTowerTop = Math.max(yDeckA, yDeckB) + 3.6;
-            const anchoP = 2.6; // igual al grosor de la muralla para continuar el adarve
-            const tramos = 12;
-
-            // Dos torres macizas en los extremos donde termina cada brazo de la muralla
-            [
-              { pt: pA, yg: yGroundA },
-              { pt: pB, yg: yGroundB }
-            ].forEach(({ pt, yg }) => {
-              const base = yg - 1.4;
-              const hTor = yTowerTop - base;
-              const torG = new THREE.BoxGeometry(3.4, hTor, 3.4);
-              mapUVBand(torG, 0.25, 0.50);
-              const torM = new THREE.Mesh(torG, matAtlas);
-              torM.position.set(pt.x, base + hTor * 0.5, pt.z);
-              torM.rotation.y = angBridge;
-              torM.castShadow = torM.receiveShadow = true;
-              wallGroup.add(torM);
-
-              [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach(([cx, cz]) => {
-                const mG = new THREE.BoxGeometry(0.95, 1.0, 0.95);
-                mapUVBand(mG, 0.25, 0.50);
-                const mM = new THREE.Mesh(mG, matAtlas);
-                const cRot = cx * Math.cos(angBridge) + cz * Math.sin(angBridge);
-                const sRot = -cx * Math.sin(angBridge) + cz * Math.cos(angBridge);
-                mM.position.set(pt.x + cRot, yTowerTop + 0.5, pt.z + sRot);
-                mM.rotation.y = angBridge;
-                mM.castShadow = true;
-                wallGroup.add(mM);
-              });
-              this.colliders.push({ type: 'circle', x: pt.x, z: pt.z, r: 2.0, wall: true });
-            });
-
-            // Pasarela colgante a la altura de lo alto de la muralla conectando ambas torres
-            this.construirTablero(wallGroup, pA, pB, {
-              ancho: anchoP, hA: yDeckA, hB: yDeckB, arco: -0.65, grosor: 0.38, tramos, mat: matSignWood
-            });
-
-            // Cables principales en catenaria desde lo alto de ambas torres + péndolas verticales
-            const Zx = -uz, Zz = ux;
-            [-anchoP * 0.52, anchoP * 0.52].forEach(lat => {
-              for (let k = 0; k < tramos; k++) {
-                const t0 = k / tramos, t1 = (k + 1) / tramos;
-                const yD0 = yDeckA + (yDeckB - yDeckA) * t0 - 0.65 * Math.sin(t0 * Math.PI);
-                const yC0 = yTowerTop - 0.35 - 2.35 * Math.sin(t0 * Math.PI);
-                const yC1 = yTowerTop - 0.35 - 2.35 * Math.sin(t1 * Math.PI);
-
-                const x0 = pA.x + dx * t0 + Zx * lat, z0 = pA.z + dz * t0 + Zz * lat;
-                const x1 = pA.x + dx * t1 + Zx * lat, z1 = pA.z + dz * t1 + Zz * lat;
-
-                const segV = new THREE.Vector3(x1 - x0, yC1 - yC0, z1 - z0);
-                const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, segV.length(), 6), matIron);
-                cab.position.set((x0 + x1) / 2, (yC0 + yC1) / 2, (z0 + z1) / 2);
-                cab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), segV.clone().normalize());
-                wallGroup.add(cab);
-
-                // Barandilla lateral del puente colgante
-                const yD1 = yDeckA + (yDeckB - yDeckA) * t1 - 0.65 * Math.sin(t1 * Math.PI);
-                const rV = new THREE.Vector3(x1 - x0, yD1 - yD0, z1 - z0);
-                const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, rV.length(), 6), matSignWood);
-                bar.position.set((x0 + x1) / 2, (yD0 + yD1) / 2 + 0.95, (z0 + z1) / 2);
-                bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rV.clone().normalize());
-                wallGroup.add(bar);
-
-                if (k > 0) {
-                  const pendH = Math.max(0.25, yC0 - yD0);
-                  const pend = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, pendH, 5), matIron);
-                  pend.position.set(x0, yD0 + pendH / 2, z0);
-                  wallGroup.add(pend);
-                }
-              }
-            });
-          };
-          wallRiverCrossings.forEach(construirPuenteColganteMuralla);
         }
 
         // 6. EDIFICIOS ESPECIALES
@@ -6566,6 +6160,8 @@
         }
 
         // 7c2. DECORACIÓN CULTURAL Y RIBEREÑA POR ESTILO DEL PUEBLO (compactada en specialsGroup)
+        const plazaPlanterLamps = [];
+        const plazaLampFallbacks = [];
         {
           const onExitDecor = (x, z) => this.exitPaths.length && this.distToExitPaths(x, z) < (cfg.roadWidth * 0.45 + 2.2);
           const diagAngs = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
@@ -6649,7 +6245,7 @@
               coal.scale.set(1.15, 0.58, 1.15); coal.position.y = 1.28;
               gCor.add(ped, cup, coal);
             } else {
-              // Jardinera octogonal de piedra con reborde, arbusto recortado y farol forjado contiguo
+              // Jardinera octogonal de piedra con reborde, arbusto recortado y farola Poly Haven contigua
               const mac = new THREE.Mesh(tileBoxUV(new THREE.CylinderGeometry(0.86, 0.76, 0.72, 8), 1.5), matBenchStone);
               mac.position.y = 0.36; mac.castShadow = mac.receiveShadow = true;
               const rim = new THREE.Mesh(tileBoxUV(new THREE.CylinderGeometry(0.94, 0.90, 0.14, 8), 1.5), matBenchStone);
@@ -6660,18 +6256,24 @@
               arbTop.position.set(0.08 * (idx % 2 ? 1 : -1), 1.62, 0.05); arbTop.castShadow = true;
               gCor.add(mac, rim, arb, arbTop);
 
-              // Farol señorial de hierro forjado junto a la jardinera, apoyado en su cota real
+              // Farol señorial junto a la jardinera: reserva temporal (fuera de compactarGruposEstaticos) hasta que cargue street_lamp_01
               const lx = -Math.sin(ang) * 1.45, lz = Math.cos(ang) * 1.45;
-              const lyOff = this.getTerrainHeight(bx + lx, bz + lz) - by;
+              const wyLamp = this.getTerrainHeight(bx + lx, bz + lz);
+              const gLampFallback = new THREE.Group();
+              gLampFallback.position.set(bx + lx, wyLamp, bz + lz);
               const lPed = new THREE.Mesh(tileBoxUV(new THREE.CylinderGeometry(0.24, 0.32, 0.98, 8), 1.2), matBenchStone);
-              lPed.position.set(lx, lyOff + 0.26, lz); lPed.castShadow = true;
+              lPed.position.set(0, 0.26, 0); lPed.castShadow = true;
               const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.1, 8), matIron);
-              lPost.position.set(lx, lyOff + 2.28, lz); lPost.castShadow = true;
+              lPost.position.set(0, 2.28, 0); lPost.castShadow = true;
               const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.52, 6), matGlassGlow);
-              lGlass.position.set(lx, lyOff + 4.02, lz);
+              lGlass.position.set(0, 4.02, 0);
               const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.28, 6), matIron);
-              lCap.position.set(lx, lyOff + 4.40, lz); lCap.castShadow = true;
-              gCor.add(lPed, lPost, lGlass, lCap);
+              lCap.position.set(0, 4.40, 0); lCap.castShadow = true;
+              gLampFallback.add(lPed, lPost, lGlass, lCap);
+              if (this.scene) this.scene.add(gLampFallback);
+              this.objects.push(gLampFallback);
+              plazaLampFallbacks.push(gLampFallback);
+              plazaPlanterLamps.push({ x: bx + lx, y: wyLamp, z: bz + lz, rot: ang, scale: 1.08 });
             }
             specialsGroup.add(gCor);
             this.editables.decor.push({ id: cId, x: bx, z: bz, r: 1.9, label: esEstiloBrasero ? 'Brasero de plaza' : 'Jardinera y farol' });
@@ -7106,10 +6708,10 @@
           const st = (l.style === 1 || l.style === 2) ? l.style : 0;
           lampsByStyle[st].push(l);
         });
-        const iLightPool = makeInstanced(poolG, matLightPool, lampsAll.length, { castShadow: false, receiveShadow: false });
+        const iLightPool = makeInstanced(poolG, matLightPool, lampsAll.length + plazaPlanterLamps.length, { castShadow: false, receiveShadow: false });
         this.lightPoolMesh = iLightPool;
-        this.lightPoolCount = lampsAll.length;
-        iLightPool.visible = lampsAll.length > 0 && matLightPool.opacity > 0.005;
+        this.lightPoolCount = lampsAll.length + plazaPlanterLamps.length;
+        iLightPool.visible = this.lightPoolCount > 0 && matLightPool.opacity > 0.005;
 
         const lampMeshes = [];
         let poolIdx = 0;
@@ -7129,11 +6731,17 @@
             iArm.setMatrixAt(idx, dMat);
             iLan.setMatrixAt(idx, dMat);
 
-            const poolOffset = new THREE.Vector3(0, 0, def.poolOffZ).applyQuaternion(dQuat);
-            dPos.set(l.x + poolOffset.x, l.y + 0.22, l.z + poolOffset.z);
+            // Halo de luz centrado en el poste de la farola clásica Poly Haven
+            dPos.set(l.x, l.y + 0.22, l.z);
             dMat.compose(dPos, new THREE.Quaternion(), dScale);
             iLightPool.setMatrixAt(poolIdx++, dMat);
           });
+        });
+        plazaPlanterLamps.forEach(l => {
+          dPos.set(l.x, l.y + 0.22, l.z);
+          dScale.set(1, 1, 1);
+          dMat.compose(dPos, new THREE.Quaternion(), dScale);
+          iLightPool.setMatrixAt(poolIdx++, dMat);
         });
 
         // Árboles y vallas puestos a mano (las salidas no los despejan)
@@ -7292,6 +6900,14 @@
           this.objects.push(m);
         });
 
+        // Sustituye todas las farolas del pueblo (calles + plaza) por el modelo Poly Haven `street_lamp_01` instanciado
+        const todasFarolasPoly = lampsAll
+          .map(l => ({ x: l.x, y: l.y, z: l.z, rot: l.rot || 0, scale: 1.0 }))
+          .concat(plazaPlanterLamps);
+        if (todasFarolasPoly.length) {
+          this.montarFarolasPolyHaven(todasFarolasPoly, lampMeshes.concat(plazaLampFallbacks), esferaPueblo, { targetHeight: 4.05 });
+        }
+
         setStat('st-houses', houses.length);
         setStat('st-specials', builtSpecials);
         setStat('st-trees', trees.length + hedges.length + rocks.length);
@@ -7371,6 +6987,7 @@
         extraTexCache.clear();
         extraMatCache.forEach(m => { if (m) m.dispose(); });
         extraMatCache.clear();
+        fortWallFactory.dispose();
         [matBronze, matWarmWindow, matForgeEmber, matRoseGlass, matClockFace].forEach(m => { if (m) m.dispose(); });
         kitGeos.forEach(g => g.dispose());
         kitGeos.clear();

@@ -38,7 +38,7 @@ function kit(V, estilo) {
 // alturaMundo(x, z): altura del terreno del escenario. Devuelve el objeto del generador (con destroy()).
 // reservas: solares del escenario dentro del pueblo (polígonos en coordenadas del mundo, [{x, z}, …]) donde el
 // pueblo no pone casas, calles, árboles ni farolas (p. ej. la iglesia). Se pasan al generador en locales.
-export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas) {
+export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, bioma) {
   const cfg = el.props.cfg;
   const r = (cfg.rotation || 0) * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
   const h0 = alturaMundo(el.x, el.z);
@@ -52,7 +52,7 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas) {
   pueblo.terrainBase = (lx, lz) => alturaMundo(el.x + lx * cr - lz * sr, el.z + lx * sr + lz * cr) - h0;
   const aLocal = q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * cr + dz * sr, z: -dx * sr + dz * cr }; };
   const res = (reservas || []).map(pol => ({ puntos: pol.map(aLocal) }));
-  const cfgGen = Object.assign({}, cfg, { style: k.styleKey, hasRiver: false }, res.length ? { reservas: (cfg.reservas || []).concat(res) } : {});
+  const cfgGen = Object.assign({}, cfg, { style: k.styleKey, hasRiver: false, biome: bioma || cfg.biome || 'templado' }, res.length ? { reservas: (cfg.reservas || []).concat(res) } : {});
   if (cfg.edits && typeof window.PuebloEdits !== 'undefined' && cfg.edits.base === window.PuebloEdits.baseKey(cfg)) {
     cfgGen.edits = { base: window.PuebloEdits.baseKey(cfgGen), ops: cfg.edits.ops };
   }

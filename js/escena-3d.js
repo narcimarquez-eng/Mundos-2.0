@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Vegetacion } from './vegetacion.js';
 import { VARIANTES_EZ, PRESETS_EZ_TREE } from './arboles-ez.js';
+import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo } from './pueblos3d.js';
@@ -41,12 +42,14 @@ import {
   crearFumarolaLavaReal, crearRuinaReal, crearFaunaReal,
   crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearMolinoReal
 } from './accidentes-geo.js';
+import { assetRegistry, normalizeAsset, extractInstancedParts, CURATED_CC0_CATALOG } from './asset-registry.js';
 export {
   PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
   normalizarPilares, esTodoFotorrealista, esSinRealismo, resolverPixelRatio,
   estadoPolyHaven, limpiarCachePolyHaven, crearOverlayComparador,
   POLYHAVEN_CURADOS, urlMiniaturaPolyHaven, cargarCatalogoPolyHaven, crearMaterialPolyHaven,
-  MundoSDK, FISICA_MATERIAL, FISICA_CAMINO, SistemaClima, AudioEntorno
+  MundoSDK, FISICA_MATERIAL, FISICA_CAMINO, SistemaClima, AudioEntorno,
+  assetRegistry, normalizeAsset, extractInstancedParts, CURATED_CC0_CATALOG
 };
 
 const E = window.Escenario;
@@ -172,8 +175,13 @@ function geoArbol(especie) {
   }
   return (GEO_ARBOL[especie] = unir(partes));
 }
-// Especie que se dibuja: las de modelo .glb o EZ-Tree pasan a su versión sencilla si los árboles realistas están desactivados
-function arbolModelo(sp) { return E.ARBOLES_GLB[sp] || (E.ARBOLES_EZ && E.ARBOLES_EZ[sp]) || null; }
+// Especie que se dibuja: las de modelo .glb, EZ-Tree o ProcThreeTree pasan a su versión sencilla si los árboles realistas están desactivados
+function arbolModelo(sp) {
+  return E.ARBOLES_GLB[sp]
+    || (E.ARBOLES_EZ && E.ARBOLES_EZ[sp])
+    || (E.ARBOLES_PROC && E.ARBOLES_PROC[sp])
+    || (typeof sp === 'string' && sp.startsWith('pt:') ? { procTree: sp, alto: 12, sencillo: 'roble' } : null);
+}
 function especieReal(sp, ctx) { const g = arbolModelo(sp); return g && !ctx.realistas ? g.sencillo : sp; }
 function mezcla(ctx) { return (E.MEZCLA_BIOMA[ctx.esc.terreno.bioma] || E.MEZCLA_BIOMA.templado).map(sp => especieReal(sp, ctx)); }
 // Árbol con modelo: lo dibuja la vegetación por instancias; el elemento solo lleva un cilindro invisible para poder tocarlo
@@ -422,7 +430,7 @@ registrarDibujo('muro', (el, ctx) => {
 // Tinte botánico orgánico interpolado dentro de la paleta natural de la especie (EZ-Tree o GLB)
 const _tmpColA = new THREE.Color(), _tmpColB = new THREE.Color(), _tmpColW = new THREE.Color(1, 1, 1);
 function colorBotanicoArbol(sp, t, variacion) {
-  const preset = PRESETS_EZ_TREE[sp];
+  const preset = PRESETS_EZ_TREE[sp] || PRESETS_PROC_TREE[sp];
   if (!preset || !preset.tinteRango || variacion <= 0.01) return null;
   const pal = preset.tinteRango;
   const u = Math.max(0, Math.min(0.999, t)) * (pal.length - 1);
@@ -456,7 +464,9 @@ registrarDibujo('arbol', (el, ctx) => {
     m.rotation.set(tiltX, 0, tiltZ);
     return m;
   }
-  const espId = (glb.ezTree && vAmt > 0.05) ? `${sp}#${Math.floor(rVar * VARIANTES_EZ) % VARIANTES_EZ}` : sp;
+  const espId = (glb.ezTree && vAmt > 0.05)
+    ? `${sp}#${Math.floor(rVar * VARIANTES_EZ) % VARIANTES_EZ}`
+    : ((glb.procTree && vAmt > 0.05) ? `${sp}#${Math.floor(rVar * VARIANTES_PROC) % VARIANTES_PROC}` : sp);
   const tinte = 1 + (rTinte - 0.5) * 0.20 * vAmt;
   const color = colorBotanicoArbol(sp, rCol, vAmt);
   const datos = () => [{
@@ -529,7 +539,9 @@ registrarDibujo('bosque', (el, ctx) => {
       if (glb) {
         for (const q of lista) {
           const rV = rng.next(), rXZ = rng.next(), rTX = rng.next(), rTZ = rng.next(), rC = rng.next();
-          const espId = (glb.ezTree && vAmt > 0.05) ? `${sp}#${Math.floor(rV * VARIANTES_EZ) % VARIANTES_EZ}` : sp;
+          const espId = (glb.ezTree && vAmt > 0.05)
+            ? `${sp}#${Math.floor(rV * VARIANTES_EZ) % VARIANTES_EZ}`
+            : ((glb.procTree && vAmt > 0.05) ? `${sp}#${Math.floor(rV * VARIANTES_PROC) % VARIANTES_PROC}` : sp);
           const altoSpread = 0.24 + 0.28 * vAmt; // ±12% .. ±26% altura
           const alto = glb.alto * (p.tamano || 1) * (1 - altoSpread * 0.5 + q.s * altoSpread);
           conModelo.push({
@@ -1522,6 +1534,23 @@ export const EDIFICIOS = [
   { ruta: 'glb/edificios/iglesia_granada_moguer.glb', nombre: 'Iglesia de la Granada (Moguer) · torre de 48 m', alto: 48 }
 ];
 registrarDibujo('glb', (el, ctx) => dibujarModelo(el, ctx, el.props.modelo, el.props.alturaObjetivo || (EDIFICIOS.find(e => e.ruta === el.props.modelo) || {}).alto || 0));
+registrarDibujo('asset_cc0', (el, ctx) => {
+  const g = new THREE.Group();
+  g.name = 'asset_cc0_slot_' + el.id;
+  g.userData.esAssetCC0 = true;
+  const hEst = Math.max(0.6, Number(el.props && el.props.targetHeight) || 1.4);
+  const ph = new THREE.Mesh(
+    new THREE.BoxGeometry(hEst * 0.7, hEst, hEst * 0.7),
+    new THREE.MeshBasicMaterial({ color: '#7ea6c8', wireframe: true, transparent: true, opacity: 0.45 })
+  );
+  ph.position.y = hEst * 0.5;
+  ph.userData.esPlaceholderCC0 = true;
+  g.add(ph);
+  g.userData.alColocar = () => { if (ctx.escena && ctx.escena._programarSyncAssetsCC0) ctx.escena._programarSyncAssetsCC0(); };
+  g.userData.alQuitar = () => { if (ctx.escena && ctx.escena._programarSyncAssetsCC0) ctx.escena._programarSyncAssetsCC0(); };
+  if (ctx.escena && ctx.escena._programarSyncAssetsCC0) ctx.escena._programarSyncAssetsCC0();
+  return g;
+});
 registrarDibujo('enemigo', (el, ctx) => {
   const g = dibujarModelo(el, ctx, el.props.modelo, el.props.alturaObjetivo || 2.4);
   if (ctx.editor || ctx.etiquetas) { const et = crearEtiqueta((el.nombre || 'Enemigo') + ' · Nv ' + el.props.nivel, { alto: 0.9 }); et.position.y = (el.props.alturaObjetivo || 2.4) + 1; g.add(et); }
@@ -1579,18 +1608,29 @@ registrarDibujo('pueblo', (el, ctx) => {
     const techo = new THREE.ConeGeometry(Math.hypot(c.w, c.f) / 2 + 0.4, 3.4, 4); techo.rotateY(Math.PI / 4); techo.scale(c.w / Math.hypot(c.w, c.f) * 1.41, 1, c.f / Math.hypot(c.w, c.f) * 1.41); techo.translate(0, h + 1.7, 0);
     for (const [geo, col] of [[cuerpo, pared], [techo, tejado]]) { geo.rotateY(-c.a); geo.translate(c.x, y, c.z); geos.push(pintarGeo(geo, col, 0.12, Math.round(c.x * 13))); }
   }
-  // Muralla con 4 puertas y torres
+  // Muralla poligonal fortificada con torres robustas y tejados de pizarra oscura (maqueta lejana)
   if (cfg.hasWalls) {
-    const rm = R * 0.88, segs = 48;
+    const bioM = (ctx.esc && ctx.esc.terreno && ctx.esc.terreno.bioma) || 'templado';
+    const colMuralla = bioM === 'volcanico' ? '#565250' : (bioM === 'desierto' ? '#b89f78' : (bioM === 'nevado' ? '#9ba2aa' : '#858077'));
+    const rm = R * 0.90, segs = 12;
+    const pts = [];
     for (let k = 0; k < segs; k++) {
-      const a0 = k / segs * Math.PI * 2, a1 = (k + 1) / segs * Math.PI * 2, am = (a0 + a1) / 2;
-      const enPuerta = [0, 1, 2, 3].some(s => { let d = Math.abs(((am - rot - s * Math.PI / 2) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); return d < 0.07; });
-      if (enPuerta) continue;
-      const x0 = Math.cos(a0) * rm, z0 = Math.sin(a0) * rm, x1 = Math.cos(a1) * rm, z1 = Math.sin(a1) * rm;
-      const largo = Math.hypot(x1 - x0, z1 - z0) + 0.4, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-      const w = new THREE.BoxGeometry(largo, 7, 1.6); w.translate(0, 2.5, 0); w.rotateY(-Math.atan2(z1 - z0, x1 - x0)); w.translate(mx, yLocal(mx, mz), mz);
-      geos.push(pintarGeo(w, '#8d8478', 0.08, k));
-      if (k % 6 === 0) { const t = new THREE.CylinderGeometry(2.4, 2.6, 11, 8); t.translate(x0, yLocal(x0, z0) + 4, z0); geos.push(pintarGeo(t, '#7f776b', 0.08, k + 99)); }
+      const a = (k / segs) * Math.PI * 2 + (rng.next() - 0.5) * 0.08;
+      const rad = rm + 1.0 + rng.next() * 2.5;
+      pts.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, a });
+    }
+    for (let k = 0; k < segs; k++) {
+      const p0 = pts[k], p1 = pts[(k + 1) % segs];
+      const mx = (p0.x + p1.x) * 0.5, mz = (p0.z + p1.z) * 0.5, am = Math.atan2(mz, mx);
+      const enPuerta = [0, 1, 2, 3].some(s => { let d = Math.abs(((am - rot - s * Math.PI / 2) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); return d < 0.14; });
+      if (!enPuerta) {
+        const largo = Math.hypot(p1.x - p0.x, p1.z - p0.z) + 0.6;
+        const w = new THREE.BoxGeometry(largo, 9.5, 2.7); w.translate(0, 2.8, 0); w.rotateY(-Math.atan2(p1.z - p0.z, p1.x - p0.x)); w.translate(mx, yLocal(mx, mz), mz);
+        geos.push(pintarGeo(w, colMuralla, 0.08, k));
+      }
+      const yt = yLocal(p0.x, p0.z);
+      const t = new THREE.CylinderGeometry(3.4, 4.1, 13.5, 8); t.translate(p0.x, yt + 3.8, p0.z); geos.push(pintarGeo(t, colMuralla, 0.08, k + 99));
+      const tr = new THREE.ConeGeometry(4.0, 4.6, 8); tr.translate(p0.x, yt + 12.6, p0.z); geos.push(pintarGeo(tr, '#4f555d', 0.06, k + 199));
     }
   }
   if (geos.length) { const mq = malla(unir(geos), MAT_VC); mq.userData.maqueta = true; g.add(mq); }
@@ -1765,7 +1805,13 @@ export class Escena3D {
     this.raiz = new THREE.Group(); this.scene.add(this.raiz);
     this.gTerreno = new THREE.Group(); this.gCaminos = new THREE.Group(); this.gElementos = new THREE.Group(); this.gAreas = new THREE.Group();
     this.gBarreras = new THREE.Group(); this.gBarreras.name = 'barreras';
-    this.raiz.add(this.gTerreno, this.gCaminos, this.gElementos, this.gAreas, this.gBarreras);
+    this.gAssetsInstanciados = new THREE.Group(); this.gAssetsInstanciados.name = 'assets-cc0-instanciados';
+    this.raiz.add(this.gTerreno, this.gCaminos, this.gElementos, this.gAreas, this.gBarreras, this.gAssetsInstanciados);
+    this.assetRegistry = assetRegistry;
+    this._cargandoAssetsCC0 = 0;
+    this._assetsSyncGen = 0;
+    this._syncAssetsTimer = null;
+    this._assetsSyncPromise = null;
     this.objetos = new Map(); // id → Object3D
     this.modelos = new Map(); // ruta → Promise<{ escena, animaciones }>
     this.mezcladores = [];
@@ -1774,7 +1820,7 @@ export class Escena3D {
     this.loader = new GLTFLoader();
     const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/libs/draco/gltf/');
     this.loader.setDRACOLoader(draco); this.loader.setMeshoptDecoder(MeshoptDecoder);
-    this.vegetacion = new Vegetacion({ renderer: this.renderer, loader: this.loader, calidad: this.o.calidad, especies: Object.assign({}, E.ARBOLES_GLB, E.ARBOLES_EZ || {}) });
+    this.vegetacion = new Vegetacion({ renderer: this.renderer, loader: this.loader, calidad: this.o.calidad, especies: Object.assign({}, E.ARBOLES_GLB, E.ARBOLES_EZ || {}, E.ARBOLES_PROC || {}) });
     this.raiz.add(this.vegetacion.grupo);
     this.tiempoAgua = { value: 0 };
     this.matsAgua = [];
@@ -2643,6 +2689,10 @@ export class Escena3D {
     this.reconstruirSDK();
     this.setFoco(0, 0, Math.min(esc.terreno.tam * 0.6, this.o.editor ? 700 : 220));
     this.setFotorrealismo(this.fotorrealismo, { sinReconstruir: true, persistir: false });
+    this._matTerrenoCC0 = null;
+    this._matAcantiladoCC0 = null;
+    this._matEdificiosCC0 = null;
+    this.sincronizarMaterialesCC0();
   }
 
   construirTerreno() {
@@ -3043,9 +3093,11 @@ export class Escena3D {
     const capaDef = CAPA_POR_PIEDRA[piedraDom] != null ? CAPA_POR_PIEDRA[piedraDom] : 16;
 
     const usaShaderTerreno = !!(this.terreno && this.terreno.material && this.terreno.material.userData && this.terreno.material.userData.u);
-    const mat = usaShaderTerreno
-      ? materialFormacionAcantilado(this.terreno.material, estilo, capaDef)
-      : materialRoca(piedraDom, 4.8);
+    const mat = this._matAcantiladoCC0
+      ? this._matAcantiladoCC0
+      : (usaShaderTerreno
+        ? materialFormacionAcantilado(this.terreno.material, estilo, capaDef)
+        : materialRoca(piedraDom, 4.8));
 
     const mesh = new THREE.InstancedMesh(geoFormacionAcantilado(estilo), mat, elegidos.length);
     const tinteP = (E.BIOMAS[t.bioma] || {}).tintePared || [1, 1, 1];
@@ -3113,24 +3165,28 @@ export class Escena3D {
       mtx.compose(pos, quat, scl);
       mesh.setMatrixAt(k, mtx);
 
-      // Color por instancia sincronizado exactamente con el vértice del acantilado y el tinte del bioma
-      let cr = tinteP[0], cg = tinteP[1], cb = tinteP[2];
-      if (usaShaderTerreno && colTerreno) {
-        const idxV = Math.max(0, Math.min(r * r - 1, c.j * r + c.i));
-        const vr = colTerreno.getX(idxV), vg = colTerreno.getY(idxV), vb = colTerreno.getZ(idxV);
-        if (vr + vg + vb > 0.2) {
-          cr = vr * 0.72 + tinteP[0] * 0.28;
-          cg = vg * 0.72 + tinteP[1] * 0.28;
-          cb = vb * 0.72 + tinteP[2] * 0.28;
+      if (this._matAcantiladoCC0) {
+        const lum = 0.94 + r4 * 0.1;
+        col.setRGB(lum, lum, lum);
+      } else {
+        let cr = tinteP[0], cg = tinteP[1], cb = tinteP[2];
+        if (usaShaderTerreno && colTerreno) {
+          const idxV = Math.max(0, Math.min(r * r - 1, c.j * r + c.i));
+          const vr = colTerreno.getX(idxV), vg = colTerreno.getY(idxV), vb = colTerreno.getZ(idxV);
+          if (vr + vg + vb > 0.2) {
+            cr = vr * 0.72 + tinteP[0] * 0.28;
+            cg = vg * 0.72 + tinteP[1] * 0.28;
+            cb = vb * 0.72 + tinteP[2] * 0.28;
+          }
         }
+        const varLum = 0.96 + r4 * 0.08;
+        const varCal = (r5 - 0.5) * 0.03;
+        col.setRGB(
+          THREE.MathUtils.clamp((cr + varCal) * varLum, 0.45, 1.15),
+          THREE.MathUtils.clamp((cg + varCal * 0.4) * varLum, 0.45, 1.15),
+          THREE.MathUtils.clamp((cb - varCal * 0.4) * varLum, 0.45, 1.15)
+        );
       }
-      const varLum = 0.96 + r4 * 0.08;
-      const varCal = (r5 - 0.5) * 0.03;
-      col.setRGB(
-        THREE.MathUtils.clamp((cr + varCal) * varLum, 0.45, 1.15),
-        THREE.MathUtils.clamp((cg + varCal * 0.4) * varLum, 0.45, 1.15),
-        THREE.MathUtils.clamp((cb - varCal * 0.4) * varLum, 0.45, 1.15)
-      );
       mesh.setColorAt(k, col);
     }
 
@@ -3406,7 +3462,10 @@ export class Escena3D {
       this.gCaminos.remove(o);
       o.traverse(n => {
         if (n.geometry && !compartidos.has(n.geometry)) n.geometry.dispose();
-        if (n.material && !Array.isArray(n.material) && !compartidos.has(n.material)) n.material.dispose();
+        if (n.material) {
+          const mats = Array.isArray(n.material) ? n.material : [n.material];
+          for (const m of mats) if (m && !compartidos.has(m)) m.dispose();
+        }
       });
     }
     for (const c of this.esc.caminos) this.gCaminos.add(this._mallaCamino(c));
@@ -4109,11 +4168,192 @@ export class Escena3D {
   reconstruirElementos() {
     this.pradera.invalidar();
     this._zonasVientoCache = null;
+    this._limpiarAssetsInstanciados();
     for (const id of Array.from(this.objetos.keys())) this.quitarElemento(id);
     for (const el of this.esc.elementos) this.actualizarElemento(el);
     this._sincronizarCuevasTerreno();
     this._construirBloquesAcantilado();
     this._lucesDinamicasSucias = true;
+    this._programarSyncAssetsCC0();
+  }
+  _limpiarAssetsInstanciados() {
+    if (!this.gAssetsInstanciados) return;
+    for (const child of this.gAssetsInstanciados.children.slice()) {
+      this.gAssetsInstanciados.remove(child);
+      if (child.isInstancedMesh && typeof child.dispose === 'function') {
+        child.dispose();
+      }
+    }
+  }
+  _programarSyncAssetsCC0() {
+    if (this._syncAssetsTimer != null) return this._assetsSyncPromise;
+    this._assetsSyncPromise = new Promise(resolve => {
+      this._syncAssetsTimer = setTimeout(() => {
+        this._syncAssetsTimer = null;
+        this._sincronizarAssetsCC0().then(resolve, () => resolve());
+      }, 0);
+    });
+    return this._assetsSyncPromise;
+  }
+  async _sincronizarAssetsCC0() {
+    const gen = ++this._assetsSyncGen;
+    if (!this.esc || !Array.isArray(this.esc.elementos)) {
+      this._limpiarAssetsInstanciados();
+      return;
+    }
+    const items = this.esc.elementos.filter(el => el && el.tipo === 'asset_cc0');
+    if (!items.length) {
+      this._limpiarAssetsInstanciados();
+      return;
+    }
+
+    // Agrupar por (source, assetId, url, resolution, targetHeight) para descargar una sola vez e instanciar repetidos
+    const grupos = new Map();
+    for (const el of items) {
+      const p = el.props || {};
+      const source = p.source === 'local' ? 'local' : 'polyhaven';
+      const assetId = String(p.assetId || p.polyHavenId || '').trim();
+      const url = String(p.url || '').trim();
+      if (!assetId && !url) continue;
+      const resolution = p.resolution || '1k';
+      const targetHeight = Number(p.targetHeight) > 0 ? Number(p.targetHeight) : 0;
+      const envMapIntensity = p.envMapIntensity != null ? Number(p.envMapIntensity) : 1.0;
+      const key = `${source}|${assetId}|${url}|${resolution}|${targetHeight.toFixed(3)}|${envMapIntensity.toFixed(2)}`;
+      if (!grupos.has(key)) {
+        grupos.set(key, { source, assetId, url, resolution, targetHeight, envMapIntensity, elementos: [] });
+      }
+      grupos.get(key).elementos.push(el);
+    }
+
+    this._cargandoAssetsCC0++;
+    this._cargando = (this._cargando || 0) + 1;
+    this.o.alCargar && this.o.alCargar(this._cargando);
+    try {
+      const entries = Array.from(grupos.values());
+      const loaded = await Promise.all(entries.map(grp =>
+        this.assetRegistry.loadModel(
+          { source: grp.source, assetId: grp.assetId, url: grp.url || undefined },
+          { resolution: grp.resolution, targetHeight: grp.targetHeight, envMapIntensity: grp.envMapIntensity }
+        ).then(rec => ({ grp, rec }))
+      ));
+
+      if (gen !== this._assetsSyncGen) return;
+
+      this._limpiarAssetsInstanciados();
+      const tmpPos = new THREE.Vector3();
+      const tmpQuat = new THREE.Quaternion();
+      const tmpScale = new THREE.Vector3();
+      const tmpElemMat = new THREE.Matrix4();
+      const tmpFinalMat = new THREE.Matrix4();
+      const yAxis = new THREE.Vector3(0, 1, 0);
+      let sdkNecesitaActualizar = false;
+
+      const limpiarSlot = (slot) => {
+        if (!slot) return;
+        for (const ch of slot.children.slice()) {
+          slot.remove(ch);
+          ch.traverse(n => {
+            if (n.geometry && !(n.geometry.userData && n.geometry.userData.compartida)) {
+              n.geometry.dispose();
+            }
+          });
+        }
+      };
+
+      for (const { grp, rec } of loaded) {
+        if (!rec || !rec.template) {
+          // Fallback silencioso: reemplazar wireframe de carga por marcador discreto sin congelar la escena
+          for (const el of grp.elementos) {
+            const wrap = this.objetos.get(el.id);
+            const slot = wrap && wrap.children[0];
+            if (!slot) continue;
+            limpiarSlot(slot);
+            slot.add(marcadorFalta('CC0: ' + (grp.assetId || 'local')));
+          }
+          continue;
+        }
+
+        const usarInstancing = grp.elementos.length >= 2 && rec.canInstance && rec.parts.length > 0;
+        const size = rec.size || { x: 1, y: 1, z: 1 };
+
+        // Sincronizar radio/altura real para colisionadores SDK y reporte espacial
+        for (const el of grp.elementos) {
+          const p = el.props || (el.props = {});
+          if (Math.abs((p._radioCol || 0) - rec.radius) > 0.05 || Math.abs((p._altoCol || 0) - size.y) > 0.05) {
+            p._radioCol = Math.round(rec.radius * 100) / 100;
+            p._altoCol = Math.round(size.y * 100) / 100;
+            sdkNecesitaActualizar = true;
+          }
+        }
+
+        if (usarInstancing) {
+          // 1 InstancedMesh por sub-malla compartida para minimizar draw calls
+          for (const part of rec.parts) {
+            const im = new THREE.InstancedMesh(part.geometry, part.material, grp.elementos.length);
+            im.name = `inst_${grp.assetId || 'cc0'}`;
+            im.castShadow = part.castShadow;
+            im.receiveShadow = part.receiveShadow;
+            for (let i = 0; i < grp.elementos.length; i++) {
+              const el = grp.elementos[i];
+              tmpPos.set(el.x, this._baseY(el), el.z);
+              tmpQuat.setFromAxisAngle(yAxis, (el.rotY || 0) * DEG);
+              const sc = el.escala != null ? el.escala : 1;
+              tmpScale.setScalar(sc);
+              tmpElemMat.compose(tmpPos, tmpQuat, tmpScale);
+              tmpFinalMat.multiplyMatrices(tmpElemMat, part.localMatrix);
+              im.setMatrixAt(i, tmpFinalMat);
+            }
+            im.instanceMatrix.needsUpdate = true;
+            im.computeBoundingSphere();
+            this.gAssetsInstanciados.add(im);
+          }
+
+          // Proxy invisible en gElementos para selección/gizmo en el editor sin duplicar draw calls visibles
+          for (const el of grp.elementos) {
+            const wrap = this.objetos.get(el.id);
+            const slot = wrap && wrap.children[0];
+            if (!slot) continue;
+            limpiarSlot(slot);
+            const proxyGeo = new THREE.BoxGeometry(Math.max(0.4, size.x), Math.max(0.4, size.y), Math.max(0.4, size.z));
+            const proxyMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+            const proxy = new THREE.Mesh(proxyGeo, proxyMat);
+            proxy.position.y = Math.max(0.4, size.y) * 0.5;
+            proxy.userData.esProxyCC0 = true;
+            slot.add(proxy);
+          }
+        } else {
+          // Instancia única (o modelo con animaciones): clon ligero compartiendo geometrías y materiales cacheados
+          for (const el of grp.elementos) {
+            const wrap = this.objetos.get(el.id);
+            const slot = wrap && wrap.children[0];
+            if (!slot) continue;
+            limpiarSlot(slot);
+            const obj = (rec.animations && rec.animations.length)
+              ? SkeletonUtils.clone(rec.template)
+              : rec.template.clone(true);
+            const sombras = !(el.props && el.props.sombras === false);
+            obj.traverse(n => {
+              if (n.isMesh) {
+                n.castShadow = sombras;
+                n.receiveShadow = true;
+                if (n.geometry && n.geometry.userData) n.geometry.userData.compartida = true;
+              }
+            });
+            slot.add(obj);
+            if (rec.animations && rec.animations.length) this._animar(obj, rec.animations);
+          }
+        }
+      }
+
+      if (sdkNecesitaActualizar && this.sdk && this.esc) {
+        this.sdk.usar(this.esc, this);
+      }
+      if (this.o.alCambiar) this.o.alCambiar();
+    } finally {
+      this._cargandoAssetsCC0 = Math.max(0, (this._cargandoAssetsCC0 || 1) - 1);
+      this._cargando = Math.max(0, (this._cargando || 1) - 1);
+      this.o.alCargar && this.o.alCargar(this._cargando);
+    }
   }
   _zonasViento() {
     if (this._zonasVientoCache) return this._zonasVientoCache;
@@ -4224,11 +4464,12 @@ export class Escena3D {
       if (!g) continue;
       try {
         const rs = reservasDePueblo(this.esc, el, E.dentroTerrenoPueblo);
-        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols);
+        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma);
         p.firmaReservas = rs.firma;
         p._ver = (this._verPueblos = (this._verPueblos || 0) + 1);
         // Asegura uv2 en mallas del pueblo para soportar aoMap y PBR
         p.grupo.traverse(o => { if (o.isMesh && o.geometry) asegurarUV2(o.geometry); });
+        if (this._matEdificiosCC0) this._aplicarMaterialEdificiosEnGrupo(p.grupo, this._matEdificiosCC0);
         this.pueblosVivos.set(el.id, p);
         if (this.sdk) this.sdk.sincronizarPueblosVivos();
         g.traverse(o => { if (o.userData.maqueta) o.visible = false; });
@@ -4245,6 +4486,160 @@ export class Escena3D {
     if (this.sdk) this.sdk.sincronizarPueblosVivos();
     const g = this.objetos.get(id);
     if (g) g.traverse(o => { if (o.userData.maqueta) o.visible = true; });
+  }
+
+  // --- Materiales PBR CC0 (Poly Haven) sobre terreno, acantilados o edificios/murallas ---
+  sincronizarMaterialesCC0() {
+    if (!this.esc || !this.esc.ambiente || !this.esc.ambiente.materialesCC0) return Promise.resolve();
+    const cfg = this.esc.ambiente.materialesCC0;
+    const tareas = [];
+    for (const dest of ['terreno', 'acantilados', 'edificios']) {
+      const entry = cfg[dest];
+      if (entry && entry.polyHavenId) {
+        tareas.push(this.aplicarMaterialCC0(dest, entry.polyHavenId, { resolution: entry.resolution || '1k', persistir: false }));
+      }
+    }
+    return Promise.all(tareas);
+  }
+
+  _aplicarMaterialEdificiosEnGrupo(grupo, rec) {
+    if (!grupo || !rec || !rec.material) return;
+    const matBase = rec.material;
+    const excluir = /agua|water|foliage|hoja|leaf|copa|fuego|llama|fire|luz|glow|vidrio|glass|ventana|cristal|tejado|roof|paja|thatch|madera|wood|puerta|door|banner|bandera|tela|cloth/i;
+    grupo.traverse(o => {
+      if (!o || !o.isMesh) return;
+      if (o.userData && (o.userData.maqueta || o.userData.esTrigger || o.userData.esProxyCC0 || o.userData.esFarolaCC0)) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const nombreObj = String(o.name || '');
+      const nuevoMats = mats.map(m => {
+        if (!m || m.transparent || (m.emissive && m.emissiveIntensity > 0.35)) return m;
+        const nombreMat = String(m.name || '') + ' ' + nombreObj;
+        if (excluir.test(nombreMat)) return m;
+        return matBase;
+      });
+      o.material = Array.isArray(o.material) ? nuevoMats : nuevoMats[0];
+      if (o.geometry) asegurarUV2(o.geometry);
+    });
+  }
+
+  async aplicarMaterialCC0(destino, polyHavenId, opts = {}) {
+    const dest = ['terreno', 'acantilados', 'edificios'].includes(destino) ? destino : null;
+    if (!dest || !this.esc) return { ok: false, error: 'Destino no válido' };
+    const resolution = opts.resolution === '2k' ? '2k' : '1k';
+    const cleanId = polyHavenId ? String(polyHavenId).trim() : '';
+
+    if (opts.persistir !== false) {
+      if (!this.esc.ambiente) this.esc.ambiente = {};
+      if (!this.esc.ambiente.materialesCC0) {
+        this.esc.ambiente.materialesCC0 = { terreno: null, acantilados: null, edificios: null };
+      }
+      this.esc.ambiente.materialesCC0[dest] = cleanId ? { polyHavenId: cleanId, resolution } : null;
+    }
+
+    this._matCC0Gen = this._matCC0Gen || { terreno: 0, acantilados: 0, edificios: 0 };
+    const gen = ++this._matCC0Gen[dest];
+
+    if (!cleanId) {
+      if (dest === 'terreno') {
+        this._matTerrenoCC0 = null;
+        this.construirTerreno();
+      } else if (dest === 'acantilados') {
+        this._matAcantiladoCC0 = null;
+        this._construirBloquesAcantilado();
+        for (const el of this.esc.elementos || []) {
+          if (['risco', 'roca', 'rocas', 'arco_roca'].includes(el.tipo) && el.props && el.props._polyHavenCC0Global) {
+            delete el.props.polyHaven;
+            delete el.props._polyHavenCC0Global;
+            this.actualizarElemento(el);
+          }
+        }
+      } else if (dest === 'edificios') {
+        this._matEdificiosCC0 = null;
+        for (const el of this.esc.elementos || []) {
+          if (['casa', 'ruina', 'puerta_monumental', 'monolito', 'molino', 'bloque', 'muro', 'rampa', 'torre', 'casa_pueblo'].includes(el.tipo) && el.props && el.props._polyHavenCC0Global) {
+            delete el.props.polyHaven;
+            delete el.props._polyHavenCC0Global;
+            this.actualizarElemento(el);
+          }
+        }
+        if (this.pueblosVivos) {
+          for (const id of Array.from(this.pueblosVivos.keys())) this._quitarPueblo(id);
+        }
+      }
+      return { ok: true, destino: dest, polyHavenId: null };
+    }
+
+    this._cargandoMatCC0 = (this._cargandoMatCC0 || 0) + 1;
+    this._cargando++;
+    this.o.alCargar && this.o.alCargar(this._cargando);
+    try {
+      const repeat = dest === 'terreno' ? 1.5 : 2;
+      const rec = await this.assetRegistry.loadPBRMaterial(cleanId, {
+        resolution,
+        repeat,
+        roughness: dest === 'terreno' ? 0.92 : 0.87,
+        metalness: dest === 'edificios' ? 0.04 : 0.02,
+        envMapIntensity: dest === 'terreno' ? 0.65 : 0.75
+      });
+      if (gen !== this._matCC0Gen[dest]) return { ok: false, stale: true };
+      if (!rec || !rec.material) {
+        return { ok: false, error: `No se pudo descargar el material PBR «${cleanId}».` };
+      }
+
+      if (dest === 'terreno') {
+        const matT = rec.material.clone();
+        matT.vertexColors = false;
+        matT.roughness = 0.92;
+        matT.needsUpdate = true;
+        this._matTerrenoCC0 = matT;
+        if (this.terreno) {
+          this.terreno.material = matT;
+          this.terreno.material.needsUpdate = true;
+        }
+        if (Array.isArray(this.trozos)) {
+          for (const tr of this.trozos) {
+            if (tr && tr.malla) {
+              tr.malla.material = matT;
+              tr.malla.material.needsUpdate = true;
+            }
+          }
+        }
+      } else if (dest === 'acantilados') {
+        this._matAcantiladoCC0 = rec.material;
+        this._construirBloquesAcantilado();
+        for (const el of this.esc.elementos || []) {
+          if (['risco', 'roca', 'rocas', 'arco_roca'].includes(el.tipo)) {
+            const p = el.props || (el.props = {});
+            p.polyHaven = cleanId;
+            p._polyHavenCC0Global = true;
+            this.actualizarElemento(el);
+          }
+        }
+      } else if (dest === 'edificios') {
+        this._matEdificiosCC0 = rec;
+        for (const el of this.esc.elementos || []) {
+          if (['casa', 'ruina', 'puerta_monumental', 'monolito', 'molino', 'bloque', 'muro', 'rampa', 'torre', 'casa_pueblo'].includes(el.tipo)) {
+            const p = el.props || (el.props = {});
+            p.polyHaven = cleanId;
+            p._polyHavenCC0Global = true;
+            this.actualizarElemento(el);
+            const obj = this.objetos.get(el.id);
+            if (obj) this._aplicarMaterialEdificiosEnGrupo(obj, rec);
+          }
+        }
+        if (this.pueblosVivos) {
+          for (const p of this.pueblosVivos.values()) {
+            if (p && p.grupo) this._aplicarMaterialEdificiosEnGrupo(p.grupo, rec);
+          }
+        }
+      }
+
+      return { ok: true, destino: dest, polyHavenId: cleanId, resolution: rec.resolution || resolution };
+    } finally {
+      this._cargandoMatCC0 = Math.max(0, (this._cargandoMatCC0 || 1) - 1);
+      this._cargando = Math.max(0, this._cargando - 1);
+      this.o.alCargar && this.o.alCargar(this._cargando);
+    }
   }
   setPueblosReales(v) { this.o.pueblosReales = v; if (!v && this.pueblosVivos) for (const id of Array.from(this.pueblosVivos.keys())) this._quitarPueblo(id); }
   quitarElemento(id) {

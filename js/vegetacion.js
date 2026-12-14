@@ -6,6 +6,7 @@
 // Cada 0,1 s se reparte cada árbol en su nivel y se descartan los que quedan fuera de la vista.
 import * as THREE from 'three';
 import { generarEspecieEzTreeAsync } from './arboles-ez.js';
+import { generarEspecieProcTreeAsync } from './arboles-procthree.js';
 const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/)/i.test(r) ? (globalThis.MUNDOS_BASE || '') : '') + r; // MUNDOS_BASE: carpeta de esta copia (p. ej. 'vendor/mundos/')
 
 // Distancias (m) de cambio de nivel y distancia máxima, por calidad
@@ -29,7 +30,7 @@ function aDecimal(geo) {
 }
 
 // Normales «de copa» (esféricas radiales) y oclusión ambiental interior/base (35-45%) para volumen 3D real.
-function normalesDeCopa(geos, mezcla) {
+function normalesDeCopa(geos, mezcla, soloNormales = false) {
   const caja = new THREE.Box3().setFromBufferAttribute(geos[0].attributes.position);
   const c = caja.getCenter(new THREE.Vector3()), e = caja.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   e.max(new THREE.Vector3(0.05, 0.05, 0.05));
@@ -40,7 +41,7 @@ function normalesDeCopa(geos, mezcla) {
     if (g.userData && g.userData.sombreadoCopa3D) continue;
     const P = g.attributes.position, N = g.attributes.normal;
     let C = g.attributes.color;
-    const crearColor = !C;
+    const crearColor = !C && !soloNormales;
     const cols = crearColor ? new Float32Array(P.count * 3) : null;
     for (let i = 0; i < P.count; i++) {
       const px = P.getX(i), py = P.getY(i), pz = P.getZ(i);
@@ -52,24 +53,26 @@ function normalesDeCopa(geos, mezcla) {
       n.lerp(v, mezcla).normalize();
       N.setXYZ(i, n.x, n.y, n.z);
 
-      const rRad = Math.min(1.25, Math.hypot(dx, dy * 0.80, dz));
-      const rXZ = Math.min(1.20, Math.hypot(dx, dz));
-      const hNorm = Math.max(0, Math.min(1, (py - caja.min.y) / altoCopa));
-      const ext = Math.max(0, Math.min(1, rRad * 0.52 + hNorm * 0.34 + rXZ * 0.16));
-      const t = Math.max(0, Math.min(1, (ext - 0.08) / 0.86));
-      const sT = t * t * (3 - 2 * t);
-      // Limitar oclusión interna máxima (~28%) para que las copas mantengan volumen sin empastarse en sombra
-      const sombraBajo = dy < 0 ? Math.max(-0.04, dy * 0.05) : 0;
-      const ao = Math.max(0.72, Math.min(1.06, 0.72 + 0.34 * sT + sombraBajo));
-      if (crearColor) {
-        cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
-      } else {
-        C.setXYZ(i, Math.min(1.12, C.getX(i) * ao), Math.min(1.12, C.getY(i) * ao), Math.min(1.12, C.getZ(i) * ao));
+      if (!soloNormales) {
+        const rRad = Math.min(1.25, Math.hypot(dx, dy * 0.80, dz));
+        const rXZ = Math.min(1.20, Math.hypot(dx, dz));
+        const hNorm = Math.max(0, Math.min(1, (py - caja.min.y) / altoCopa));
+        const ext = Math.max(0, Math.min(1, rRad * 0.52 + hNorm * 0.34 + rXZ * 0.16));
+        const t = Math.max(0, Math.min(1, (ext - 0.08) / 0.86));
+        const sT = t * t * (3 - 2 * t);
+        // Limitar oclusión interna máxima (~28%) para que las copas mantengan volumen sin empastarse en sombra
+        const sombraBajo = dy < 0 ? Math.max(-0.04, dy * 0.05) : 0;
+        const ao = Math.max(0.72, Math.min(1.06, 0.72 + 0.34 * sT + sombraBajo));
+        if (crearColor) {
+          cols[i * 3] = ao; cols[i * 3 + 1] = ao; cols[i * 3 + 2] = ao;
+        } else {
+          C.setXYZ(i, Math.min(1.12, C.getX(i) * ao), Math.min(1.12, C.getY(i) * ao), Math.min(1.12, C.getZ(i) * ao));
+        }
       }
     }
     N.needsUpdate = true;
     if (crearColor) g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    else C.needsUpdate = true;
+    else if (C && !soloNormales) C.needsUpdate = true;
     g.userData.sombreadoCopa3D = true;
   }
 }
@@ -213,12 +216,22 @@ export class Vegetacion {
     if (this.especies.has(id)) return this.especies.get(id);
     const [baseId, varStr] = String(id).split('#');
     const variante = varStr ? (parseInt(varStr, 10) || 0) : 0;
-    const def = this.o.especies[baseId];
+    const def = this.o.especies[baseId] || (baseId.startsWith('pt:') ? { procTree: baseId, alto: 0 } : null);
     const p = (async () => {
       if (!def) throw new Error('Especie desconocida: ' + id);
       const geos = {};
       let matTronco, matCopa;
-      if (def.ezTree) {
+      let altoDesdeGen = 0;
+      if (def.procTree) {
+        const pt = await generarEspecieProcTreeAsync(def.procTree, { variante, calidad: this.o.calidad });
+        geos.tronco = pt.tronco;
+        geos.copa = pt.copa;
+        if (pt.tronco_medio) geos.tronco_medio = pt.tronco_medio;
+        if (pt.copa_medio) geos.copa_medio = pt.copa_medio;
+        matTronco = pt.matTronco;
+        matCopa = pt.matCopa;
+        altoDesdeGen = pt.altoDefecto || 0;
+      } else if (def.ezTree) {
         const ez = await generarEspecieEzTreeAsync(def.ezTree, { variante });
         geos.tronco = ez.tronco;
         geos.copa = ez.copa;
@@ -244,8 +257,8 @@ export class Vegetacion {
       caja.union(new THREE.Box3().setFromBufferAttribute(geos.tronco.attributes.position));
       caja.union(new THREE.Box3().setFromBufferAttribute(geos.copa.attributes.position));
       let alto, ancho;
-      if (def.ezTree) {
-        // EZ-Tree nace en (0,0,0) con faldón de raíz bajo y=0: mantener el tronco anclado exactamente en el suelo y centrado en XZ
+      if (def.ezTree || def.procTree) {
+        // EZ-Tree y ProcThreeTree nacen en (0,0,0) con base/raíces en y=0: mantener el tronco anclado exactamente en el suelo y centrado en XZ
         alto = Math.max(0.01, caja.max.y);
         for (const g of Object.values(geos)) { g.scale(1 / alto, 1 / alto, 1 / alto); g.computeBoundingSphere(); }
         ancho = Math.max(Math.abs(caja.min.x), Math.abs(caja.max.x), Math.abs(caja.min.z), Math.abs(caja.max.z)) * 2 / alto;
@@ -255,17 +268,18 @@ export class Vegetacion {
         for (const g of Object.values(geos)) { g.translate(-cx, -caja.min.y, -cz); g.scale(1 / alto, 1 / alto, 1 / alto); g.computeBoundingSphere(); }
         ancho = Math.max(caja.max.x - caja.min.x, caja.max.z - caja.min.z) / alto;
       }
-      normalesDeCopa([geos.copa, geos.copa_medio].filter(Boolean), 0.84);
+      // ProcThreeTree ya trae AO/gradiente botánico por vértice: suavizamos solo normales radiales sin oscurecer doblemente
+      normalesDeCopa([geos.copa, geos.copa_medio].filter(Boolean), def.procTree ? 0.56 : 0.84, !!def.procTree);
       matCopa.vertexColors = true;
       matCopa.roughness = Math.max(0.76, matCopa.roughness || 0.82);
       matCopa.alphaTest = Math.max(0.36, matCopa.alphaTest || 0.44); matCopa.transparent = false; matCopa.side = THREE.DoubleSide;
       matCopa.alphaToCoverage = true;
       // Emisivo muy contenido: el wrap lighting y la translucidez direccional ya iluminan suavemente las hojas sin quemarlas
-      matCopa.emissiveMap = matCopa.map; matCopa.emissive = new THREE.Color(1, 1, 1); matCopa.emissiveIntensity = (def.ezTree ? 0.058 : 0.052) * this.luz.value;
+      matCopa.emissiveMap = matCopa.map; matCopa.emissive = new THREE.Color(1, 1, 1); matCopa.emissiveIntensity = (def.ezTree || def.procTree ? 0.058 : 0.052) * this.luz.value;
       this.materialesCopa = (this.materialesCopa || []).concat(matCopa);
       conViento(matTronco, this.viento, false); conViento(matCopa, this.viento, true, this.ambienteFrio);
       const esp = {
-        id, alto: def.alto || alto, ancho,
+        id, alto: def.alto || altoDesdeGen || alto, ancho,
         cerca: [[geos.tronco, matTronco], [geos.copa, matCopa]],
         medio: [[geos.tronco_medio || geos.tronco, matTronco], [geos.copa_medio || geos.copa, matCopa]]
       };

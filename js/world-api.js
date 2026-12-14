@@ -1,8 +1,9 @@
 // Capa programática global (window.WorldAPI) para generación rápida de mundos mediante JSON semántico,
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
+import { assetRegistry } from './asset-registry.js';
 
-export const WORLD_API_VERSION = '2.0.0';
+export const WORLD_API_VERSION = '2.1.0';
 
 const DEG = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -294,6 +295,10 @@ const POI_SPECS = {
     nativeType: 'cofre_tesoro', levelGround: true, baseRadius: 3.5, focalWeight: 50,
     defaults: (seed) => ({ estilo: 'real', tam: 1.2, botin: 'oro', luz: true, semilla: seed })
   },
+  tree: {
+    nativeType: 'arbol', levelGround: false, baseRadius: 3.5, focalWeight: 48,
+    defaults: (seed) => ({ especie: 'ptt_jacaranda', alto: 0, semilla: seed, variacion: 0.75 })
+  },
   forest: {
     nativeType: 'bosque', levelGround: false, isArea: true, focalWeight: 20,
     defaults: (seed) => ({ radio: 34, densidad: 0.62, especie: 'mixto', semilla: seed })
@@ -321,6 +326,14 @@ const POI_SPECS = {
   wildlife: {
     nativeType: 'fauna', levelGround: false, isFlying: true, focalWeight: 10,
     defaults: (seed) => ({ especie: 'pajaros', cantidad: 14, radio: 28, altura: 18, semilla: seed })
+  },
+  asset: {
+    nativeType: 'asset_cc0', levelGround: false, baseRadius: 2.2, focalWeight: 62,
+    defaults: () => ({ source: 'polyhaven', assetId: 'wine_barrel_01', url: '', resolution: '1k', targetHeight: 0, sombras: true, envMapIntensity: 1.0 })
+  },
+  prop: {
+    nativeType: 'asset_cc0', levelGround: false, baseRadius: 2.2, focalWeight: 62,
+    defaults: () => ({ source: 'polyhaven', assetId: 'wine_barrel_01', url: '', resolution: '1k', targetHeight: 0, sombras: true, envMapIntensity: 1.0 })
   },
   spawn: {
     nativeType: 'inicio', levelGround: true, baseRadius: 3.5, focalWeight: 15,
@@ -370,7 +383,8 @@ const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'fau
 const UI_HIDE_SELECTORS = [
   '#barra', '#herramientas', '#panel', '#estado', '#modos-transform',
   '#toast', '#ayuda-modo', '#carga', '#joystick', '#botones-altura',
-  '#ajustes', '#prueba-hud', '#prueba-tactil', '.comparador-capa'
+  '#ajustes', '#prueba-hud', '#prueba-tactil', '.comparador-capa',
+  '#dlg-ia', '#dlg-cc0'
 ];
 
 function clamp(v, a, b) {
@@ -890,11 +904,40 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     open: 'abierta',
     torches: 'antorchas',
     smoke: 'humo',
-    count: 'cantidad'
+    count: 'cantidad',
+    shadows: 'sombras'
   };
   for (const [k, v] of Object.entries(userProps)) {
     const mapped = alias[k] || k;
     out[mapped] = v;
+  }
+  // Normaliza propiedades para props CC0 (type: "asset" / nativeType: "asset_cc0")
+  if (semanticType === 'asset' || semanticType === 'prop' || semanticType === 'asset_cc0') {
+    if (userProps.polyHavenId && !userProps.assetId) {
+      out.assetId = String(userProps.polyHavenId).trim();
+      out.source = 'polyhaven';
+    } else if (out.polyHavenId && !out.assetId) {
+      out.assetId = String(out.polyHavenId).trim();
+    }
+    const reg = out.assetId ? assetRegistry.getAsset(out.assetId) : null;
+    if (reg) {
+      if (!userProps.source) out.source = reg.source;
+      if (!out.url && reg.url) out.url = reg.url;
+      if (!out.resolution && reg.resolution) out.resolution = reg.resolution;
+      if ((userProps.targetHeight == null || Number(userProps.targetHeight) <= 0) && reg.targetHeight > 0 && (!out.targetHeight || Number(out.targetHeight) <= 0)) {
+        out.targetHeight = reg.targetHeight;
+      }
+      if (reg.polyHavenId && out.source === 'polyhaven') out.assetId = reg.polyHavenId;
+    } else if (userProps.url && !userProps.source && !userProps.polyHavenId) {
+      out.source = 'local';
+      if (!userProps.assetId) out.assetId = String(userProps.url).trim();
+    } else if (userProps.polyHavenId) {
+      out.source = 'polyhaven';
+      out.assetId = String(userProps.polyHavenId).trim();
+    }
+    if (!out.source) out.source = 'polyhaven';
+    if (!out.resolution) out.resolution = '1k';
+    if (out.targetHeight != null) out.targetHeight = Math.max(0, Number(out.targetHeight) || 0);
   }
   // Normaliza estilos semánticos de arco/cascada/tótem/fuente
   if (semanticType === 'fountain' && !out.estilo) out.estilo = 'fuente_antigua';
@@ -946,12 +989,14 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const seed = Number.isFinite(Number(poi.seed)) ? Number(poi.seed) : (101 + idx * 37);
 
   const baseProps = spec.defaults ? spec.defaults(seed) : {};
-  const mergedProps = translatePoiProps(spec.semanticType, poi.props, baseProps);
-  for (const directKey of ['radius', 'width', 'height', 'style', 'color', 'channel', 'species', 'density', 'span']) {
-    if (poi[directKey] != null) {
-      Object.assign(mergedProps, translatePoiProps(spec.semanticType, { [directKey]: poi[directKey] }, {}));
-    }
+  const directUserProps = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
+  for (const directKey of [
+    'radius', 'width', 'height', 'style', 'color', 'channel', 'species', 'density', 'span',
+    'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows'
+  ]) {
+    if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
   }
+  const mergedProps = translatePoiProps(spec.semanticType, directUserProps, baseProps);
 
   const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
   const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
@@ -1120,8 +1165,8 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
     const ux = dx / dist, uz = dz / dist;
     const px = -uz, pz = ux;
 
-    const offsetA = (a.el && a.el.tipo !== 'arco_roca' && a.el.tipo !== 'inicio') ? Math.min(a.radius * 0.85 + 1.5, dist * 0.28) : 0;
-    const offsetB = (b.el && b.el.tipo !== 'arco_roca' && b.el.tipo !== 'inicio') ? Math.min(b.radius * 0.85 + 1.5, dist * 0.28) : 0;
+    const offsetA = (a.el && a.el.tipo !== 'arco_roca' && a.el.tipo !== 'inicio' && a.el.tipo !== 'pueblo') ? Math.min(a.radius * 0.85 + 1.5, dist * 0.28) : 0;
+    const offsetB = (b.el && b.el.tipo !== 'arco_roca' && b.el.tipo !== 'inicio' && b.el.tipo !== 'pueblo') ? Math.min(b.radius * 0.85 + 1.5, dist * 0.28) : 0;
 
     const sx = a.x + ux * offsetA, sz = a.z + uz * offsetA;
     const ex = b.x - ux * offsetB, ez = b.z - uz * offsetB;
@@ -1586,8 +1631,11 @@ export function getBlueprintSchema(E) {
     methods: {
       'WorldAPI.getBlueprintSchema()': 'Devuelve este esquema autodescriptivo y un blueprint de ejemplo mínimo.',
       'WorldAPI.loadBlueprint(blueprintJson)': 'Valida y genera un mundo completo editable. Devuelve { ok, report } o { ok: false, error }.',
-      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, POIs o caminos sin regenerar el terreno. Devuelve { ok, report }.',
+      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, POIs (incluyendo remove: true y type: "asset") o reemplaza caminos sin regenerar el terreno. Devuelve { ok, report }.',
       'WorldAPI.getCurrentBlueprint()': 'Devuelve una copia del último Blueprint aplicado en memoria.',
+      'WorldAPI.getAssetCatalog(filter)': 'Devuelve el catálogo CC0 registrado (Poly Haven curado + modelos locales .glb/.gltf).',
+      'WorldAPI.registerAsset(id, config)': 'Registra un modelo local (assets/models/… o URL) o un asset de Poly Haven reutilizable en blueprints.',
+      'WorldAPI.searchPolyHaven(type, opts)': 'Async. Consulta en directo la API CC0 de Poly Haven (models | textures | hdris).',
       'WorldAPI.setCamera(presetOrConfig)': 'Posiciona la cámara en "hero", "aerial", "walk_start" o { pos: [x,y,z], lookAt: [x,y,z] }.',
       'WorldAPI.captureViews(presets, options)': 'Async. Oculta UI, fuerza render WebGL/EffectComposer y devuelve [{ preset, dataUrl }].',
       'WorldAPI.getSceneReport()': 'Devuelve informe compacto con POIs, pendientes, draw calls, triángulos, vegetación, FPS medios y warnings.',
@@ -1650,13 +1698,19 @@ export function getBlueprintSchema(E) {
           type: [
             'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
             'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'forest', 'lake', 'cave', 'bridge', 'crystals', 'spawn'
+            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
           ],
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
           pos: '{ x, z } o [x, z] (opcional si usas zone)',
           scale: 'number (0.25..4, defecto 1)',
           rotation: 'number (grados Y)',
+          remove: 'boolean opcional en patch(): si es true, elimina completamente el POI (malla, colisionadores y referencia)',
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
+          species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
+          assetId: 'string opcional para type: "asset" (ID registrado en AssetRegistry o Poly Haven: rock_moss_set_01, rock_moss_set_02, boulder_01, namaqualand_boulder_02, wine_barrel_01, wooden_crate_01, street_lamp_01, wooden_lantern_01, painted_wooden_bench, wooden_picnic_table)',
+          polyHavenId: 'string opcional para type: "asset" (carga en directo desde Poly Haven CC0 1K glTF sin API key)',
+          targetHeight: 'number opcional en metros para type: "asset" (normaliza y apoya la base en y = 0)',
+          resolution: 'string opcional para type: "asset" ("1k" por defecto o "2k")',
           props: 'object opcional con propiedades avanzadas del constructor'
         }
       },
@@ -1745,13 +1799,56 @@ export function crearWorldAPI(ctx) {
   function findExistingPoi(esc, idOrKey) {
     if (!esc || !idOrKey) return null;
     const key = normalizeKey(idOrKey);
-    return (esc.elementos || []).find(el => {
+    const els = esc.elementos || [];
+    // 1) Coincidencia exacta por id nativo, _bpId o nombre
+    const direct = els.find(el => {
       const p = el.props || {};
       return el.id === idOrKey ||
         normalizeKey(el.id) === key ||
         normalizeKey(p._bpId) === key ||
         normalizeKey(el.nombre) === key;
+    });
+    if (direct) return direct;
+    // 2) Respaldo por tipo semántico (_bpType), tipo nativo o assetId
+    return els.find(el => {
+      const p = el.props || {};
+      return normalizeKey(p._bpType) === key ||
+        normalizeKey(el.tipo) === key ||
+        (p.assetId && normalizeKey(p.assetId) === key);
     }) || null;
+  }
+
+  function findPoisMatchingRemoval(esc, entry) {
+    if (!esc || !entry) return [];
+    const els = esc.elementos || [];
+    if (typeof entry === 'string') {
+      const el = findExistingPoi(esc, entry);
+      return el ? [el] : [];
+    }
+    if (typeof entry !== 'object') return [];
+    if (entry.id) {
+      const el = findExistingPoi(esc, entry.id);
+      return el ? [el] : [];
+    }
+    if (entry.name) {
+      const k = normalizeKey(entry.name);
+      return els.filter(el => normalizeKey(el.nombre) === k || normalizeKey(el.props && el.props.nombre) === k);
+    }
+    if (entry.assetId || entry.polyHavenId) {
+      const k = normalizeKey(entry.assetId || entry.polyHavenId);
+      return els.filter(el => el.tipo === 'asset_cc0' && normalizeKey(el.props && (el.props.assetId || el.props.polyHavenId)) === k);
+    }
+    if (entry.type) {
+      const k = normalizeKey(entry.type);
+      const spec = resolvePoiSpec(E, entry.type);
+      return els.filter(el => {
+        const p = el.props || {};
+        return normalizeKey(p._bpType) === k ||
+          normalizeKey(el.tipo) === k ||
+          (spec && el.tipo === spec.nativeType);
+      });
+    }
+    return [];
   }
 
   function buildPlacedMaps(esc) {
@@ -1836,13 +1933,21 @@ export function crearWorldAPI(ctx) {
         reliefScale: clamp(Number(terrainIn.reliefScale ?? 1.0) || 1.0, 0.3, 2.0),
         ...(Array.isArray(terrainIn.zones) ? { zones: deepClone(terrainIn.zones) } : {})
       },
-      pois: (esc.elementos || []).map(el => ({
-        id: (el.props && el.props._bpId) || el.id,
-        type: (el.props && el.props._bpType) || el.tipo,
-        pos: { x: round2(el.x), z: round2(el.z) },
-        scale: round2(el.escala || 1),
-        rotation: round2(el.rotY || 0)
-      })),
+      pois: (esc.elementos || []).map(el => {
+        const base = {
+          id: (el.props && el.props._bpId) || el.id,
+          type: (el.props && el.props._bpType) || (el.tipo === 'asset_cc0' ? 'asset' : el.tipo),
+          pos: { x: round2(el.x), z: round2(el.z) },
+          scale: round2(el.escala || 1),
+          rotation: round2(el.rotY || 0)
+        };
+        if (el.tipo === 'asset_cc0' && el.props) {
+          base.source = el.props.source || 'polyhaven';
+          base.assetId = el.props.assetId || el.props.polyHavenId || '';
+          if (el.props.targetHeight > 0) base.targetHeight = round2(el.props.targetHeight);
+        }
+        return base;
+      }),
       paths: (esc.caminos || []).map(c => ({
         id: c.id,
         name: c.nombre,
@@ -1857,6 +1962,18 @@ export function crearWorldAPI(ctx) {
 
     getBlueprintSchema() {
       return getBlueprintSchema(E);
+    },
+
+    getAssetCatalog(filter) {
+      return assetRegistry.getCatalog(filter);
+    },
+
+    registerAsset(id, config) {
+      return assetRegistry.registerAsset(id, config);
+    },
+
+    searchPolyHaven(type = 'models', opts = {}) {
+      return assetRegistry.searchPolyHaven(type, opts);
     },
 
     getSkyboxPresets() {
@@ -2045,20 +2162,47 @@ export function crearWorldAPI(ctx) {
           sdkDirty = true;
         }
 
-        // Eliminar POIs por id (removePois o pois con remove: true)
-        const toRemove = Array.isArray(patch.removePois) ? patch.removePois.slice() : [];
+        // Eliminar POIs de forma real (malla, colisionadores, vegetación/instancias y referencia en el escenario)
+        const isRemovalEntry = p => !!(p && typeof p === 'object' && (p.remove === true || p.remove === 'true' || p.action === 'remove'));
+        const removalRequests = [];
+        if (Array.isArray(patch.removePois)) {
+          for (const item of patch.removePois) removalRequests.push(item);
+        }
         if (Array.isArray(patch.pois)) {
           for (const p of patch.pois) {
-            if (p && typeof p === 'object' && p.remove && p.id) toRemove.push(p.id);
+            if (isRemovalEntry(p)) removalRequests.push(p);
           }
         }
-        for (const target of toRemove) {
-          const el = findExistingPoi(esc, target);
-          if (!el) { patchWarnings.push(`POI "${target}" no encontrado para eliminar.`); continue; }
-          const idx = esc.elementos.indexOf(el);
-          if (idx >= 0) esc.elementos.splice(idx, 1);
-          if (escena && typeof escena.quitarElemento === 'function') escena.quitarElemento(el.id);
-          sdkDirty = true;
+        const removedIds = new Set();
+        let removedAssetCC0 = false;
+        for (const req of removalRequests) {
+          const matches = findPoisMatchingRemoval(esc, req);
+          if (!matches.length) {
+            const label = typeof req === 'string' ? req : (req && (req.id || req.name || req.type || req.assetId || '?'));
+            patchWarnings.push(`POI "${label}" no encontrado para eliminar.`);
+            continue;
+          }
+          for (const el of matches) {
+            if (removedIds.has(el.id)) continue;
+            removedIds.add(el.id);
+            const idx = esc.elementos.indexOf(el);
+            if (idx >= 0) esc.elementos.splice(idx, 1);
+            if (el.tipo === 'asset_cc0') removedAssetCC0 = true;
+            if (el.tipo === 'lago' || el.tipo === 'agua' || el.tipo === 'cascada' || el.tipo === 'cueva') {
+              blocksDirty = true;
+              terrainDirty = true;
+            }
+            if (escena && typeof escena.quitarElemento === 'function') {
+              escena.quitarElemento(el.id);
+            }
+            sdkDirty = true;
+          }
+        }
+        if (removedAssetCC0 && escena && typeof escena._programarSyncAssetsCC0 === 'function') {
+          if (!esc.elementos.some(e => e && e.tipo === 'asset_cc0') && typeof escena._limpiarAssetsInstanciados === 'function') {
+            escena._limpiarAssetsInstanciados();
+          }
+          escena._programarSyncAssetsCC0();
         }
 
         const { placedById, placedSolids } = buildPlacedMaps(esc);
@@ -2066,7 +2210,7 @@ export function crearWorldAPI(ctx) {
 
         const handleUpsertPoi = (rawPoi, idx, forceUpdateOnly) => {
           if (!rawPoi) return;
-          if (typeof rawPoi === 'object' && rawPoi.remove) return;
+          if (isRemovalEntry(rawPoi)) return;
           const poi = typeof rawPoi === 'string' ? { type: rawPoi } : rawPoi;
           const existing = poi.id ? findExistingPoi(esc, poi.id) : null;
 
@@ -2101,11 +2245,12 @@ export function crearWorldAPI(ctx) {
             if (poi.rotation != null || poi.rotY != null) existing.rotY = Number(poi.rotation ?? poi.rotY);
             if (poi.scale != null && Number.isFinite(Number(poi.scale))) existing.escala = clamp(Number(poi.scale), 0.25, 4);
             if (poi.name) { existing.nombre = String(poi.name); existing.props.nombre = String(poi.name); }
-            if (poi.style != null) {
-              Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, { style: poi.style }, {}));
+            const directUpdates = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
+            for (const dk of ['style', 'species', 'color', 'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows']) {
+              if (poi[dk] != null) directUpdates[dk] = poi[dk];
             }
-            if (poi.props && typeof poi.props === 'object') {
-              Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, poi.props, {}));
+            if (Object.keys(directUpdates).length) {
+              Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, directUpdates, existing.props));
             }
             const moved = Math.hypot(existing.x - prevX, existing.z - prevZ) > 0.25;
             if (moved && (poi.levelGround || (poi.levelGround !== false && LEVEL_TYPES_NATIVE.has(existing.tipo)))) {
@@ -2135,14 +2280,19 @@ export function crearWorldAPI(ctx) {
         if (Array.isArray(patch.addPois)) patch.addPois.forEach((p, i) => handleUpsertPoi(p, i, false));
         if (Array.isArray(patch.pois)) patch.pois.forEach((p, i) => handleUpsertPoi(p, i, false));
 
-        // Caminos: reemplazar si replacePaths: true, o añadir
-        if (patch.replacePaths && Array.isArray(patch.paths)) {
+        // Caminos: cuando patch recibe `paths`, REEMPLAZA los existentes (sin duplicarlos) y limpia mallas anteriores;
+        // si solo se pasa `addPaths`, añade encima de los actuales.
+        const hasReplacePathsArray = Array.isArray(patch.paths);
+        if (hasReplacePathsArray && patch.replacePaths !== false) {
           esc.caminos.length = 0;
           roadsDirty = true;
+          sdkDirty = true;
         }
-        const newPaths = Array.isArray(patch.addPaths) ? patch.addPaths : (Array.isArray(patch.paths) ? patch.paths : null);
-        if (newPaths && newPaths.length) {
-          newPaths.forEach((pCfg, idx) => {
+        const pathsToBuild = hasReplacePathsArray
+          ? patch.paths
+          : (Array.isArray(patch.addPaths) ? patch.addPaths : null);
+        if (pathsToBuild && pathsToBuild.length) {
+          pathsToBuild.forEach((pCfg, idx) => {
             const cam = buildPathBetween(E, esc, pCfg, placedById, esc.caminos.length + idx, rng);
             if (cam) {
               roadsDirty = true;
@@ -2283,13 +2433,14 @@ export function crearWorldAPI(ctx) {
       const quality = clamp(Number(opts.quality) || 0.85, 0.1, 1.0);
       const format = opts.format === 'image/png' ? 'image/png' : 'image/jpeg';
 
-      // Esperar a que assets/sombras/pueblos asíncronos estén listos
+      // Esperar a que assets CC0/sombras/pueblos asíncronos estén listos
       const t0 = Date.now();
       while (Date.now() - t0 < opts.maxWaitMs) {
         const loadingGlb = (escena._cargando || 0) > 0;
+        const loadingCC0 = (escena._cargandoAssetsCC0 || 0) > 0 || (escena._cargandoMatCC0 || 0) > 0 || escena._syncAssetsTimer != null;
         const loadingVillage = !!escena._cargandoPueblos;
         const vegPending = escena.vegetacion && escena.vegetacion._cargando > 0;
-        if (!loadingGlb && !loadingVillage && !vegPending) break;
+        if (!loadingGlb && !loadingCC0 && !loadingVillage && !vegPending) break;
         await sleep(50);
       }
 
@@ -2446,6 +2597,11 @@ export function crearWorldAPI(ctx) {
           radius: round2(radius),
           underwater
         };
+        if (el.tipo === 'asset_cc0') {
+          entry.assetId = String(p.assetId || p.polyHavenId || '').trim();
+          entry.source = p.source === 'local' ? 'local' : 'polyhaven';
+          entry.resolution = p.resolution || '1k';
+        }
         pois.push(entry);
 
         if (Math.abs(el.x) > half - 1 || Math.abs(el.z) > half - 1) {
@@ -2608,7 +2764,8 @@ export function crearWorldAPI(ctx) {
           fogDensity: round2(esc.ambiente.niebla),
           directSunlightCenter: sunCheck.lit,
           waterActive,
-          waterLevel: waterActive ? round2(waterLvl) : null
+          waterLevel: waterActive ? round2(waterLvl) : null,
+          materialesCC0: esc.ambiente && esc.ambiente.materialesCC0 ? esc.ambiente.materialesCC0 : { terreno: null, acantilados: null, edificios: null }
         },
         pois,
         paths,

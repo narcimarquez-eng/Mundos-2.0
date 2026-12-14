@@ -6,11 +6,13 @@ import {
   Escena3D, EDIFICIOS, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
   esTodoFotorrealista, esSinRealismo, estadoPolyHaven,
   limpiarCachePolyHaven, crearOverlayComparador,
-  POLYHAVEN_CURADOS, urlMiniaturaPolyHaven, cargarCatalogoPolyHaven
+  POLYHAVEN_CURADOS, urlMiniaturaPolyHaven, cargarCatalogoPolyHaven,
+  assetRegistry
 } from './escena-3d.js';
 import { ModoPrueba } from './modo-prueba.js';
 import { crearMundoAPI } from './api.js';
 import { initModalIA } from './ia-modal.js';
+import { initModalCC0 } from './cc0-modal.js';
 
 const E = window.Escenario, A = window.Almacen, CAT = window.CatalogoRPG || [];
 const $ = id => document.getElementById(id);
@@ -595,7 +597,15 @@ function clic(ev, boton) {
         : `Cueva creada (${el.props.bovedas.length} bóvedas). Pulsa «⛰ Envolver con montaña» para excavarla en un macizo.`);
       return;
     }
+    if (el.tipo === 'asset_cc0') {
+      if (colocar.props._nombre) el.nombre = colocar.props._nombre;
+      if (Number.isFinite(Number(colocar.props._escala)) && Number(colocar.props._escala) > 0) el.escala = Number(colocar.props._escala);
+      delete el.props._nombre;
+      delete el.props._escala;
+      el.y = 0;
+    }
     escena.actualizarElemento(el);
+    if (el.tipo === 'asset_cc0') escena.reconstruirSDK();
     sel = el.id; marcarSeleccion();
     programarGuardado();
     renderPanel();
@@ -2556,11 +2566,47 @@ $('fichero-glb').addEventListener('change', async e => {
   for (const f of fs) {
     const bytes = await f.arrayBuffer();
     const id = 'm' + E.hashTexto(f.name + ':' + f.size + ':' + new Uint8Array(bytes.slice(0, 4096)).join(',')).toString(36);
-    await A.guardarModelo(id, f.name.replace(/\.glb$/i, ''), bytes);
+    await A.guardarModelo(id, f.name.replace(/\.(glb|gltf)$/i, ''), bytes);
+    try { assetRegistry.registerLocalFile(f, { id }); } catch (_) { /* noop */ }
   }
   if (fs.length) aviso(fs.length + ' modelo(s) importado(s)');
   pintarListaLocales();
 });
+// Arrastrar y soltar archivos .glb/.gltf locales directamente al lienzo (vía URL.createObjectURL en AssetRegistry)
+if (lienzo) {
+  lienzo.addEventListener('dragover', e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    }
+  });
+  lienzo.addEventListener('drop', e => {
+    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => /\.(glb|gltf)$/i.test(f.name));
+    if (!files.length || !esc) return;
+    e.preventDefault();
+    puntoDeshacer();
+    const base = orbita && orbita.target ? orbita.target : { x: 0, z: 0 };
+    files.forEach((f, idx) => {
+      const entry = assetRegistry.registerLocalFile(f);
+      const px = Math.round((base.x + idx * 3) * 100) / 100;
+      const pz = Math.round(base.z * 100) / 100;
+      const el = E.crearElemento(esc, 'asset_cc0', px, pz, {
+        source: 'local',
+        assetId: entry.id,
+        url: entry.url,
+        targetHeight: 0,
+        sombras: true
+      });
+      el.nombre = entry.name;
+      escena.actualizarElemento(el);
+      sel = el.id;
+    });
+    escena.reconstruirSDK();
+    renderPanel();
+    programarGuardado();
+    aviso(`Importado${files.length > 1 ? 's' : ''} ${files.length} modelo${files.length > 1 ? 's' : ''} local${files.length > 1 ? 'es' : ''} (.glb)`);
+  });
+}
 $('mod-url-ok').addEventListener('click', () => { const u = $('mod-url-inp').value.trim(); if (u) terminarModelo(u); });
 
 // ---------------------------------------------------------------------------
@@ -2855,3 +2901,21 @@ crearMundoAPI({
   renderPanel, programarGuardado, puntoDeshacer, redimensionar
 });
 initModalIA({ aviso });
+initModalCC0({
+  E,
+  getEsc: () => esc,
+  getEscena: () => escena,
+  camara,
+  orbita,
+  aviso,
+  puntoDeshacer,
+  programarGuardado,
+  renderPanel,
+  seleccionar,
+  activarColocarAssetCC0: (props) => {
+    colocar.tipo = 'asset_cc0';
+    colocar.props = E.copiaProfunda(props || {});
+    usarHerramienta('colocar');
+    renderPanel();
+  }
+});

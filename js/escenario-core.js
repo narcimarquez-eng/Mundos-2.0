@@ -37,6 +37,27 @@
     }
     return res;
   }
+  function normalizarMaterialesCC0(cfg) {
+    const src = (cfg && typeof cfg === 'object') ? cfg : {};
+    const norm = (v) => {
+      if (!v) return null;
+      if (typeof v === 'string') {
+        const id = v.trim();
+        return id ? { polyHavenId: id, resolution: '1k' } : null;
+      }
+      if (typeof v === 'object') {
+        const id = String(v.polyHavenId || v.assetId || v.id || '').trim();
+        if (!id) return null;
+        return { polyHavenId: id, resolution: v.resolution === '2k' ? '2k' : '1k' };
+      }
+      return null;
+    };
+    return {
+      terreno: norm(src.terreno),
+      acantilados: norm(src.acantilados),
+      edificios: norm(src.edificios)
+    };
+  }
 
   // ---------------------------------------------------------------------------
   // 1. Utilidades: azar determinista, ruido, codificación
@@ -258,6 +279,27 @@
     pino_acantilado: { nombre: 'Pino de acantilado', ezTree: 'pino_acantilado', alto: 19.3, sencillo: 'abeto' },
     pino_mediterraneo: { nombre: 'Pino mediterráneo', ezTree: 'pino_mediterraneo', alto: 13.7, sencillo: 'pino' }
   };
+  // Árboles procedurales avanzados de SamG-Coder/ProcThreeTree (MIT) con mapas PBR y doble LOD adaptativo
+  const ARBOLES_PROC = {
+    ptt_jacaranda: { nombre: 'Jacaranda en flor', procTree: 'ptt_jacaranda', alto: 11.2, sencillo: 'cerezo_sencillo' },
+    ptt_baobab: { nombre: 'Baobab africano', procTree: 'ptt_baobab', alto: 13.5, sencillo: 'roble' },
+    ptt_secuoya: { nombre: 'Secuoya gigante', procTree: 'ptt_secuoya', alto: 28.0, sencillo: 'abeto' },
+    ptt_arce_japones: { nombre: 'Arce japonés escarlata', procTree: 'ptt_arce_japones', alto: 6.4, sencillo: 'arce_sencillo' },
+    ptt_acacia: { nombre: 'Acacia de sabana', procTree: 'ptt_acacia', alto: 9.8, sencillo: 'olivo_sencillo' },
+    ptt_cocotero: { nombre: 'Cocotero tropical', procTree: 'ptt_cocotero', alto: 13.4, sencillo: 'palmera' },
+    ptt_cedro_atlas: { nombre: 'Cedro del Atlas', procTree: 'ptt_cedro_atlas', alto: 16.8, sencillo: 'abeto' },
+    ptt_ginkgo: { nombre: 'Ginkgo dorado', procTree: 'ptt_ginkgo', alto: 14.5, sencillo: 'abedul' },
+    ptt_baniano: { nombre: 'Baniano tropical', procTree: 'ptt_baniano', alto: 12.2, sencillo: 'roble' },
+    ptt_flamboyan: { nombre: 'Flamboyán en flor', procTree: 'ptt_flamboyan', alto: 10.2, sencillo: 'arce_sencillo' },
+    ptt_picea_azul: { nombre: 'Pícea azul alpina', procTree: 'ptt_picea_azul', alto: 15.0, sencillo: 'abeto' },
+    ptt_araucaria: { nombre: 'Araucaria escultural', procTree: 'ptt_araucaria', alto: 14.4, sencillo: 'pino' },
+    ptt_josue: { nombre: 'Árbol de Josué', procTree: 'ptt_josue', alto: 7.4, sencillo: 'cactus' },
+    ptt_manglar: { nombre: 'Manglar rojo', procTree: 'ptt_manglar', alto: 7.6, sencillo: 'sauce_sencillo' },
+    ptt_helecho_arboreo: { nombre: 'Helecho arbóreo gigante', procTree: 'ptt_helecho_arboreo', alto: 5.8, sencillo: 'palmera' },
+    ptt_cipres_monterey: { nombre: 'Ciprés de Monterrey', procTree: 'ptt_cipres_monterey', alto: 13.0, sencillo: 'pino' },
+    ptt_eucalipto_arcoiris: { nombre: 'Eucalipto arcoíris', procTree: 'ptt_eucalipto_arcoiris', alto: 22.0, sencillo: 'abedul' },
+    ptt_haya: { nombre: 'Haya europea', procTree: 'ptt_haya', alto: 18.2, sencillo: 'roble' }
+  };
   function registrarArbolGlb(id, def) { ARBOLES_GLB[id] = def; ESPECIES.splice(ESPECIES.length - 1, 0, [id, def.nombre + ' (modelo)']); }
   // Mezcla de especies de «mixto» según el bioma: realistas y, si están desactivadas, sencillas
   const MEZCLA_BIOMA = {
@@ -266,6 +308,7 @@
   };
   const ESPECIES = Object.entries(ARBOLES_GLB).map(([k, v]) => [k, v.nombre + ' (modelo)'])
     .concat(Object.entries(ARBOLES_EZ).map(([k, v]) => [k, v.nombre + ' (EZ-Tree PBR)']))
+    .concat(Object.entries(ARBOLES_PROC).map(([k, v]) => [k, v.nombre + ' (ProcThreeTree)']))
     .concat([['roble', 'Roble sencillo'], ['pino', 'Pino sencillo'], ['abeto', 'Abeto sencillo'], ['palmera', 'Palmera sencilla'], ['abedul', 'Abedul sencillo'], ['seco', 'Árbol seco'], ['cactus', 'Cactus'], ['mixto', 'Mezcla según el bioma']]);
   registrarTipo({ id: 'arbol', nombre: 'Árbol', icono: '🌳', grupo: 'naturaleza', props: { especie: 'liquidambar', alto: 0, semilla: 0, variacion: 0.7 },
     campos: [
@@ -863,6 +906,31 @@
   registrarTipo({ id: 'glb', nombre: 'Modelo GLB', icono: '🧊', grupo: 'modelos', props: { modelo: '', alturaObjetivo: 0, sombras: true },
     campos: [{ k: 'modelo', n: 'Modelo', t: 'glb' }, NUM('alturaObjetivo', 'Ajustar a altura (m, 0 = original)', 0, 500, 0.1), { k: 'sombras', n: 'Sombras', t: 'bool' }] });
 
+  const ASSETS_CC0_CURADOS = [
+    ['rock_moss_set_01', 'Roca con musgo (Set 01) · Poly Haven'],
+    ['rock_moss_set_02', 'Rocas con musgo (Set 02) · Poly Haven'],
+    ['boulder_01', 'Roca de granito (Boulder 01) · Poly Haven'],
+    ['namaqualand_boulder_02', 'Peñasco de granito · Poly Haven'],
+    ['wine_barrel_01', 'Barril de madera · Poly Haven'],
+    ['wooden_crate_01', 'Caja de madera · Poly Haven'],
+    ['street_lamp_01', 'Farola clásica · Poly Haven'],
+    ['wooden_lantern_01', 'Farol de madera · Poly Haven'],
+    ['painted_wooden_bench', 'Banco de madera · Poly Haven'],
+    ['wooden_picnic_table', 'Mesa de campamento · Poly Haven']
+  ];
+  registrarTipo({ id: 'asset_cc0', nombre: 'Prop CC0 (Poly Haven / GLB)', icono: '🗿', grupo: 'modelos',
+    props: { source: 'polyhaven', assetId: 'wine_barrel_01', url: '', resolution: '1k', targetHeight: 0, sombras: true, envMapIntensity: 1.0 },
+    campos: [
+      { k: 'source', n: 'Origen', t: 'sel', op: [['polyhaven', 'Poly Haven (CC0 API)'], ['local', 'Modelo local (.glb / .gltf)']] },
+      { k: 'assetId', n: 'ID del asset (Poly Haven o registro)', t: 'texto' },
+      { k: 'assetId', n: 'Catálogo rápido CC0', t: 'sel', op: ASSETS_CC0_CURADOS },
+      { k: 'url', n: 'Ruta local opcional (assets/models/…)', t: 'texto' },
+      { k: 'resolution', n: 'Resolución Poly Haven', t: 'sel', op: [['1k', '1K (óptimo)'], ['2k', '2K (alta)']] },
+      NUM('targetHeight', 'Altura objetivo (m, 0 = defecto)', 0, 100, 0.1),
+      NUM('envMapIntensity', 'Intensidad IBL', 0, 3, 0.05),
+      { k: 'sombras', n: 'Sombras', t: 'bool' }
+    ] });
+
   const ESTILOS_PUEBLO = [['andaluz', 'Pueblo Andaluz (casas encaladas)'], ['l2_fantasy', 'Fantasía (Talking Island / Dion)'], ['european', 'Medieval Europeo (Gludio)'], ['frontier', 'Rural de Frontera (Floran)'], ['fortified', 'Bastión Fortificado (Oren)'], ['trade', 'Ciudad Comercial (Giran)'], ['dwarven', 'Aldea Enana de Piedra'], ['elven', 'Pueblo Élfico Sagrado']];
   registrarTipo({ id: 'pueblo', nombre: 'Pueblo completo', icono: '🏘', grupo: 'casas', forma: 'area', radioDefecto: 100,
     props: { radio: 100, nivel: 1, cfg: null, notas: '' },
@@ -948,7 +1016,8 @@
         hora: 13, acimutSol: 0, exposicion: 1.0, intensidadSol: 1.0, intensidadAmbiente: 1.0,
         niebla: 0.35, nubes: 0.4, cielo: 'dinamico',
         clima: 'despejado', climaIntensidad: 0.55, viento: 0.35,
-        fotorrealismo: normalizarFotorrealismo(opts.fotorrealismo)
+        fotorrealismo: normalizarFotorrealismo(opts.fotorrealismo),
+        materialesCC0: normalizarMaterialesCC0(opts.materialesCC0)
       },
       caminos: [],
       elementos: [],
@@ -1960,6 +2029,7 @@
       case 'monolito': return ((p.estilo === 'menhir_circulo' ? 7.5 : (p.estilo === 'fuente_antigua' ? 4.4 : 3.2)) * (p.tam || 1.2)) * (el.escala || 1);
       case 'molino': return Math.max((p.radioAspas || 5.6) * 1.15, (p.alto || 12.5) * 0.48) * (el.escala || 1);
       case 'roca': return (p.tam || 3) * (el.escala || 1);
+      case 'asset_cc0': return Math.max(0.65, Number(p._radioCol) || ((Number(p.targetHeight) || 1.6) * 0.45)) * (el.escala || 1);
       case 'meta': case 'checkpoint': return (p.ancho || 12) / 2;
       default: return 3 * (el.escala || 1);
     }
@@ -6299,6 +6369,27 @@
       vegetacion: esc.terreno.vegetacion ? bytesABase64(esc.terreno.vegetacion) : undefined });
     o.caminos = copiaProfunda(esc.caminos);
     o.elementos = copiaProfunda(esc.elementos);
+    const assetsCC0 = [];
+    for (const el of o.elementos) {
+      if (!el || el.tipo !== 'asset_cc0') continue;
+      const p = el.props || (el.props = {});
+      const ref = {
+        id: el.id,
+        source: p.source === 'local' ? 'local' : 'polyhaven',
+        assetId: String(p.assetId || p.polyHavenId || '').trim(),
+        pos: [el.x, el.y || 0, el.z],
+        rotation: el.rotY || 0,
+        scale: el.escala != null ? el.escala : 1,
+        targetHeight: Number(p.targetHeight) || 0,
+        resolution: p.resolution || '1k'
+      };
+      if (p.url && !/^blob:/i.test(p.url)) ref.url = p.url;
+      p.source = ref.source;
+      p.assetId = ref.assetId;
+      p.assetRef = Object.assign({}, ref);
+      assetsCC0.push(ref);
+    }
+    if (assetsCC0.length) o.assetsCC0 = assetsCC0;
     o.glbs = {};
     for (const [k, v] of Object.entries(esc.glbs || {})) {
       o.glbs[k] = { nombre: v.nombre, tam: v.tam || 0 };
@@ -6326,8 +6417,31 @@
     esc.ambiente = Object.assign(crearVacio().ambiente, o.ambiente || {});
     esc.ambiente.acimutSol = Number.isFinite(Number(esc.ambiente.acimutSol)) ? ((Number(esc.ambiente.acimutSol) % 360) + 360) % 360 : 0;
     esc.ambiente.fotorrealismo = normalizarFotorrealismo(o.ambiente && o.ambiente.fotorrealismo);
+    esc.ambiente.materialesCC0 = normalizarMaterialesCC0(o.ambiente && o.ambiente.materialesCC0);
     esc.enlaces = Object.assign({ rpgBase: RPG_BASE }, o.enlaces || {});
     esc.caminos = (o.caminos || []).map(c => Object.assign({ tramos: [], barreras: [] }, c)); esc.elementos = o.elementos || [];
+    // Reconstruir referencias CC0 si vienen en `assetsCC0` y faltan en `elementos`
+    if (Array.isArray(o.assetsCC0) && o.assetsCC0.length) {
+      const existingIds = new Set(esc.elementos.map(e => e && e.id).filter(Boolean));
+      for (const ref of o.assetsCC0) {
+        if (!ref || !ref.assetId) continue;
+        if (ref.id && existingIds.has(ref.id)) continue;
+        const pos = Array.isArray(ref.pos) ? ref.pos : [ref.pos && ref.pos.x || 0, ref.pos && ref.pos.y || 0, ref.pos && ref.pos.z || 0];
+        const el = crearElemento(esc, 'asset_cc0', Number(pos[0]) || 0, Number(pos[2]) || 0, {
+          source: ref.source === 'local' ? 'local' : 'polyhaven',
+          assetId: String(ref.assetId),
+          url: ref.url || '',
+          resolution: ref.resolution || '1k',
+          targetHeight: Number(ref.targetHeight) || 0,
+          assetRef: copiaProfunda(ref)
+        });
+        if (ref.id) el.id = ref.id;
+        el.y = Number(pos[1]) || 0;
+        el.rotY = Number(ref.rotation) || 0;
+        el.escala = Number.isFinite(Number(ref.scale)) ? Number(ref.scale) : 1;
+        existingIds.add(el.id);
+      }
+    }
     esc.glbs = {};
     const modelos = {};
     for (const [k, v] of Object.entries(o.glbs || {})) { esc.glbs[k] = { nombre: v.nombre, tam: v.tam || 0 }; if (v.bytes) modelos[k] = v.bytes; }
@@ -6369,7 +6483,7 @@
   ];
 
   const API = {
-    FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, MEZCLA_BIOMA, registrarArbolGlb,
+    FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, registrarArbolGlb,
     mulberry32, crearAzar, crearRuido, hashTexto, clamp, lerp,
     registrarTipo, registrarPlantilla, leerRuta, escribirRuta, cfgPuebloPorDefecto, radioPueblo,
     crearVacio, crear, generarTerreno, paso, idx, xDe, aRejilla, dentro, alturaEn, sueloEn, pendienteIdx, pendienteEn, MAX_PENDIENTE_ARBOL, rangoAlturas, rangoCache, olvidarRango,
@@ -6382,7 +6496,7 @@
     esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
     crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
-    FOTORREALISMO_DEFECTO, normalizarFotorrealismo,
+    FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,
     serializar, deserializar, remuestrear, bytesABase64, base64ABytes
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
