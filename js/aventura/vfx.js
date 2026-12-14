@@ -83,11 +83,10 @@ export class VFX {
     g.setAttribute('tam', new THREE.BufferAttribute(this.pTam, 1).setUsage(THREE.DynamicDrawUsage));
     const m = new THREE.ShaderMaterial({
       uniforms: { mapa: { value: this._texPunto }, escalaPx: { value: 600 } },
-      vertexShader: `attribute float tam; varying vec3 vCol; void main(){ vCol = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = tam * escalaPx / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      vertexShader: `uniform float escalaPx; attribute float tam; varying vec3 vCol; void main(){ vCol = color; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = tam * escalaPx / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D mapa; varying vec3 vCol; void main(){ vec4 t = texture2D(mapa, gl_PointCoord); if (t.a < 0.02) discard; gl_FragColor = vec4(vCol * t.a, t.a); }`,
       vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
     });
-    m.uniforms.escalaPx = { value: 600 };
     this.puntos = new THREE.Points(g, m);
     this.puntos.frustumCulled = false;
     this.puntos.renderOrder = 5;
@@ -294,12 +293,12 @@ export class VFX {
     const col = new THREE.Color(color || '#ffcf5a');
     const g = new THREE.Group();
     const alto = 160;
-    const matPilar = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, alphaMap: this._texGrad, fog: false });
+    const matPilar = new THREE.MeshBasicMaterial({ color: col.clone(), transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, alphaMap: this._texGrad, fog: false });
     const cil = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.2, alto, 24, 1, true), matPilar);
     cil.position.set(base.x, base.y + alto / 2, base.z);
     cil.rotation.x = Math.PI; // degradado: brillante abajo
     const nucleo = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, alto, 12, 1, true), matPilar.clone());
-    nucleo.material.color = new THREE.Color(3, 3, 2.6);
+    nucleo.material.color = col.clone().lerp(new THREE.Color(1, 1, 1), 0.3);
     nucleo.position.copy(cil.position); nucleo.rotation.x = Math.PI;
     g.add(cil, nucleo);
     // Arco hacia el portal
@@ -307,8 +306,8 @@ export class VFX {
     const p2 = new THREE.Vector3(portal.x, portal.y + 60, portal.z);
     const p1 = p0.clone().lerp(p2, 0.5); p1.y = Math.max(p0.y, p2.y) + 70;
     const curva = new THREE.QuadraticBezierCurve3(p0, p1, p2);
-    const matArco = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.0), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
-    const tubo = new THREE.Mesh(new THREE.TubeGeometry(curva, 80, 1.1, 8, false), matArco);
+    const matArco = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const tubo = new THREE.Mesh(new THREE.TubeGeometry(curva, 80, 1.8, 8, false), matArco);
     tubo.geometry.setDrawRange(0, 0);
     g.add(tubo);
     g.traverse(o => { o.frustumCulled = false; });
@@ -348,7 +347,7 @@ export class VFX {
 
   barreraCilindro(centro, radio, alto, color) {
     const mat = this.materialBarrera(color);
-    mat.map.repeat.set(Math.round(radio * 0.5), 2);
+    mat.map.repeat.set(Math.round(radio * 1.1), Math.max(2, Math.round(alto / 4.5))); // runas de ~4 m
     const m = new THREE.Mesh(new THREE.CylinderGeometry(radio, radio, alto, 96, 1, true), mat);
     m.position.set(centro.x, centro.y + alto / 2, centro.z);
     m.frustumCulled = false;

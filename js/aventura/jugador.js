@@ -16,7 +16,7 @@ export function crearModeloCaballero() {
   const hierroOsc = matMetal('#24272c', 0.5, 0.85);
   const oro = matMetal('#c09a45', 0.3, 1.0);
   const cuero = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 0.85, metalness: 0 });
-  const tela = new THREE.MeshStandardMaterial({ color: '#6b1f22', roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
+  const tela = new THREE.MeshStandardMaterial({ color: '#4e1a1c', roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   const runa = new THREE.MeshStandardMaterial({ color: '#9fe8ff', emissive: new THREE.Color('#38c8ff'), emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.6, toneMapped: false });
   const hojaMat = matMetal('#c9d2da', 0.18, 1.0);
 
@@ -95,6 +95,18 @@ export function crearModeloCaballero() {
   // Capa: plano segmentado que ondea (deformación por vértices)
   const geoCapa = new THREE.PlaneGeometry(0.62, 1.15, 6, 10);
   geoCapa.translate(0, -0.575, 0);
+  {
+    // forma de capa: estrecha en los hombros, más ancha abajo, curvada sobre la espalda y con el bajo deshilachado
+    const pa = geoCapa.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const y = pa.getY(i), f = -y / 1.15;
+      const x = pa.getX(i) * (0.72 + 0.5 * f);
+      pa.setX(i, x);
+      pa.setZ(i, -x * x * 0.9);
+      if (f > 0.95) pa.setY(i, y - 0.06 * (0.5 + 0.5 * Math.sin(x * 37)));
+    }
+    geoCapa.computeVertexNormals();
+  }
   const capa = new THREE.Mesh(geoCapa, tela);
   capa.position.set(0, 0.78, -0.2);
   caderas.add(capa);
@@ -340,7 +352,7 @@ export class Jugador {
       const bx = base[i * 3], by = base[i * 3 + 1];
       const f = -by / 1.15; // 0 arriba, 1 abajo
       const ola = Math.sin(t * 5 + f * 4 + bx * 3) * 0.05 * (0.4 + vel) * f;
-      pos.setZ(i, -f * f * (0.15 + vel * 0.55) + ola);
+      pos.setZ(i, base[i * 3 + 2] - f * f * (0.15 + vel * 0.55) + ola);
       pos.setY(i, by + f * f * vel * 0.18);
     }
     pos.needsUpdate = true;

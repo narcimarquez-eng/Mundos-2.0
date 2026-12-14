@@ -199,17 +199,29 @@ export class MundoAventura {
       const brasas = new THREE.Mesh(new THREE.CircleGeometry(0.72, 12).rotateX(-Math.PI / 2), matStd('#1a1410', { emissive: new THREE.Color('#ff5a1a'), emissiveIntensity: 0 }));
       this._mats.push(brasas.material);
       brasas.position.y = 1.6;
-      const luz = new THREE.PointLight('#ff9a3a', 0, 18, 2); luz.position.y = 2.4;
-      g.add(cuenco, brasas, luz);
+      // Llama: conos aditivos (sin PointLight, para no alterar el número de luces de la escena)
+      const matLlama = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.1, 0.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      this._mats.push(matLlama);
+      const llama = new THREE.Group(); llama.position.y = 1.62; llama.visible = false;
+      for (let k = 0; k < 3; k++) {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(0.42 - k * 0.1, 1.3 + k * 0.35, 8, 1, true), matLlama);
+        c.position.y = 0.6 + k * 0.15; c.rotation.y = k; llama.add(c);
+      }
+      g.add(cuenco, brasas, llama);
       this.grupo.add(g);
-      return { g, brasas, luz, x, z, y, p: new THREE.Vector3(x, y + 1.8, z) };
+      return { g, brasas, llama, matLlama, x, z, y, p: new THREE.Vector3(x, y + 1.8, z) };
     });
   }
 
   _actualizarBraseros(partida, dt) {
     for (let i = 0; i < 3; i++) {
       const b = this.braseros[i], on = partida.braseros.encendidos[i];
-      b.luz.intensity = on ? 24 + Math.sin(this.t * 13 + i) * 4 + Math.random() * 3 : 0;
+      b.llama.visible = on;
+      if (on) {
+        b.matLlama.opacity = 0.55 + Math.sin(this.t * 13 + i) * 0.12 + Math.random() * 0.1;
+        b.llama.scale.set(1, 0.85 + Math.sin(this.t * 9 + i * 2) * 0.12 + Math.random() * 0.08, 1);
+        b.llama.rotation.y += dt * 2;
+      }
       b.brasas.material.emissiveIntensity = on ? 2.5 : 0;
       if (on && Math.random() < dt * 30) this.vfx.emitir(b.x + (Math.random() - 0.5) * 0.8, b.y + 1.8, b.z + (Math.random() - 0.5) * 0.8, { color: Math.random() < 0.5 ? '#ff8a2a' : '#ffd36a', vel: 0.6, subida: 3.2, vida: 0.9, tam: 0.45 });
     }

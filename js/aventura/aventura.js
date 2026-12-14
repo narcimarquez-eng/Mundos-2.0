@@ -27,7 +27,7 @@ const SPAWNS = [
   ['centinela', -7, -56], ['centinela', 7, -56]
 ];
 
-const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.9, timeOfDay: 18.2, fogDensity: 0.42, clouds: 0.95, exposure: 0.95, sunIntensity: 0.55, ambientLight: 0.9, wind: 0.9 } };
+const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.85, timeOfDay: 17.3, fogDensity: 0.3, clouds: 0.95, exposure: 1.08, sunIntensity: 0.85, ambientLight: 1.15, wind: 0.9 } };
 const ATM_ALBA = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 7.1, sunAzimuth: 105, fogDensity: 0.13, clouds: 0.22, exposure: 1.18, sunIntensity: 1.5, ambientLight: 1.2, wind: 0.2 } };
 const ATM_BASE = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 16.8, sunAzimuth: 245, fogDensity: 0.18, clouds: 0.35, exposure: 1.12, sunIntensity: 1.4, ambientLight: 1.15, wind: 0.3 } };
 
@@ -233,6 +233,11 @@ export class ModoAventura {
     if (ocultar) {
       this._etiquetas = [];
       this.scene.traverse(o => { if (o.userData && o.userData.etiqueta && o.visible) { o.visible = false; this._etiquetas.push(o); } });
+      // marcadores de ayuda del editor (bandera y aro del punto de inicio)
+      for (const el of (this.esc && this.esc.elementos) || []) {
+        const g = el.tipo === 'inicio' && this.escena.objetos && this.escena.objetos.get(el.id);
+        if (g && g.visible) { g.visible = false; this._etiquetas.push(g); }
+      }
     } else {
       for (const o of this._etiquetas) o.visible = true;
       this._etiquetas = [];
@@ -381,7 +386,8 @@ export class ModoAventura {
 
     this._actualizarAtaque(dtJ);
     this._actualizarLanzas(dtJ);
-    this.enemigos.actualizar(enCine ? 0 : dtJ, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo }, this.camara);
+    if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
+    this.enemigos.actualizar(dtJ, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo }, this.camara);
     this.mundo.actualizar(dtJ, this.partida);
     this._comprobarJefe();
     this._actualizarFijado();
@@ -772,8 +778,9 @@ export class ModoAventura {
     this.guardar();
     const b = this.mundo.altarSellos[s], pt = this.mundo.portal;
     const dx = b.x - pt.x, dz = b.z - pt.z, l = Math.hypot(dx, dz) || 1;
-    const hacia = new THREE.Vector3(b.x + dx / l * 70 + dz / l * 25, b.y + 28, b.z + dz / l * 70 - dx / l * 25);
-    const mirar = new THREE.Vector3(b.x + (pt.x - b.x) * 0.25, b.y + 70, b.z + (pt.z - b.z) * 0.25);
+    // de espaldas al portal y algo de lado: se ve la base del pilar y el arco que parte hacia el norte
+    const hacia = new THREE.Vector3(b.x + dx / l * 55 + dz / l * 22, b.y + 20, b.z + dz / l * 55 - dx / l * 22);
+    const mirar = new THREE.Vector3(b.x + (pt.x - b.x) * 0.12, b.y + 32, b.z + (pt.z - b.z) * 0.12);
     this.estado = 'cine';
     this.fijado = null;
     this.hud.cine(true);
@@ -869,7 +876,7 @@ export class ModoAventura {
     const r = regionEn(p.x, p.z);
     if (r && r !== this.regionActual) {
       this.regionActual = r;
-      if (!this.fase) this.hud.region(r.nombre, r.sub);
+      if (!this.fase && this.estado !== 'cine') this.hud.region(r.nombre, r.sub);
       this.audio.setAmbiente({ viento: r.id === 'cumbre' ? 1 : 0.5, cristal: r.id === 'cascada' ? 1 : 0 });
     }
   }

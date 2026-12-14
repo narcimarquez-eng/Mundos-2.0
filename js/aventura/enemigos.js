@@ -71,7 +71,16 @@ function crearAcolito() {
     const a = i / 5 * Math.PI * 2; f.position.set(Math.cos(a) * 0.85, Math.sin(i * 1.7) * 0.3, Math.sin(a) * 0.85); f.scale.y = 2.2;
     fragmentos.add(f);
   }
-  const luz = new THREE.PointLight('#5fd8ff', 6, 9, 2); luz.position.y = 1.5; cuerpo.add(luz);
+  // Halo aditivo en lugar de una PointLight: no cambia el número de luces de la escena (evita recompilar todos
+  // los materiales al aparecer o morir acólitos) y el bloom lo hace brillar igual. «intensity» lo escala.
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.3, 2.2), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  halo.position.y = 1.5; halo.userData.matPropio = true; cuerpo.add(halo);
+  let inten = 6;
+  const luz = {
+    get intensity() { return inten; },
+    set intensity(v) { inten = v; halo.scale.setScalar(0.7 + v * 0.035); halo.material.opacity = Math.min(0.8, 0.14 + v * 0.025); }
+  };
+  luz.intensity = 6;
   g.userData = { cuerpo, manos, fragmentos, luz, altura: 2.2 };
   return sombra(g);
 }
@@ -201,7 +210,7 @@ export class GestorEnemigos {
     const b = this._barras.get(e);
     if (b) { this.grupo.remove(b.g); b.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
     this._barras.delete(e);
-    e.modelo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isLight) o.dispose && o.dispose(); });
+    e.modelo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.matPropio && o.material) o.material.dispose(); if (o.isLight) o.dispose && o.dispose(); });
   }
 
   destruir() {
@@ -503,7 +512,7 @@ export class GestorEnemigos {
     const arena = e.arena;
     ud.nucleo.rotation.y += dt * 1.5;
     ud.escudo.visible = e.invulnerable;
-    if (e.invulnerable) { ud.escudo.material.opacity = 0.22 + Math.sin(e.t * 4) * 0.08; ud.escudo.rotation.y += dt * 0.3; }
+    if (e.invulnerable) { ud.escudo.material.opacity = 0.11 + Math.sin(e.t * 4) * 0.04; ud.escudo.rotation.y += dt * 0.3; }
     if (e.estado === 'dormido') { this._posar(e, dt, 0); return; }
     if (e.estado === 'transicion') {
       // rugido y alzado de brazos mientras el cielo cambia

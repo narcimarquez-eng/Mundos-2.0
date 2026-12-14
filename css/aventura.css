@@ -85,7 +85,7 @@ body.en-aventura #vista { position: fixed !important; inset: 0 !important; width
 .av-fijo { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid #ffb347; border-radius: 50%; box-shadow: 0 0 12px rgba(255,170,60,0.8); transform: rotate(45deg); }
 
 /* Jefe */
-.av-jefe { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(720px, 76vw); text-align: center; }
+.av-jefe { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); width: min(720px, 76vw); text-align: center; }
 .av-jefe .av-nombre { font-size: 18px; letter-spacing: 0.24em; text-transform: uppercase; color: #ffdca0; text-shadow: 0 2px 8px #000; margin-bottom: 6px; }
 .av-jefe .av-barra { height: 16px; }
 .av-jefe .av-barra > i { background: linear-gradient(180deg, #ff8a3a, #8e2a10); }
