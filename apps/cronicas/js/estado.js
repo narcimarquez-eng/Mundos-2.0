@@ -1,5 +1,5 @@
 // Crónicas del Umbral Roto — lógica pura del juego (sin Three.js ni DOM): estadísticas del jugador, combate,
-// Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (test/aventura-estado.test.js).
+// Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
 

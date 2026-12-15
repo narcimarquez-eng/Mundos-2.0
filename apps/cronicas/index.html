@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Crónicas del Umbral Roto</title>
+  <!--
+    App independiente construida sobre el motor Mundos 3D (js/runtime.js).
+    <base> apunta a la raíz del motor: sus módulos cargan texturas y modelos con rutas relativas a la página
+    (assets/…, vendor/…). Los recursos propios de la app se resuelven desde sus módulos con import.meta.url.
+  -->
+  <base href="../../">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="apps/cronicas/css/aventura.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #07080c; color: #eee; font-family: system-ui, sans-serif; }
+    #vista { position: fixed; inset: 0; }
+    #arranque { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; pointer-events: none; letter-spacing: .08em; }
+    #arranque.error { pointer-events: auto; color: #ffb4a8; padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="vista"></div>
+  <div id="arranque">Cargando el motor…</div>
+  <!-- scripts clásicos del motor (orden obligatorio, ver js/runtime.js) -->
+  <script src="js/escenario-core.js"></script>
+  <script src="js/rally-disenado.js"></script>
+  <script src="js/pradera-atlas.js"></script>
+  <script src="js/texturas-lib.js"></script>
+  <script src="js/catalogo-rpg.js"></script>
+  <script src="js/almacen.js"></script>
+  <script type="module" src="apps/cronicas/js/main.js"></script>
+</body>
+</html>

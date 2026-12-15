@@ -14,7 +14,7 @@ export const CONTROLES = [
   ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
   ['E', 'Interactuar · hogueras · cofres'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
-  ['M', 'Silenciar'], ['Esc', 'Pausa · volver al editor']
+  ['M', 'Silenciar'], ['Esc', 'Pausa · volver al título']
 ];
 
 export class HUD {
@@ -49,7 +49,7 @@ export class HUD {
       <div class="av-esquina">
         <button class="av-mini av-b-mute" title="Silenciar (M)">🔊</button>
         <button class="av-mini av-b-ayuda" title="Controles">⌨</button>
-        <button class="av-mini av-b-salir" title="Volver al editor">✕ Editor</button>
+        <button class="av-mini av-b-salir" title="Pausa / volver al título">☰ Menú</button>
       </div>
       <div class="av-fps"></div>
       <div class="av-velo"></div>

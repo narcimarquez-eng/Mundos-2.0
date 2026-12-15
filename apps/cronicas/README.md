@@ -1,15 +1,39 @@
-# Crónicas del Umbral Roto — Modo Aventura
+# Crónicas del Umbral Roto
 
-Action-RPG en tercera persona construido sobre el motor de Mundos 3D. El mapa se genera con
-`window.WorldAPI.loadBlueprint()` a partir de [`mundos/cronicas-umbral-roto.blueprint.json`](../../mundos/cronicas-umbral-roto.blueprint.json)
+Action-RPG en tercera persona: una **aplicación independiente** construida sobre el motor de Mundos 3D.
+El motor (editor + `js/runtime.js`) solo crea y ejecuta el mundo; todo el juego vive en esta carpeta.
+El mapa se genera con `window.WorldAPI.loadBlueprint()` a partir de [`mundo/cronicas-umbral-roto.blueprint.json`](mundo/cronicas-umbral-roto.blueprint.json)
 (512 m × 512 m) y sigue siendo un escenario normal del editor, exportable a `.escenario.json`.
+
+## Estructura
+
+```
+apps/cronicas/
+  index.html     página del juego (importmap + scripts clásicos del motor + js/main.js)
+  js/main.js     crea el mundo con crearMundo() de js/runtime.js y arranca ModoAventura
+  js/*.js        lógica del juego (ver Arquitectura)
+  css/           HUD
+  mundo/         Blueprint del mapa
+  test/          tests de la lógica pura (se ejecutan con npm test)
+  docs/capturas/ capturas de validación
+```
+
+`index.html` usa `<base href="../../">` para que los módulos del motor encuentren sus texturas (`assets/…`);
+los recursos propios del juego se resuelven desde sus módulos con `import.meta.url`.
+
+## Editar el mapa
+
+El mapa es un Blueprint normal: ábrelo en el editor (`http://localhost:3000/`, «✨ Generar con IA» → Puente JSON, o
+`window.WorldAPI.loadBlueprint(...)` desde la consola), retócalo y guarda `window.WorldAPI.getCurrentBlueprint()`
+en `apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`. `js/mundo.js` localiza los POIs por `_bpId`: si
+renombras ids del Blueprint, actualiza también ese módulo.
 
 ## Cómo jugar
 
-1. `npm run dev` y abre `http://localhost:3000/`.
-2. Pulsa **⚔️ Jugar Aventura** (primer botón de la barra superior). El reino se genera y aparece la pantalla de título sobre una panorámica en vivo.
+1. `npm run dev` y abre `http://localhost:3000/apps/cronicas/` (en GitHub Pages: `https://<usuario>.github.io/Mundos-2.0/apps/cronicas/`).
+2. El reino se genera y aparece la pantalla de título sobre una panorámica en vivo.
 3. **Comenzar la travesía** (o **Continuar** si hay una partida guardada). El primer clic sobre la vista captura el ratón.
-4. Para volver al editor: botón **✕ Editor** (arriba a la derecha) o **Esc → Guardar y volver al editor**. Se reabre el escenario que tenías abierto.
+4. Pausa: botón **☰ Menú** (arriba a la derecha) o **Esc**. **Guardar y volver al título** recarga la app; la partida queda guardada en el navegador.
 
 ## Controles
 
@@ -40,11 +64,11 @@ Action-RPG en tercera persona construido sobre el motor de Mundos 3D. El mapa se
 - 3 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina) y Filo del Alba (+20 % de daño).
 - Autoguardado en `localStorage` (`cronicas-umbral-roto.v1`) cada 25 s, en hogueras, sellos y cofres.
 
-## Arquitectura (`js/aventura/`)
+## Arquitectura (`js/`)
 
 | Módulo | Responsabilidad |
 |---|---|
-| `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/aventura-estado.test.js` |
+| `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
 | `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
 | `jugador.js` | Caballero procedural, física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
@@ -52,9 +76,10 @@ Action-RPG en tercera persona construido sobre el motor de Mundos 3D. El mapa se
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
 | `aventura.js` | Orquestador: carga, entrada, combate, jefe, cinemáticas, guardado, salida limpia |
+| `main.js` | Arranque: `crearMundo()` del motor + `ModoAventura` enganchado a `mundo.alFotograma(dt)` |
 
-El editor solo conoce el botón y el gancho del bucle (`js/editor.js`). El módulo se importa bajo demanda y, al salir,
-libera geometrías, materiales, partículas y audio, devuelve la cámara y la órbita y reabre el escenario anterior.
+El motor no sabe nada del juego: el editor no tiene ningún botón ni gancho. La app solo usa la API pública de
+`js/runtime.js` (`crearMundo`, `alFotograma`, `escena`, `camara`, `renderer`) y `window.WorldAPI`.
 Las luces decorativas del juego son halos y llamas emisivas, no `PointLight`: así no cambia el número de luces de la
 escena ni se recompilan todos los materiales cuando aparecen o mueren enemigos.
 
@@ -62,14 +87,14 @@ escena ni se recompilan todos los materiales cuando aparecen o mueren enemigos.
 
 | | |
 |---|---|
-| ![Título](capturas/fase3-01-titulo.jpg) | ![Combate](capturas/fase3-03-combate.jpg) |
+| ![Título](docs/capturas/fase3-01-titulo.jpg) | ![Combate](docs/capturas/fase3-03-combate.jpg) |
 | Pantalla de título sobre la panorámica en vivo | Combate con objetivo fijado contra un Centinela |
-| ![Sello](capturas/fase3-05-sello-cinematica.jpg) | ![Jefe](capturas/fase3-06-jefe.jpg) |
+| ![Sello](docs/capturas/fase3-05-sello-cinematica.jpg) | ![Jefe](docs/capturas/fase3-06-jefe.jpg) |
 | Cinemática del Sello del Bastión | Guardián Colosal: aplastamiento telegrafiado |
-| ![Fase 2](capturas/fase3-07-jefe-fase2.jpg) | ![Victoria](capturas/fase3-08-victoria.jpg) |
+| ![Fase 2](docs/capturas/fase3-07-jefe-fase2.jpg) | ![Victoria](docs/capturas/fase3-08-victoria.jpg) |
 | Fase 2: tormenta vía `WorldAPI.patch()` y escudo | Victoria |
 
-Vistas de auditoría del mapa (`captureViews`): [hero](capturas/fase2-hero.jpg), [aerial](capturas/fase2-aerial.jpg), [walk_start](capturas/fase2-walk_start.jpg).
+Vistas de auditoría del mapa (`captureViews`): [hero](docs/capturas/fase2-hero.jpg), [aerial](docs/capturas/fase2-aerial.jpg), [walk_start](docs/capturas/fase2-walk_start.jpg).
 
 Las capturas de juego salen de una partida automatizada en Chromium sin GPU (SwiftShader, sin bloom). Para que el
 render por software cupiese en memoria se ocultó la hierba de pradera *solo en esa prueba*; en el juego real la hierba

@@ -97,33 +97,6 @@ const prueba = new ModoPrueba({
   }
 });
 
-// Modo Aventura «Crónicas del Umbral Roto» (módulo independiente cargado bajo demanda)
-let aventura = null;
-function juegoActivo() { return !!(aventura && aventura.activo); }
-async function abrirAventura() {
-  if (juegoActivo()) return;
-  if (prueba.activo) prueba.detener();
-  try { await guardarYa(); } catch (e) { /* sin escenario que guardar */ }
-  const btn = $('btn-aventura'); if (btn) btn.disabled = true;
-  try {
-    const mod = await import('./aventura/aventura.js');
-    aventura = new mod.ModoAventura({
-      escena, camara, renderer, orbita,
-      getEsc: () => esc,
-      abrir: (e, encuadrar) => abrirEscenario(e, encuadrar),
-      redimensionar,
-      ocultarAyudas: () => { salirBorradoPueblo(false); tc.detach(); cajaSel.visible = false; cursor.visible = false; gAsas.visible = false; },
-      alSalir: () => { aventura = null; if (btn) btn.disabled = false; gAsas.visible = true; refrescarTodo(); }
-    });
-    await aventura.entrar();
-  } catch (err) {
-    console.error('[Aventura]', err);
-    aviso('No se pudo iniciar el Modo Aventura: ' + (err && err.message ? err.message : err));
-    if (btn) btn.disabled = false;
-    aventura = null;
-  }
-}
-
 function alternarPrueba(tipo) {
   if (prueba.activo) {
     prueba.detener();
@@ -436,7 +409,7 @@ let arrastreAsa = null;
 
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', ev => {
-  if (prueba.activo || juegoActivo()) return;
+  if (prueba.activo) return;
   punteros.set(ev.pointerId, ev);
   if (punteros.size > 1) { terminarTrazo(); pulsado = null; arrastreAsa = null; return; }
   pulsado = { x: ev.clientX, y: ev.clientY, boton: ev.button, t: performance.now() };
@@ -454,7 +427,7 @@ renderer.domElement.addEventListener('pointerdown', ev => {
   }
 });
 renderer.domElement.addEventListener('pointermove', ev => {
-  if (prueba.activo || juegoActivo()) return;
+  if (prueba.activo) return;
   if (punteros.has(ev.pointerId)) punteros.set(ev.pointerId, ev);
   const p = puntoTerreno(ev, true);
   if (borrarEnPueblo && herramienta === 'ver') {
@@ -483,7 +456,7 @@ renderer.domElement.addEventListener('pointermove', ev => {
   }
 });
 function finPuntero(ev) {
-  if (prueba.activo || juegoActivo()) return;
+  if (prueba.activo) return;
   const estaba = punteros.has(ev.pointerId);
   punteros.delete(ev.pointerId);
   if (trazo) terminarTrazo();
@@ -497,7 +470,7 @@ function finPuntero(ev) {
 renderer.domElement.addEventListener('pointerup', finPuntero);
 renderer.domElement.addEventListener('pointercancel', finPuntero);
 renderer.domElement.addEventListener('pointerleave', () => { if (!trazo) cursor.visible = false; cursorPueblo.visible = false; });
-renderer.domElement.addEventListener('dblclick', () => { if (prueba.activo || juegoActivo()) return; if (herramienta === 'caminos' && caminoActivo) { caminoActivo = null; dibujarAsas(); renderPanel(); aviso('Camino terminado'); } });
+renderer.domElement.addEventListener('dblclick', () => { if (prueba.activo) return; if (herramienta === 'caminos' && caminoActivo) { caminoActivo = null; dibujarAsas(); renderPanel(); aviso('Camino terminado'); } });
 
 function aplicarPincel(dt) {
   if (!trazo || !trazo.punto) return;
@@ -729,10 +702,7 @@ let tPrev = performance.now(), tFoco = 0;
 function bucle(t) {
   const dt = Math.min(0.05, (t - tPrev) / 1000); tPrev = t;
   if (esc) {
-    if (juegoActivo()) {
-      aventura.actualizar(dt);
-      escena.actualizar(dt, camara);
-    } else if (prueba.activo) {
+    if (prueba.activo) {
       prueba.actualizar(dt);
       escena.actualizar(dt, camara);
     } else {
@@ -2754,7 +2724,6 @@ $('btn-comparar').addEventListener('click', () => {
   aviso(act ? 'Comparador dividido activo: arrastra la barra vertical' : 'Comparador dividido desactivado');
 });
 $('btn-probar').addEventListener('click', () => alternarPrueba());
-if ($('btn-aventura')) $('btn-aventura').addEventListener('click', () => abrirAventura());
 $('btn-visor').addEventListener('click', async () => { if (prueba.activo) prueba.detener(); await guardarYa(); location.href = 'visor.html?id=' + encodeURIComponent(esc.id); });
 
 let plantillaElegida = 'mundo_prueba';
@@ -2862,7 +2831,7 @@ if (matchMedia('(max-width: 760px)').matches) { $('panel').classList.add('plegad
 // Teclado
 // ---------------------------------------------------------------------------
 window.addEventListener('keydown', e => {
-  if (prueba.activo || juegoActivo()) return;
+  if (prueba.activo) return;
   if (e.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? hacerRehacer() : hacerDeshacer(); return; }
@@ -2922,7 +2891,7 @@ window.addEventListener('beforeunload', () => { if (esc) { clearTimeout(guardarT
 })();
 
 // Acceso público de API y depuración desde la consola / integraciones
-window.__editor = { get esc() { return esc; }, escena, camara, orbita, prueba, get aventura() { return aventura; }, abrirAventura, get sdk() { return escena.sdk; }, THREE, abrir: abrirEscenario, guardar: guardarYa, enfocar, seleccionar, usarHerramienta, alternarPrueba };
+window.__editor = { get esc() { return esc; }, escena, camara, orbita, prueba, get sdk() { return escena.sdk; }, THREE, abrir: abrirEscenario, guardar: guardarYa, enfocar, seleccionar, usarHerramienta, alternarPrueba };
 crearMundoAPI({
   modo: 'editor', E, A, THREE,
   getEsc: () => esc,

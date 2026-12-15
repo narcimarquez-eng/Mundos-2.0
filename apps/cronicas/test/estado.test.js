@@ -1,10 +1,10 @@
-// Pruebas de la lógica pura del Modo Aventura (js/aventura/estado.js): combate, Sobrecarga, viales, puzles y guardado.
+// Pruebas de la lógica pura del Modo Aventura (apps/cronicas/js/estado.js): combate, Sobrecarga, viales, puzles y guardado.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const cargar = () => import(pathToFileURL(path.join(__dirname, '..', 'js', 'aventura', 'estado.js')).href);
+const cargar = () => import(pathToFileURL(path.join(__dirname, '..', 'js', 'estado.js')).href);
 
 test('aventura: daño, i-frames de la esquiva y muerte', async () => {
   const S = await cargar();

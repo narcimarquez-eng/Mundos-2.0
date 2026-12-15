@@ -1,6 +1,6 @@
 // Crónicas del Umbral Roto — orquestador del Modo Aventura (Action-RPG en tercera persona).
-// Se carga bajo demanda desde el editor (botón «⚔️ Jugar Aventura»), genera el mapa con window.WorldAPI, toma el
-// control de la cámara y del bucle mientras está activo y lo devuelve todo (escenario, cámara, órbita) al salir.
+// App independiente del motor: recibe el contexto de js/runtime.js (crearMundo) desde main.js, genera el mapa con
+// window.WorldAPI y toma el control de la cámara. Al salir libera sus recursos y llama a ctx.alSalir.
 import * as THREE from 'three';
 import {
   AJUSTES, CLAVE_GUARDADO, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza,
@@ -14,7 +14,9 @@ import { GestorEnemigos } from './enemigos.js';
 import { HUD } from './hud.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
 
-const RUTA_BLUEPRINT = 'mundos/cronicas-umbral-roto.blueprint.json';
+// rutas propias de la app resueltas desde este módulo (no dependen de la página ni de <base>); ctx.rutaMundo la cambia
+const RUTA_BLUEPRINT = new URL('../mundo/cronicas-umbral-roto.blueprint.json', import.meta.url).href;
+const RUTA_CSS = new URL('../css/aventura.css', import.meta.url).href;
 const NOMBRE_SELLO = { bosque: 'Sello del Bosque', cascada: 'Sello de la Cascada', bastion: 'Sello del Bastión' };
 const COLOR_SELLO = { bosque: '#b8ff7a', cascada: '#7fe8ff', bastion: '#ffb04a' };
 const ICONO_SELLO = { bosque: '🌿', cascada: '💧', bastion: '🔥' };
@@ -34,7 +36,7 @@ const ATM_BASE = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear
 function cargarCss() {
   if (document.getElementById('css-aventura')) return;
   const l = document.createElement('link');
-  l.id = 'css-aventura'; l.rel = 'stylesheet'; l.href = 'css/aventura.css';
+  l.id = 'css-aventura'; l.rel = 'stylesheet'; l.href = RUTA_CSS;
   document.head.appendChild(l);
 }
 
@@ -83,8 +85,9 @@ export class ModoAventura {
     this._escucharEntrada();
     await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
     try {
-      const resp = await fetch(RUTA_BLUEPRINT, { cache: 'no-store' });
-      if (!resp.ok) throw new Error('No se pudo leer ' + RUTA_BLUEPRINT);
+      const ruta = this.ctx.rutaMundo || RUTA_BLUEPRINT;
+      const resp = await fetch(ruta, { cache: 'no-store' });
+      if (!resp.ok) throw new Error('No se pudo leer ' + ruta);
       const bp = await resp.json();
       if (!window.WorldAPI) throw new Error('WorldAPI no está disponible');
       const res = window.WorldAPI.loadBlueprint(bp);
@@ -92,7 +95,7 @@ export class ModoAventura {
     } catch (err) {
       console.error('[Aventura]', err);
       this.hud.cargando('');
-      this.hud.panel('No se pudo cargar el reino', `<p>${String(err.message || err)}</p>`, [{ texto: 'Volver al editor', accion: () => this.salir() }]);
+      this.hud.panel('No se pudo cargar el reino', `<p>${String(err.message || err)}</p>`, [{ texto: 'Reintentar', accion: () => this.salir() }]);
       return;
     }
     if (!this.activo) return;
@@ -140,7 +143,7 @@ export class ModoAventura {
     if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
     botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.comenzar(true) });
     botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
-    botones.push({ texto: 'Volver al editor', secundario: true, accion: () => this.salir() });
+    if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
     this.hud.mostrarTitulo(botones);
   }
 
@@ -190,11 +193,11 @@ export class ModoAventura {
   }
 
   confirmarSalir() {
-    if (this.estado === 'titulo' || this.estado === 'cargando') { this.salir(); return; }
+    if (this.estado === 'titulo' || this.estado === 'cargando') return;
     this._soltarPuntero();
     const prev = this.estado;
     this.estado = 'pausa';
-    this.hud.panel('¿Volver al editor?', '<p>La partida se guarda automáticamente en este navegador. Podrás continuar desde el título.</p>', [
+    this.hud.panel('¿Volver al título?', '<p>La partida se guarda automáticamente en este navegador. Podrás continuar desde el título.</p>', [
       { texto: 'Guardar y salir', accion: () => { this.guardar(); this.salir(); } },
       { texto: 'Seguir jugando', secundario: true, accion: () => { this.hud.cerrarPanel(); this.estado = prev === 'pausa' ? 'juego' : prev; this._bloquearPuntero(); } }
     ]);
@@ -276,7 +279,7 @@ export class ModoAventura {
       { texto: 'Continuar', accion: () => this.reanudar() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
-      { texto: 'Guardar y volver al editor', secundario: true, accion: () => { this.guardar(); this.salir(); } }
+      { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
   }
 
@@ -755,7 +758,7 @@ export class ModoAventura {
       this.hud.panel('El Umbral ha sido sellado', `<p>El Guardián Colosal se desmorona y un amanecer dorado baña el reino por primera vez en siglos.</p>
         <p style="text-align:center">Tiempo: <b>${min} min</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
         { texto: 'Seguir explorando', accion: () => this.reanudar() },
-        { texto: 'Volver al editor', secundario: true, accion: () => this.salir() }
+        { texto: 'Volver al título', secundario: true, accion: () => this.salir() }
       ]);
     };
   }
