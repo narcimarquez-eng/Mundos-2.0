@@ -68,6 +68,10 @@ exportados. Los útiles para el juego:
   La capa sigue ondeando y ahora cuelga del hueso del pecho. El pipeline se puede repetir con
   `herramientas/caballero/construir.sh`. Si el `.glb` falta, se usa el caballero procedural.
 
+| En combate | Tajo | Esquiva | Sobrecarga |
+|---|---|---|---|
+| ![Combate](capturas/jugador-combate.jpg) | ![Tajo](capturas/jugador-golpe1.jpg) | ![Esquiva](capturas/jugador-esquiva.jpg) | ![Sobrecarga](capturas/jugador-sobrecarga.jpg) |
+
 | Saqueador cargando el hachazo | Centinela Caído | Chamán conjurando | Muerte |
 |---|---|---|---|
 | ![Saqueador](capturas/enemigos-saqueador.jpg) | ![Centinela](capturas/enemigos-centinela.jpg) | ![Chamán](capturas/enemigos-chaman.jpg) | ![Muerte](capturas/enemigos-muerte.jpg) |
