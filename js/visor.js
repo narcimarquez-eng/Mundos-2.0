@@ -461,7 +461,7 @@ function captura() {
   }, 'image/png');
 }
 $('btn-captura').addEventListener('click', captura);
-$('btn-editar').addEventListener('click', () => { location.href = 'index.html' + (esc ? '?id=' + encodeURIComponent(esc.id) : ''); });
+$('btn-editar').addEventListener('click', () => { location.href = 'editor.html' + (esc ? '?id=' + encodeURIComponent(esc.id) : ''); });
 $('btn-abrir').addEventListener('click', () => $('fichero').click());
 $('fichero').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = '';

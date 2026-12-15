@@ -1094,7 +1094,7 @@ async function abrirEnEditor() {
   if (!esc || !A) return;
   try {
     await A.guardarEscenario(E.serializar(esc));
-    location.href = 'index.html?id=' + encodeURIComponent(esc.id);
+    location.href = 'editor.html?id=' + encodeURIComponent(esc.id);
   } catch (err) { aviso('No se pudo guardar el nivel: ' + err.message); }
 }
 

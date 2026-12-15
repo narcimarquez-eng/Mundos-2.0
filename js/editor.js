@@ -2866,8 +2866,38 @@ window.addEventListener('beforeunload', () => { if (esc) { clearTimeout(guardarT
 (async function arrancar() {
   redimensionar();
   usarHerramienta('ver');
-  const urlId = new URLSearchParams(location.search).get('id');
+  const qsArranque = new URLSearchParams(location.search);
+  const urlId = qsArranque.get('id');
   const ret = leerRetornos()[0];
+
+  // Enlaces «Editar» de la portada: ?plantilla=<id> crea un escenario nuevo desde esa plantilla (p. ej. un nivel 2.5D)
+  // y ?blueprint=<ruta .json del mismo sitio> carga un Blueprint de WorldAPI (p. ej. el mapa de Crónicas).
+  const urlPlantilla = qsArranque.get('plantilla'), urlBlueprint = qsArranque.get('blueprint');
+  if (!urlId && !ret && urlPlantilla && E.PLANTILLAS[urlPlantilla]) {
+    const pl = E.PLANTILLAS[urlPlantilla];
+    abrirEscenario(E.crear({ plantilla: urlPlantilla, semilla: 1, nombre: pl.nombre }));
+    await guardarYa();
+    history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(esc.id));
+    aviso('Copia editable de «' + pl.nombre + '» creada. Tus cambios se guardan en este navegador.');
+    return;
+  }
+  if (!urlId && !ret && urlBlueprint) {
+    try {
+      const u = new URL(urlBlueprint, location.href);
+      if (u.origin !== location.origin || !/\.json$/i.test(u.pathname)) throw new Error('El Blueprint debe ser un .json de este mismo sitio');
+      const bp = await (await fetch(u.href)).json();
+      for (let i = 0; i < 100 && !(window.WorldAPI && window.WorldAPI.loadBlueprint); i++) await new Promise(r => setTimeout(r, 50));
+      const r = window.WorldAPI.loadBlueprint(bp);
+      if (!r || !r.ok) throw new Error((r && r.errors && r.errors.join('; ')) || 'loadBlueprint falló');
+      await guardarYa();
+      history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(esc.id));
+      aviso('Mapa «' + (bp.name || u.pathname) + '» cargado desde ' + u.pathname + '. Tus cambios se guardan en este navegador.');
+      return;
+    } catch (e) {
+      console.error(e);
+      aviso('No se pudo cargar el Blueprint: ' + e.message);
+    }
+  }
   let id = urlId;
   if (ret) id = ret.v.sessionId.slice(4);
 

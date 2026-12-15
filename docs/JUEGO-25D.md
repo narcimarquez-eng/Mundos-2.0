@@ -218,7 +218,7 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
 
 ## Editar el nivel
 
-- En el juego, **✏️ Abrir el nivel en el editor** lo guarda y lo abre en `index.html`.
+- En el juego, **✏️ Abrir el nivel en el editor** lo guarda y lo abre en `editor.html`.
 - En el editor, las plantillas aparecen en **✨ Nuevo** como *Plataformas 2.5D · Valle del Robot*,
   *Plataformas 2.5D · Río de las Cascadas*, *Plataformas 2.5D · Ruinas del Ocaso* y *Plataformas 2.5D · Cumbres Heladas*.
 - Con un nivel 2.5D abierto, **🎮 Probar** (y el modo Prueba del visor) lo juega en `juego-25d.html`.
@@ -230,7 +230,7 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
 - **Otro nivel**: toma como modelo `js/plataformas-25d-rio.js` (perfil del suelo con `crearPerfil`, cuencas
   excavadas en el carril, montañas detrás, elementos del motor encima) y registra otra plantilla con
   `esc.juego.tipo = 'plataformas_25d'` y su `nivel`; añádela a `NIVELES` en `js/juego25d/juego.js` y su
-  `<script>` en `juego-25d.html`, `index.html` y `visor.html`. Pon sus saltos en `esc.juego.saltos` (y las salidas
+  `<script>` en `juego-25d.html`, `editor.html` y `visor.html`. Pon sus saltos en `esc.juego.saltos` (y las salidas
   de las pozas en `esc.juego.salidasAgua`) para que las pruebas de Node comprueben que se pueden hacer. Para que
   la hora avance con el recorrido, pon `esc.juego.horas` (ver `js/plataformas-25d-ocaso.js`); para que nieve o
   llueva por tramos, `esc.juego.clima` (ver `js/plataformas-25d-cumbres.js`).

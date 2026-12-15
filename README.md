@@ -5,7 +5,7 @@ Editor y visor 3D profesional para diseñar, explorar y exportar **escenarios ju
 Incluye un **Modo Prueba interactivo** (a pie o en vehículo 4×4 con física real por superficie, puertas monumentales, portales de teletransporte, cofres del tesoro, monolitos/fuentes de bendición y linterna en cuevas), un **motor de vegetación con árboles `.glb` y 8 especies `EZ-Tree` con texturas fotográficas PBR 1K reales y variación orgánica aleatoria**, un **SDK físico reutilizable** y una **API completa** ([ver `docs/API.md`](docs/API.md)).
 
 > **Agentes IA (Google Antigravity / codificación asistida):** lee primero **[`AGENTS.md`](AGENTS.md)** antes de modificar código o generar mundos.
-> 1. Instala y arranca con `npm install && npm run dev` (puerto `3000`, accesible en LAN en `0.0.0.0:3000`) y abre `http://localhost:3000/`.
+> 1. Instala y arranca con `npm install && npm run dev` (puerto `3000`, accesible en LAN en `0.0.0.0:3000`) y abre `http://localhost:3000/` (portada con los juegos y las herramientas; el editor está en `/editor.html`).
 > 2. Consulta los valores válidos con `window.WorldAPI.getBlueprintSchema()` o usa `mundos/ejemplo-pandora.blueprint.json` como plantilla.
 > 3. Genera un mundo con `window.WorldAPI.loadBlueprint(json)` y retócalo sin regenerar el terreno con `window.WorldAPI.patch(partialJson)`.
 > 4. Audita siempre con `window.WorldAPI.getSceneReport()` + `await window.WorldAPI.captureViews(['hero', 'aerial', 'walk_start'])`.
@@ -108,7 +108,8 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | Archivo | Función |
 |---|---|
 | `server.js` | Servidor Express (puerto 3000) + endpoints REST (`/api/info`, `/api/capacidades`, `/api/plantillas`, `/api/elementos`, `/api/arboles`). |
-| `index.html` + `js/editor.js` | Editor visual completo de escenarios 3D (con Estudio de Pueblos integrado). |
+| `index.html` | Portada: juegos (Crónicas, Robot Alado 2.5D) con botones Jugar/Editar y herramientas. |
+| `editor.html` + `js/editor.js` | Editor visual completo de escenarios 3D (con Estudio de Pueblos integrado). |
 | `visor.html` + `js/visor.js` | Visor independiente con cámaras, ajustes y Modo Prueba. |
 | `js/api.js` | Fachada unificada **`window.MundoAPI`** expuesta en Editor y Visor. |
 | `js/escenario-core.js` | Núcleo puro (navegador y Node): terreno, biomas, pinceles, caminos, tipos de elementos, catálogo `CASAS_PUEBLO`, plantillas, serialización `.escenario.json`. |

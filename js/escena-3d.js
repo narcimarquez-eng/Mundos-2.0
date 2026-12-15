@@ -1,4 +1,4 @@
-// Dibujo 3D de un escenario con three.js. Lo usan el editor (index.html) y el visor (visor.html).
+// Dibujo 3D de un escenario con three.js. Lo usan el editor (editor.html) y el visor (visor.html).
 // Cada tipo de elemento tiene una función de dibujo registrada en DIBUJOS: para añadir tipos nuevos basta con
 // registrarTipo() en escenario-core.js y registrarDibujo() aquí.
 import * as THREE from 'three';
