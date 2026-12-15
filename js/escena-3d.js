@@ -1,8 +1,9 @@
-// Dibujo 3D de un escenario con three.js. Lo usan el editor (index.html) y el visor (visor.html).
+// Dibujo 3D de un escenario con three.js. Lo usan el editor (editor.html) y el visor (visor.html).
 // Cada tipo de elemento tiene una función de dibujo registrada en DIBUJOS: para añadir tipos nuevos basta con
 // registrarTipo() en escenario-core.js y registrarDibujo() aquí.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { cortarTronco, elegirTramo } from './troncos.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -12,6 +13,7 @@ import { Vegetacion } from './vegetacion.js';
 import { VARIANTES_EZ, PRESETS_EZ_TREE } from './arboles-ez.js';
 import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
+import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo } from './pueblos3d.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
@@ -941,6 +943,8 @@ registrarDibujo('portal_magico', crearPortalMagicoReal);
 registrarDibujo('cofre_tesoro', crearCofreTesoroReal);
 registrarDibujo('monolito', crearMonolitoReal);
 registrarDibujo('molino', crearMolinoReal);
+// Plantíos con WeedsJS (huertos, flores, helechos, humedales…)
+registrarDibujo('plantio', crearPlantioWeeds);
 // ----- Elementos del juego de plataformas, con la estética del decorado -----
 // Trampolín: seta grande (sombrero de color tierra con motas claras) o tronco elástico (corteza y testa)
 registrarDibujo('trampolin', (el) => {
@@ -1304,8 +1308,25 @@ registrarDibujo('apilado', (el, ctx) => {
 // Peligros y enemigos (mundo pequeño): se mueven con Escenario.estadoPeligro(el, t), la misma función que usa el juego
 const MAT_PE = {};
 const matPe = (k, o) => MAT_PE[k] || (MAT_PE[k] = new THREE.MeshStandardMaterial(o));
-const COLOR_BICHO = { escarabajo: ['#2f4a2a', '#7a9a3a'], erizo: ['#6a4a2c', '#3a2a1a'], escorpion: ['#b8874a', '#6a4a24'], escarabajo_hielo: ['#7ab0d0', '#e8f4ff'], salamandra: ['#3a1a14', '#ff6a1a'] };
+const COLOR_BICHO = { escarabajo: ['#2f4a2a', '#7a9a3a'], erizo: ['#6a4a2c', '#3a2a1a'], escorpion: ['#b8874a', '#6a4a24'], escarabajo_hielo: ['#7ab0d0', '#e8f4ff'], salamandra: ['#3a1a14', '#ff6a1a'], pez: ['#3d6e8c', '#e0553a'] };
+// Pez que patrulla bajo el agua (aspecto 'pez' de un peligro 'patrulla'): cuerpo alargado hacia +z, cola y aletas
+function pez(p) {
+  const g = new THREE.Group(), [c1, c2] = COLOR_BICHO.pez, R = p.radio, H = p.alto;
+  const cuerpo = matPe('pez1', { color: c1, roughness: 0.3, metalness: 0.35 }), aleta = matPe('pez2', { color: c2, roughness: 0.55, side: THREE.DoubleSide });
+  const b = malla(new THREE.SphereGeometry(1, 18, 12), cuerpo); b.scale.set(R * 0.42, H * 0.42, R * 1.05); b.position.y = H * 0.5; g.add(b);
+  const vientre = malla(new THREE.SphereGeometry(1, 14, 8), aleta); vientre.scale.set(R * 0.36, H * 0.26, R * 0.8); vientre.position.set(0, H * 0.36, R * 0.12); g.add(vientre);
+  const cola = malla(new THREE.ConeGeometry(H * 0.42, R * 0.75, 4), aleta); cola.rotation.x = Math.PI / 2; cola.scale.set(0.22, 1, 1); cola.position.set(0, H * 0.5, -R * 1.25); g.add(cola);
+  const dorsal = malla(new THREE.ConeGeometry(R * 0.32, H * 0.42, 4), aleta); dorsal.scale.set(0.2, 1, 1); dorsal.position.set(0, H * 0.95, -R * 0.1); g.add(dorsal);
+  for (const sx of [-1, 1]) {
+    const o = malla(new THREE.SphereGeometry(R * 0.11, 8, 6), matPe('ojoPez', { color: '#f4f0d8', roughness: 0.2 })); o.position.set(sx * R * 0.3, H * 0.62, R * 0.72); g.add(o);
+    const n = malla(new THREE.SphereGeometry(R * 0.06, 8, 6), matPe('ojo', { color: '#111111', roughness: 0.2 })); n.position.set(sx * R * 0.37, H * 0.63, R * 0.78); g.add(n);
+    const lat = malla(new THREE.ConeGeometry(R * 0.2, R * 0.45, 4), aleta); lat.scale.set(1, 1, 0.2); lat.rotation.set(0.6, 0, sx * 1.9); lat.position.set(sx * R * 0.42, H * 0.38, R * 0.25); g.add(lat);
+  }
+  g.userData.cola = cola;
+  return g;
+}
 function bicho(p) {
+  if (p.aspecto === 'pez') return pez(p);
   const g = new THREE.Group(), [c1, c2] = COLOR_BICHO[p.aspecto] || COLOR_BICHO.escarabajo, R = p.radio, H = p.alto;
   const cuerpo = matPe('b1' + c1, { color: c1, roughness: 0.35, metalness: 0.15 }), detalle = matPe('b2' + c2, { color: c2, roughness: 0.6, emissive: p.aspecto === 'salamandra' ? c2 : '#000000', emissiveIntensity: p.aspecto === 'salamandra' ? 0.8 : 0 });
   const b = malla(new THREE.SphereGeometry(1, 16, 10), cuerpo); b.scale.set(R * 0.85, H * 0.42, R); b.position.y = H * 0.45; g.add(b);
@@ -1328,20 +1349,132 @@ function bolaRodante(p) {
   return g;
 }
 const COLOR_PINCHO = { madera: '#8a6a44', cactus: '#5a7a3a', hielo: '#bfe4ff', obsidiana: '#1d1a24' };
+// ---------------------------------------------------------------------------
+// Troncos de verdad: trozos del tronco escaneado glb/naturaleza/tronco.glb (2,5 m, de pie en Y) cortados a la medida
+// (js/troncos.mjs), con la corteza del modelo y, en los cortes, anillos de crecimiento. Aspectos: 'tronco' (madera),
+// 'tronco_helado' (escarcha, nieve encima) y 'tronco_ardiente' (brasas). piezaTronco() devuelve un grupo a lo largo de
+// su Y local, centrado; mientras se carga el modelo se ve un cilindro sencillo.
+// ---------------------------------------------------------------------------
+export const RUTA_TRONCO = 'glb/naturaleza/tronco.glb';
+const TRONCO = { malla: null, yMin: 0, yMax: 2.5, corteza: null, cortes: new Map(), mats: {} };
+function texAnillos() {
+  if (TRONCO.texAnillos) return TRONCO.texAnillos;
+  if (typeof document === 'undefined') return null;
+  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), img = g.createImageData(n, n), d = img.data;
+  const ruido = (a, r) => Math.sin(a * 3 + r * 7) * 0.5 + Math.sin(a * 7 - r * 13) * 0.3 + Math.sin(a * 13 + r * 3) * 0.2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (x - n / 2) / (n / 2), dy = (y - n / 2) / (n / 2), r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const rr = r + ruido(a, r) * 0.012 + Math.sin(a * 2) * 0.01;
+    const anillo = 0.5 + 0.5 * Math.cos(rr * 64 + Math.sin(rr * 9) * 1.5);
+    let c = [196, 160, 112]; // albura clara
+    const k = 0.78 + 0.22 * Math.pow(anillo, 3);
+    c = c.map(v => v * k);
+    if (r < 0.06) c = c.map(v => v * 0.75); // médula
+    const grieta = Math.abs(Math.sin(a * 2.5 + 0.7)) < 0.03 && r > 0.25 && r < 0.85; // grietas radiales
+    if (grieta) c = c.map(v => v * 0.45);
+    const borde = r > 0.9 ? Math.min(1, (r - 0.9) / 0.08) : 0; // la corteza en el borde
+    c = c.map((v, i) => v * (1 - borde) + [70, 48, 32][i] * borde);
+    const o = (y * n + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (TRONCO.texAnillos = t);
+}
+// nieve en las caras de arriba (en coordenadas del mundo: el tronco puede girar) y un poco de escarcha
+function conNieveArriba(m, cuanta) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec3 vNorMundoT;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vNorMundoT = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'varying vec3 vNorMundoT;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float nieve = smoothstep(0.25, 0.7, vNorMundoT.y) * ${cuanta.toFixed(2)};
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), nieve); }`);
+  };
+  m.customProgramCacheKey = () => 'tronco-nieve-' + cuanta;
+  return m;
+}
+function matsTronco(aspecto) {
+  const a = aspecto === 'tronco_helado' || aspecto === 'tronco_ardiente' ? aspecto : 'tronco';
+  if (TRONCO.mats[a]) return TRONCO.mats[a];
+  const base = TRONCO.corteza;
+  const corteza = new THREE.MeshStandardMaterial({ map: base.map, roughnessMap: base.metalnessMap || base.roughnessMap || null, metalness: 0, roughness: 1, color: '#ffffff' });
+  const corte = new THREE.MeshStandardMaterial({ map: texAnillos(), roughness: 0.9, metalness: 0 });
+  if (a === 'tronco_helado') {
+    corteza.color.set('#b9cfe0'); corteza.roughness = 0.55; corteza.emissive = new THREE.Color('#1c4561'); corteza.emissiveIntensity = 0.18;
+    conNieveArriba(corteza, 0.85);
+    corte.color.set('#cfe2ef'); corte.roughness = 0.4;
+  } else if (a === 'tronco_ardiente') {
+    corteza.color.set('#5a3d2c'); corteza.emissive = new THREE.Color('#ff4a10'); corteza.emissiveMap = base.map; corteza.emissiveIntensity = 0.35;
+    corte.color.set('#3a2216'); corte.emissive = new THREE.Color('#ff6a1a'); corte.emissiveMap = corte.map; corte.emissiveIntensity = 0.6;
+  }
+  return (TRONCO.mats[a] = [corteza, corte]);
+}
+function geoTrozoTronco(desde, hasta) {
+  const k = desde.toFixed(2) + '|' + hasta.toFixed(2);
+  if (TRONCO.cortes.has(k)) return TRONCO.cortes.get(k);
+  const r = cortarTronco(TRONCO.malla, desde, hasta);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(r.nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2));
+  for (const gr of r.grupos) geo.addGroup(gr.inicio, gr.cuenta, gr.material);
+  geo.computeBoundingSphere();
+  const v = { geo, radio: r.radio, largo: r.largo };
+  TRONCO.cortes.set(k, v);
+  return v;
+}
+function cargarTronco(ctx) {
+  if (TRONCO.promesa) return TRONCO.promesa;
+  TRONCO.promesa = ctx.cargarModelo(RUTA_TRONCO).then(res => {
+    if (!res) return false;
+    let m = null; res.escena.traverse(o => { if (o.isMesh && !m) m = o; });
+    if (!m) return false;
+    const g = m.geometry.index ? m.geometry : m.geometry;
+    TRONCO.malla = { pos: g.attributes.position.array, nor: g.attributes.normal.array, uv: g.attributes.uv.array, idx: g.index ? g.index.array : null };
+    g.computeBoundingBox(); TRONCO.yMin = g.boundingBox.min.y; TRONCO.yMax = g.boundingBox.max.y;
+    TRONCO.corteza = m.material;
+    return true;
+  });
+  return TRONCO.promesa;
+}
+// opts: { largo, radio, semilla, aspecto, provisional: material del cilindro mientras carga }
+function piezaTronco(ctx, opts) {
+  const g = new THREE.Group(), largo = opts.largo, radio = opts.radio;
+  const prov = malla(uvEnMetros(new THREE.CylinderGeometry(radio, radio, largo, 12), 1), opts.provisional || mat('#6b4f36'));
+  g.add(prov);
+  if (!ctx || !ctx.cargarModelo) return g;
+  cargarTronco(ctx).then(ok => {
+    if (!ok) return;
+    // el grosor del modelo (~0,14 m) se escala al radio pedido; el largo sale del corte (o se estira si no cabe)
+    const r0 = 0.14, s = radio / r0, total = TRONCO.yMax - TRONCO.yMin - 0.04;
+    const Lm = Math.min(total, Math.max(0.1, largo / s));
+    const [a, b] = elegirTramo(TRONCO.yMin, TRONCO.yMax, Lm, opts.semilla || 1);
+    const t = geoTrozoTronco(a, b);
+    const m = malla(t.geo, matsTronco(opts.aspecto));
+    m.scale.set(s, largo / t.largo, s);
+    g.remove(prov); g.add(m);
+  });
+  return g;
+}
+
 registrarDibujo('peligro', (el, ctx) => {
   const p = el.props, g = new THREE.Group(), y0 = ctx.baseY, rel = (x, y, z) => new THREE.Vector3(x - el.x, y - y0, z - el.z);
   if (p.clase === 'patrulla') {
     const b = bicho(p); g.add(b);
     const ang = Math.atan2(p.movimiento.eje[0], p.movimiento.eje[2]);
-    g.userData.animar = t => { const e = E.estadoPeligro(el, t); b.position.copy(rel(e.x, e.y - p.alto / 2, e.z)); b.rotation.y = ang + e.giro; b.position.y += Math.abs(Math.sin(t * 9)) * 0.04; };
+    const cola = b.userData.cola;
+    g.userData.animar = t => {
+      const e = E.estadoPeligro(el, t); b.position.copy(rel(e.x, e.y - p.alto / 2, e.z)); b.rotation.y = ang + e.giro;
+      if (cola) { cola.rotation.y = Math.sin(t * 11) * 0.45; b.position.y += Math.sin(t * 2.3) * 0.12; } // el pez nada: cola y vaivén
+      else b.position.y += Math.abs(Math.sin(t * 9)) * 0.04;
+    };
   } else if (p.clase === 'rodante') {
     const A = p.puntos[0], Z = p.puntos[p.puntos.length - 1], dir = new THREE.Vector3(Z.x - A.x, 0, Z.z - A.z).normalize(), eje = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
     let b;
     if (p.ancho) { // tronco de lado a lado (props.ancho), que rueda sobre su eje
       b = new THREE.Group();
       const mt = p.aspecto === 'tronco_helado' ? matPe('troncoHielo', { color: '#cfe4f4', roughness: 0.35 }) : p.aspecto === 'tronco_ardiente' ? matPe('troncoArde', { color: '#2a1a12', roughness: 0.9, emissive: '#ff5a10', emissiveIntensity: 0.25 }) : matFoto('madera/t08', '#ffffff');
-      const t = malla(uvEnMetros(new THREE.CylinderGeometry(p.radio, p.radio, p.ancho, 14), 1), mt); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), eje); b.add(t);
-      for (const sx of [-1, 1]) { const tapa = malla(new THREE.CircleGeometry(p.radio * 0.98, 14), matFoto('madera/t02', '#ffffff')); tapa.position.copy(eje).multiplyScalar(sx * (p.ancho / 2 + 0.005)); tapa.lookAt(eje.clone().multiplyScalar(sx * 10)); b.add(tapa); }
+      const t = piezaTronco(ctx, { largo: p.ancho, radio: p.radio, semilla: (p.semilla || 0) + Math.round(Math.abs(el.x * 7 + el.z * 13)), aspecto: p.aspecto, provisional: mt });
+      t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), eje); b.add(t);
     } else b = bolaRodante(p);
     g.add(b);
     g.userData.animar = t => { const e = E.estadoPeligro(el, t); b.visible = e.visible; if (!e.visible) return; b.position.copy(rel(e.x, e.y, e.z)); b.quaternion.setFromAxisAngle(eje, e.giro); };
@@ -1355,24 +1488,73 @@ registrarDibujo('peligro', (el, ctx) => {
   } else if (p.clase === 'pendulo') {
     const plano = new THREE.Vector3(p.plano[0], 0, p.plano[2]), piv = rel(p.pivote.x, p.pivote.y, p.pivote.z), madera = matFoto('madera/t08', '#ffffff');
     const pie = piv.clone().addScaledVector(plano, p.poste || 6), altoPoste = piv.y + 0.4;
-    const poste = malla(new THREE.CylinderGeometry(0.22, 0.28, altoPoste, 8), madera); poste.position.set(pie.x, altoPoste / 2, pie.z); g.add(poste);
-    const viga = malla(new THREE.BoxGeometry(0.3, 0.3, (p.poste || 6) + 0.6), madera); viga.position.copy(piv.clone().addScaledVector(plano, (p.poste || 6) / 2)).setY(piv.y + 0.25); viga.lookAt(viga.position.clone().add(plano).setY(viga.position.y)); g.add(viga);
+    const aspPalo = p.aspecto === 'tronco_helado' ? 'tronco_helado' : 'tronco', semPalo = Math.round(Math.abs(el.x * 3 + el.z * 5));
+    const poste = piezaTronco(ctx, { largo: altoPoste, radio: 0.24, semilla: semPalo + 1, aspecto: aspPalo, provisional: madera }); poste.position.set(pie.x, altoPoste / 2, pie.z); g.add(poste);
+    const viga = piezaTronco(ctx, { largo: (p.poste || 6) + 0.6, radio: 0.17, semilla: semPalo + 2, aspecto: aspPalo, provisional: madera }); viga.position.copy(piv.clone().addScaledVector(plano, (p.poste || 6) / 2)).setY(piv.y + 0.25); viga.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), plano.clone().normalize()); g.add(viga);
     const brazo = new THREE.Group(); brazo.position.copy(piv); g.add(brazo);
     const cuerda = malla(new THREE.CylinderGeometry(0.05, 0.05, p.largo, 6), matPe('cuerda', { color: '#5a4a34' }), false); cuerda.position.y = -p.largo / 2; brazo.add(cuerda);
     const tg = new THREE.Vector3(0, 1, 0).cross(plano).normalize();
     let cabeza;
     if (p.aspecto === 'hacha') { cabeza = malla(new THREE.BoxGeometry(0.12, 1.1, 1.3), matPe('acero', { color: '#8a8f96', metalness: 0.8, roughness: 0.3 })); cabeza.lookAt(plano); }
-    else { cabeza = malla(uvEnMetros(new THREE.CylinderGeometry(p.radio, p.radio, 2 * p.radio + 0.2, 12), 1), p.aspecto === 'tronco_helado' ? matPe('hielo2', { color: '#d8ecff', roughness: 0.3 }) : madera); cabeza.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg); }
+    else {
+      cabeza = piezaTronco(ctx, { largo: 2 * p.radio + 0.2, radio: p.radio, semilla: 11 + Math.round(Math.abs(el.x * 7 + el.z * 13)), aspecto: p.aspecto, provisional: p.aspecto === 'tronco_helado' ? matPe('hielo2', { color: '#d8ecff', roughness: 0.3 }) : madera });
+      cabeza.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg);
+    }
     cabeza.position.y = -p.largo; brazo.add(cabeza);
     const ejeGiro = new THREE.Vector3(0, -1, 0).cross(plano).normalize();
     g.userData.animar = t => { const e = E.estadoPeligro(el, t); brazo.quaternion.setFromAxisAngle(ejeGiro, e.giro); };
   } else if (p.clase === 'llamarada') {
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, m = malla(geoRocaForma('canto', k % 3), matPe('lava', { color: '#2a2220', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.08 })); m.scale.setScalar(0.35 + (k % 3) * 0.08); m.position.set(Math.cos(a) * p.radio, 0.1, Math.sin(a) * p.radio); g.add(m); }
-    const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.9, 16).rotateX(-Math.PI / 2), matPe('brasa', { color: '#401008', emissive: '#ff5a10', emissiveIntensity: 1.2 })); brasa.position.y = 0.05; g.add(brasa);
-    const fuego = new THREE.Mesh(new THREE.ConeGeometry(p.radio, 1, 14, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#ffb03a', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    const nucleo = new THREE.Mesh(new THREE.ConeGeometry(p.radio * 0.55, 1, 10, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#fff2b0', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-    g.add(fuego, nucleo);
-    g.userData.animar = t => { const e = E.estadoPeligro(el, t), h = e.activo ? p.alto * (0.9 + Math.sin(t * 23) * 0.1) : 0.001; fuego.scale.set(1 + Math.sin(t * 17) * 0.06, h, 1); nucleo.scale.set(1, h * 0.7, 1); fuego.visible = nucleo.visible = e.activo; brasa.material.emissiveIntensity = e.activo ? 1.6 : 0.7 + Math.sin(t * 5) * 0.2; };
+    // Boca de fuego: un anillo de piedras con brasas y un chorro de llamas en capas (como las de la hoguera, pero
+    // altas y estrechas), con chispas. Medio segundo antes de encenderse avisa: las brasas se avivan y asoman lenguas.
+    // anillo de piedras oscuras de verdad (con su foto), pequeñas, ennegrecidas por el fuego
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + 0.3, m = malla(geoRocaForma('canto', k % 3), materialRoca('oscura')); m.scale.set(0.2 + (k % 3) * 0.05, 0.14 + (k % 2) * 0.05, 0.2 + ((k + 1) % 3) * 0.05); m.position.set(Math.cos(a) * p.radio * 0.95, 0.05, Math.sin(a) * p.radio * 0.95); m.rotation.y = a * 2.3; g.add(m); }
+    const brasa = new THREE.Mesh(new THREE.CircleGeometry(p.radio * 0.62, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1c0704', roughness: 0.9, emissive: '#ff4a10', emissiveIntensity: 0.5 })); brasa.position.y = 0.05; g.add(brasa);
+    const R = p.radio, A = p.alto || 3;
+    const capas = [
+      { r: 0.85, h: 0.8, col: '#b8260a', op: 0.32, x: 0, z: 0, f: 1.0 },
+      { r: 0.66, h: 1.0, col: '#e8551a', op: 0.45, x: 0.16, z: -0.12, f: 1.35 },
+      { r: 0.6, h: 0.88, col: '#ff7a22', op: 0.45, x: -0.18, z: 0.14, f: 1.7 },
+      { r: 0.42, h: 0.64, col: '#ffb24a', op: 0.6, x: 0.05, z: 0.05, f: 2.0 },
+      { r: 0.26, h: 0.44, col: '#ffe8a8', op: 0.8, x: 0, z: 0, f: 2.4 }
+    ].map((cL, k) => {
+      const geo = new THREE.ConeGeometry(cL.r * R, 1, 7, 4, true).translate(0, 0.5, 0);
+      // estrecha la base: el chorro sale de la boca y se abre a media altura
+      const pos = geo.attributes.position;
+      for (let v = 0; v < pos.count; v++) { const y = pos.getY(v), e = 0.55 + 0.45 * Math.sin(Math.min(1, y * 1.6) * Math.PI / 2); pos.setX(v, pos.getX(v) * e); pos.setZ(v, pos.getZ(v) * e); }
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cL.col, transparent: true, opacity: cL.op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      m.position.set(cL.x * R, 0.1, cL.z * R); m.scale.set(1, 0.001, 1); m.visible = false; g.add(m);
+      return Object.assign(cL, { m, fase: k * 1.9 });
+    });
+    const nCh = 26, posCh = new Float32Array(nCh * 3), semCh = Array.from({ length: nCh }, (_, k) => [((k * 2.399) % 6.283), 0.6 + ((k * 0.618) % 1) * 0.8, (k * 0.377) % 1]);
+    const geoCh = new THREE.BufferGeometry(); geoCh.setAttribute('position', new THREE.BufferAttribute(posCh, 3));
+    const chispas = new THREE.Points(geoCh, new THREE.PointsMaterial({ color: '#ffb448', size: 0.13, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    chispas.frustumCulled = false; g.add(chispas);
+    let nivel = 0, tPrev = null;
+    g.userData.animar = t => {
+      const e = E.estadoPeligro(el, t), c = p.ciclo;
+      const dt = tPrev == null ? 0.016 : Math.min(0.1, Math.max(0, t - tPrev)); tPrev = t;
+      // 0 apagada, ~0,25 aviso (lenguas pequeñas), 1 chorro entero; sube y baja deprisa pero sin saltos
+      const f = c ? ((t / c.periodo + (c.fase || 0)) % 1 + 1) % 1 : 0;
+      const aviso = !e.activo && c ? THREE.MathUtils.smoothstep(f, 1 - 0.5 / c.periodo, 1) : 0;
+      const obj = e.activo ? 1 : aviso * 0.22;
+      nivel += (obj - nivel) * Math.min(1, dt * (obj > nivel ? 16 : 9));
+      for (const L of capas) {
+        const sY = 0.86 + 0.16 * Math.sin(t * 9 * L.f + L.fase) + 0.08 * Math.cos(t * 19 + L.fase);
+        const sXZ = 0.92 + 0.12 * Math.cos(t * 7 * L.f + L.fase);
+        L.m.visible = nivel > 0.02;
+        L.m.scale.set(sXZ, Math.max(0.001, A * L.h * nivel * sY), sXZ);
+        L.m.rotation.y = t * (0.8 + L.f * 0.5) + L.fase;
+        L.m.rotation.z = Math.sin(t * 5.3 + L.fase) * 0.06;
+      }
+      brasa.material.emissiveIntensity = 0.35 + Math.sin(t * 5) * 0.1 + aviso * 0.9 + nivel * 0.8;
+      const at = geoCh.attributes.position;
+      for (let k = 0; k < nCh; k++) {
+        const [ang, vel, off] = semCh[k], u = (t * (0.35 + 1.4 * nivel) * vel + off) % 1, rad = R * (0.15 + u * (0.35 + 0.5 * nivel)), a = ang + t * 1.3 + u * 2.2;
+        at.setXYZ(k, Math.cos(a) * rad, 0.15 + u * (0.6 + A * 1.25 * nivel), Math.sin(a) * rad);
+      }
+      at.needsUpdate = true;
+      chispas.material.opacity = 0.35 + 0.6 * Math.max(nivel, aviso);
+    };
   }
   if (g.userData.animar) g.userData.animar(ctx.tiempo ? ctx.tiempo() : 0);
   return g;
@@ -1819,7 +2001,7 @@ export class Escena3D {
     this.reloj = 0;
     this._muestrasCaminos = null;
     this.loader = new GLTFLoader();
-    const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/libs/draco/gltf/');
+    const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/');
     this.loader.setDRACOLoader(draco); this.loader.setMeshoptDecoder(MeshoptDecoder);
     this.vegetacion = new Vegetacion({ renderer: this.renderer, loader: this.loader, calidad: this.o.calidad, especies: Object.assign({}, E.ARBOLES_GLB, E.ARBOLES_EZ || {}, E.ARBOLES_PROC || {}) });
     this.raiz.add(this.vegetacion.grupo);
@@ -2028,10 +2210,21 @@ export class Escena3D {
       .lerp(new THREE.Color('#ffd29d'), horaDorada * 0.92)
       .lerp(new THREE.Color('#ff9a52'), ocaso * (1 - horaDorada * 0.45));
     if (diaLuz < 0.05) colSol.set('#8fa6d8');
+    // Luz de luna (opcional, esc.ambiente.luna 0-1): al caer la noche la luz direccional deja el sol bajo el horizonte
+    // y pasa a una luna alta y opuesta, fría y suave, que perfila el relieve y da sombras tenues
+    const fLuna = this.esc && this.esc.ambiente && this.esc.ambiente.luna ? THREE.MathUtils.clamp(Number(this.esc.ambiente.luna) || 0, 0, 1) : 0;
+    const noche = fLuna * smooth(0.3, 0, diaLuz);
+    if (noche > 0) {
+      // la misma luna que pinta el cielo dinámico (cielo-dinamico.js)
+      const dirLuna = new THREE.Vector3(-sun.x * 0.8 + 0.25, Math.max(0.32, -sun.y * 0.75 + 0.38), -sun.z * 0.8 - 0.18).normalize();
+      this.dirSol.lerp(dirLuna, smooth(0, 0.6, noche)).normalize();
+      this._intensidadSol += (ibl ? 0.7 : 0.5) * noche * mSol;
+      colSol.lerp(new THREE.Color('#a9bfef'), noche);
+    }
     this._baseSolColor = colSol.clone();
     this._baseSolInt = this._intensidadSol;
-    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz) : 0) * fAmbMediodia * mAmb;
-    this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz)) * fAmbMediodia * mAmb;
+    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche) : 0) * fAmbMediodia * mAmb;
+    this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz + 0.2 * noche)) * fAmbMediodia * mAmb;
     if (this.csm) this.csm.aplicarLuz(colSol, this._intensidadSol);
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
     this.hemi.intensity = this._baseHemiInt;
@@ -2076,7 +2269,7 @@ export class Escena3D {
     }
     this._mostrarCielo();
     if (this.fotorrealismo.post) {
-      this.renderer.toneMappingExposure = (0.50 + 0.40 * diaLuz + 0.04 * horaDorada - 0.065 * mediodia) * mExp;
+      this.renderer.toneMappingExposure = (0.50 + 0.40 * diaLuz + 0.04 * horaDorada - 0.065 * mediodia + 0.1 * noche) * mExp;
     } else {
       this.renderer.toneMappingExposure = (1.0 - 0.06 * mediodia) * mExp;
     }
@@ -2346,7 +2539,10 @@ export class Escena3D {
 
   _actualizarOclusionCueva(camara, dt) {
     let profObj = 0;
-    if (camara && this.sdk && typeof this.sdk.estaEnCueva === 'function') {
+    // Un juego puede decir él mismo cuánto se está dentro de una cueva (0 fuera … 1 al fondo): p. ej. con la cámara
+    // fuera, de lado, y el personaje dentro (opción profundidadCueva: () => número)
+    if (typeof this.o.profundidadCueva === 'function') profObj = THREE.MathUtils.clamp(+this.o.profundidadCueva() || 0, 0, 1);
+    else if (camara && this.sdk && typeof this.sdk.estaEnCueva === 'function') {
       const en = this.sdk.estaEnCueva(camara.position.x, camara.position.y, camara.position.z, 0.9);
       if (en && en.q) {
         let dBoca = Math.max(0, en.q.sDist || 0);
@@ -4745,7 +4941,9 @@ export class Escena3D {
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
       let proxHoguera = 0;
-      const cp = camara.position;
+      // Por defecto se oye desde la cámara; un juego con la cámara lejos (p. ej. de lado) puede dar otra posición
+      // de escucha con la opción posicionOyente: () => { x, y, z }
+      const cp = (typeof this.o.posicionOyente === 'function' && this.o.posicionOyente()) || camara.position;
       for (const el of this.esc.elementos) {
         if (el.tipo === 'cascada') {
           const p = el.props || {};

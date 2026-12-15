@@ -3,7 +3,7 @@
 // .escenario.json); las aplicaciones viven aparte (carpeta apps/) y solo hablan con el motor a través de este módulo.
 //
 // Requisitos de la página que lo importe (ver apps/cronicas/index.html):
-//  · importmap de «three» y «three/addons/» (Three.js 0.186.1)
+//  · importmap de «three» y «three/addons/» (Three.js 0.187.0)
 //  · scripts clásicos del motor, en este orden: escenario-core.js, rally-disenado.js, pradera-atlas.js,
 //    texturas-lib.js, catalogo-rpg.js, almacen.js
 //

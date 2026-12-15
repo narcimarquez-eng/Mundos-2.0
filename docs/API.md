@@ -2,7 +2,7 @@
 
 El programa expone **cuatro capas de API** pensadas para automatizar mundos, integrarlos en videojuegos (RPG, rally, plataformas, FPS, aventura) o consultar sus capacidades desde otros servicios:
 
-1. **API de Navegador Unificada (`window.MundoAPI`)** — disponible automáticamente en el **Editor** (`index.html`) y el **Visor** (`visor.html`).
+1. **API de Navegador Unificada (`window.MundoAPI`)** — disponible automáticamente en el **Editor** (`editor.html`) y el **Visor** (`visor.html`).
 2. **Núcleo Isomórfico sin DOM (`Escenario` · `js/escenario-core.js`)** — funciona en navegador y en Node.js (`require('./js/escenario-core.js')`) sin depender de Three.js.
 3. **SDK Físico y Espacial de Juego (`MundoSDK` · `js/mundo-sdk.js`)** — colisionadores, altura pisable sobre puentes/cuevas/ruinas/molinos, fricción de superficies, triggers y raycast.
 4. **API HTTP REST de Descubrimiento (`/api/*` · `server.js`)** — endpoints JSON de solo lectura para consultar plantillas, tipos de elementos, especies de árboles y capacidades activas.

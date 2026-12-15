@@ -38,7 +38,9 @@ jobs:
       - name: Preparar artefacto estático
         run: |
           mkdir -p _site
-          cp -r index.html visor.html creador-de-pueblos.html css js assets glb public mundos apps _site/ 2>/dev/null || true
+          cp -r index.html editor.html visor.html creador-de-pueblos.html juego-25d.html css js assets glb public mundos apps enemigos-editor _site/ 2>/dev/null || true
+          # Portada, editor y juegos: falla el despliegue si falta alguna página principal
+          for f in index.html editor.html visor.html juego-25d.html creador-de-pueblos.html; do test -f "_site/$f"; done
           # Apps construidas sobre el motor (js/runtime.js): falla el despliegue si falta la de Crónicas o su mapa
           test -f _site/apps/cronicas/index.html
           test -f _site/apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json

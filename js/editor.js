@@ -103,6 +103,10 @@ function alternarPrueba(tipo) {
     return;
   }
   if (!esc) return;
+  if (esc.juego && esc.juego.tipo === 'plataformas_25d') { // nivel 2.5D: se prueba en su propio juego
+    guardarYa().then(() => { location.href = 'juego-25d.html?jugar&id=' + encodeURIComponent(esc.id); });
+    return;
+  }
   salirBorradoPueblo(false);
   tc.detach();
   cajaSel.visible = false;
@@ -2371,6 +2375,7 @@ function panelEscenario() {
   cuerpo.append(titulo('Ambiente'),
     deslizador('Hora del día', esc.ambiente.hora, 0, 24, 0.25, (v, fin) => { esc.ambiente.hora = v; escena.setHora(v); if (fin) programarGuardado(); }, v => { const hh = Math.floor(v), mm = Math.round((v - hh) * 60); return hh + ':' + String(mm).padStart(2, '0'); }),
     deslizador('Dirección / Acimut del sol', esc.ambiente.acimutSol == null ? 0 : esc.ambiente.acimutSol, 0, 360, 1, (v, fin) => { esc.ambiente.acimutSol = v; escena.setAcimutSol(v); if (fin) programarGuardado(); }, v => Math.round(v) + '°'),
+    deslizador('Luz de luna (noche)', esc.ambiente.luna == null ? 0 : esc.ambiente.luna, 0, 1, 0.05, (v, fin) => { esc.ambiente.luna = v; escena.setHora(esc.ambiente.hora); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Brillo / exposición', esc.ambiente.exposicion == null ? 1.0 : esc.ambiente.exposicion, 0.35, 2.0, 0.05, (v, fin) => { escena.setIluminacion({ exposicion: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Intensidad del sol', esc.ambiente.intensidadSol == null ? 1.0 : esc.ambiente.intensidadSol, 0, 2.2, 0.05, (v, fin) => { escena.setIluminacion({ intensidadSol: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
     deslizador('Luz ambiental / sombras', esc.ambiente.intensidadAmbiente == null ? 1.0 : esc.ambiente.intensidadAmbiente, 0, 2.2, 0.05, (v, fin) => { escena.setIluminacion({ intensidadAmbiente: v }); if (fin) programarGuardado(); }, v => Math.round(v * 100) + '%'),
@@ -2764,6 +2769,7 @@ $('nv-crear').addEventListener('click', async ev => {
   if (nuevo.juego && nuevo.juego.tipo === 'plataformas') aviso(nuevo.juego.jugable
     ? `Nivel comprobado: se puede pasar (${nuevo.juego.recorrido} m de recorrido, ${nuevo.juego.desnivel} m de desnivel)`
     : 'Ojo: este nivel no ha pasado la comprobación: ' + nuevo.juego.problemas.join(', '));
+  else if (nuevo.juego && nuevo.juego.tipo === 'plataformas_25d') aviso('Nivel 2.5D creado: pulsa 🎮 Probar para jugarlo con el robot');
   else aviso('Escenario creado');
 });
 
@@ -2860,8 +2866,38 @@ window.addEventListener('beforeunload', () => { if (esc) { clearTimeout(guardarT
 (async function arrancar() {
   redimensionar();
   usarHerramienta('ver');
-  const urlId = new URLSearchParams(location.search).get('id');
+  const qsArranque = new URLSearchParams(location.search);
+  const urlId = qsArranque.get('id');
   const ret = leerRetornos()[0];
+
+  // Enlaces «Editar» de la portada: ?plantilla=<id> crea un escenario nuevo desde esa plantilla (p. ej. un nivel 2.5D)
+  // y ?blueprint=<ruta .json del mismo sitio> carga un Blueprint de WorldAPI (p. ej. el mapa de Crónicas).
+  const urlPlantilla = qsArranque.get('plantilla'), urlBlueprint = qsArranque.get('blueprint');
+  if (!urlId && !ret && urlPlantilla && E.PLANTILLAS[urlPlantilla]) {
+    const pl = E.PLANTILLAS[urlPlantilla];
+    abrirEscenario(E.crear({ plantilla: urlPlantilla, semilla: 1, nombre: pl.nombre }));
+    await guardarYa();
+    history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(esc.id));
+    aviso('Copia editable de «' + pl.nombre + '» creada. Tus cambios se guardan en este navegador.');
+    return;
+  }
+  if (!urlId && !ret && urlBlueprint) {
+    try {
+      const u = new URL(urlBlueprint, location.href);
+      if (u.origin !== location.origin || !/\.json$/i.test(u.pathname)) throw new Error('El Blueprint debe ser un .json de este mismo sitio');
+      const bp = await (await fetch(u.href)).json();
+      for (let i = 0; i < 100 && !(window.WorldAPI && window.WorldAPI.loadBlueprint); i++) await new Promise(r => setTimeout(r, 50));
+      const r = window.WorldAPI.loadBlueprint(bp);
+      if (!r || !r.ok) throw new Error((r && r.errors && r.errors.join('; ')) || 'loadBlueprint falló');
+      await guardarYa();
+      history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(esc.id));
+      aviso('Mapa «' + (bp.name || u.pathname) + '» cargado desde ' + u.pathname + '. Tus cambios se guardan en este navegador.');
+      return;
+    } catch (e) {
+      console.error(e);
+      aviso('No se pudo cargar el Blueprint: ' + e.message);
+    }
+  }
   let id = urlId;
   if (ret) id = ret.v.sessionId.slice(4);
 

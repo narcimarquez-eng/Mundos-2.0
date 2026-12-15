@@ -3,7 +3,7 @@
 import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
 
-const URL_EDITOR = new URL('../../../index.html', import.meta.url).href;
+const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
 const aviso = document.getElementById('arranque');
 
 async function iniciar() {

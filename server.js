@@ -459,9 +459,12 @@ app.get('/api/info', (_req, res) => {
     formato: core ? core.FORMATO : 'escenario-3d',
     versionFormato: core ? core.VERSION : 1,
     rutas: {
-      editor: '/',
+      portada: '/',
+      editor: '/editor.html',
       visor: '/visor.html',
       pueblos: '/creador-de-pueblos.html',
+      juego25d: '/juego-25d.html',
+      cronicas: '/apps/cronicas/',
       apiInfo: '/api/info',
       apiCapacidades: '/api/capacidades',
       apiPlantillas: '/api/plantillas',

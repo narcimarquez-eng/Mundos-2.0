@@ -25,7 +25,7 @@ los recursos propios del juego se resuelven desde sus módulos con `import.meta.
 
 ## Editar el mapa
 
-El mapa es un Blueprint normal: ábrelo en el editor (`http://localhost:3000/`, «✨ Generar con IA» → Puente JSON, o
+El mapa es un Blueprint normal: ábrelo en el editor (botón «✏️ Editar el mapa» de la portada, que abre `http://localhost:3000/editor.html?blueprint=apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`; «✨ Generar con IA» → Puente JSON, o
 `window.WorldAPI.loadBlueprint(...)` desde la consola), retócalo y guarda `window.WorldAPI.getCurrentBlueprint()`
 en `apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`. `js/mundo.js` localiza los POIs por `_bpId`: si
 renombras ids del Blueprint, actualiza también ese módulo.

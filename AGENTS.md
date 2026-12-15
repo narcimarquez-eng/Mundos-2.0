@@ -23,7 +23,8 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
 - **Puerto exacto:** `3000` (`PORT` configurable por variable de entorno).
 - **Prueba en móvil / tablet en red local:** `server.js` enlaza en `HOST = '0.0.0.0'` por defecto, así que basta abrir `http://<IP-local>:3000` desde otro dispositivo en la misma Wi-Fi (si en algún entorno se arranca con Vite u otro dev server, añadir `--host` para exponerlo en la red local).
 - **Rutas principales:**
-  - Editor: `http://localhost:3000/` (`index.html`)
+  - Portada (juegos y herramientas): `http://localhost:3000/` (`index.html`)
+  - Editor: `http://localhost:3000/editor.html` (`editor.html`; admite `?id=`, `?plantilla=<id>` y `?blueprint=<ruta .json>`)
   - Visor: `http://localhost:3000/visor.html`
   - Descubrimiento REST: `GET /api/info` y `GET /api/capacidades`
 - **Recarga de cambios:** los archivos en `js/` son módulos ES directos; tras editar código fuente, recarga la pestaña del navegador (o espera la recarga automática si usas un servidor con HMR/Vite). Si modificas `server.js`, reinicia el proceso Node.
@@ -46,6 +47,7 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
   - `js/geo/interactivos-fauna.js` — `portal` (`portal_magico`), `chest` (`cofre_tesoro`), `crystals` (`cristal_magico`) y fauna.
   - `js/geo/puentes.js` — `bridge` (`puente_colgante` y viaductos).
   - `js/geo/fuego.js` — `campfire` (`hoguera`), antorchas y lava.
+  - `js/geo/plantas-weeds.js` — `garden` y `flower_meadow` (`plantio`): huertos, jardines, girasoles, helechales, humedales y praderas de flores con la geometría de WeedsJS (copia local en `js/vendor/weedsjs/`, solo `weedsjs/geometry`, compatible con `WebGLRenderer`).
   - `js/casas-pueblo-3d.js`, `js/pueblos3d.js` — `house` (`casa_pueblo`) y `village_cluster` (`pueblo`).
   - `js/escenario-core.js` — núcleo de datos, rejilla de alturas, biomas, trazador y suavizado de caminos (`caminos`) y serialización `.escenario.json`.
 - **Terreno, materiales PBR, vegetación y skyboxes:**
@@ -58,7 +60,7 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
 - **Runtime del motor y aplicaciones (`apps/`):** el motor solo crea y ejecuta mundos; las aplicaciones (juegos, recorridos…) viven aparte.
   - `js/runtime.js` — API para apps: `crearMundo({ contenedor })` devuelve `{ escena, camara, renderer, scene, esc, sdk, worldApi, cargarBlueprint(url|obj), cargarEscenario(url|json), alFotograma(fn), destruir() }`. Monta el renderer y `Escena3D` sin editor (no guarda en el almacén del usuario) y conecta `window.WorldAPI`.
   - Cada app en `apps/<nombre>/` con su `index.html` (importmap + scripts clásicos del motor + `<base href="../../">` para que el motor resuelva `assets/…`), sus módulos, CSS, mundo y tests (`apps/*/test/*.test.js`, incluidos en `npm test`).
-  - El editor (`index.html`, `js/editor.js`) y el visor no deben importar nada de `apps/`.
+  - El editor (`editor.html`, `js/editor.js`) y el visor no deben importar nada de `apps/`.
   - `apps/cronicas/` — Action-RPG «Crónicas del Umbral Roto» (ver `apps/cronicas/README.md`): `http://localhost:3000/apps/cronicas/`. Su mapa es `apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`; `apps/cronicas/js/mundo.js` localiza sus POIs por `_bpId`, así que si renombras ids del Blueprint actualiza también ese módulo.
 
 ---
@@ -68,7 +70,7 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
 Sigue siempre este protocolo paso a paso al crear o iterar un escenario:
 
 1. **Arrancar y comprobar entorno:**
-   - Ejecuta `npm run dev` y abre `http://localhost:3000/` en el navegador automatizado.
+   - Ejecuta `npm run dev` y abre `http://localhost:3000/editor.html` en el navegador automatizado.
    - Comprueba que no hay errores de consola y que `typeof window.WorldAPI === 'object'` es `true`.
 2. **Consultar el esquema vivo (nunca inventar IDs):**
    - Ejecuta `window.WorldAPI.getBlueprintSchema()` en la consola del navegador para leer los valores válidos actuales de `biome`, `skyboxPreset`, `rockStyle`, `terrain.preset`, `pois[].type`, `zone` y `paths[].style`.

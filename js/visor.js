@@ -143,6 +143,10 @@ function usarModo(m) {
   $('joystick').hidden = !(tactil && (m === 'vuelo' || m === 'paseo'));
   $('botones-altura').hidden = !(tactil && m === 'vuelo');
   $('ayuda-modo').textContent = m === 'prueba' ? '' : (tactil ? AYUDAS_TACTIL[m] : AYUDAS[m]);
+  if (m === 'prueba' && esc && esc.juego && esc.juego.tipo === 'plataformas_25d') { // nivel 2.5D: se juega en su propio juego
+    location.href = 'juego-25d.html?jugar&id=' + encodeURIComponent(esc.id || '');
+    return;
+  }
   if (m === 'prueba' && prueba && !prueba.activo) {
     prueba.iniciar(esc && esc.plantilla === 'rally' ? 'vehiculo' : 'personaje');
     return;
@@ -457,7 +461,7 @@ function captura() {
   }, 'image/png');
 }
 $('btn-captura').addEventListener('click', captura);
-$('btn-editar').addEventListener('click', () => { location.href = 'index.html' + (esc ? '?id=' + encodeURIComponent(esc.id) : ''); });
+$('btn-editar').addEventListener('click', () => { location.href = 'editor.html' + (esc ? '?id=' + encodeURIComponent(esc.id) : ''); });
 $('btn-abrir').addEventListener('click', () => $('fichero').click());
 $('fichero').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = '';

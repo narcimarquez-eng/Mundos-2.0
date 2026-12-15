@@ -5,7 +5,7 @@ Editor y visor 3D profesional para diseñar, explorar y exportar **escenarios ju
 Incluye un **Modo Prueba interactivo** (a pie o en vehículo 4×4 con física real por superficie, puertas monumentales, portales de teletransporte, cofres del tesoro, monolitos/fuentes de bendición y linterna en cuevas), un **motor de vegetación con árboles `.glb` y 8 especies `EZ-Tree` con texturas fotográficas PBR 1K reales y variación orgánica aleatoria**, un **SDK físico reutilizable** y una **API completa** ([ver `docs/API.md`](docs/API.md)).
 
 > **Agentes IA (Google Antigravity / codificación asistida):** lee primero **[`AGENTS.md`](AGENTS.md)** antes de modificar código o generar mundos.
-> 1. Instala y arranca con `npm install && npm run dev` (puerto `3000`, accesible en LAN en `0.0.0.0:3000`) y abre `http://localhost:3000/`.
+> 1. Instala y arranca con `npm install && npm run dev` (puerto `3000`, accesible en LAN en `0.0.0.0:3000`) y abre `http://localhost:3000/` (portada con los juegos y las herramientas; el editor está en `/editor.html`).
 > 2. Consulta los valores válidos con `window.WorldAPI.getBlueprintSchema()` o usa `mundos/ejemplo-pandora.blueprint.json` como plantilla.
 > 3. Genera un mundo con `window.WorldAPI.loadBlueprint(json)` y retócalo sin regenerar el terreno con `window.WorldAPI.patch(partialJson)`.
 > 4. Audita siempre con `window.WorldAPI.getSceneReport()` + `await window.WorldAPI.captureViews(['hero', 'aerial', 'walk_start'])`.
@@ -89,8 +89,17 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 - 🕳 **`gruta_santuario`** y ⛏ **`minas_moria`**: escenarios subterráneos monumentales.
 - 🏎 **Rally**: Circuito de rally (con pueblo andaluz e Iglesia de Moguer), Sierra Nevada, Desierto, Otoño, Costa Tropical y 6 circuitos diseñados a mano (`js/rally-disenado.js`: Castilla, Pinsapar, Bosque Boreal, Tabernas, Costa de Acantilados y Cañón de los Riscos).
 - 🍄 **Plataformas**: `plataformas`, `mundo-plataformas` (con biomas, gemas, peligros, tejados y validación estricta de saltos) y `plataformas_lago`.
+- 🤖 **Plataformas 2.5D**: `plataformas_25d` · *Valle del Robot*, 💦 `plataformas_25d_rio` · *Río de las Cascadas* 🌅 `plataformas_25d_ocaso` · *Ruinas del Ocaso* y 🏔 `plataformas_25d_cumbres` · *Cumbres Heladas*, los niveles del juego de scroll lateral `juego-25d.html` (`js/plataformas-25d.js`, `js/plataformas-25d-rio.js`, `js/plataformas-25d-ocaso.js`, `js/plataformas-25d-cumbres.js`).
 - 🗺 **Geografía y RPG**: `rpg`, `islas`, `montanas`, `desierto`, `volcan`, `gran_canon`, `costa_acantilados`, `desfiladeros`, `valle_mesas`, `tepuis` y `vacio`.
 - 🏘 **Casas y Pueblos integrados**: **Estudio de Pueblos** integrado directamente en el editor (edición en vivo de los 8 estilos, urbanismo, trazado, murallas y modal a pantalla completa de `creador-de-pueblos.html` sin recargar la página) y paleta directa de **15 modelos de casas** (`casa_pueblo`: entramado, cabañas, casas andaluzas, cabañas de madera artesanales y arquitectura de piedra) elegibles en 1 clic desde `Colocar`, zonas de combate, entradas de mazmorra y catálogo de 342 modelos `.glb` + importación local de `.glb`.
+
+### 8. Juego de Plataformas 2.5D · *Robot Alado* (`juego-25d.html`)
+- Plataformas de scroll lateral en el que el mundo 3D completo del motor (terreno, agua, cielo, árboles EZ-Tree, pueblo, plataformas y peligros) es el escenario y el robot alado `glb/personajes/robot_alado.glb` es el protagonista, con sus animaciones (andar, correr, saltar, planear con las alas, picado, ataque giratorio, daño y victoria).
+- El nivel es un escenario normal (`plantilla: 'plataformas_25d'`): se abre y edita en el editor y **`🎮 Probar` lo juega en el juego 2.5D**.
+- Cuatro niveles: *Valle del Robot*, *Río de las Cascadas* (pozas donde se nada, peces, cascadas, puentes colgante y de madera, y una cueva-túnel vista en corte con un abismo y su puente) y *Ruinas del Ocaso* (del atardecer a la noche mientras se juega: tirolina, doble salto, lava, llamaradas, puente de piedra, cofre, cristales y una puerta rúnica) y *Cumbres Heladas* (bioma nevado, de la noche al amanecer con nieve por tramos: tobogán de hielo, placas de hielo que se hunden en agua helada, poza termal con géiser, ventisca que frena y empuja, puente de cuerda y un monasterio en la cumbre).
+- Física 2D propia (salto variable, *coyote time*, pendientes, plataformas de un solo sentido y móviles, bloques con estrella, setas trampolín, géiseres, corrientes de aire, planeo, picado, nado, hielo, placas que se hunden y ventisca) con pruebas en `test/juego25d*.test.js`.
+- Controles: `←/→` o `A/D` moverse · `Espacio` saltar (mantener en el aire: planear) · `Shift` correr · `↓` agacharse / picado · `J` ataque giratorio · `P` pausa · `R` reintentar. También mando y controles táctiles.
+- Guía completa en **[`docs/JUEGO-25D.md`](docs/JUEGO-25D.md)**.
 
 ---
 
@@ -99,7 +108,8 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | Archivo | Función |
 |---|---|
 | `server.js` | Servidor Express (puerto 3000) + endpoints REST (`/api/info`, `/api/capacidades`, `/api/plantillas`, `/api/elementos`, `/api/arboles`). |
-| `index.html` + `js/editor.js` | Editor visual completo de escenarios 3D (con Estudio de Pueblos integrado). |
+| `index.html` | Portada: juegos (Crónicas, Robot Alado 2.5D) con botones Jugar/Editar y herramientas. |
+| `editor.html` + `js/editor.js` | Editor visual completo de escenarios 3D (con Estudio de Pueblos integrado). |
 | `visor.html` + `js/visor.js` | Visor independiente con cámaras, ajustes y Modo Prueba. |
 | `js/api.js` | Fachada unificada **`window.MundoAPI`** expuesta en Editor y Visor. |
 | `js/escenario-core.js` | Núcleo puro (navegador y Node): terreno, biomas, pinceles, caminos, tipos de elementos, catálogo `CASAS_PUEBLO`, plantillas, serialización `.escenario.json`. |
@@ -114,6 +124,13 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | `js/mundo-sdk.js` + `js/modo-prueba.js` | SDK físico/colisiones/triggers y controlador jugable a pie y en vehículo 4×4. |
 | `js/agua.js`, `js/cielo-dinamico.js`, `js/clima.js`, `js/audio-mundo.js` | Agua reflectante, cielo dinámico HDR, partículas climáticas y sonido procedural. |
 | `js/almacen.js` | Persistencia local en IndexedDB (escenarios y modelos `.glb`). |
+| `juego-25d.html` + `js/juego25d/juego.js` | Juego de plataformas 2.5D: bucle, reglas, cámara lateral, HUD y entrada (teclado, táctil y mando). |
+| `js/plataformas-25d.js` | Plantilla `plataformas_25d` (nivel *Valle del Robot*) y `extraerMundo2D()`, que convierte el escenario en el mundo 2D del juego (suelo, plataformas, agua, puentes y cuevas). |
+| `js/plataformas-25d-rio.js` | Plantilla `plataformas_25d_rio` (nivel 2, *Río de las Cascadas*). |
+| `js/plataformas-25d-ocaso.js` | Plantilla `plataformas_25d_ocaso` (nivel 3, *Ruinas del Ocaso*). |
+| `js/plataformas-25d-cumbres.js` | Plantilla `plataformas_25d_cumbres` (nivel 4, *Cumbres Heladas*, bioma nevado). |
+| `js/juego25d/fisica.mjs` | Física 2D de plataformas, pura y probada en Node. |
+| `js/juego25d/jugador.js`, `efectos.js`, `sonidos.js` | Robot GLB con sus animaciones, partículas y sonido sintetizado. |
 | `docs/API.md` | Documentación completa de `window.MundoAPI`, `Escenario`, `MundoSDK`, `EZ-Tree` y endpoints REST. |
 | `docs/FORMATO-ESCENARIO.md` | Especificación del formato `.escenario.json`. |
 
@@ -123,7 +140,7 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 
 ```bash
 npm install
-npm start        # http://localhost:3000 (Editor en /, Visor en /visor.html, API en /api/capacidades)
+npm start        # http://localhost:3000 (Editor en /, Visor en /visor.html, juego 2.5D en /juego-25d.html, API en /api/capacidades)
 npm test         # Pruebas del núcleo, plataformas, relieve y circuitos
 ```
 

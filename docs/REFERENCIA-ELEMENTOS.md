@@ -60,6 +60,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `material` (`''` normal | `'hielo'` PBR glaciar local `frozen_water`)
   - `textura` (`'madera/t01'`, textura local o `''`)
   - `color` (`'#ffffff'`, tiñe la textura)
+  - `material` (opcional: `'hielo'` = hielo glaciar con la textura PBR `frozen_water`, brillante y azulado; ignora la textura). También en `cilindro` y en `plataforma` con estilo color
 
 ### `plataforma` — Plataforma
 - **Forma**: `punto`
@@ -170,6 +171,15 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `altoMin` (`6`), `altoMax` (`13`), `rocas` (`0.15`), `holgura` (`0` m libres junto a caminos)
   - `sotobosque` (`'natural'` | `'hierba'` | `'hierbaAlta'` | `'flores'` | `'prado'` | `'nada'`), `densidadSoto` (`0.6`)
   - `variacion` (`0.75`), `semilla` (`1`)
+
+### `plantio` — Plantío / jardín (área, plantas WeedsJS)
+- **Forma**: `area` (ignora `rotY` y `escala`; usa `props.radio`). En `WorldAPI`: `garden` (huerto por defecto) y `flower_meadow` (pradera de flores).
+- **Colocación**: planta especies de WeedsJS sobre el terreno, fuera del agua (salvo `humedal`), de pendientes > ~37° y de los caminos (`holgura`). Los estilos con surcos dibujan un bancal de tierra. Las plantas no tienen colisión.
+- **Rendimiento**: una malla instanciada por especie y variante; detalle medio hasta `radio + 15` m, lejano después y nada más allá de `radio + 450` m. Máximo ~4000 plantas por área (×0.5 en calidad baja).
+- **Propiedades**:
+  - `radio` (`12`, 2–120 m), `estilo`: `'pradera_flores'` | `'huerto'` | `'jardin'` | `'girasoles'` | `'helechal'` | `'sotobosque_primavera'` | `'humedal'` | `'borde_camino'`
+  - `densidad` (`1`, ×), `tamano` (`1`, ×), `madurez` (vacío = la del estilo; 0.2 capullo · 0.5 flor · 0.8 fruto · 1 seco)
+  - `viento` (`0.6`, 0–2), `borde` (`0.35`, borde difuso), `orientacion` (`0`°, surcos), `holgura` (`0` m), `semilla` (`1`)
 
 ### `roca` — Roca suelta
 - **Forma**: `punto`
@@ -368,6 +378,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **`potenciador`**: flotante sobre `baseY` (`tipo: 'doble_salto'|'velocidad'|'iman'|'planeador'`, `duracion: 15`).
 - **`apilado`**: conjunto de peldaños adosados a una fachada (`medio: 'cajas'`, `piezas: [{ x, z, ancho, fondo, alto, aspecto }]`).
 - **`peligro`**: `clase` (`'pinchos'` | `'rodante'` | `'patrulla'` | `'pendulo'` | `'llamarada'`), `aspecto`, `ancho` (`X`), `fondo` (`Z`), `alto`, `radio` (ver física detallada en `docs/FORMATO-ESCENARIO.md`).
+  - **Troncos de verdad**: los péndulos con `aspecto` `'tronco'`, `'tronco_helado'` o `'tronco_ardiente'` (la cabeza, el poste y la viga) y los `rodante` con `ancho` (tronco de lado a lado) se dibujan con trozos del tronco escaneado `glb/naturaleza/tronco.glb`, cortados a la medida por `js/troncos.mjs`: corteza con relieve, nudos y muñones de ramas, y anillos en los cortes. El trozo sale de un tramo al azar del tronco (siempre el mismo para el mismo elemento; `semilla` lo cambia). `tronco_helado` lleva escarcha y nieve en la cara de arriba (aunque gire) y `tronco_ardiente`, brasas. Mientras carga el modelo se ve un cilindro sencillo.
 
 ---
 

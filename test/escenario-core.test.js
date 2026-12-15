@@ -331,3 +331,25 @@ test('nuevas plantillas de rally y helpers alturaCalzadaEn / aguaEn', () => {
   e.terreno.agua = { activa: true, nivel: 2, color: null };
   assert.strictEqual(E.aguaEn(e, 0, 0), 2);
 });
+
+test('plantío WeedsJS: tipo de área registrado, estilos coherentes y se guarda en .escenario.json', () => {
+  const def = E.TIPOS.plantio;
+  assert.ok(def, 'existe el tipo plantio');
+  assert.strictEqual(def.forma, 'area');
+  // Los estilos del selector del editor son exactamente los de js/geo/plantas-weeds.js
+  const fuente = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/geo/plantas-weeds.js'), 'utf8');
+  const bloque = fuente.slice(fuente.indexOf('export const ESTILOS_PLANTIO'), fuente.indexOf('const MAX_PLANTAS'));
+  const claves = [...bloque.matchAll(/^  ([a-z_]+): \{/gm)].map(m => m[1]).sort();
+  const opciones = def.campos.find(c => c.k === 'estilo').op.map(o => o[0]).sort();
+  assert.deepStrictEqual(opciones, claves);
+  assert.ok(claves.includes(def.props.estilo), 'el estilo por defecto existe');
+  // Guardar y cargar conserva el plantío y sus ajustes
+  const a = E.crear({ plantilla: 'vacio', semilla: 3, res: 65 });
+  const el = E.crearElemento(a, 'plantio', 10, -4, { estilo: 'huerto', radio: 9, orientacion: 30 });
+  const { escenario: b } = E.deserializar(JSON.stringify(E.serializar(a)));
+  const el2 = b.elementos.find(x => x.id === el.id);
+  assert.ok(el2, 'el plantío sobrevive a serializar/deserializar');
+  assert.strictEqual(el2.props.estilo, 'huerto');
+  assert.strictEqual(el2.props.radio, 9);
+  assert.strictEqual(el2.props.orientacion, 30);
+});

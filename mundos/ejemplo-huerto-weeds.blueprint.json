@@ -1,0 +1,25 @@
+{
+  "name": "Granja con huerto (plantas WeedsJS)",
+  "size": 320,
+  "res": 129,
+  "biome": "templado",
+  "atmosphere": {
+    "timeOfDay": 15.5,
+    "sunAzimuth": 40,
+    "fogDensity": 0.15
+  },
+  "terrain": {
+    "preset": "rolling_hills",
+    "seed": 7
+  },
+  "pois": [
+    { "id": "casa", "type": "house", "zone": "center" },
+    { "id": "huerto", "type": "garden", "zone": "near:casa", "distance": 16, "angle": 90, "style": "vegetable", "props": { "radius": 9 } },
+    { "id": "jardin", "type": "garden", "zone": "near:casa", "distance": 14, "angle": 300, "style": "cottage", "props": { "radius": 6 } },
+    { "id": "girasoles", "type": "garden", "zone": "near:casa", "distance": 34, "angle": 20, "style": "sunflowers", "props": { "radius": 10 } },
+    { "id": "flores", "type": "flower_meadow", "zone": "near:casa", "distance": 30, "angle": 200, "props": { "radius": 16 } }
+  ],
+  "paths": [
+    { "from": "casa", "to": "flores", "style": "dirt", "width": 3 }
+  ]
+}

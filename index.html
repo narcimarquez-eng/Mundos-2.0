@@ -1,398 +1,133 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Creador de Escenarios</title>
-  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
-  <link rel="stylesheet" href="css/app.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mundos 3D · Portada</title>
+  <meta name="description" content="Juegos y herramientas construidos sobre el motor Mundos 3D: Crónicas del Umbral Roto, Robot Alado 2.5D, editor de mundos, visor y creador de pueblos.">
+  <script>
+    // Compatibilidad: los enlaces antiguos al editor (/?id=…) siguen abriendo el editor
+    (function () {
+      var q = new URLSearchParams(location.search);
+      if (q.has('id') || q.has('plantilla') || q.has('blueprint')) location.replace('editor.html' + location.search + location.hash);
+    })();
+  </script>
+  <style>
+    :root {
+      --fondo: #0f1418; --panel: #182027; --panel2: #1f2a33; --borde: #2c3a45;
+      --texto: #e8eef2; --suave: #9fb0bc; --acento: #f0b44c; --acento2: #5fc0a0;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: radial-gradient(1200px 600px at 20% -10%, #24394a 0%, transparent 60%), var(--fondo);
+      color: var(--texto); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    header { max-width: 1180px; margin: 0 auto; padding: 40px 20px 8px; }
+    h1 { margin: 0; font-size: clamp(28px, 4.5vw, 44px); letter-spacing: -0.5px; }
+    h1 span { color: var(--acento); }
+    .lema { margin: 6px 0 0; color: var(--suave); max-width: 720px; }
+    main { max-width: 1180px; margin: 0 auto; padding: 8px 20px 48px; }
+    h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--suave); margin: 32px 0 14px; font-weight: 600; }
+    .rejilla { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+    .rejilla.herramientas { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    .tarjeta {
+      display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--borde);
+      border-radius: 14px; overflow: hidden; transition: transform .15s ease, border-color .15s ease;
+    }
+    .tarjeta:hover { transform: translateY(-2px); border-color: #3e5262; }
+    .imagen { aspect-ratio: 16 / 9; background: linear-gradient(135deg, #2a3b48, #1a242c); position: relative; overflow: hidden; }
+    .imagen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .imagen .icono { position: absolute; inset: 0; display: grid; place-items: center; font-size: 56px; }
+    .imagen img + .icono { display: none; }
+    .cuerpo { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .cuerpo h3 { margin: 0; font-size: 19px; }
+    .cuerpo p { margin: 0; color: var(--suave); font-size: 14px; flex: 1; }
+    .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+    .boton {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 9px; font-weight: 600;
+      font-size: 14px; text-decoration: none; color: #1b1406; background: var(--acento); border: 1px solid transparent;
+    }
+    .boton.secundario { background: transparent; color: var(--texto); border-color: var(--borde); }
+    .boton:hover { filter: brightness(1.08); }
+    .boton.secundario:hover { background: var(--panel2); }
+    .niveles { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; font-size: 14px; }
+    .niveles span { color: var(--texto); }
+    .niveles .boton { padding: 5px 10px; font-size: 13px; }
+    .etiqueta { display: inline-block; font-size: 12px; color: var(--acento2); border: 1px solid #2f5b4e; border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+    footer { max-width: 1180px; margin: 0 auto; padding: 0 20px 40px; color: var(--suave); font-size: 13px; }
+    footer code { color: var(--texto); }
+  </style>
 </head>
-<body class="editor">
-  <header id="barra">
-    <div class="logo">🌄 <span>Escenarios</span></div>
-    <input id="inp-nombre" class="nombre" title="Nombre del escenario" spellcheck="false">
-    <div class="grupo">
-      <button id="btn-sesiones" title="Escenarios guardados">📁<span> Escenarios</span></button>
-      <button id="btn-nuevo" title="Nuevo escenario">✨<span> Nuevo</span></button>
-      <button id="btn-ia" class="btn-ia-top" title="Generar y revisar mundos con IA (WorldAPI)">✨<em class="ia-solo-movil"> IA</em><span> Generar con IA</span></button>
-      <button id="btn-cc0" class="btn-cc0-top" title="Librería CC0: modelos 3D, materiales PBR (Poly Haven) y .glb locales">📦<em class="cc0-solo-movil"> CC0</em><span> Librería CC0</span></button>
-      <button id="btn-deshacer" title="Deshacer (Ctrl+Z)">↶</button>
-      <button id="btn-rehacer" title="Rehacer (Ctrl+Y)">↷</button>
-      <button id="btn-exportar" class="no-movil" title="Exportar .escenario.json">💾<span> Exportar</span></button>
-      <button id="btn-importar" class="no-movil" title="Importar .escenario.json">📂<span> Importar</span></button>
-      <button id="btn-foto" class="activa" title="Comparador rápido: Sin Realismo vs Fotorrealista (5 pilares)">✨<span> Fotorrealista</span></button>
-      <button id="btn-comparar" title="Comparador interactivo en pantalla dividida (Antes / Después)">◧<span> Dividir</span></button>
-      <button id="btn-probar" title="Probar el escenario a pie o en vehículo (SDK del mundo)">🎮<span> Probar</span></button>
-      <button id="btn-visor" class="primario" title="Abrir en el visor">▶<span> Visor</span></button>
-    </div>
+<body>
+  <header>
+    <h1>Mundos <span>3D</span></h1>
+    <p class="lema">Juegos y herramientas hechos sobre el mismo motor 3D. Juega, o abre el mapa de cualquier juego en el editor para cambiarlo.</p>
   </header>
 
-  <nav id="herramientas">
-    <button data-h="ver" title="Ver y seleccionar (1)">👆<small>Ver</small></button>
-    <button data-h="esculpir" title="Esculpir terreno (2)">⛰<small>Relieve</small></button>
-    <button data-h="pintar" title="Pintar suelo (3)">🖌<small>Pintar</small></button>
-    <button data-h="caminos" title="Caminos y pistas (4)">🛣<small>Caminos</small></button>
-    <button data-h="colocar" title="Colocar elementos (5)">➕<small>Colocar</small></button>
-    <button data-h="borrar" title="Borrar (6)">🗑<small>Borrar</small></button>
-  </nav>
+  <main>
+    <h2>Juegos</h2>
+    <div class="rejilla">
+      <article class="tarjeta">
+        <div class="imagen"><img src="apps/cronicas/docs/capturas/fase3-01-titulo.jpg" alt="Pantalla de título de Crónicas del Umbral Roto" loading="lazy" onerror="this.remove()"><div class="icono">⚔️</div></div>
+        <div class="cuerpo">
+          <h3>Crónicas del Umbral Roto <span class="etiqueta">Action-RPG</span></h3>
+          <p>Aventura en tercera persona por un mundo de 512 m × 512 m: misiones, combate, enemigos animados y jefe final.</p>
+          <div class="botones">
+            <a class="boton" href="apps/cronicas/">▶ Jugar</a>
+            <a class="boton secundario" href="editor.html?blueprint=apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json">✏️ Editar el mapa</a>
+          </div>
+        </div>
+      </article>
 
-  <main id="vista">
-    <div id="lienzo"></div>
-    <div id="estado"><span id="est-pos">—</span><span id="est-carga" hidden></span><span id="est-msg"></span></div>
-    <div id="modos-transform" hidden>
-      <button data-m="translate" title="Mover (G)">✥</button>
-      <button data-m="rotate" title="Girar (R)">⟳</button>
-      <button data-m="scale" title="Escalar (S)">⤢</button>
+      <article class="tarjeta">
+        <div class="imagen"><img src="assets/portada/robot-alado.jpg" alt="Robot Alado en el Valle del Robot" loading="lazy" onerror="this.remove()"><div class="icono">🤖</div></div>
+        <div class="cuerpo">
+          <h3>Robot Alado <span class="etiqueta">Plataformas 2.5D</span></h3>
+          <p>Plataformas de scroll lateral sobre el mundo 3D completo: planeo, nado, tirolina, hielo y ventisca. Funciona con teclado, pantalla táctil y mando.</p>
+          <div class="niveles">
+            <span>1 · Valle del Robot</span><a class="boton" href="juego-25d.html?nivel=1">▶ Jugar</a><a class="boton secundario" href="editor.html?plantilla=plataformas_25d">✏️ Editar</a>
+            <span>2 · Río de las Cascadas</span><a class="boton" href="juego-25d.html?nivel=2">▶ Jugar</a><a class="boton secundario" href="editor.html?plantilla=plataformas_25d_rio">✏️ Editar</a>
+            <span>3 · Ruinas del Ocaso</span><a class="boton" href="juego-25d.html?nivel=3">▶ Jugar</a><a class="boton secundario" href="editor.html?plantilla=plataformas_25d_ocaso">✏️ Editar</a>
+            <span>4 · Cumbres Heladas</span><a class="boton" href="juego-25d.html?nivel=4">▶ Jugar</a><a class="boton secundario" href="editor.html?plantilla=plataformas_25d_cumbres">✏️ Editar</a>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <h2>Herramientas</h2>
+    <div class="rejilla herramientas">
+      <article class="tarjeta">
+        <div class="imagen"><img src="assets/portada/editor.jpg" alt="Editor de mundos" loading="lazy" onerror="this.remove()"><div class="icono">🌄</div></div>
+        <div class="cuerpo">
+          <h3>Editor de mundos</h3>
+          <p>Crea y edita escenarios: terreno, bosques, pueblos, ríos, plantíos y POIs. Incluye «✨ Generar con IA» y el Modo Prueba.</p>
+          <div class="botones"><a class="boton" href="editor.html">Abrir el editor</a></div>
+        </div>
+      </article>
+      <article class="tarjeta">
+        <div class="imagen"><img src="assets/portada/visor.jpg" alt="Visor de escenarios" loading="lazy" onerror="this.remove()"><div class="icono">👁️</div></div>
+        <div class="cuerpo">
+          <h3>Visor</h3>
+          <p>Recorre tus escenarios en modo Órbita, Vuelo o Paseo, sin las herramientas de edición.</p>
+          <div class="botones"><a class="boton" href="visor.html">Abrir el visor</a></div>
+        </div>
+      </article>
+      <article class="tarjeta">
+        <div class="imagen"><img src="assets/portada/pueblos.jpg" alt="Creador de pueblos" loading="lazy" onerror="this.remove()"><div class="icono">🏘️</div></div>
+        <div class="cuerpo">
+          <h3>Creador de pueblos</h3>
+          <p>Diseña pueblos con calles, casas y solares, y llévalos a tus mundos.</p>
+          <div class="botones"><a class="boton" href="creador-de-pueblos.html">Abrir el creador</a></div>
+        </div>
+      </article>
     </div>
   </main>
 
-  <aside id="panel">
-    <div id="panel-asa" title="Mostrar u ocultar el panel"></div>
-    <div id="pestanas">
-      <button data-p="herramienta" class="activa">Herramienta</button>
-      <button data-p="seleccion">Selección</button>
-      <button data-p="escenario">Escenario</button>
-    </div>
-    <div id="panel-cuerpo"></div>
-  </aside>
-
-  <!-- Nuevo escenario -->
-  <dialog id="dlg-nuevo">
-    <form method="dialog">
-      <h2>✨ Nuevo escenario</h2>
-      <p class="ayuda">Elige un punto de partida. Todo se puede cambiar después: es un lienzo.</p>
-      <div id="plantillas" class="rejilla-plantillas"></div>
-      <div class="fila2">
-        <label>Nombre <input id="nv-nombre" placeholder="(automático)"></label>
-        <label>Semilla <input id="nv-semilla" type="number" min="1" max="99999" placeholder="al azar"></label>
-      </div>
-      <div class="fila2">
-        <label>Tamaño <select id="nv-tam">
-          <option value="">Según plantilla</option><option value="256">256 m</option><option value="512">512 m</option><option value="1024">1 km</option>
-          <option value="1536">1,5 km</option><option value="2048">2 km</option><option value="4096">4 km</option><option value="8192">8 km</option></select></label>
-        <label>Detalle del terreno <select id="nv-res">
-          <option value="129">Bajo (129²)</option><option value="257" selected>Medio (257²)</option><option value="513">Alto (513²)</option></select></label>
-      </div>
-      <div class="fila2" id="nv-plataformas" hidden>
-        <label>Bioma <select id="nv-bioma">
-          <option value="templado">Templado (el de siempre)</option><option value="otono">Otoño</option><option value="desierto">Desierto</option>
-          <option value="nevado">Nevado</option><option value="volcanico">Volcánico (lava)</option></select></label>
-        <label>Dificultad <select id="nv-dificultad">
-          <option value="">La de siempre</option><option value="0">0 · primera fase</option><option value="0.25">0,25</option><option value="0.5">0,5</option>
-          <option value="0.75">0,75</option><option value="1">1 · la más difícil</option></select></label>
-      </div>
-      <div class="fila2" id="nv-mundo" hidden>
-        <label>Forma del nivel <select id="nv-forma">
-          <option value="">Según la semilla</option><option value="espiral">Espiral alrededor de una montaña</option><option value="lago">Anillo alrededor de un lago</option>
-          <option value="valle">Valle de punta a punta</option><option value="zigzag">Zigzag por una ladera</option><option value="cresta">Cresta en S</option>
-          <option value="terrazas">Terrazas alrededor de una meseta</option></select></label>
-        <label>Peligros y enemigos <select id="nv-peligros">
-          <option value="">Los del mundo (según el bioma)</option><option value="no">Sin peligros</option></select></label>
-      </div>
-      <menu><button value="cancelar">Cancelar</button><button id="nv-crear" value="crear" class="primario">Crear</button></menu>
-    </form>
-  </dialog>
-
-  <!-- Escenarios guardados -->
-  <dialog id="dlg-sesiones">
-    <form method="dialog">
-      <h2>📁 Escenarios guardados</h2>
-      <p class="ayuda">Se guardan solos en este navegador. Exporta un <code>.escenario.json</code> para copias de seguridad o para usarlo en un juego.</p>
-      <div id="lista-sesiones" class="lista"></div>
-      <menu><button type="button" id="ses-importar">📂 Importar…</button><button type="button" id="ses-exportar">💾 Exportar el actual</button><button value="cerrar">Cerrar</button></menu>
-    </form>
-  </dialog>
-
-  <!-- Selector de modelo GLB -->
-  <dialog id="dlg-modelo">
-    <form method="dialog">
-      <h2>🧊 Elegir modelo</h2>
-      <div class="tabs-mini" id="mod-tabs">
-        <button type="button" data-t="locales" class="activa">Importados</button>
-        <button type="button" data-t="rpg">Biblioteca RPG</button>
-        <button type="button" data-t="url">Dirección web</button>
-      </div>
-      <div id="mod-locales" class="mod-pag">
-        <button type="button" id="mod-importar" class="primario">📥 Importar archivos .glb…</button>
-        <p class="ayuda">Exportados desde el estudio de armaduras, el editor de enemigos, Blender… Se guardan en el navegador y se incluyen al exportar con modelos.</p>
-        <div id="mod-lista-locales" class="lista"></div>
-      </div>
-      <div id="mod-rpg" class="mod-pag" hidden>
-        <div class="fila2"><input id="mod-buscar" placeholder="Buscar…"><select id="mod-grupo"></select></div>
-        <p class="ayuda">Modelos del repositorio Creador-de-mundos-Rpg. Se cargan desde la dirección configurada en Escenario → Enlaces.</p>
-        <div id="mod-lista-rpg" class="lista"></div>
-      </div>
-      <div id="mod-url" class="mod-pag" hidden>
-        <label>Dirección del .glb <input id="mod-url-inp" placeholder="https://…/modelo.glb"></label>
-        <button type="button" id="mod-url-ok" class="primario">Usar</button>
-      </div>
-      <menu><button value="cancelar">Cancelar</button></menu>
-    </form>
-  </dialog>
-
-  <!-- Explorador de todo Poly Haven (texturas PBR 2K) -->
-  <dialog id="dlg-polyhaven">
-    <form method="dialog">
-      <h2 id="ph-titulo">🌐 Texturas PBR · Poly Haven</h2>
-      <div class="fila2">
-        <input id="ph-buscar" placeholder="Buscar en todo Poly Haven (rock, brick, tile, marble, wood…)" autocomplete="off">
-        <div class="ph-manual">
-          <input id="ph-id-manual" placeholder="o ID exacto (ej. cobblestone_floor_04)" autocomplete="off">
-          <button type="button" id="ph-usar-id" class="primario">Aplicar</button>
-        </div>
-      </div>
-      <div id="ph-cats" class="seg"></div>
-      <p id="ph-estado" class="ayuda">Cargando catálogo de Poly Haven…</p>
-      <div id="ph-grid" class="ph-grid"></div>
-      <menu><button value="cancelar">Cancelar</button></menu>
-    </form>
-  </dialog>
-
-  <!-- Modal Generador de Mundos con IA (WorldAPI) -->
-  <dialog id="dlg-ia" class="dlg-ia">
-    <div class="ia-wrap">
-      <div class="ia-head">
-        <h2>✨ Generar mundo con IA</h2>
-        <button type="button" id="ia-cerrar-x" class="ia-x" title="Cerrar">✕</button>
-      </div>
-
-      <div class="tabs-mini ia-tabs">
-        <button type="button" data-ia-tab="auto" class="activa">⚡ Automático (API Gemini)</button>
-        <button type="button" data-ia-tab="puente">📋 Puente JSON (Sin API / 0 €)</button>
-      </div>
-
-      <div class="ia-body">
-        <!-- Pestaña 1: Automático (API Gemini) -->
-        <section id="ia-pag-auto" class="ia-sec">
-          <label class="ia-lbl">Describe el mundo que quieres generar
-            <textarea id="ia-desc" rows="3" placeholder="Ej. Valle verde rodeado de acantilados al norte con cascada, arco de piedra musgoso, fuente en la plaza y un molino al atardecer…"></textarea>
-          </label>
-
-          <div class="ia-chips">
-            <button type="button" class="ia-chip" data-ia-chip="0">Valle Pandora al atardecer</button>
-            <button type="button" class="ia-chip" data-ia-chip="1">Aldea medieval con molino y cascada</button>
-            <button type="button" class="ia-chip" data-ia-chip="2">Santuario nocturno con portal</button>
-          </div>
-
-          <div class="ia-ctrl-fila">
-            <label class="ia-modelo-lbl">Modelo (texto / visión)
-              <select id="ia-modelo">
-                <option value="gemini-4-hydrogen" selected>Gemini 4 Flash · gemini-4-hydrogen (rápido · recomendado)</option>
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite · gemini-3.5-flash-lite (ultraligero)</option>
-              </select>
-            </label>
-            <div class="ia-acciones">
-              <button type="button" id="ia-btn-generar" class="primario">✨ Generar mundo</button>
-              <button type="button" id="ia-btn-mejorar" disabled>🪄 Auto-mejorar visualmente (1 pasada)</button>
-              <button type="button" id="ia-btn-deshacer" hidden>↶ Deshacer mejora</button>
-            </div>
-          </div>
-
-          <div id="ia-estado" class="ia-estado" hidden></div>
-
-          <div id="ia-error" class="ia-error" hidden>
-            <span id="ia-error-txt"></span>
-            <button type="button" id="ia-ir-puente" class="ia-btn-link">Ir a Puente JSON (Sin API / 0 €) →</button>
-          </div>
-
-          <div id="ia-notas" class="ia-notas" hidden></div>
-          <div id="ia-galeria-auto" class="ia-galeria" hidden></div>
-          <div id="ia-warnings" class="ia-warnings" hidden></div>
-
-          <details id="ia-det-json" class="ia-det-json" hidden>
-            <summary>Ver JSON generado</summary>
-            <pre id="ia-json-pre"></pre>
-          </details>
-        </section>
-
-        <!-- Pestaña 2: Puente JSON (Sin API / 0 €) -->
-        <section id="ia-pag-puente" class="ia-sec" hidden>
-          <p class="ayuda">Usa gratis cualquier chat de Gemini o Antigravity: copia el prompt con el esquema, pega aquí el Blueprint o Patch devuelto y captura las 3 vistas para iterar.</p>
-
-          <div class="ia-paso">
-            <div class="ia-paso-head"><b>1. Preparar prompt para el chat</b></div>
-            <button type="button" id="ia-copiar-prompt" class="primario">📋 Copiar prompt + esquema para Gemini</button>
-          </div>
-
-          <div class="ia-paso">
-            <label class="ia-lbl">2. Pegar Blueprint JSON o Patch JSON (limpia bloques ```json automáticamente)
-              <textarea id="ia-json-pegar" rows="6" spellcheck="false" placeholder='Pega aquí el JSON devuelto por Gemini o Antigravity…'></textarea>
-            </label>
-            <div class="ia-acciones">
-              <button type="button" id="ia-cargar-bp" class="primario">🌍 Cargar Blueprint completo</button>
-              <button type="button" id="ia-aplicar-patch">🎨 Aplicar Patch / Retoque</button>
-            </div>
-            <div id="ia-estado-puente" class="ia-estado" hidden></div>
-          </div>
-
-          <div class="ia-paso">
-            <div class="ia-paso-head"><b>3. Revisión visual rápida</b></div>
-            <div class="ia-acciones">
-              <button type="button" id="ia-capturar-3">📸 Capturar 3 vistas</button>
-              <button type="button" id="ia-copiar-informe">📋 Copiar informe + JSON actual</button>
-            </div>
-            <div id="ia-galeria-puente" class="ia-galeria" hidden></div>
-            <div id="ia-warnings-puente" class="ia-warnings" hidden></div>
-          </div>
-        </section>
-      </div>
-
-      <div class="ia-foot">
-        <span class="ayuda">Editable a mano y exportable a <code>.escenario.json</code></span>
-        <button type="button" id="ia-cerrar-ir" class="primario">Cerrar e ir al mundo</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Modal Librería CC0 (Poly Haven 3D + PBR + Local .glb) -->
-  <dialog id="dlg-cc0" class="dlg-cc0">
-    <div class="cc0-wrap">
-      <div class="cc0-head">
-        <div class="cc0-head-tit">
-          <h2>📦 Librería CC0</h2>
-          <span class="cc0-sub-tag">Poly Haven API · Local .glb</span>
-        </div>
-        <button type="button" id="cc0-cerrar-x" class="ia-x" title="Cerrar">✕</button>
-      </div>
-
-      <div class="tabs-mini cc0-tabs">
-        <button type="button" data-cc0-tab="modelos" class="activa">🧊 Poly Haven 3D (Modelos)</button>
-        <button type="button" data-cc0-tab="materiales">🧱 Poly Haven PBR (Materiales)</button>
-        <button type="button" data-cc0-tab="local">📂 Local (.glb)</button>
-      </div>
-
-      <div class="cc0-body">
-        <!-- Pestaña 1: Poly Haven 3D (Modelos) -->
-        <section id="cc0-pag-modelos" class="cc0-sec">
-          <div class="cc0-toolbar">
-            <input id="cc0-mod-buscar" type="search" placeholder="Buscar modelos 3D CC0 (barrel, rock, lantern, crate, bench…)" autocomplete="off">
-            <div class="cc0-chips" id="cc0-mod-chips">
-              <button type="button" class="cc0-chip activa" data-cat="">Todos</button>
-              <button type="button" class="cc0-chip" data-cat="rock">Rocas</button>
-              <button type="button" class="cc0-chip" data-cat="nature">Naturaleza</button>
-              <button type="button" class="cc0-chip" data-cat="medieval">Medieval</button>
-              <button type="button" class="cc0-chip" data-cat="props">Props</button>
-              <button type="button" class="cc0-chip" data-cat="lighting">Iluminación</button>
-            </div>
-          </div>
-
-          <div id="cc0-mod-estado" class="cc0-estado">Cargando modelos 3D de Poly Haven…</div>
-          <div id="cc0-mod-grid" class="cc0-grid"></div>
-
-          <div id="cc0-mod-sel" class="cc0-sel-bar" hidden>
-            <div class="cc0-sel-info">
-              <img id="cc0-mod-sel-img" alt="">
-              <div>
-                <div id="cc0-mod-sel-nom" class="cc0-sel-nom"></div>
-                <div id="cc0-mod-sel-id" class="cc0-sel-id"></div>
-              </div>
-            </div>
-            <div class="cc0-sel-ctrl">
-              <label>Altura (m) <input id="cc0-mod-altura" type="number" min="0.2" max="40" step="0.1" value="1.2"></label>
-              <label>Escala <input id="cc0-mod-escala" type="number" min="0.1" max="20" step="0.1" value="1"></label>
-            </div>
-            <div class="cc0-sel-btns">
-              <button type="button" id="cc0-mod-colocar-ya" class="primario">📍 Colocar en la escena</button>
-              <button type="button" id="cc0-mod-colocar-clic" title="Cierra el panel y coloca el modelo haciendo clic sobre el terreno">🖱 Colocar con clic</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Pestaña 2: Poly Haven PBR (Materiales) -->
-        <section id="cc0-pag-materiales" class="cc0-sec" hidden>
-          <div class="cc0-toolbar">
-            <div class="cc0-toolbar-fila">
-              <input id="cc0-mat-buscar" type="search" placeholder="Buscar materiales PBR (stone, cobblestone, mud, wood, lava…)" autocomplete="off">
-              <select id="cc0-mat-res" title="Resolución de texturas PBR">
-                <option value="1k" selected>1K CC0 (rápido)</option>
-                <option value="2k">2K CC0 (alta definición)</option>
-              </select>
-            </div>
-            <div class="cc0-chips" id="cc0-mat-chips">
-              <button type="button" class="cc0-chip activa" data-cat="">Todos</button>
-              <button type="button" class="cc0-chip" data-cat="stone">Piedra / Muralla</button>
-              <button type="button" class="cc0-chip" data-cat="ground">Suelo / Tierra</button>
-              <button type="button" class="cc0-chip" data-cat="cobblestone">Adoquín</button>
-              <button type="button" class="cc0-chip" data-cat="wood">Madera</button>
-              <button type="button" class="cc0-chip" data-cat="volcanic">Roca volcánica</button>
-            </div>
-          </div>
-
-          <div id="cc0-mat-activos" class="cc0-activos"></div>
-          <div id="cc0-mat-estado" class="cc0-estado">Selecciona un material PBR y aplícalo al terreno, acantilados o edificios.</div>
-          <div id="cc0-mat-grid" class="cc0-grid"></div>
-
-          <div id="cc0-mat-sel" class="cc0-sel-bar" hidden>
-            <div class="cc0-sel-info">
-              <img id="cc0-mat-sel-img" alt="">
-              <div>
-                <div id="cc0-mat-sel-nom" class="cc0-sel-nom"></div>
-                <div id="cc0-mat-sel-id" class="cc0-sel-id"></div>
-              </div>
-            </div>
-            <div class="cc0-sel-btns">
-              <button type="button" class="primario" data-cc0-dest="terreno">🌄 Aplicar al terreno</button>
-              <button type="button" data-cc0-dest="acantilados">⛰ Aplicar a acantilados</button>
-              <button type="button" data-cc0-dest="edificios">🏰 Aplicar a edificios / murallas</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Pestaña 3: Local (.glb) -->
-        <section id="cc0-pag-local" class="cc0-sec" hidden>
-          <div id="cc0-local-drop" class="cc0-dropzone">
-            <div class="cc0-drop-ico">📦</div>
-            <div class="cc0-drop-txt">
-              <strong>Importa modelos <code>.glb</code> / <code>.gltf</code> desde tu equipo</strong>
-              <p class="ayuda">Compatible con packs CC0 de ambientCG, Quaternius, Kenney o Smithsonian. Se normalizan automáticamente al suelo (<code>normalizeAsset</code>) y usan instanciado si los repites.</p>
-            </div>
-            <button type="button" id="cc0-local-importar" class="primario">📥 Importar .glb desde mi equipo</button>
-          </div>
-
-          <div class="cc0-local-ctrl">
-            <label>Altura objetivo (m, 0 = original) <input id="cc0-local-altura" type="number" min="0" max="40" step="0.1" value="2"></label>
-            <label>Escala <input id="cc0-local-escala" type="number" min="0.1" max="20" step="0.1" value="1"></label>
-          </div>
-
-          <div id="cc0-local-estado" class="cc0-estado" hidden></div>
-          <div id="cc0-local-lista" class="cc0-local-lista"></div>
-        </section>
-      </div>
-
-      <div class="cc0-foot">
-        <div class="cc0-foot-izq">
-          <button type="button" id="cc0-btn-decorar" class="cc0-btn-decorar" title="Distribuye barriles, cajas, rocas con musgo y faroles CC0 (InstancedMesh) alrededor de aldeas y campamentos existentes">✨ Decorar aldeas/campamentos (CC0)</button>
-          <span id="cc0-foot-estado" class="ayuda">Editable y exportable en <code>.escenario.json</code></span>
-        </div>
-        <button type="button" id="cc0-cerrar-ir" class="primario">Cerrar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Estudio de Pueblos integrado (sin salir del editor) -->
-  <div id="estudio-pueblos" class="estudio-pueblos" hidden>
-    <div class="estudio-pueblos-barra">
-      <div class="estudio-pueblos-titulo">🏘 Estudio de Pueblos <span id="estudio-pueblos-nombre"></span></div>
-      <div class="estudio-pueblos-acciones">
-        <button type="button" id="estudio-pueblos-cerrar">✕ Cerrar sin guardar</button>
-      </div>
-    </div>
-    <iframe id="estudio-pueblos-frame" title="Creador de Pueblos integrado"></iframe>
-  </div>
-
-  <input type="file" id="fichero-escenario" accept=".json,application/json" hidden>
-  <input type="file" id="fichero-glb" accept=".glb,model/gltf-binary" multiple hidden>
-  <input type="file" id="fichero-cc0-glb" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" multiple hidden>
-
-  <script src="js/pbr-relieve.js"></script>
-  <script src="js/escenario-core.js"></script>
-  <script src="js/rally-disenado.js"></script>
-  <script src="js/pradera-atlas.js"></script>
-  <script src="js/texturas-lib.js"></script>
-  <script src="js/catalogo-rpg.js"></script>
-  <script src="js/almacen.js"></script>
-  <script src="js/ai-config.js"></script>
-  <!-- ?v= obliga a descargar el editor nuevo aunque el navegador tenga en caché una versión anterior (GitHub Pages cachea 10 min) -->
-  <script type="module" src="js/editor.js?v=motor-2"></script>
+  <footer>
+    Los cambios que hagas en el editor se guardan en este navegador. Para que un cambio en un juego sea definitivo para
+    todos hay que pasarlo al repositorio: el mapa de Crónicas a <code>apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json</code>
+    y los niveles del Robot Alado a <code>js/plataformas-25d*.js</code>.
+  </footer>
 </body>
 </html>
