@@ -57,6 +57,20 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
 
+### Calidad gráfica (`js/calidad.js`)
+
+En el título y en la pausa, «Calidad gráfica» ofrece cuatro opciones. La elección se guarda en el navegador.
+
+| Nivel | Qué hace |
+|---|---|
+| **Automática** | Baja en móviles y tabletas, Media en ordenadores |
+| **Baja** | Mundo creado en calidad baja: sin sombras, texturas de suelo de 256 px y sin adornos de detalle. Perfil `movil`, resolución ×0,85, sin bloom ni hierba |
+| **Media** | Sombras en cascada, hierba y bloom a resolución ×1,25 como máximo |
+| **Alta** | Perfil cinematográfico con SSAO y resolución nativa hasta 2× |
+
+Entre Media y Alta el cambio es instantáneo (`escena.setFotorrealismo`). Pasar a Baja o salir de ella recrea el mundo
+con `crearMundo({ calidad })`: el juego guarda la partida y se recarga.
+
 ### Móvil y tableta (`js/tactil.js`)
 
 Los mandos táctiles aparecen solos en pantallas táctiles, o al primer toque. Para probarlos con ratón en el
@@ -99,6 +113,7 @@ etiquetas `apple-mobile-web-app-*`.
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor |
 | `tactil.js` | Mandos táctiles (joystick analógico, cámara por arrastre, botones de acción con multitáctil) y pantalla completa con giro a horizontal |
 | `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
 | `aventura.js` | Orquestador: carga, entrada, combate, jefe, cinemáticas, guardado, salida limpia |

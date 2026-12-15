@@ -2,18 +2,24 @@
 // toda la lógica del juego vive en esta carpeta (apps/cronicas/).
 import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
+import { leerPreferencia, resolverCalidad, NIVELES } from './calidad.js';
+import { esTactil } from './tactil.js';
 
 const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
 const aviso = document.getElementById('arranque');
 
 async function iniciar() {
-  const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: 'media' });
+  // Calidad gráfica elegida en el menú (o automática: Baja en pantallas táctiles, Media en el resto)
+  const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
+  const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base });
   const juego = new ModoAventura({
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,
     abrir: null,                       // la app no reabre escenarios del editor
     redimensionar: mundo.redimensionar,
     urlEditor: URL_EDITOR,             // enlace opcional «Editor de mundos» en el título
+    nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)
+    recargar: () => location.reload(), // cambiar la calidad base exige recrear el mundo
     alSalir: () => location.reload()   // volver al título = recargar la app (la partida ya está guardada)
   });
   mundo.alFotograma(dt => { if (juego.activo) juego.actualizar(dt); });

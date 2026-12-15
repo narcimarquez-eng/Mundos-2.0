@@ -13,6 +13,7 @@ import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, liberarModelos } from './modelos.js';
 import { GestorEnemigos } from './enemigos.js';
 import { HUD } from './hud.js';
+import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
 
@@ -105,6 +106,8 @@ export class ModoAventura {
       if (!window.WorldAPI) throw new Error('WorldAPI no está disponible');
       const res = window.WorldAPI.loadBlueprint(bp);
       if (!res || !res.ok) throw new Error((res && res.error) || 'loadBlueprint falló');
+      this.nivelCalidad = this.ctx.nivelCalidad || resolverCalidad(leerPreferencia(), this.tactil && this.tactil.activo);
+      aplicarCalidad(this.escena, this.nivelCalidad);
     } catch (err) {
       console.error('[Aventura]', err);
       this.hud.cargando('');
@@ -159,6 +162,7 @@ export class ModoAventura {
     if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
     botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.comenzar(true) });
     botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
+    botones.push({ texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() });
     if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
     this.hud.mostrarTitulo(botones);
   }
@@ -269,6 +273,7 @@ export class ModoAventura {
 
   _patch(p) {
     try { if (window.WorldAPI) window.WorldAPI.patch(JSON.parse(JSON.stringify(p))); } catch (e) { console.warn('[Aventura] patch', e); }
+    if (this.nivelCalidad) aplicarCalidad(this.escena, this.nivelCalidad); // el parche no debe deshacer la calidad elegida
   }
 
   guardar() {
@@ -292,6 +297,39 @@ export class ModoAventura {
     this.hud.panel('Controles', this.hud.htmlControles(t ? CONTROLES_TACTILES : null, nota), [{ texto: 'Volver', accion: volver }]);
   }
 
+  // Menú de calidad gráfica: Automática / Baja / Media / Alta. Lo que no exige recrear el mundo se aplica al momento.
+  mostrarCalidad() {
+    const enTitulo = this.estado === 'titulo';
+    const volver = enTitulo ? () => this.hud.cerrarPanel() : () => this.pausa();
+    this._soltarPuntero();
+    if (this.estado === 'juego') this.estado = 'pausa';
+    const pref = leerPreferencia();
+    const tactil = !!(this.tactil && this.tactil.activo);
+    const filas = OPCIONES.map(op => {
+      const n = op === 'auto' ? null : NIVELES[op];
+      const titulo = op === 'auto' ? `Automática <small>(${NIVELES[resolverCalidad('auto', tactil)].nombre})</small>` : n.nombre;
+      const desc = op === 'auto' ? 'Baja en móviles y tabletas, Media en ordenadores.' : n.desc;
+      return `<li data-op="${op}"${op === pref ? ' class="av-sel"' : ''}><b>${op === pref ? '✓ ' : ''}${titulo}</b><br><span>${desc}</span></li>`;
+    }).join('');
+    const html = `<ul class="av-calidad">${filas}</ul><p style="text-align:center;font-size:13px;opacity:.85">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>` +
+      (this.fpsMedio ? ` · ${this.fpsMedio} FPS` : '') + '. Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).</p>';
+    const elegir = op => {
+      guardarPreferencia(op);
+      const nuevo = resolverCalidad(op, tactil);
+      if (requiereRecarga(this.nivelCalidad, nuevo) && this.ctx.recargar) {
+        if (!enTitulo) this.guardar();
+        this.hud.panel('Calidad gráfica', `<p style="text-align:center">Aplicando calidad ${NIVELES[nuevo].nombre}… el juego se reinicia.</p>`, []);
+        setTimeout(() => this.ctx.recargar(), 400);
+        return;
+      }
+      this.nivelCalidad = nuevo;
+      aplicarCalidad(this.escena, nuevo);
+      this.mostrarCalidad();
+    };
+    this.hud.panel('Calidad gráfica', html, [{ texto: 'Volver', accion: volver }]);
+    for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => { ev.stopPropagation(); elegir(li.dataset.op); });
+  }
+
   pausa() {
     if (this.estado !== 'juego' && this.estado !== 'pausa') return;
     this.estado = 'pausa';
@@ -300,6 +338,7 @@ export class ModoAventura {
     this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
       { texto: 'Continuar', accion: () => this.reanudar() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
+      { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
