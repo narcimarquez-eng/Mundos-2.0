@@ -56,6 +56,11 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
   - `js/vegetacion.js`, `js/arboles-ez.js`, `js/pradera.js`, `js/matorral-ladera.js`, `js/matorral-desierto.js` — bosques instanciados, wrap lighting en copas, matorral de transición en laderas y pradera orgánica.
   - `js/escena-3d.js` — motor de renderizado Three.js, sincronización de niebla exponencial (`FogExp2`), sol, cámaras y colisionadores.
   - `js/cielo-dinamico.js`, `js/cielo-foto.js`, `js/cielo-islas.js` — modos de cielo (`dinamico`, `foto`, `islas`, `procedural`) usando los recursos locales de **`assets/cielos/`** (`dia.webp`, `atardecer.webp`, `noche.webp` y mapas PBR de islas flotantes en `assets/cielos/islas/`).
+- **Runtime del motor y aplicaciones (`apps/`):** el motor solo crea y ejecuta mundos; las aplicaciones (juegos, recorridos…) viven aparte.
+  - `js/runtime.js` — API para apps: `crearMundo({ contenedor })` devuelve `{ escena, camara, renderer, scene, esc, sdk, worldApi, cargarBlueprint(url|obj), cargarEscenario(url|json), alFotograma(fn), destruir() }`. Monta el renderer y `Escena3D` sin editor (no guarda en el almacén del usuario) y conecta `window.WorldAPI`.
+  - Cada app en `apps/<nombre>/` con su `index.html` (importmap + scripts clásicos del motor + `<base href="../../">` para que el motor resuelva `assets/…`), sus módulos, CSS, mundo y tests (`apps/*/test/*.test.js`, incluidos en `npm test`).
+  - El editor (`index.html`, `js/editor.js`) y el visor no deben importar nada de `apps/`.
+  - `apps/cronicas/` — Action-RPG «Crónicas del Umbral Roto» (ver `apps/cronicas/README.md`): `http://localhost:3000/apps/cronicas/`. Su mapa es `apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`; `apps/cronicas/js/mundo.js` localiza sus POIs por `_bpId`, así que si renombras ids del Blueprint actualiza también ese módulo.
 
 ---
 

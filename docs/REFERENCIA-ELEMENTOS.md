@@ -60,6 +60,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `material` (`''` normal | `'hielo'` PBR glaciar local `frozen_water`)
   - `textura` (`'madera/t01'`, textura local o `''`)
   - `color` (`'#ffffff'`, tiñe la textura)
+  - `material` (opcional: `'hielo'` = hielo glaciar con la textura PBR `frozen_water`, brillante y azulado; ignora la textura). También en `cilindro` y en `plataforma` con estilo color
 
 ### `plataforma` — Plataforma
 - **Forma**: `punto`
@@ -377,6 +378,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **`potenciador`**: flotante sobre `baseY` (`tipo: 'doble_salto'|'velocidad'|'iman'|'planeador'`, `duracion: 15`).
 - **`apilado`**: conjunto de peldaños adosados a una fachada (`medio: 'cajas'`, `piezas: [{ x, z, ancho, fondo, alto, aspecto }]`).
 - **`peligro`**: `clase` (`'pinchos'` | `'rodante'` | `'patrulla'` | `'pendulo'` | `'llamarada'`), `aspecto`, `ancho` (`X`), `fondo` (`Z`), `alto`, `radio` (ver física detallada en `docs/FORMATO-ESCENARIO.md`).
+  - **Troncos de verdad**: los péndulos con `aspecto` `'tronco'`, `'tronco_helado'` o `'tronco_ardiente'` (la cabeza, el poste y la viga) y los `rodante` con `ancho` (tronco de lado a lado) se dibujan con trozos del tronco escaneado `glb/naturaleza/tronco.glb`, cortados a la medida por `js/troncos.mjs`: corteza con relieve, nudos y muñones de ramas, y anillos en los cortes. El trozo sale de un tramo al azar del tronco (siempre el mismo para el mismo elemento; `semilla` lo cambia). `tronco_helado` lleva escarcha y nieve en la cara de arriba (aunque gire) y `tronco_ardiente`, brasas. Mientras carga el modelo se ve un cilindro sencillo.
 
 ---
 

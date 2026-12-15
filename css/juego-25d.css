@@ -1,0 +1,156 @@
+/* Robot Alado · juego de plataformas 2.5D */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; color: #f4f1e8;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#lienzo { position: fixed; inset: 0; }
+#lienzo canvas { display: block; width: 100%; height: 100%; }
+[hidden] { display: none !important; }
+
+/* HUD */
+#hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+.hud-izq, .hud-der { display: flex; gap: 8px; align-items: center; }
+.chip { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(14, 20, 32, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(6px);
+  font-weight: 700; font-size: 18px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); font-variant-numeric: tabular-nums; }
+.chip b { min-width: 1.4em; }
+.icono-robot { font-size: 18px; }
+.moneda { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6c4, #f1c40f 45%, #b8860b);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25) inset; }
+#hud-monedas.pulso { animation: pulso 0.25s ease-out; }
+@keyframes pulso { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.gemas i { display: inline-block; width: 14px; height: 18px; clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%);
+  background: rgba(255, 255, 255, 0.18); border: none; }
+.gemas i.llena { background: var(--c); filter: drop-shadow(0 0 6px var(--c)); }
+.chip.pluma { color: #fff4d0; box-shadow: 0 0 12px rgba(255, 230, 160, 0.35); }
+.chip.pluma.acaba { animation: parpadeo 0.5s steps(2) infinite; }
+@keyframes parpadeo { 50% { opacity: 0.35; } }
+.hud-der button { pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 20, 32, 0.62); color: #fff; font-size: 17px; cursor: pointer; }
+
+#aviso { position: fixed; top: 22%; left: 50%; transform: translate(-50%, -10px); padding: 10px 22px; border-radius: 12px;
+  background: rgba(14, 20, 32, 0.72); font-size: 22px; font-weight: 800; letter-spacing: 0.02em; opacity: 0; transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
+#aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+#depuracion { position: fixed; left: 12px; bottom: 12px; font: 12px ui-monospace, monospace; background: rgba(0, 0, 0, 0.55); padding: 4px 8px; border-radius: 6px; }
+
+/* Paneles */
+.panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(10, 16, 28, 0.35), rgba(10, 16, 28, 0.75)); }
+.caja { width: min(860px, 100%); max-height: 100%; overflow: auto; padding: 26px 30px; border-radius: 20px;
+  background: rgba(16, 24, 38, 0.86); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.caja.estrecha { width: min(420px, 100%); text-align: center; }
+.caja h1 { margin: 0; font-size: clamp(34px, 6vw, 56px); letter-spacing: 0.02em; background: linear-gradient(180deg, #ffe9a8, #f0a23a);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.caja h2 { margin: 0 0 6px; font-size: 30px; }
+.sub { margin: 4px 0 18px; opacity: 0.85; }
+/* selector de nivel de la portada */
+.niveles { display: flex; gap: 8px; flex-wrap: wrap; margin: -8px 0 18px; }
+.niveles button { padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06);
+  color: #fff; font: 700 14px system-ui; cursor: pointer; }
+.niveles button:hover { background: rgba(255, 255, 255, 0.14); }
+.niveles button.activo { background: rgba(255, 207, 90, 0.18); border-color: #ffcf5a; color: #ffe9a8; cursor: default; }
+.columnas { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; }
+@media (max-width: 680px) { .columnas { grid-template-columns: 1fr; } .caja { padding: 18px; } }
+ul { margin: 0; padding: 0; list-style: none; }
+.controles li { display: flex; align-items: center; gap: 6px; padding: 5px 0; flex-wrap: wrap; }
+.controles em { opacity: 0.6; font-style: normal; font-size: 13px; }
+.reglas li { padding: 5px 0 5px 18px; position: relative; line-height: 1.35; }
+.reglas li::before { content: '◆'; position: absolute; left: 0; color: #f0a23a; font-size: 11px; top: 9px; }
+kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border-radius: 6px; background: #f4f1e8; color: #1b2230; font: 700 13px system-ui; text-align: center;
+  box-shadow: 0 2px 0 #9aa3b2; }
+.acciones { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.acciones.columna { flex-direction: column; }
+.acciones button { padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08);
+  color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+.acciones button:hover { background: rgba(255, 255, 255, 0.16); }
+.acciones button.primario { background: linear-gradient(180deg, #ffcf5a, #e8912a); color: #2a1a05; border-color: transparent; font-size: 19px; padding: 12px 28px; }
+.nota { margin: 14px 0 0; opacity: 0.6; font-size: 13px; }
+.datos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 4px; }
+.datos div { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; }
+.datos span { opacity: 0.7; font-size: 13px; }
+.datos b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.record { grid-column: 1 / -1; margin: 4px 0 0; color: #ffd76a; font-weight: 800; }
+
+/* Carga */
+#carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: radial-gradient(ellipse at 50% 40%, #24324a, #0d1420 70%); }
+.rueda { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.15); border-top-color: #ffcf5a; animation: girar 0.9s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+#carga-texto { margin: 0; opacity: 0.85; }
+
+/* Controles táctiles */
+#tactil { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 0 max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); pointer-events: none; }
+#tactil button, #tactil label { pointer-events: auto; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(14, 20, 32, 0.45); color: #fff;
+  border-radius: 50%; font-size: 26px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+#tactil .pulsado { background: rgba(255, 207, 90, 0.55); }
+.cruceta { display: flex; gap: 10px; align-items: flex-end; }
+.cruceta button { width: 68px; height: 68px; }
+.cruceta button[data-accion="abajo"] { width: 54px; height: 54px; font-size: 20px; }
+.botones { display: flex; gap: 12px; align-items: flex-end; }
+.b-salto { width: 86px; height: 86px; font-size: 34px !important; }
+.b-ataque { width: 62px; height: 62px; }
+.b-correr { width: 50px; height: 50px; font-size: 20px !important; position: relative; }
+.b-correr input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.b-correr:has(input:checked) { background: rgba(255, 207, 90, 0.45) !important; }
+
+/* Móvil y pantallas táctiles */
+body:not(.tactil) .solo-tactil, body.tactil .solo-teclado { display: none !important; }
+.caja { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.bt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.1); font-style: normal; font-size: 15px; flex: none; }
+.bt.grande { width: 36px; height: 36px; font-size: 19px; }
+.controles.solo-tactil li { flex-wrap: nowrap; }
+.controles.solo-tactil li span { flex: 1; }
+#girar { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 40%, #24324a, #0d1420 75%); font-size: 18px; line-height: 1.4; }
+#girar p { margin: 0; }
+#girar b { font-size: 26px; color: #ffcf5a; }
+#girar button { padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08);
+  color: #fff; font-size: 15px; font-weight: 700; }
+.movil-giro { width: 46px; height: 78px; border: 4px solid #f4f1e8; border-radius: 10px; animation: giro 2.2s ease-in-out infinite; }
+@keyframes giro { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) { body.tactil:not(.vertical-ok) #girar { display: flex; } }
+@media (prefers-reduced-motion: reduce) { .movil-giro { animation: none; transform: rotate(-90deg); } }
+
+/* pantallas bajas (móvil en horizontal): todo más compacto */
+@media (max-height: 520px) {
+  .caja { padding: 14px 20px; border-radius: 16px; }
+  .caja h1 { font-size: 30px; }
+  .sub { margin: 2px 0 10px; font-size: 14px; }
+  .niveles { margin: -4px 0 10px; }
+  .niveles button { padding: 5px 12px; font-size: 13px; }
+  .columnas { gap: 14px; font-size: 14px; }
+  .controles li, .reglas li { padding: 3px 0; }
+  .reglas li { padding-left: 16px; }
+  .reglas li::before { top: 6px; }
+  .acciones { margin-top: 12px; }
+  /* los botones siempre a la vista aunque el texto no quepa */
+  .caja .acciones { position: sticky; bottom: -14px; z-index: 1; margin: 10px -20px -14px; padding: 10px 20px 14px;
+    background: linear-gradient(180deg, rgba(16, 24, 38, 0.9), rgba(16, 24, 38, 0.98)); border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .caja.estrecha .acciones { margin-top: 10px; }
+  .acciones button { padding: 9px 14px; font-size: 15px; }
+  .acciones button.primario { font-size: 17px; padding: 9px 24px; }
+  .nota { margin-top: 8px; font-size: 12px; }
+  .caja h2 { font-size: 24px; }
+  .datos b { font-size: 18px; }
+  .chip { font-size: 15px; padding: 4px 10px; }
+  .hud-der button { width: 34px; height: 34px; font-size: 15px; }
+}
+/* pantallas estrechas (móvil en vertical) */
+@media (max-width: 520px) {
+  .hud-izq, .hud-der { gap: 5px; }
+  .chip { font-size: 14px; padding: 4px 8px; gap: 4px; }
+  .icono-robot { font-size: 14px; }
+  .moneda { width: 14px; height: 14px; }
+  .gemas i { width: 11px; height: 14px; }
+  .hud-der button { width: 32px; height: 32px; font-size: 14px; }
+  #tactil { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .cruceta, .botones { gap: 7px; }
+  .cruceta button { width: 56px; height: 56px; font-size: 22px; }
+  .cruceta button[data-accion="abajo"] { width: 44px; height: 44px; font-size: 17px; }
+  .b-salto { width: 70px; height: 70px; font-size: 28px !important; }
+  .b-ataque { width: 52px; height: 52px; font-size: 22px !important; }
+  .b-correr { width: 42px; height: 42px; font-size: 17px !important; }
+}

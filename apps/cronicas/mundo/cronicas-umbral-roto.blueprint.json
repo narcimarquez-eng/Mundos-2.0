@@ -1,0 +1,571 @@
+{
+  "name": "Crónicas del Umbral Roto",
+  "size": 512,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_golden",
+  "rockStyle": "granite",
+  "atmosphere": {
+    "timeOfDay": 16.8,
+    "sunAzimuth": 245,
+    "exposure": 1.12,
+    "sunIntensity": 1.4,
+    "ambientLight": 1.15,
+    "fogDensity": 0.18,
+    "clouds": 0.35,
+    "weather": "despejado"
+  },
+  "terrain": {
+    "preset": "plains",
+    "seed": 77,
+    "reliefScale": 1,
+    "zones": [
+      {
+        "mode": "plateau",
+        "pos": {
+          "x": 0,
+          "z": -195
+        },
+        "radius": 95,
+        "height": 22,
+        "talud": 0.4,
+        "irregular": 0.1
+      },
+      {
+        "mode": "ramp",
+        "pos": {
+          "x": 0,
+          "z": -66
+        },
+        "to": {
+          "x": 0,
+          "z": -140
+        },
+        "width": 16
+      },
+      {
+        "mode": "plateau",
+        "pos": {
+          "x": -170,
+          "z": -160
+        },
+        "radius": 62,
+        "height": 12,
+        "talud": 0.45,
+        "irregular": 0.12
+      },
+      {
+        "mode": "ramp",
+        "pos": {
+          "x": -112,
+          "z": -96
+        },
+        "to": {
+          "x": -146,
+          "z": -132
+        },
+        "width": 12
+      },
+      {
+        "mode": "cliff",
+        "pos": {
+          "x": 228,
+          "z": -118
+        },
+        "radius": 72,
+        "height": 34,
+        "talud": 0.16
+      }
+    ]
+  },
+  "pois": [
+    {
+      "id": "inicio",
+      "type": "spawn",
+      "pos": {
+        "x": 0,
+        "z": 218
+      },
+      "scale": 1,
+      "rotation": -180
+    },
+    {
+      "style": "fortaleza",
+      "id": "puerta_sur",
+      "type": "gate",
+      "pos": {
+        "x": 0,
+        "z": 186
+      },
+      "scale": 1.4,
+      "rotation": -180
+    },
+    {
+      "id": "fuente_plaza",
+      "type": "fountain",
+      "pos": {
+        "x": 0,
+        "z": 150
+      },
+      "scale": 1.2,
+      "rotation": -180
+    },
+    {
+      "id": "hoguera_aldea",
+      "type": "campfire",
+      "pos": {
+        "x": 18,
+        "z": 156
+      },
+      "scale": 1,
+      "rotation": -173.42
+    },
+    {
+      "id": "molino_sur",
+      "type": "windmill",
+      "pos": {
+        "x": 52,
+        "z": 160
+      },
+      "scale": 1,
+      "rotation": -162
+    },
+    {
+      "radius": 46,
+      "style": "medieval",
+      "id": "ciudadela",
+      "type": "village_cluster",
+      "pos": {
+        "x": 0,
+        "z": 78
+      },
+      "scale": 1,
+      "rotation": -180
+    },
+    {
+      "id": "santuario_druida",
+      "type": "shrine",
+      "pos": {
+        "x": -182,
+        "z": 18
+      },
+      "scale": 1,
+      "rotation": 95.65
+    },
+    {
+      "id": "totem_1",
+      "type": "totem",
+      "pos": {
+        "x": -204,
+        "z": 0
+      },
+      "scale": 1.1,
+      "rotation": 90
+    },
+    {
+      "id": "totem_2",
+      "type": "totem",
+      "pos": {
+        "x": -160,
+        "z": 0
+      },
+      "scale": 1.1,
+      "rotation": 90
+    },
+    {
+      "id": "totem_3",
+      "type": "totem",
+      "pos": {
+        "x": -182,
+        "z": 46
+      },
+      "scale": 1.1,
+      "rotation": 104.18
+    },
+    {
+      "style": "mossy",
+      "id": "arco_musgo_1",
+      "type": "stone_arch",
+      "pos": {
+        "x": -126,
+        "z": 26
+      },
+      "scale": 1,
+      "rotation": 101.66
+    },
+    {
+      "style": "mossy",
+      "id": "arco_musgo_2",
+      "type": "stone_arch",
+      "pos": {
+        "x": -222,
+        "z": -42
+      },
+      "scale": 0.9,
+      "rotation": 79.29
+    },
+    {
+      "radius": 36,
+      "density": 0.6,
+      "id": "bosque_oeste_1",
+      "type": "forest",
+      "pos": {
+        "x": -222,
+        "z": 58
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "radius": 30,
+      "density": 0.6,
+      "id": "bosque_oeste_2",
+      "type": "forest",
+      "pos": {
+        "x": -150,
+        "z": -38
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "radius": 34,
+      "density": 0.6,
+      "id": "bosque_oeste_3",
+      "type": "forest",
+      "pos": {
+        "x": -150,
+        "z": 78
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "hoguera_bosque",
+      "type": "campfire",
+      "pos": {
+        "x": -128,
+        "z": 4
+      },
+      "scale": 1,
+      "rotation": 91.79
+    },
+    {
+      "radius": 24,
+      "id": "lago_esmeralda",
+      "type": "lake",
+      "pos": {
+        "x": 158,
+        "z": -30
+      },
+      "scale": 1,
+      "rotation": 0,
+      "carveBasin": false
+    },
+    {
+      "style": "tall",
+      "height": 30,
+      "width": 12,
+      "id": "cascada_esmeralda",
+      "type": "waterfall",
+      "pos": {
+        "x": 179.42,
+        "z": -63.16
+      },
+      "scale": 1,
+      "rotation": -41
+    },
+    {
+      "id": "noria",
+      "type": "waterwheel",
+      "pos": {
+        "x": 122,
+        "z": -62
+      },
+      "scale": 1,
+      "rotation": -63.06
+    },
+    {
+      "color": "esmeralda",
+      "id": "cristal_1",
+      "type": "crystals",
+      "pos": {
+        "x": 132,
+        "z": -4
+      },
+      "scale": 1,
+      "rotation": -88.26
+    },
+    {
+      "color": "esmeralda",
+      "id": "cristal_2",
+      "type": "crystals",
+      "pos": {
+        "x": 196,
+        "z": -24
+      },
+      "scale": 1,
+      "rotation": -83.02
+    },
+    {
+      "color": "esmeralda",
+      "allowSteep": true,
+      "id": "cristal_3",
+      "type": "crystals",
+      "pos": {
+        "x": 214,
+        "z": -102
+      },
+      "scale": 1,
+      "rotation": -64.52
+    },
+    {
+      "id": "cofre_reliquia",
+      "type": "chest",
+      "pos": {
+        "x": 206,
+        "z": -48
+      },
+      "scale": 1,
+      "rotation": -76.88
+    },
+    {
+      "id": "hoguera_cascada",
+      "type": "campfire",
+      "pos": {
+        "x": 112,
+        "z": -8
+      },
+      "scale": 1,
+      "rotation": -85.91
+    },
+    {
+      "id": "gruta_cascada",
+      "type": "cave",
+      "pos": {
+        "x": 221.12,
+        "z": -49.49
+      },
+      "scale": 1,
+      "rotation": 29.48
+    },
+    {
+      "id": "torre_vigia",
+      "type": "watchtower",
+      "pos": {
+        "x": -122,
+        "z": -112
+      },
+      "scale": 1,
+      "rotation": 47.45
+    },
+    {
+      "style": "muralla",
+      "id": "fortaleza_caida",
+      "type": "ruin",
+      "pos": {
+        "x": -182,
+        "z": -168
+      },
+      "scale": 1.5,
+      "rotation": 47.29
+    },
+    {
+      "style": "arco_roto",
+      "id": "ruina_arco_bastion",
+      "type": "ruin",
+      "pos": {
+        "x": -150,
+        "z": -190
+      },
+      "scale": 1.2,
+      "rotation": 38.29
+    },
+    {
+      "id": "hoguera_bastion",
+      "type": "campfire",
+      "pos": {
+        "x": -92,
+        "z": -66
+      },
+      "scale": 1,
+      "rotation": 54.34
+    },
+    {
+      "style": "tall",
+      "id": "arco_titanes",
+      "type": "stone_arch",
+      "pos": {
+        "x": 0,
+        "z": -70
+      },
+      "scale": 1.5,
+      "rotation": 0
+    },
+    {
+      "id": "guardian_oeste",
+      "type": "guardian_statue",
+      "pos": {
+        "x": -26,
+        "z": -62
+      },
+      "scale": 1.3,
+      "rotation": 22.75
+    },
+    {
+      "id": "guardian_este",
+      "type": "guardian_statue",
+      "pos": {
+        "x": 26,
+        "z": -62
+      },
+      "scale": 1.3,
+      "rotation": -22.75
+    },
+    {
+      "id": "hoguera_cumbre",
+      "type": "campfire",
+      "pos": {
+        "x": 22,
+        "z": -40
+      },
+      "scale": 1,
+      "rotation": -28.81
+    },
+    {
+      "id": "portal_ancestral",
+      "type": "portal",
+      "pos": {
+        "x": 0,
+        "z": -212
+      },
+      "scale": 2.8,
+      "rotation": 0
+    },
+    {
+      "id": "ruina_cumbre",
+      "type": "shrine",
+      "pos": {
+        "x": -52,
+        "z": -222
+      },
+      "scale": 0.9,
+      "rotation": 13.18
+    },
+    {
+      "id": "aves",
+      "type": "wildlife",
+      "pos": {
+        "x": 0,
+        "z": 0
+      },
+      "scale": 1,
+      "rotation": 0
+    }
+  ],
+  "cameras": {
+    "hero": {
+      "pos": [
+        46,
+        9,
+        -14
+      ],
+      "lookAt": [
+        0,
+        16,
+        -150
+      ],
+      "relativeToGround": true
+    }
+  },
+  "paths": [
+    {
+      "id": "c_37",
+      "name": "inicio → puerta_sur",
+      "style": "adoquin",
+      "width": 4.2,
+      "from": "inicio",
+      "to": "puerta_sur"
+    },
+    {
+      "id": "c_38",
+      "name": "puerta_sur → fuente_plaza",
+      "style": "adoquin",
+      "width": 4.2,
+      "from": "puerta_sur",
+      "to": "fuente_plaza"
+    },
+    {
+      "id": "c_39",
+      "name": "fuente_plaza → ciudadela",
+      "style": "adoquin",
+      "width": 4.2,
+      "from": "fuente_plaza",
+      "to": "ciudadela"
+    },
+    {
+      "id": "c_40",
+      "name": "ciudadela → arco_titanes",
+      "style": "piedra",
+      "width": 4.2,
+      "from": "ciudadela",
+      "to": "arco_titanes"
+    },
+    {
+      "id": "c_41",
+      "name": "arco_titanes → portal_ancestral",
+      "style": "piedra",
+      "width": 4.2,
+      "from": "arco_titanes",
+      "to": "portal_ancestral"
+    },
+    {
+      "id": "c_42",
+      "name": "fuente_plaza → hoguera_bosque",
+      "style": "tierra",
+      "width": 4.2,
+      "from": "fuente_plaza",
+      "to": "hoguera_bosque"
+    },
+    {
+      "id": "c_43",
+      "name": "hoguera_bosque → santuario_druida",
+      "style": "tierra",
+      "width": 4.2,
+      "from": "hoguera_bosque",
+      "to": "santuario_druida"
+    },
+    {
+      "id": "c_44",
+      "name": "fuente_plaza → hoguera_cascada",
+      "style": "tierra",
+      "width": 4.2,
+      "from": "fuente_plaza",
+      "to": "hoguera_cascada"
+    },
+    {
+      "id": "c_45",
+      "name": "hoguera_cascada → cristal_1",
+      "style": "tierra",
+      "width": 4.2,
+      "from": "hoguera_cascada",
+      "to": "cristal_1"
+    },
+    {
+      "id": "c_46",
+      "name": "ciudadela → hoguera_bastion",
+      "style": "grava",
+      "width": 4.2,
+      "from": "ciudadela",
+      "to": "hoguera_bastion"
+    },
+    {
+      "id": "c_47",
+      "name": "hoguera_bastion → torre_vigia",
+      "style": "grava",
+      "width": 4.2,
+      "from": "hoguera_bastion",
+      "to": "torre_vigia"
+    }
+  ]
+}

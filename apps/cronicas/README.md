@@ -1,0 +1,120 @@
+# Crónicas del Umbral Roto
+
+Action-RPG en tercera persona: una **aplicación independiente** construida sobre el motor de Mundos 3D.
+El motor (editor + `js/runtime.js`) solo crea y ejecuta el mundo; todo el juego vive en esta carpeta.
+El mapa se genera con `window.WorldAPI.loadBlueprint()` a partir de [`mundo/cronicas-umbral-roto.blueprint.json`](mundo/cronicas-umbral-roto.blueprint.json)
+(512 m × 512 m) y sigue siendo un escenario normal del editor, exportable a `.escenario.json`.
+
+## Estructura
+
+```
+apps/cronicas/
+  index.html     página del juego (importmap + scripts clásicos del motor + js/main.js)
+  js/main.js     crea el mundo con crearMundo() de js/runtime.js y arranca ModoAventura
+  js/*.js        lógica del juego (ver Arquitectura)
+  css/           HUD
+  mundo/         Blueprint del mapa
+  modelos/       enemigos animados (.glb con esqueleto) generados con Salón 3D (salon-3d-mejoras)
+  test/          tests de la lógica pura (se ejecutan con npm test)
+  docs/capturas/ capturas de validación
+```
+
+`index.html` usa `<base href="../../">` para que los módulos del motor encuentren sus texturas (`assets/…`);
+los recursos propios del juego se resuelven desde sus módulos con `import.meta.url`.
+
+## Editar el mapa
+
+El mapa es un Blueprint normal: ábrelo en el editor (`http://localhost:3000/`, «✨ Generar con IA» → Puente JSON, o
+`window.WorldAPI.loadBlueprint(...)` desde la consola), retócalo y guarda `window.WorldAPI.getCurrentBlueprint()`
+en `apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`. `js/mundo.js` localiza los POIs por `_bpId`: si
+renombras ids del Blueprint, actualiza también ese módulo.
+
+## Cómo jugar
+
+1. `npm run dev` y abre `http://localhost:3000/apps/cronicas/` (en GitHub Pages: `https://<usuario>.github.io/Mundos-2.0/apps/cronicas/`).
+2. El reino se genera y aparece la pantalla de título sobre una panorámica en vivo.
+3. **Comenzar la travesía** (o **Continuar** si hay una partida guardada). El primer clic sobre la vista captura el ratón.
+4. Pausa: botón **☰ Menú** (arriba a la derecha) o **Esc**. **Guardar y volver al título** recarga la app; la partida queda guardada en el navegador.
+
+## Controles
+
+| Tecla | Acción |
+|---|---|
+| W A S D / flechas | Moverse (relativo a la cámara) |
+| Shift | Correr (gasta estamina) |
+| Espacio | Saltar |
+| Alt / Ctrl | Esquiva con invulnerabilidad (i-frames de 0,36 s). Se recomienda Alt: algunos navegadores reservan Ctrl+W |
+| Clic izquierdo | Combo de espada rúnica de 3 golpes (el 3.º es una estocada fuerte). Un tajo bien medido devuelve los orbes de los acólitos |
+| Clic derecho | Lanza Arcana: daño a distancia, interrumpe los casteos y activa puzles (tótems, cristales, braseros) |
+| Tab / clic central | Fijar objetivo |
+| Q | Sobrecarga Rúnica (con la esencia llena): onda expansiva y daño ×1,85 durante 9 s |
+| R | Vial de Éter (+48 de vida, 3 cargas; se rellenan en las hogueras) |
+| E | Interactuar: hogueras (descansar, guardar, viaje rápido), cofres, tótems, pedestal, braseros |
+| V | Primera / tercera persona |
+| Rueda | Distancia de la cámara |
+| M | Silenciar el audio |
+| Esc | Pausa |
+
+## Progresión
+
+- **Sello del Bosque** (oeste): gira los tres tótems (E o Lanza) hasta que el haz recorra los tres y llegue al santuario.
+- **Sello de la Cascada** (este): toca el pedestal junto al lago, memoriza la melodía de los cristales y dispárales con la Lanza en el mismo orden antes de que se disipe.
+- **Sello del Bastión** (noroeste): enciende los tres Braseros del Juramento de la rampa y la fortaleza, defendidos por centinelas.
+- Cada sello lanza una cinemática con un pilar de luz que forma un arco hacia el Portal Norte. Con los tres se disuelven las barreras del Arco de los Titanes y de la cumbre.
+- **Guardián Colosal del Umbral** (cumbre): barrido, golpe sísmico (salta o esquiva la onda) y aplastamiento. Al 50 % de vida, `WorldAPI.patch()` cambia el cielo a tormenta, el jefe se protege con un escudo y hay que destruir 3 Cristales de Enlace. La victoria aplica otro `patch()` con un amanecer dorado.
+- 3 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina) y Filo del Alba (+20 % de daño).
+- Autoguardado en `localStorage` (`cronicas-umbral-roto.v1`) cada 25 s, en hogueras, sellos y cofres.
+
+## Arquitectura (`js/`)
+
+| Módulo | Responsabilidad |
+|---|---|
+| `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
+| `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
+| `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
+| `jugador.js` | Caballero procedural, física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
+| `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
+| `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
+| `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
+| `aventura.js` | Orquestador: carga, entrada, combate, jefe, cinemáticas, guardado, salida limpia |
+| `main.js` | Arranque: `crearMundo()` del motor + `ModoAventura` enganchado a `mundo.alFotograma(dt)` |
+
+El motor no sabe nada del juego: el editor no tiene ningún botón ni gancho. La app solo usa la API pública de
+`js/runtime.js` (`crearMundo`, `alFotograma`, `escena`, `camara`, `renderer`) y `window.WorldAPI`.
+Las luces decorativas del juego son halos y llamas emisivas, no `PointLight`: así no cambia el número de luces de la
+escena ni se recompilan todos los materiales cuando aparecen o mueren enemigos.
+
+## Capturas
+
+| | |
+|---|---|
+| ![Título](docs/capturas/fase3-01-titulo.jpg) | ![Combate](docs/capturas/fase3-03-combate.jpg) |
+| Pantalla de título sobre la panorámica en vivo | Combate con objetivo fijado contra un Centinela |
+| ![Sello](docs/capturas/fase3-05-sello-cinematica.jpg) | ![Jefe](docs/capturas/fase3-06-jefe.jpg) |
+| Cinemática del Sello del Bastión | Guardián Colosal: aplastamiento telegrafiado |
+| ![Fase 2](docs/capturas/fase3-07-jefe-fase2.jpg) | ![Victoria](docs/capturas/fase3-08-victoria.jpg) |
+| Fase 2: tormenta vía `WorldAPI.patch()` y escudo | Victoria |
+
+Vistas de auditoría del mapa (`captureViews`): [hero](docs/capturas/fase2-hero.jpg), [aerial](docs/capturas/fase2-aerial.jpg), [walk_start](docs/capturas/fase2-walk_start.jpg).
+
+Las capturas de juego salen de una partida automatizada en Chromium sin GPU (SwiftShader, sin bloom). Para que el
+render por software cupiese en memoria se ocultó la hierba de pradera *solo en esa prueba*; en el juego real la hierba
+está activa. Con GPU real el bloom hace brillar runas, pilares y barreras.
+
+## Modelos de Salón 3D
+
+Los enemigos comunes usan modelos creados con [salon-3d-mejoras](https://github.com/narcimarquez-eng/salon-3d-mejoras)
+(generador de criaturas con esqueleto y animaciones):
+
+| Archivo | Enemigo | Origen en Salón 3D |
+|---|---|---|
+| `modelos/esqueleto_guerrero.glb` | Centinela Caído (Bastión de las Ruinas, cumbre) | `esqueleto_guerrero/esqueleto_guerrero_ligero_animado.glb` |
+| `modelos/orco_hacha.glb` | Saqueador del Umbral (valle, bosque, cascada) | `orco_hacha/orco_hacha_animado.glb` |
+| `modelos/orco_chaman.glb` | Chamán del Umbral (lanza orbes) | `orco_chaman/orco_chaman_animado.glb` |
+| `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
+
+Para cambiar un enemigo basta con sustituir su `.glb` por otro con los mismos nombres de clips, o añadir una
+entrada en `MODELOS` (`js/modelos.js`) y usarla en `SPAWNS` (`js/aventura.js`). Propuestas de mejora:
+[`docs/PROPUESTA-MEJORAS.md`](docs/PROPUESTA-MEJORAS.md).
+

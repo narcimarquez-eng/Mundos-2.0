@@ -1,0 +1,114 @@
+// Modelos animados de los enemigos (.glb con esqueleto y clips), generados con Salón 3D (salon-3d-mejoras) y copiados
+// en apps/cronicas/modelos/. Todos los humanoides comparten el mismo esqueleto de 19 huesos (Hips…LeftFoot) y los
+// mismos clips: Idle, Walk, Attack, StunCombo, ElementalShot, WhirlwindSpin, Hit, Death. Los cuadrúpedos traen
+// Idle, Walk, Trot, Run, Pounce, Attack, Bite, Hit, Death.
+// Si un modelo no carga, el enemigo usa su versión procedural (enemigos.js): el juego nunca depende de los .glb.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const base = new URL('../modelos/', import.meta.url).href;
+
+// altura: metros en el juego. golpe: fracción del clip de ataque en la que el arma impacta (medida sobre los clips).
+export const MODELOS = {
+  esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
+  orco: { url: base + 'orco_hacha.glb', altura: 2.4, ataque: 'Attack', golpe: 0.55, nombre: 'Saqueador del Umbral' },
+  chaman: { url: base + 'orco_chaman.glb', altura: 2.35, ataque: 'ElementalShot', golpe: 0.49, nombre: 'Chamán del Umbral' },
+  bestia: { url: base + 'bestia_acorazada.glb', altura: 1.75, ataque: 'Pounce', golpe: 0.85, cuadrupedo: true, nombre: 'Bestia Acorazada' }
+};
+
+const cache = new Map();
+
+// Carga todos los modelos en paralelo. Devuelve { clave: { scene, clips, escala, def } } solo con los que cargaron.
+export async function cargarModelos(alProgreso) {
+  const loader = new GLTFLoader();
+  const claves = Object.keys(MODELOS);
+  let hechos = 0;
+  await Promise.all(claves.map(async k => {
+    if (cache.has(k)) { hechos++; return; }
+    const def = MODELOS[k];
+    try {
+      const g = await loader.loadAsync(def.url);
+      g.scene.updateMatrixWorld(true);
+      const caja = new THREE.Box3().setFromObject(g.scene);
+      const alto = Math.max(0.01, caja.max.y - caja.min.y);
+      g.scene.traverse(o => {
+        if (o.isMesh) {
+          o.castShadow = true; o.receiveShadow = true;
+          o.frustumCulled = false; // las mallas con esqueleto se mueven fuera de su caja original
+          if (o.material && o.material.map) o.material.map.anisotropy = 4;
+        }
+      });
+      const clips = {};
+      for (const c of g.animations) clips[c.name] = c;
+      cache.set(k, { scene: g.scene, clips, escala: def.altura / alto, def, ySuelo: -caja.min.y });
+    } catch (err) {
+      console.warn('[Crónicas] no se pudo cargar el modelo', def.url, err);
+    }
+    hechos++;
+    if (alProgreso) alProgreso(hechos / claves.length);
+  }));
+  const res = {};
+  for (const [k, v] of cache) res[k] = v;
+  return res;
+}
+
+export function liberarModelos() {
+  for (const v of cache.values()) v.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'emissiveMap']) if (m[t]) m[t].dispose(); m.dispose(); } } });
+  cache.clear();
+}
+
+// Instancia animada de un modelo cargado: objeto, mezclador y reproducción con fundidos.
+export class ModeloAnimado {
+  constructor(datos) {
+    this.def = datos.def;
+    this.clips = datos.clips;
+    this.raiz = new THREE.Group();
+    this.obj = SkeletonUtils.clone(datos.scene);
+    this.obj.scale.setScalar(datos.escala);
+    this.obj.position.y = datos.ySuelo * datos.escala;
+    this.raiz.add(this.obj);
+    this.mixer = new THREE.AnimationMixer(this.obj);
+    this.acciones = {};
+    this.actual = null;
+    this.nombre = null;
+    this.huesos = {};
+    this.obj.traverse(o => { if (o.isBone) this.huesos[o.name] = o; });
+  }
+
+  accion(nombre) {
+    if (!this.clips[nombre]) return null;
+    return this.acciones[nombre] || (this.acciones[nombre] = this.mixer.clipAction(this.clips[nombre]));
+  }
+
+  // Reproduce un clip con fundido. o: { unaVez, fundido, velocidad, desde (s), reiniciar }
+  reproducir(nombre, o = {}) {
+    const a = this.accion(nombre);
+    if (!a) return null;
+    if (this.nombre === nombre && !o.reiniciar) {
+      if (o.velocidad != null) a.timeScale = o.velocidad;
+      return a;
+    }
+    a.reset();
+    a.setLoop(o.unaVez ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    a.clampWhenFinished = !!o.unaVez;
+    a.timeScale = o.velocidad != null ? o.velocidad : 1;
+    if (o.desde) a.time = o.desde;
+    a.play();
+    const f = o.fundido != null ? o.fundido : 0.18;
+    if (this.actual && this.actual !== a) this.actual.crossFadeTo(a, f, false);
+    else a.fadeIn(f);
+    this.actual = a;
+    this.nombre = nombre;
+    return a;
+  }
+
+  duracion(nombre) { return this.clips[nombre] ? this.clips[nombre].duration : 1; }
+
+  actualizar(dt) { this.mixer.update(dt); }
+
+  destruir() {
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.obj);
+  }
+}
