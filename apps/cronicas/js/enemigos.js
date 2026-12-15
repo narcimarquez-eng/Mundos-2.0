@@ -5,7 +5,11 @@
 //    casteo y un tajo de espada devuelve el orbe.
 //  · Guardián Colosal del Umbral (jefe, 2 fases): barrido amplio, golpe sísmico con onda que hay que saltar o
 //    esquivar y aplastamiento sobre la posición del jugador; en la fase 2 se protege con un escudo arcano.
+//  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
+// Los enemigos comunes usan modelos animados de Salón 3D (modelos.js) cuando están cargados; si no, su versión
+// procedural de este archivo.
 import * as THREE from 'three';
+import { ModeloAnimado } from './modelos.js';
 
 const mats = {};
 function mat(clave, fn) { return mats[clave] || (mats[clave] = fn()); }
@@ -118,8 +122,41 @@ function crearGuardian() {
   return sombra(g);
 }
 
+// Modelo animado por defecto de cada tipo (clave de MODELOS en modelos.js)
+const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia' };
+
+function crearAnimado(datos) {
+  const anim = new ModeloAnimado(datos);
+  const g = new THREE.Group();
+  g.add(anim.raiz);
+  anim.raiz.traverse(o => { if (o.isMesh) o.userData.compartido = true; }); // geometría y materiales del modelo base
+  // grupos «fantasma»: la IA los anima en los modelos procedurales; aquí manda el esqueleto
+  const cuerpo = new THREE.Group(), brazo = new THREE.Group(), arma = new THREE.Group();
+  g.add(cuerpo); cuerpo.add(brazo); brazo.add(arma);
+  const ud = { cuerpo, brazo, arma, manos: [new THREE.Object3D(), new THREE.Object3D()], altura: datos.def.altura, anim, nombre: datos.def.nombre };
+  if (datos.def.ataque === 'ElementalShot') {
+    // brillo arcano en la mano del bastón (halo aditivo, sin PointLight: no recompila materiales)
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.3, 2.2), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    halo.userData.matPropio = true;
+    const mano = anim.huesos.RightHand;
+    const esc = 1 / anim.obj.scale.x;
+    if (mano) mano.add(halo); else { halo.position.y = 1.6; g.add(halo); }
+    let inten = 6;
+    ud.luz = {
+      get intensity() { return inten; },
+      set intensity(v) { inten = v; halo.scale.setScalar((0.6 + v * 0.05) * (mano ? esc : 1)); halo.material.opacity = Math.min(0.85, 0.18 + v * 0.025); }
+    };
+    ud.luz.intensity = 6;
+  }
+  g.userData = ud;
+  anim.reproducir('Idle', { fundido: 0 });
+  anim.mixer.setTime(Math.random() * 2); // que no respiren todos a la vez
+  return g;
+}
+
 const TIPOS = {
   centinela: { vida: 70, radio: 0.7, vel: 2.4, velPersigue: 4.6, aggro: 17, rango: 2.9, crear: crearCentinela },
+  bestia: { vida: 55, radio: 0.9, vel: 2.6, velPersigue: 6.2, aggro: 21, rango: 2.6, carga: 0.7, dano: 14, radioTajo: 3.2, ia: 'centinela', crear: crearCentinela },
   acolito: { vida: 42, radio: 0.6, vel: 2.0, velPersigue: 3.4, aggro: 24, rango: 15, crear: crearAcolito },
   guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
@@ -131,7 +168,8 @@ export class Enemigo {
     this.def = def;
     this.vidaMax = (opts && opts.vida) || def.vida;
     this.vida = this.vidaMax;
-    this.modelo = def.crear();
+    this.modelo = opts && opts.datosModelo ? crearAnimado(opts.datosModelo) : def.crear();
+    this.animado = !!this.modelo.userData.anim;
     this.pos = new THREE.Vector3(x, 0, z);
     this.home = new THREE.Vector3(x, 0, z);
     this.yaw = Math.random() * Math.PI * 2;
@@ -167,13 +205,18 @@ export class GestorEnemigos {
     this._tmp = new THREE.Vector3();
     this.jefe = null;
     this._barras = new Map();
+    this.modelos = opts.modelos || {}; // modelos animados cargados (modelos.js)
   }
 
   alturaEn(x, z) { return this.E.alturaEn(this.esc, x, z); }
 
+  // opts.modelo: clave de MODELOS (p. ej. 'orco') para cambiar el aspecto de un enemigo concreto
   crear(tipo, x, z, opts) {
+    opts = Object.assign({}, opts);
+    const clave = opts.modelo || MODELO_POR_TIPO[tipo];
+    if (clave && this.modelos[clave]) opts.datosModelo = this.modelos[clave];
     const e = new Enemigo(tipo, x, z, opts);
-    e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' ? 1.2 : 0);
+    e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
     this.grupo.add(e.modelo);
     this.lista.push(e);
@@ -210,7 +253,8 @@ export class GestorEnemigos {
     const b = this._barras.get(e);
     if (b) { this.grupo.remove(b.g); b.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
     this._barras.delete(e);
-    e.modelo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.matPropio && o.material) o.material.dispose(); if (o.isLight) o.dispose && o.dispose(); });
+    if (e.modelo.userData.anim) e.modelo.userData.anim.destruir();
+    e.modelo.traverse(o => { if (o.userData.compartido) return; if (o.geometry) o.geometry.dispose(); if (o.userData.matPropio && o.material) o.material.dispose(); if (o.isLight) o.dispose && o.dispose(); });
   }
 
   destruir() {
@@ -247,7 +291,7 @@ export class GestorEnemigos {
     // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
     if (e.tipo === 'acolito' && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
       this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0;
-    } else if (e.tipo === 'centinela' && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= 16) {
+    } else if ((e.tipo === 'centinela' || e.tipo === 'bestia') && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= 16) {
       e.estado = 'aturdido'; e.tEstado = 0;
     }
     // empuje
@@ -256,6 +300,11 @@ export class GestorEnemigos {
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
     if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
+    const an = e.modelo.userData.anim;
+    if (an && e.vida > 0 && e.estado !== 'prepara' && e.estado !== 'ataca') {
+      an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
+      e._animBloqueo = 0.42; e._animEstado = null;
+    }
     if (e.vida <= 0) {
       e.vida = 0; e.muerto = true; e.tMuerto = 0;
       this._cancelarTelegrafo(e);
@@ -313,6 +362,16 @@ export class GestorEnemigos {
       if (e.flash > 0) e.flash -= dt;
       if (e.muerto) {
         e.tMuerto += dt;
+        const an = e.modelo.userData.anim;
+        if (an) {
+          // animación de muerte y, después, el cuerpo se hunde en el suelo
+          if (!e._animMuerte) { e._animMuerte = true; an.reproducir('Death', { unaVez: true, reiniciar: true, fundido: 0.1 }); }
+          an.actualizar(dt);
+          e.modelo.position.y = e.pos.y - Math.max(0, (e.tMuerto - 2.0) / 1.2) * 1.4;
+          if (e.tMuerto > 3.2) e.modelo.visible = false;
+          const b = this._barras.get(e); if (b) b.g.visible = false;
+          continue;
+        }
         const k = Math.min(1, e.tMuerto / 1.2);
         e.modelo.position.y = e.pos.y - k * (e.tipo === 'guardian' ? 6 : 1.6);
         e.modelo.rotation.z = k * 0.6;
@@ -323,8 +382,8 @@ export class GestorEnemigos {
       const dx = jp.x - e.pos.x, dz = jp.z - e.pos.z;
       const dist = Math.hypot(dx, dz);
       // Sin actualizar la IA lejos del jugador (rendimiento)
-      if (dist > 90 && e.tipo !== 'guardian') { this._posar(e, dt, 0); continue; }
-      if (e.tipo === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
+      if (dist > 90 && e.tipo !== 'guardian') { this._posar(e, dt, 0, dist > 140); continue; }
+      if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
       else this._iaGuardian(e, dt, jugador, dist, dx, dz);
       this._barra(e, cam, dist);
@@ -365,8 +424,8 @@ export class GestorEnemigos {
     e.yaw += d * (1 - Math.exp(-k * dt));
   }
 
-  _posar(e, dt, velMov) {
-    const flot = e.tipo === 'acolito' ? 1.2 + Math.sin(e.t * 2) * 0.25 : 0;
+  _posar(e, dt, velMov, lejos) {
+    const flot = e.tipo === 'acolito' && !e.animado ? 1.2 + Math.sin(e.t * 2) * 0.25 : 0;
     e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + flot;
     e.modelo.position.copy(e.pos);
     e.modelo.rotation.y = e.yaw;
@@ -376,12 +435,46 @@ export class GestorEnemigos {
       ud.piernas[0].rotation.x = s; ud.piernas[1].rotation.x = -s;
     }
     if (ud.fragmentos) ud.fragmentos.rotation.y += dt * 1.6;
+    if (ud.anim) this._animar(e, dt, lejos);
     // destello rojo-blanco al recibir daño
     const f = e.flash > 0;
     if (f !== e._flashAplicado) {
       e._flashAplicado = f;
       e.modelo.traverse(o => { if (o.isMesh && o.material && o.material.emissive && !o.userData.esEscudo) { if (f) { o.userData._em = o.material; o.material = o.material.clone(); o.material.emissive.set('#ffffff'); o.material.emissiveIntensity = 0.8; } else if (o.userData._em) { o.material.dispose(); o.material = o.userData._em; o.userData._em = null; } } });
     }
+  }
+
+  // Elige el clip del modelo animado según el estado de la IA. Los ataques se sincronizan con el telegrafiado: el
+  // clip arranca de forma que el impacto (MODELOS[..].golpe) coincida con el final de la carga.
+  _animar(e, dt, lejos) {
+    const an = e.modelo.userData.anim;
+    // velocidad real (suavizada) a partir del desplazamiento
+    if (e._px != null && dt > 0) { const v = Math.hypot(e.pos.x - e._px, e.pos.z - e._pz) / dt; e._vel = (e._vel || 0) + (Math.min(v, 12) - (e._vel || 0)) * Math.min(1, dt * 8); }
+    e._px = e.pos.x; e._pz = e.pos.z;
+    if (lejos) return; // fuera de la vista: sin coste de esqueleto
+    if (e._animBloqueo > 0) e._animBloqueo -= dt;
+    const def = an.def;
+    const nuevo = e._animEstado !== e.estado;
+    e._animEstado = e.estado;
+    if (e.estado === 'prepara') {
+      if (nuevo && e.ataqueActual) {
+        const D = an.duracion(def.ataque), tGolpe = D * def.golpe, dur = e.ataqueActual.dur;
+        let vel = 1, desde = tGolpe - dur;
+        if (desde < 0) { vel = tGolpe / dur; desde = 0; }
+        an.reproducir(def.ataque, { unaVez: true, reiniciar: true, desde, velocidad: vel, fundido: 0.12 });
+        e._animBloqueo = 0;
+      }
+    } else if (e.estado === 'ataca' || e.estado === 'recupera') {
+      // el clip de ataque sigue su curso (impacto y vuelta a la guardia)
+    } else if (e.estado === 'aturdido') {
+      if (nuevo) { an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06 }); e._animBloqueo = 0.5; }
+    } else if (!(e._animBloqueo > 0)) {
+      const v = e._vel || 0;
+      if (def.cuadrupedo && v > 4.2) an.reproducir('Run', { velocidad: THREE.MathUtils.clamp(v / 7, 0.7, 1.5) });
+      else if (v > 0.35) an.reproducir('Walk', { velocidad: THREE.MathUtils.clamp(v / (def.cuadrupedo ? 2.4 : 2.0), 0.6, 2.2) });
+      else an.reproducir('Idle', { velocidad: 1 });
+    }
+    an.actualizar(dt);
   }
 
   // --- Centinela ---
@@ -406,8 +499,9 @@ export class GestorEnemigos {
         else this._girarHacia(e, Math.atan2(dx, dz), dt, 8);
         if (dist < def.rango && e.tEstado > 0.35) {
           e.estado = 'prepara'; e.tEstado = 0;
-          e.ataqueActual = { tipo: 'tajo', dur: 0.95 };
-          e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 3.6, arco: Math.PI * 0.62, yaw: e.yaw, dur: 0.95, color: '#ffae2e' });
+          const dur = def.carga || 0.95;
+          e.ataqueActual = { tipo: 'tajo', dur };
+          e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: def.radioTajo || 3.6, arco: Math.PI * 0.62, yaw: e.yaw, dur, color: e.tipo === 'bestia' ? '#ff6a3a' : '#ffae2e' });
         }
         break;
       }
@@ -422,9 +516,9 @@ export class GestorEnemigos {
           // impacto: sector delante del centinela
           const ang = Math.atan2(jugador.pos.x - e.pos.x, jugador.pos.z - e.pos.z);
           let dif = Math.abs(((ang - e.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
-          if (dist < 3.8 && dif < Math.PI * 0.33) this.al.danarJugador(18, e.pos, 'tajo');
+          if (dist < (def.radioTajo || 3.6) + 0.2 && dif < Math.PI * 0.33) this.al.danarJugador(def.dano || 18, e.pos, 'tajo');
           this.vfx.chispas(this._tmp.set(e.pos.x + Math.sin(e.yaw) * 2.2, e.pos.y + 0.3, e.pos.z + Math.cos(e.yaw) * 2.2), '#ffb347', 14);
-          if (this.audio) this.audio.impactoMetal(true);
+          if (this.audio) { if (e.tipo === 'bestia') this.audio.grunido(); else this.audio.impactoMetal(true); }
         }
         break;
       }

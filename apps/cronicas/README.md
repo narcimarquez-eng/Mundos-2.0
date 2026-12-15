@@ -14,6 +14,7 @@ apps/cronicas/
   js/*.js        lógica del juego (ver Arquitectura)
   css/           HUD
   mundo/         Blueprint del mapa
+  modelos/       enemigos animados (.glb con esqueleto) generados con Salón 3D (salon-3d-mejoras)
   test/          tests de la lógica pura (se ejecutan con npm test)
   docs/capturas/ capturas de validación
 ```
@@ -72,7 +73,8 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
 | `jugador.js` | Caballero procedural, física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
-| `enemigos.js` | Centinelas, acólitos y el Guardián Colosal con ataques telegrafiados |
+| `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
+| `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
 | `aventura.js` | Orquestador: carga, entrada, combate, jefe, cinemáticas, guardado, salida limpia |
@@ -99,3 +101,20 @@ Vistas de auditoría del mapa (`captureViews`): [hero](docs/capturas/fase2-hero.
 Las capturas de juego salen de una partida automatizada en Chromium sin GPU (SwiftShader, sin bloom). Para que el
 render por software cupiese en memoria se ocultó la hierba de pradera *solo en esa prueba*; en el juego real la hierba
 está activa. Con GPU real el bloom hace brillar runas, pilares y barreras.
+
+## Modelos de Salón 3D
+
+Los enemigos comunes usan modelos creados con [salon-3d-mejoras](https://github.com/narcimarquez-eng/salon-3d-mejoras)
+(generador de criaturas con esqueleto y animaciones):
+
+| Archivo | Enemigo | Origen en Salón 3D |
+|---|---|---|
+| `modelos/esqueleto_guerrero.glb` | Centinela Caído (Bastión de las Ruinas, cumbre) | `esqueleto_guerrero/esqueleto_guerrero_ligero_animado.glb` |
+| `modelos/orco_hacha.glb` | Saqueador del Umbral (valle, bosque, cascada) | `orco_hacha/orco_hacha_animado.glb` |
+| `modelos/orco_chaman.glb` | Chamán del Umbral (lanza orbes) | `orco_chaman/orco_chaman_animado.glb` |
+| `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
+
+Para cambiar un enemigo basta con sustituir su `.glb` por otro con los mismos nombres de clips, o añadir una
+entrada en `MODELOS` (`js/modelos.js`) y usarla en `SPAWNS` (`js/aventura.js`). Propuestas de mejora:
+[`docs/PROPUESTA-MEJORAS.md`](docs/PROPUESTA-MEJORAS.md).
+

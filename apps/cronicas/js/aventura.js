@@ -10,6 +10,7 @@ import {
 import { AudioAventura } from './audio.js';
 import { VFX } from './vfx.js';
 import { Jugador, CamaraAventura } from './jugador.js';
+import { cargarModelos, liberarModelos } from './modelos.js';
 import { GestorEnemigos } from './enemigos.js';
 import { HUD } from './hud.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
@@ -21,11 +22,13 @@ const NOMBRE_SELLO = { bosque: 'Sello del Bosque', cascada: 'Sello de la Cascada
 const COLOR_SELLO = { bosque: '#b8ff7a', cascada: '#7fe8ff', bastion: '#ffb04a' };
 const ICONO_SELLO = { bosque: '🌿', cascada: '💧', bastion: '🔥' };
 
+// [tipo, x, z, modelo] — el modelo (modelos.js) solo cambia el aspecto: orcos saqueadores en el valle, el bosque y
+// la cascada; esqueletos (Centinelas Caídos) en el Bastión de las Ruinas y la cumbre; bestias en la cuenca.
 const SPAWNS = [
-  ['centinela', -10, 204], // centinela errante junto a la puerta sur (primer combate)
+  ['centinela', -10, 204, 'orco'], // saqueador errante junto a la puerta sur (primer combate)
   ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146], ['acolito', -162, -176],
-  ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30],
-  ['acolito', 196, -36], ['acolito', 138, -46], ['centinela', 150, -6],
+  ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30, 'orco'], ['bestia', -196, 42],
+  ['acolito', 196, -36], ['acolito', 138, -46], ['centinela', 150, -6, 'orco'], ['bestia', 128, -62], ['bestia', 196, -12],
   ['centinela', -7, -56], ['centinela', 7, -56]
 ];
 
@@ -119,8 +122,11 @@ export class ModoAventura {
         reliquia: r => this.obtenerReliquia(r)
       }
     });
+    this.hud.cargando('Despertando a las criaturas del Umbral…');
+    const modelos = await cargarModelos();
+    if (!this.activo) return;
     this.enemigos = new GestorEnemigos({
-      scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio,
+      scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
       callbacks: {
         danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
         muerte: e => this.alMorirEnemigo(e),
@@ -179,7 +185,7 @@ export class ModoAventura {
   _poblarEnemigos() {
     this.enemigos.quitarTodos();
     this.fijado = null;
-    for (const [tipo, x, z] of SPAWNS) this.enemigos.crear(tipo, x, z);
+    for (const [tipo, x, z, modelo] of SPAWNS) this.enemigos.crear(tipo, x, z, { modelo });
     this.jefe = null;
     if (sellosActivos(this.partida) >= 3 && !this.partida.jefeDerrotado) this._crearJefe();
   }
@@ -213,6 +219,7 @@ export class ModoAventura {
     for (const l of this.lanzas) this._quitarLanza(l);
     this.lanzas.length = 0;
     if (this.enemigos) this.enemigos.destruir();
+    liberarModelos();
     if (this.mundo) this.mundo.destruir();
     if (this.jugador) this.jugador.destruir();
     if (this.vfx) this.vfx.destruir();

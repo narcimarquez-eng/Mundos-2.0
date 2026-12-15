@@ -281,6 +281,19 @@ export class AudioAventura {
     const gs = this._salida(true); this._env(gs, t, 0.15, 0.3, 1.8); s.connect(bp); bp.connect(gs); s.start(t, 0, 2);
   }
 
+  // gruñido corto de la Bestia Acorazada al morder
+  grunido() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.45);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    const g = this._salida(true); this._env(g, t, 0.03, 0.22, 0.45);
+    o.connect(lp); lp.connect(g); o.start(t); o.stop(t + 0.6);
+    const s = this._fuenteRuido(false); const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 1.2;
+    const gs = this._salida(true); this._env(gs, t, 0.02, 0.18, 0.4); s.connect(bp); bp.connect(gs); s.start(t, Math.random(), 0.5);
+  }
+
   carga() {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
