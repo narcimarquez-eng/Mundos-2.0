@@ -333,6 +333,19 @@
       NUM('densidadSoto', 'Densidad del sotobosque', 0, 1, 0.05),
       NUM('variacion', 'Aleatoriedad (formas, inclinación y color)', 0, 1, 0.05),
       NUM('semilla', 'Semilla', 1, 99999, 1)] });
+  // Plantío (área) con plantas procedurales de WeedsJS (js/geo/plantas-weeds.js): huertos, flores, helechos, humedales…
+  registrarTipo({ id: 'plantio', nombre: 'Plantío / jardín (área)', icono: '🌻', grupo: 'naturaleza', forma: 'area', radioDefecto: 12,
+    props: { radio: 12, estilo: 'pradera_flores', densidad: 1, tamano: 1, viento: 0.6, borde: 0.35, orientacion: 0, holgura: 0, semilla: 1 },
+    campos: [NUM('radio', 'Radio', 2, 120, 0.5),
+      { k: 'estilo', n: 'Plantío', t: 'sel', op: [
+        ['pradera_flores', 'Pradera de flores silvestres'], ['huerto', 'Huerto (surcos de hortalizas)'], ['jardin', 'Jardín de casa (arriates)'],
+        ['girasoles', 'Campo de girasoles'], ['helechal', 'Helechal de bosque'], ['sotobosque_primavera', 'Sotobosque de primavera'],
+        ['humedal', 'Humedal y orilla'], ['borde_camino', 'Borde de camino']] },
+      NUM('densidad', 'Densidad (×)', 0.1, 3, 0.05), NUM('tamano', 'Tamaño de las plantas (×)', 0.3, 3, 0.05),
+      NUM('madurez', 'Madurez (vacío = la del plantío; 0.2 capullo · 0.5 flor · 0.8 fruto · 1 seco)', 0, 1, 0.05), NUM('viento', 'Vaivén con el viento', 0, 2, 0.05),
+      NUM('borde', 'Borde difuso (natural)', 0, 1, 0.05), NUM('orientacion', 'Orientación de los surcos (°)', 0, 180, 1),
+      NUM('holgura', 'Espacio libre junto a los caminos (m)', 0, 20, 0.5),
+      NUM('semilla', 'Semilla', 1, 99999, 1)] });
   registrarTipo({ id: 'rocas', nombre: 'Pedregal (área)', icono: '⛰', grupo: 'naturaleza', forma: 'area', radioDefecto: 25,
     props: { radio: 25, cantidad: 30, tamMin: 0.6, tamMax: 4, color: '#7d7a74', forma: 'variada', piedra: 'mezcla', semilla: 1 },
     campos: [NUM('radio', 'Radio', 2, 1000, 1), NUM('cantidad', 'Cantidad', 1, 600, 1), NUM('tamMin', 'Tamaño mínimo', 0.1, 50, 0.1), NUM('tamMax', 'Tamaño máximo', 0.1, 80, 0.1),

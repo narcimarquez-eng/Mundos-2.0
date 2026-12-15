@@ -46,6 +46,7 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
   - `js/geo/interactivos-fauna.js` — `portal` (`portal_magico`), `chest` (`cofre_tesoro`), `crystals` (`cristal_magico`) y fauna.
   - `js/geo/puentes.js` — `bridge` (`puente_colgante` y viaductos).
   - `js/geo/fuego.js` — `campfire` (`hoguera`), antorchas y lava.
+  - `js/geo/plantas-weeds.js` — `garden` y `flower_meadow` (`plantio`): huertos, jardines, girasoles, helechales, humedales y praderas de flores con la geometría de WeedsJS (copia local en `js/vendor/weedsjs/`, solo `weedsjs/geometry`, compatible con `WebGLRenderer`).
   - `js/casas-pueblo-3d.js`, `js/pueblos3d.js` — `house` (`casa_pueblo`) y `village_cluster` (`pueblo`).
   - `js/escenario-core.js` — núcleo de datos, rejilla de alturas, biomas, trazador y suavizado de caminos (`caminos`) y serialización `.escenario.json`.
 - **Terreno, materiales PBR, vegetación y skyboxes:**

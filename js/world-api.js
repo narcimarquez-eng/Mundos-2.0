@@ -303,6 +303,14 @@ const POI_SPECS = {
     nativeType: 'bosque', levelGround: false, isArea: true, focalWeight: 20,
     defaults: (seed) => ({ radio: 34, densidad: 0.62, especie: 'mixto', semilla: seed })
   },
+  garden: {
+    nativeType: 'plantio', levelGround: false, isArea: true, focalWeight: 40,
+    defaults: (seed) => ({ radio: 10, estilo: 'huerto', densidad: 1, semilla: seed })
+  },
+  flower_meadow: {
+    nativeType: 'plantio', levelGround: false, isArea: true, focalWeight: 30,
+    defaults: (seed) => ({ radio: 22, estilo: 'pradera_flores', densidad: 1, semilla: seed })
+  },
   lake: {
     nativeType: 'lago', levelGround: false, isArea: true, aquatic: true, focalWeight: 45,
     defaults: (seed) => ({ radio: 22, profundidad: 4.5, semilla: seed })
@@ -378,7 +386,7 @@ const LEVEL_TYPES_NATIVE = new Set([
 ]);
 const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada']);
 const FLOATING_OK_NATIVE = new Set(['fauna', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
-const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'fauna', 'roca', 'arbol', 'camara', 'viento']);
+const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'roca', 'arbol', 'camara', 'viento']);
 
 const UI_HIDE_SELECTORS = [
   '#barra', '#herramientas', '#panel', '#estado', '#modos-transform',
@@ -905,7 +913,10 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     torches: 'antorchas',
     smoke: 'humo',
     count: 'cantidad',
-    shadows: 'sombras'
+    shadows: 'sombras',
+    maturity: 'madurez',
+    wind: 'viento',
+    orientation: 'orientacion'
   };
   for (const [k, v] of Object.entries(userProps)) {
     const mapped = alias[k] || k;
@@ -953,6 +964,21 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     if (st === 'tall' || st === 'epic' || st === 'grand') { out.alto = Math.max(out.alto || 16, 24); out.ancho = Math.max(out.ancho || 8, 11); out.caudal = 1.4; }
     else if (st === 'gentle' || st === 'cascade') { out.ancho = 6; out.caudal = 0.85; }
     else if (st === 'wide' || st === 'curtain') { out.ancho = 14; out.caudal = 1.3; }
+  }
+  // Plantíos WeedsJS: estilos en inglés → estilos del editor
+  if ((semanticType === 'garden' || semanticType === 'flower_meadow' || semanticType === 'plantio') && typeof out.estilo === 'string') {
+    const st = normalizeKey(out.estilo);
+    const mapa = {
+      vegetable: 'huerto', vegetables: 'huerto', kitchen: 'huerto', huerto: 'huerto',
+      cottage: 'jardin', flowers: 'jardin', flower_bed: 'jardin', jardin: 'jardin',
+      wildflowers: 'pradera_flores', meadow: 'pradera_flores', pradera_flores: 'pradera_flores',
+      sunflowers: 'girasoles', sunflower: 'girasoles', girasoles: 'girasoles',
+      ferns: 'helechal', fern: 'helechal', helechal: 'helechal',
+      spring_wood: 'sotobosque_primavera', woodland: 'sotobosque_primavera', sotobosque_primavera: 'sotobosque_primavera',
+      wetland: 'humedal', marsh: 'humedal', reeds: 'humedal', humedal: 'humedal',
+      roadside: 'borde_camino', verge: 'borde_camino', borde_camino: 'borde_camino'
+    };
+    if (mapa[st]) out.estilo = mapa[st];
   }
   if (semanticType === 'totem' && typeof out.estilo === 'string') {
     const st = normalizeKey(out.estilo);
@@ -1698,7 +1724,7 @@ export function getBlueprintSchema(E) {
           type: [
             'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
             'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
+            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
           ],
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
           pos: '{ x, z } o [x, z] (opcional si usas zone)',
@@ -1707,6 +1733,7 @@ export function getBlueprintSchema(E) {
           remove: 'boolean opcional en patch(): si es true, elimina completamente el POI (malla, colisionadores y referencia)',
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
           species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
+          gardenStyle: 'style para garden/flower_meadow (plantas WeedsJS): vegetable | cottage | wildflowers | sunflowers | ferns | spring_wood | wetland | roadside (props: radius, density, maturity 0..1, wind 0..2, orientation°)',
           assetId: 'string opcional para type: "asset" (ID registrado en AssetRegistry o Poly Haven: rock_moss_set_01, rock_moss_set_02, boulder_01, namaqualand_boulder_02, wine_barrel_01, wooden_crate_01, street_lamp_01, wooden_lantern_01, painted_wooden_bench, wooden_picnic_table)',
           polyHavenId: 'string opcional para type: "asset" (carga en directo desde Poly Haven CC0 1K glTF sin API key)',
           targetHeight: 'number opcional en metros para type: "asset" (normaliza y apoya la base en y = 0)',
@@ -1945,6 +1972,12 @@ export function crearWorldAPI(ctx) {
           base.source = el.props.source || 'polyhaven';
           base.assetId = el.props.assetId || el.props.polyHavenId || '';
           if (el.props.targetHeight > 0) base.targetHeight = round2(el.props.targetHeight);
+        }
+        if (el.tipo === 'plantio' && el.props) {
+          // Plantíos WeedsJS: conserva estilo y ajustes para que el Blueprint guardado se recargue igual
+          const props = {};
+          for (const [k, v] of Object.entries(el.props)) if (!k.startsWith('_') && v != null && v !== '') props[k] = v;
+          base.props = props;
         }
         return base;
       }),

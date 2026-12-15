@@ -171,6 +171,15 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `sotobosque` (`'natural'` | `'hierba'` | `'hierbaAlta'` | `'flores'` | `'prado'` | `'nada'`), `densidadSoto` (`0.6`)
   - `variacion` (`0.75`), `semilla` (`1`)
 
+### `plantio` — Plantío / jardín (área, plantas WeedsJS)
+- **Forma**: `area` (ignora `rotY` y `escala`; usa `props.radio`). En `WorldAPI`: `garden` (huerto por defecto) y `flower_meadow` (pradera de flores).
+- **Colocación**: planta especies de WeedsJS sobre el terreno, fuera del agua (salvo `humedal`), de pendientes > ~37° y de los caminos (`holgura`). Los estilos con surcos dibujan un bancal de tierra. Las plantas no tienen colisión.
+- **Rendimiento**: una malla instanciada por especie y variante; detalle medio hasta `radio + 15` m, lejano después y nada más allá de `radio + 450` m. Máximo ~4000 plantas por área (×0.5 en calidad baja).
+- **Propiedades**:
+  - `radio` (`12`, 2–120 m), `estilo`: `'pradera_flores'` | `'huerto'` | `'jardin'` | `'girasoles'` | `'helechal'` | `'sotobosque_primavera'` | `'humedal'` | `'borde_camino'`
+  - `densidad` (`1`, ×), `tamano` (`1`, ×), `madurez` (vacío = la del estilo; 0.2 capullo · 0.5 flor · 0.8 fruto · 1 seco)
+  - `viento` (`0.6`, 0–2), `borde` (`0.35`, borde difuso), `orientacion` (`0`°, surcos), `holgura` (`0` m), `semilla` (`1`)
+
 ### `roca` — Roca suelta
 - **Forma**: `punto`
 - **Orientación**: irregular, `rotY` rota su perfil.

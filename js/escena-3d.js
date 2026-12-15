@@ -12,6 +12,7 @@ import { Vegetacion } from './vegetacion.js';
 import { VARIANTES_EZ, PRESETS_EZ_TREE } from './arboles-ez.js';
 import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
+import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo } from './pueblos3d.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
@@ -940,6 +941,8 @@ registrarDibujo('portal_magico', crearPortalMagicoReal);
 registrarDibujo('cofre_tesoro', crearCofreTesoroReal);
 registrarDibujo('monolito', crearMonolitoReal);
 registrarDibujo('molino', crearMolinoReal);
+// Plantíos con WeedsJS (huertos, flores, helechos, humedales…)
+registrarDibujo('plantio', crearPlantioWeeds);
 // ----- Elementos del juego de plataformas, con la estética del decorado -----
 // Trampolín: seta grande (sombrero de color tierra con motas claras) o tronco elástico (corteza y testa)
 registrarDibujo('trampolin', (el) => {
@@ -1818,7 +1821,7 @@ export class Escena3D {
     this.reloj = 0;
     this._muestrasCaminos = null;
     this.loader = new GLTFLoader();
-    const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/libs/draco/gltf/');
+    const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/');
     this.loader.setDRACOLoader(draco); this.loader.setMeshoptDecoder(MeshoptDecoder);
     this.vegetacion = new Vegetacion({ renderer: this.renderer, loader: this.loader, calidad: this.o.calidad, especies: Object.assign({}, E.ARBOLES_GLB, E.ARBOLES_EZ || {}, E.ARBOLES_PROC || {}) });
     this.raiz.add(this.vegetacion.grupo);
