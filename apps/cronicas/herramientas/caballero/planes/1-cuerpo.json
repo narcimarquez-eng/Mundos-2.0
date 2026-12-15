@@ -1,0 +1,2 @@
+[{"op":"human","params":{"gender":0.96,"age":0.45,"muscle":0.8,"weight":0.5,"height":0.7,"proportions":0.85,"rigType":"none","clothing":"basewear","shirtColor":"#3a1c1c","shortsColor":"#2a2420","skinTone":"medium"}},
+ {"op":"export","file":"build/cuerpo.glb","preset":"completo","name":"cuerpo"}]

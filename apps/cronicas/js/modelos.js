@@ -14,7 +14,11 @@ export const MODELOS = {
   esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
   orco: { url: base + 'orco_hacha.glb', altura: 2.4, ataque: 'Attack', golpe: 0.55, nombre: 'Saqueador del Umbral' },
   chaman: { url: base + 'orco_chaman.glb', altura: 2.35, ataque: 'ElementalShot', golpe: 0.49, nombre: 'Chamán del Umbral' },
-  bestia: { url: base + 'bestia_acorazada.glb', altura: 1.75, ataque: 'Pounce', golpe: 0.85, cuadrupedo: true, nombre: 'Bestia Acorazada' }
+  bestia: { url: base + 'bestia_acorazada.glb', altura: 1.75, ataque: 'Pounce', golpe: 0.85, cuadrupedo: true, nombre: 'Bestia Acorazada' },
+  // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
+  // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
+  // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.
+  caballero: { url: base + 'caballero.glb', altura: 1.98, centrarCadera: true, nombre: 'Caballero Rúnico' }
 };
 
 const cache = new Map();
@@ -41,7 +45,12 @@ export async function cargarModelos(alProgreso) {
       });
       const clips = {};
       for (const c of g.animations) clips[c.name] = c;
-      cache.set(k, { scene: g.scene, clips, escala: def.altura / alto, def, ySuelo: -caja.min.y });
+      const centro = { x: 0, z: 0 };
+      if (def.centrarCadera) {
+        const cadera = g.scene.getObjectByName('Hips');
+        if (cadera) { const v = cadera.getWorldPosition(new THREE.Vector3()); centro.x = v.x; centro.z = v.z; }
+      }
+      cache.set(k, { scene: g.scene, clips, escala: def.altura / alto, def, ySuelo: -caja.min.y, centro });
     } catch (err) {
       console.warn('[Crónicas] no se pudo cargar el modelo', def.url, err);
     }
@@ -66,7 +75,7 @@ export class ModeloAnimado {
     this.raiz = new THREE.Group();
     this.obj = SkeletonUtils.clone(datos.scene);
     this.obj.scale.setScalar(datos.escala);
-    this.obj.position.y = datos.ySuelo * datos.escala;
+    this.obj.position.set(-(datos.centro ? datos.centro.x : 0) * datos.escala, datos.ySuelo * datos.escala, -(datos.centro ? datos.centro.z : 0) * datos.escala);
     this.raiz.add(this.obj);
     this.mixer = new THREE.AnimationMixer(this.obj);
     this.acciones = {};

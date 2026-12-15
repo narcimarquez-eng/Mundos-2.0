@@ -14,7 +14,8 @@ apps/cronicas/
   js/*.js        lógica del juego (ver Arquitectura)
   css/           HUD
   mundo/         Blueprint del mapa
-  modelos/       enemigos animados (.glb con esqueleto) generados con Salón 3D (salon-3d-mejoras)
+  modelos/       jugador y enemigos animados (.glb con esqueleto) generados con Salón 3D (salon-3d-mejoras)
+  herramientas/  pipeline reproducible del caballero (MakeHuman + armadura en Python bpy + auto-rig de Salón)
   test/          tests de la lógica pura (se ejecutan con npm test)
   docs/capturas/ capturas de validación
 ```
@@ -72,7 +73,7 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
 | `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
-| `jugador.js` | Caballero procedural, física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
+| `jugador.js` | Caballero Rúnico animado (`modelos/caballero.glb`, un clip por acción del combate) con capa procedural; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
@@ -104,7 +105,7 @@ está activa. Con GPU real el bloom hace brillar runas, pilares y barreras.
 
 ## Modelos de Salón 3D
 
-Los enemigos comunes usan modelos creados con [salon-3d-mejoras](https://github.com/narcimarquez-eng/salon-3d-mejoras)
+El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](https://github.com/narcimarquez-eng/salon-3d-mejoras)
 (generador de criaturas con esqueleto y animaciones):
 
 | Archivo | Enemigo | Origen en Salón 3D |
@@ -113,6 +114,7 @@ Los enemigos comunes usan modelos creados con [salon-3d-mejoras](https://github.
 | `modelos/orco_hacha.glb` | Saqueador del Umbral (valle, bosque, cascada) | `orco_hacha/orco_hacha_animado.glb` |
 | `modelos/orco_chaman.glb` | Chamán del Umbral (lanza orbes) | `orco_chaman/orco_chaman_animado.glb` |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
+| `modelos/caballero.glb` | **Jugador**: Caballero Rúnico | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
 
 Para cambiar un enemigo basta con sustituir su `.glb` por otro con los mismos nombres de clips, o añadir una
 entrada en `MODELOS` (`js/modelos.js`) y usarla en `SPAWNS` (`js/aventura.js`). Propuestas de mejora:

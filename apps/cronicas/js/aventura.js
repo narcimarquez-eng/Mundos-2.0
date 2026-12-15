@@ -134,7 +134,7 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
-    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene });
+    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos.caballero });
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
@@ -658,6 +658,7 @@ export class ModoAventura {
   _muerte() {
     this.estado = 'muerto';
     this.fijado = null;
+    this.jugador.morir();
     this.hud.aviso('Has caído…', 3);
     this.hud.velo(true);
     this.audio.error();
@@ -750,6 +751,7 @@ export class ModoAventura {
     this.hud.jefe(null);
     this.audio.setAmbiente({ tension: 0 });
     this.audio.victoria();
+    this.jugador.celebrar(6);
     this._patch(ATM_ALBA);
     const pt = this.mundo.portal;
     this.vfx.pilarSello(new THREE.Vector3(pt.x, pt.y, pt.z), new THREE.Vector3(pt.x, pt.y, pt.z), '#ffe08a');

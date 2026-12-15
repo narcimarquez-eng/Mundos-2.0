@@ -8,7 +8,10 @@ propongo hacer después, ordenado por impacto.
 Salón 3D es una fábrica de modelos: React + TypeScript con motor de *scripting* tipo Blender (`bpy`), un generador
 de humanos y criaturas con esqueleto (`src/human/`, `src/enemigos/`), un generador de humanos a partir de fotos
 (frente y espalda), armas (`humanWeapons.ts`), pintado de texturas por zonas, compresión Draco/meshopt y
-exportación GLB. Tiene unos 70 modelos exportados. Los útiles para el juego:
+exportación GLB. Además trae **MakeHuman (MPFB2, recursos CC0)** para generar cuerpos humanos paramétricos,
+**Python real** (CPython en Pyodide) para modelar con `bpy`, auto-rig humanoide y cuadrúpedo con pesos por difusión
+de calor (`voxel_heat`), horneado PBR y una API de automatización (`window.salon3d`). Tiene unos 70 modelos
+exportados. Los útiles para el juego:
 
 | Modelo | Tris | Esqueleto y clips | Veredicto |
 |---|---|---|---|
@@ -42,6 +45,28 @@ exportación GLB. Tiene unos 70 modelos exportados. Los útiles para el juego:
   - Si un `.glb` no carga, el enemigo usa su versión procedural: el juego nunca se queda sin enemigos.
 - Probado en partida automatizada: combate real a espada, conjuro del chamán, salto de la bestia y muerte. El jefe
   y los sellos no cambian.
+- **Jugador animado (A1, hecho)**: el **Caballero Rúnico** (`modelos/caballero.glb`, 1,1 MB, 8 draw calls) se
+  construye entero con Salón 3D:
+  - cuerpo de MakeHuman (MPFB2);
+  - armadura de placas de 68 piezas modelada en Python `bpy`: yelmo con visera y cresta, hombreras, guanteletes,
+    escarpes, espada rúnica y escudo de cometa;
+  - auto-rig humanoide de Salón;
+  - clips de combate del robot alado.
+
+  Tiene una animación para cada acción:
+
+  | Acción | Animación |
+  |---|---|
+  | Combo de 3 golpes | tajo, tajo pesado y estocada, con el impacto sincronizado con la ventana de daño |
+  | Movimiento | reposo, paso y carrera a la velocidad real |
+  | Esquiva y salto | animación propia de cada una |
+  | Lanza | lanzamiento |
+  | Recibir daño | reacción al golpe |
+  | Sobrecarga | runas en oro y animación arcana |
+  | Final de partida | muerte y victoria |
+
+  La capa sigue ondeando y ahora cuelga del hueso del pecho. El pipeline se puede repetir con
+  `herramientas/caballero/construir.sh`. Si el `.glb` falta, se usa el caballero procedural.
 
 | Saqueador cargando el hachazo | Centinela Caído | Chamán conjurando | Muerte |
 |---|---|---|---|
@@ -51,8 +76,8 @@ exportación GLB. Tiene unos 70 modelos exportados. Los útiles para el juego:
 
 ### A · Alto impacto
 
-1. **Jugador con modelo animado de verdad.** El caballero actual es procedural (cilindros) y es lo que más delata
-   «prototipo» porque siempre está en pantalla.
+1. ✅ **Jugador con modelo animado de verdad** — *hecho* (ver §2). El texto original de la propuesta:
+   el caballero actual es procedural (cilindros) y es lo que más delata «prototipo» porque siempre está en pantalla.
    - *Cómo*: generar en Salón 3D un caballero con el generador de humanos (o desde fotos frente y espalda con el
      panel «humano desde imágenes») más un arma de `humanWeapons.ts`, con el esqueleto estándar de 19 huesos.
    - *Animaciones*: reutilizar los clips del `robot_alado` (`normal_combo`, `normal_heavy`, `thrust_lunge`,
@@ -103,7 +128,7 @@ exportación GLB. Tiene unos 70 modelos exportados. Los útiles para el juego:
 
 ## 4. Orden sugerido
 
-1. Jugador animado (A1). Es el cambio más visible y ya está probado el sistema de modelos.
+1. ~~Jugador animado (A1)~~ — hecho.
 2. Hierba y árboles (A3, A4). Son ajustes del motor que benefician a todos los mundos.
 3. Murallas y puertas (A2).
 4. Arqueros y sensación de golpe (A5, B6).

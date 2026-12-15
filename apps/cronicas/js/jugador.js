@@ -2,8 +2,82 @@
 // y espada rúnica emisiva), controlador sobre las colisiones reales del motor (MundoSDK.resolverCapsula) y cámara
 // Action-RPG en 3.ª persona (V alterna a 1.ª persona) con fijado de objetivo y sacudida controlada.
 import * as THREE from 'three';
+import { ModeloAnimado } from './modelos.js';
 
 const GRAV = 22;
+
+// Clips del caballero animado (caballero.glb) para cada acción. impacto: segundo del clip en que la espada golpea
+// (medido sobre el clip); el golpe se reproduce desde impacto − adelanto para que coincida con la ventana de daño.
+const CLIPS_CABALLERO = {
+  golpes: [
+    { clip: 'normal_slash', impacto: 0.24, adelanto: 0.13 },
+    { clip: 'normal_heavy', impacto: 0.43, adelanto: 0.13 },
+    { clip: 'Attack', impacto: 0.6, adelanto: 0.17 }   // estocada
+  ],
+  lanzar: { clip: 'ElementalShot', desde: 0.75, velocidad: 1.4 },
+  sobrecarga: { clip: 'arcane_tempest', desde: 0.3, velocidad: 1.3, dur: 0.75 },
+  esquiva: { clip: 'dodge', desde: 0.12, velocidad: 2.2 },
+  salto: { clip: 'jump', desde: 0.5, velocidad: 0.35 }
+};
+
+// Capa de tela que ondea (deformación por vértices): estrecha en los hombros, más ancha abajo, curvada sobre la
+// espalda y con el bajo deshilachado. Compartida por el caballero procedural y el animado.
+function crearCapa(material) {
+  const geo = new THREE.PlaneGeometry(0.62, 1.15, 6, 10);
+  geo.translate(0, -0.575, 0);
+  const pa = geo.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const y = pa.getY(i), f = -y / 1.15;
+    const x = pa.getX(i) * (0.72 + 0.5 * f);
+    pa.setX(i, x);
+    pa.setZ(i, -x * x * 0.9);
+    if (f > 0.95) pa.setY(i, y - 0.06 * (0.5 + 0.5 * Math.sin(x * 37)));
+  }
+  geo.computeVertexNormals();
+  geo.userData.base = Float32Array.from(pa.array);
+  const capa = new THREE.Mesh(geo, material);
+  capa.castShadow = true;
+  return capa;
+}
+
+function ondearCapa(capa, vel, t) {
+  const g = capa.geometry, pos = g.attributes.position, base = g.userData.base;
+  for (let i = 0; i < pos.count; i++) {
+    const bx = base[i * 3], by = base[i * 3 + 1];
+    const f = -by / 1.15; // 0 arriba, 1 abajo
+    const ola = Math.sin(t * 5 + f * 4 + bx * 3) * 0.05 * (0.4 + vel) * f;
+    pos.setZ(i, base[i * 3 + 2] - f * f * (0.15 + vel * 0.55) + ola);
+    pos.setY(i, by + f * f * vel * 0.18);
+  }
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+}
+
+// Caballero animado (modelo de Salón 3D) con capa procedural colgada del hueso del pecho.
+export function crearCaballeroAnimado(datos) {
+  const anim = new ModeloAnimado(datos);
+  const raiz = anim.raiz;
+  raiz.name = 'caballero';
+  const tela = new THREE.MeshStandardMaterial({ color: '#4e1a1c', roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  const capa = crearCapa(tela);
+  const pecho = anim.huesos.Chest;
+  if (pecho) {
+    // en unidades del modelo (antes de escalar): bajo la gola y pegada al espaldar
+    capa.position.set(0, 0.07, -0.17);
+    capa.scale.setScalar(1.02);
+    pecho.add(capa);
+  } else raiz.add(capa);
+  // materiales rúnicos (emisivos) para el brillo de la Sobrecarga
+  const runas = [];
+  anim.obj.traverse(o => {
+    if (!o.isMesh) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms) if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.1 && !runas.includes(m)) runas.push(m);
+  });
+  const original = runas.map(m => ({ color: m.color.clone(), emissive: m.emissive.clone(), intensidad: m.emissiveIntensity }));
+  raiz.userData.animado = { anim, capa, tela, runas, original };
+  return raiz;
+}
 
 function matMetal(color, rough, metal) {
   return new THREE.MeshStandardMaterial({ color, roughness: rough == null ? 0.42 : rough, metalness: metal == null ? 0.85 : metal });
@@ -92,25 +166,10 @@ export function crearModeloCaballero() {
   };
   const pI = pierna(-1), pD = pierna(1);
 
-  // Capa: plano segmentado que ondea (deformación por vértices)
-  const geoCapa = new THREE.PlaneGeometry(0.62, 1.15, 6, 10);
-  geoCapa.translate(0, -0.575, 0);
-  {
-    // forma de capa: estrecha en los hombros, más ancha abajo, curvada sobre la espalda y con el bajo deshilachado
-    const pa = geoCapa.attributes.position;
-    for (let i = 0; i < pa.count; i++) {
-      const y = pa.getY(i), f = -y / 1.15;
-      const x = pa.getX(i) * (0.72 + 0.5 * f);
-      pa.setX(i, x);
-      pa.setZ(i, -x * x * 0.9);
-      if (f > 0.95) pa.setY(i, y - 0.06 * (0.5 + 0.5 * Math.sin(x * 37)));
-    }
-    geoCapa.computeVertexNormals();
-  }
-  const capa = new THREE.Mesh(geoCapa, tela);
+  // Capa
+  const capa = crearCapa(tela);
   capa.position.set(0, 0.78, -0.2);
   caderas.add(capa);
-  geoCapa.userData.base = Float32Array.from(geoCapa.attributes.position.array);
 
   raiz.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   capa.castShadow = true;
@@ -126,7 +185,12 @@ export class Jugador {
     this.esc = opts.esc;
     this.sdk = opts.sdk;
     this.scene = opts.scene;
-    this.modelo = crearModeloCaballero();
+    this.animado = null;
+    if (opts.modelo) {
+      try { this.modelo = crearCaballeroAnimado(opts.modelo); this.animado = this.modelo.userData.animado; }
+      catch (err) { console.warn('[Crónicas] caballero animado no disponible, uso el procedural', err); }
+    }
+    if (!this.animado) this.modelo = crearModeloCaballero();
     this.scene.add(this.modelo);
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -145,12 +209,19 @@ export class Jugador {
     this.velH = 0;
     this.superficie = null;
     this._sobrecarga = false;
+    this.caido = false;       // animación de muerte
+    this.celebrando = 0;      // s de animación de victoria
+    this._tSobrecarga = 0;
+    this._ataqueAnim = null;
+    this._aturdidoPrev = 0;
+    this._golpeAnim = 0;
   }
 
   colocar(x, z, yaw) {
     const y = this.sdk ? this.sdk.alturaSueloBajo(x, 9999, z, 0.45, 999).altura : this.E.alturaEn(this.esc, x, z);
     this.pos.set(x, Number.isFinite(y) ? y : this.E.alturaEn(this.esc, x, z), z);
     this.vel.set(0, 0, 0);
+    this.caido = false; this.celebrando = 0;
     if (yaw != null) this.yaw = yaw;
     this.modelo.position.copy(this.pos);
     this.modelo.rotation.y = this.yaw;
@@ -287,9 +358,22 @@ export class Jugador {
     return { activo: a.activo, empieza, paso: a.paso };
   }
 
+  // Animaciones de una sola vez que pide el juego
+  morir() { this.caido = true; this.ataque = null; }
+  celebrar(dur) { this.celebrando = dur || 3; }
+
   setSobrecarga(v) {
     if (this._sobrecarga === v) return;
     this._sobrecarga = v;
+    if (this.animado) {
+      const { runas, original } = this.animado;
+      runas.forEach((m, i) => {
+        if (v) { m.color.set('#ffe2a0'); m.emissive.set('#ffb02e'); m.emissiveIntensity = original[i].intensidad * 1.8 + 1; }
+        else { m.color.copy(original[i].color); m.emissive.copy(original[i].emissive); m.emissiveIntensity = original[i].intensidad; }
+      });
+      if (v) this._tSobrecarga = CLIPS_CABALLERO.sobrecarga.dur;
+      return;
+    }
     const p = this.modelo.userData.partes;
     p.runa.color.set(v ? '#ffe2a0' : '#9fe8ff');
     p.runa.emissive.set(v ? '#ffb02e' : '#38c8ff');
@@ -299,6 +383,7 @@ export class Jugador {
   setVisible(v) { this.modelo.visible = v; }
 
   _animar(dt, correr) {
+    if (this.animado) { this._animarModelo(dt, correr); return; }
     const p = this.modelo.userData.partes;
     const t = performance.now() / 1000;
     const amp = this.enSuelo ? Math.min(0.75, this.velH * 0.09) : 0;
@@ -346,21 +431,54 @@ export class Jugador {
     }
     p.cabeza.rotation.x = -p.caderas.rotation.x * 0.6;
     // capa: ondea según la velocidad y el viento
-    const g = p.capa.geometry, pos = g.attributes.position, base = g.userData.base;
-    const vel = Math.min(1.2, this.velH / 8) + (this.dash > 0 ? 0.8 : 0) + (this.enSuelo ? 0 : 0.5);
-    for (let i = 0; i < pos.count; i++) {
-      const bx = base[i * 3], by = base[i * 3 + 1];
-      const f = -by / 1.15; // 0 arriba, 1 abajo
-      const ola = Math.sin(t * 5 + f * 4 + bx * 3) * 0.05 * (0.4 + vel) * f;
-      pos.setZ(i, base[i * 3 + 2] - f * f * (0.15 + vel * 0.55) + ola);
-      pos.setY(i, by + f * f * vel * 0.18);
-    }
-    pos.needsUpdate = true;
-    g.computeVertexNormals();
+    ondearCapa(p.capa, this._velCapa(), t);
+  }
+
+  _velCapa() { return Math.min(1.2, this.velH / 8) + (this.dash > 0 ? 0.8 : 0) + (this.enSuelo ? 0 : 0.5); }
+
+  // Caballero animado: elige el clip según el estado (muerte, victoria, combo, aturdido, esquiva, lanza, Sobrecarga,
+  // salto, carrera, paso o reposo) y lo funde con el anterior.
+  _animarModelo(dt, correr) {
+    const { anim, capa } = this.animado;
+    const C = CLIPS_CABALLERO;
+    if (this._tSobrecarga > 0) this._tSobrecarga -= dt;
+    if (this.celebrando > 0) this.celebrando -= dt;
+    const golpeado = this.aturdido > this._aturdidoPrev + 0.01;
+    this._aturdidoPrev = this.aturdido;
+    if (golpeado) this._golpeAnim = 0.42;
+    else if (this._golpeAnim > 0) this._golpeAnim -= dt;
+    const a = this.ataque;
+    if (!a) this._ataqueAnim = null;
+    if (this.caido) anim.reproducir('Death', { unaVez: true, fundido: 0.12 });
+    else if (this.celebrando > 0) anim.reproducir('victory', { fundido: 0.3 });
+    else if (a) {
+      if (this._ataqueAnim !== a) {
+        this._ataqueAnim = a;
+        const g = C.golpes[Math.min(a.paso, C.golpes.length - 1)];
+        anim.reproducir(g.clip, { unaVez: true, reiniciar: true, fundido: 0.07, desde: Math.max(0, g.impacto - g.adelanto) });
+      }
+    } else if (this._golpeAnim > 0) anim.reproducir('Hit', { unaVez: true, reiniciar: golpeado, fundido: 0.06, velocidad: 1.4 });
+    else if (this.dash > 0) anim.reproducir(C.esquiva.clip, { unaVez: true, fundido: 0.06, desde: C.esquiva.desde, velocidad: C.esquiva.velocidad });
+    else if (this.lanzando > 0) anim.reproducir(C.lanzar.clip, { unaVez: true, fundido: 0.08, desde: C.lanzar.desde, velocidad: C.lanzar.velocidad });
+    else if (this._tSobrecarga > 0) anim.reproducir(C.sobrecarga.clip, { unaVez: true, fundido: 0.1, desde: C.sobrecarga.desde, velocidad: C.sobrecarga.velocidad });
+    else if (!this.enSuelo && this.coyote <= 0) anim.reproducir(C.salto.clip, { unaVez: true, fundido: 0.15, desde: C.salto.desde, velocidad: C.salto.velocidad });
+    else if (this.velH > 4.2) anim.reproducir('run', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 7.5, 0.75, 1.5) });
+    else if (this.velH > 0.5) anim.reproducir('Walk', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 1.9, 0.7, 2.2) });
+    else anim.reproducir('Idle', { fundido: 0.3 });
+    anim.actualizar(dt);
+    ondearCapa(capa, this._velCapa(), performance.now() / 1000);
   }
 
   destruir() {
     this.scene.remove(this.modelo);
+    if (this.animado) {
+      // la geometría y los materiales del .glb son compartidos (los libera liberarModelos); solo la capa es propia
+      this.setSobrecarga(false);
+      this.animado.anim.destruir();
+      this.animado.capa.geometry.dispose();
+      this.animado.tela.dispose();
+      return;
+    }
     this.modelo.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.modelo.userData.materiales) m.dispose();
   }

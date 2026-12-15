@@ -1,0 +1,3 @@
+[{"op":"script","file":"armadura.py","label":"armadura","runtime":"pyodide"},
+ {"op":"views","prefix":"build/armadura","views":["front","side"]},
+ {"op":"export","file":"build/armadura.glb","preset":"completo","name":"armadura","opts":{"mergeByMaterial":false}}]

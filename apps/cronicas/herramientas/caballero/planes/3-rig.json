@@ -1,0 +1,4 @@
+[{"op":"glb","file":"build/caballero_estatico.glb"},
+ {"op":"animate","tipo":"humanoid","opts":{"facing":0,"skinMethod":"voxel_heat"}},
+ {"op":"views","prefix":"build/rig","views":["front","side"],"anim":"Idle:0.3,Walk:0.25,Attack:0.55"},
+ {"op":"export","file":"build/caballero_animado.glb","preset":"juego","name":"caballero"}]
