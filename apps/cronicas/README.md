@@ -54,7 +54,29 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | V | Primera / tercera persona |
 | Rueda | Distancia de la cámara |
 | M | Silenciar el audio |
+| F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
+
+### Móvil y tableta (`js/tactil.js`)
+
+Los mandos táctiles aparecen solos en pantallas táctiles, o al primer toque. Para probarlos con ratón en el
+escritorio, abre el juego con `?tactil=1`. Al pulsar «Comenzar», el juego pasa a pantalla completa y gira a
+horizontal, en los navegadores que lo permiten.
+
+| Mando | Acción |
+|---|---|
+| Joystick (mitad izquierda) | Moverse. Es analógico y aparece donde apoyas el pulgar; empujado hasta el borde, corres |
+| Arrastrar (mitad derecha) | Girar la cámara |
+| ⚔ | Espada rúnica. Mantenlo pulsado para encadenar el combo |
+| 💨 / ⤒ / ✦ | Esquiva / saltar / Lanza Arcana |
+| ◎ / ✴ / ⚗ / ✋ | Fijar objetivo / Sobrecarga / Vial de Éter / interactuar |
+| ⛶ y ☰ (arriba) | Pantalla completa y menú de pausa |
+
+✴ y ✋ brillan cuando están disponibles; el aviso de interacción también se puede tocar.
+
+En **iPhone**, Safari no permite la pantalla completa en páginas web. Hay que usar Compartir → «Añadir a pantalla
+de inicio» y abrir el juego desde ese icono, que lo muestra sin barras gracias a `manifest.webmanifest` y las
+etiquetas `apple-mobile-web-app-*`.
 
 ## Progresión
 
@@ -77,6 +99,7 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `tactil.js` | Mandos táctiles (joystick analógico, cámara por arrastre, botones de acción con multitáctil) y pantalla completa con giro a horizontal |
 | `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
 | `aventura.js` | Orquestador: carga, entrada, combate, jefe, cinemáticas, guardado, salida limpia |
 | `main.js` | Arranque: `crearMundo()` del motor + `ModoAventura` enganchado a `mundo.alFotograma(dt)` |

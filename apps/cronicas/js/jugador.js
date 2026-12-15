@@ -75,7 +75,8 @@ export function crearCaballeroAnimado(datos) {
     for (const m of ms) if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.1 && !runas.includes(m)) runas.push(m);
   });
   const original = runas.map(m => ({ color: m.color.clone(), emissive: m.emissive.clone(), intensidad: m.emissiveIntensity }));
-  raiz.userData.animado = { anim, capa, tela, runas, original };
+  // no enumerable: Object3D.clone() copia userData con JSON y aquí hay referencias circulares (esqueleto, mezclador)
+  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, runas, original }, enumerable: false });
   return raiz;
 }
 

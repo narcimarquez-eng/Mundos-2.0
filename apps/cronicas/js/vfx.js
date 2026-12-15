@@ -2,6 +2,7 @@
 // chispas de impacto), estelas de espada, telegrafiados en el suelo, ondas, pilares de luz de los Sellos,
 // arcos hacia el Portal y barreras arcanas. Todo con materiales aditivos emisivos (toneMapped: false → bloom).
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const MAX_PART = 2200;
 
@@ -276,7 +277,10 @@ export class VFX {
 
   // Rastro de la esquiva: silueta fantasma que se desvanece
   fantasma(obj) {
-    const clon = obj.clone(true);
+    // con esqueleto, SkeletonUtils.clone liga la copia a huesos propios: queda congelada en la pose de la esquiva
+    let conPiel = false;
+    obj.traverse(o => { if (o.isSkinnedMesh) conPiel = true; });
+    const clon = conPiel ? SkeletonUtils.clone(obj) : obj.clone(true);
     clon.traverse(o => {
       if (o.isMesh) o.userData.geoCompartida = true;
       if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.2, 2.0), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });

@@ -2,7 +2,13 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- móvil: a pantalla completa al abrirlo desde la pantalla de inicio (iPhone no permite la API de pantalla completa) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Crónicas">
+  <meta name="theme-color" content="#07080c">
   <title>Crónicas del Umbral Roto</title>
   <!--
     App independiente construida sobre el motor Mundos 3D (js/runtime.js).
@@ -11,9 +17,10 @@
   -->
   <base href="../../">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+  <link rel="manifest" href="apps/cronicas/manifest.webmanifest">
   <link rel="stylesheet" href="apps/cronicas/css/aventura.css">
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #07080c; color: #eee; font-family: system-ui, sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #07080c; color: #eee; font-family: system-ui, sans-serif; }
     #vista { position: fixed; inset: 0; }
     #arranque { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; pointer-events: none; letter-spacing: .08em; }
     #arranque.error { pointer-events: auto; color: #ffb4a8; padding: 24px; text-align: center; }

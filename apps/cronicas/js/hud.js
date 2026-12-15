@@ -14,7 +14,7 @@ export const CONTROLES = [
   ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
   ['E', 'Interactuar · hogueras · cofres'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
-  ['M', 'Silenciar'], ['Esc', 'Pausa · volver al título']
+  ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
 ];
 
 export class HUD {
@@ -47,6 +47,7 @@ export class HUD {
         <div class="av-cont">0/3</div>
       </div>
       <div class="av-esquina">
+        <button class="av-mini av-b-pantalla" title="Pantalla completa (F)">⛶</button>
         <button class="av-mini av-b-mute" title="Silenciar (M)">🔊</button>
         <button class="av-mini av-b-ayuda" title="Controles">⌨</button>
         <button class="av-mini av-b-salir" title="Pausa / volver al título">☰ Menú</button>
@@ -82,6 +83,8 @@ export class HUD {
     q('.av-b-mute').addEventListener('click', e => { e.stopPropagation(); this.al.mute && this.al.mute(); });
     q('.av-b-salir').addEventListener('click', e => { e.stopPropagation(); this.al.salir && this.al.salir(); });
     q('.av-b-ayuda').addEventListener('click', e => { e.stopPropagation(); this.al.ayuda && this.al.ayuda(); });
+    q('.av-b-pantalla').addEventListener('click', e => { e.stopPropagation(); this.al.pantalla && this.al.pantalla(); });
+    if (this.al.pantallaDisponible === false) q('.av-b-pantalla').classList.add('av-oculto');
     for (const b of r.querySelectorAll('.av-esquina button')) b.addEventListener('mousedown', e => e.stopPropagation());
   }
 
@@ -216,8 +219,17 @@ export class HUD {
   cerrarPanel() { this.$.panel.classList.add('av-oculto'); }
   get panelAbierto() { return !this.$.panel.classList.contains('av-oculto'); }
 
-  htmlControles() {
-    return '<div class="av-controles">' + CONTROLES.map(([k, t]) => `<span class="av-tecla">${k}</span><span>${t}</span>`).join('') + '</div>';
+  // lista: pares [tecla o icono, descripción]; nota: texto opcional bajo la tabla
+  htmlControles(lista, nota) {
+    return '<div class="av-controles">' + (lista || CONTROLES).map(([k, t]) => `<span class="av-tecla">${k}</span><span>${t}</span>`).join('') + '</div>' +
+      (nota ? `<p style="text-align:center;font-size:13px;opacity:.85">${nota}</p>` : '');
+  }
+
+  // Botón de pantalla completa: ⛶ para entrar, ⤡ para salir
+  pantallaCompleta(activa) {
+    const b = this.raiz.querySelector('.av-b-pantalla');
+    b.textContent = activa ? '⤡' : '⛶';
+    b.title = activa ? 'Salir de pantalla completa (F)' : 'Pantalla completa (F)';
   }
 
   tick(dt) {

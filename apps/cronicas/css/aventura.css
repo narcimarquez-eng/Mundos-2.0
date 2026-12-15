@@ -129,3 +129,54 @@ body.av-en-cine #av-hud .av-objetivo, body.av-en-cine #av-hud .av-reticula, body
   .av-sellos { right: 12px; bottom: 14px; }
   .av-sello { width: 34px; height: 34px; font-size: 15px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Controles táctiles (js/tactil.js) — solo con body.av-tactil
+   --------------------------------------------------------------------------- */
+#av-tactil { position: fixed; inset: 0; z-index: 899; display: none; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.av-tactil #av-tactil.av-t-on { display: block; }
+.av-t-joy { position: absolute; left: max(110px, 14vw); top: calc(100% - max(110px, 22vh)); width: 128px; height: 128px; margin: -64px 0 0 -64px; border-radius: 50%;
+  border: 2px solid rgba(224,180,90,0.35); background: radial-gradient(circle, rgba(20,16,10,0.15), rgba(20,16,10,0.4)); opacity: 0.45; transition: opacity 0.2s; pointer-events: none; }
+.av-t-joy.av-t-activo { opacity: 0.95; }
+.av-t-joy.av-t-corre { border-color: #ffd27a; box-shadow: 0 0 16px rgba(255,200,90,0.55); }
+.av-t-palanca { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(255,236,190,0.85), rgba(176,132,60,0.8)); box-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+.av-t-botones { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: 250px; height: 256px; transform-origin: bottom right; }
+.av-t-btn { position: absolute; width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(224,180,90,0.55); color: #f6e6bf; font-size: 24px; line-height: 1;
+  background: radial-gradient(circle at 40% 35%, rgba(60,46,28,0.75), rgba(14,10,6,0.78)); box-shadow: 0 3px 12px rgba(0,0,0,0.55); padding: 0;
+  display: flex; align-items: center; justify-content: center; text-shadow: 0 1px 3px #000; font-family: system-ui, sans-serif; touch-action: none; }
+.av-t-btn.av-t-pulsado { transform: scale(0.9); border-color: #ffd27a; background: radial-gradient(circle, rgba(140,100,40,0.85), rgba(40,28,12,0.9)); }
+.av-t-golpe { width: 88px; height: 88px; right: 22px; bottom: 22px; font-size: 38px; border-color: rgba(255,210,120,0.8); }
+.av-t-esquiva { right: 128px; bottom: 16px; }
+.av-t-saltar { right: 118px; bottom: 90px; }
+.av-t-lanza { right: 40px; bottom: 126px; }
+.av-t-usar, .av-t-fijar, .av-t-sobrecarga, .av-t-vial { width: 46px; height: 46px; font-size: 20px; }
+.av-t-usar { right: 192px; bottom: 120px; }
+.av-t-fijar { right: 132px; bottom: 166px; }
+.av-t-sobrecarga { right: 64px; bottom: 198px; }
+.av-t-vial { right: 8px; bottom: 198px; }
+.av-t-btn.av-t-listo { border-color: #ffd27a; box-shadow: 0 0 16px rgba(255,200,90,0.75); animation: av-pulso 0.9s ease-in-out infinite; }
+.av-t-sobrecarga:not(.av-t-listo), .av-t-usar:not(.av-t-listo) { opacity: 0.55; }
+.av-t-girar { display: none; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 18px; background: rgba(10,8,6,0.75);
+  border: 1px solid rgba(224,180,90,0.5); border-radius: 3px; font-family: 'Cinzel', Georgia, serif; color: #f3e6c8; font-size: 14px; text-align: center; pointer-events: none; }
+@media (orientation: portrait) { body.av-tactil .av-t-girar { display: block; } }
+@media (max-height: 430px) { .av-t-botones { transform: scale(0.82); } .av-t-joy { transform: scale(0.85); } }
+
+/* HUD reubicado para dejar libres las esquinas inferiores a los pulgares */
+body.av-tactil .av-estado { top: 52px; bottom: auto; left: max(12px, env(safe-area-inset-left)); width: min(250px, 30vw); }
+body.av-tactil .av-fila .av-tecla { display: none; }
+body.av-tactil .av-sellos { top: 54px; bottom: auto; right: max(12px, env(safe-area-inset-right)); }
+body.av-tactil .av-sello { width: 32px; height: 32px; font-size: 15px; }
+body.av-tactil .av-sellos .av-cont { font-size: 14px; }
+body.av-tactil .av-brujula { width: min(420px, 36vw); }
+body.av-tactil .av-objetivo { font-size: 12px; top: 52px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
+body.av-tactil .av-jefe { bottom: auto; top: 96px; width: min(560px, 50vw); }
+body.av-tactil .av-prompt { top: 58%; }
+body.av-tactil .av-mini { padding: 8px 12px; font-size: 14px; }
+body.av-tactil .av-fps { display: none; }
+body.av-tactil #av-hud .av-prompt { pointer-events: auto; }
+body.av-tactil .av-prompt .av-tecla { font-size: 0; border: 0; background: none; padding: 0; min-width: 0; }
+body.av-tactil .av-prompt .av-tecla::after { content: '✋'; font-size: 16px; }
+.av-caja { touch-action: pan-y; }
+body.av-tactil .av-b-salir { font-size: 0; } body.av-tactil .av-b-salir::before { content: '☰'; font-size: 16px; }

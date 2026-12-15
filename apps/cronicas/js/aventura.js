@@ -13,6 +13,7 @@ import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, liberarModelos } from './modelos.js';
 import { GestorEnemigos } from './enemigos.js';
 import { HUD } from './hud.js';
+import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
 
 // rutas propias de la app resueltas desde este módulo (no dependen de la página ni de <base>); ctx.rutaMundo la cambia
@@ -82,7 +83,16 @@ export class ModoAventura {
     document.body.classList.add('en-aventura');
     this.ctx.redimensionar && this.ctx.redimensionar();
     this.audio = new AudioAventura();
-    this.hud = new HUD({ mute: () => this.alternarSilencio(), salir: () => this.confirmarSalir(), ayuda: () => this.mostrarControles() });
+    this.hud = new HUD({
+      mute: () => this.alternarSilencio(), salir: () => this.confirmarSalir(), ayuda: () => this.mostrarControles(),
+      pantalla: () => pantallaCompleta(), pantallaDisponible: pantallaCompletaDisponible()
+    });
+    // Mandos táctiles (móvil / tableta): joystick, cámara por arrastre y botones de acción
+    this.tactil = new ControlesTactiles({
+      alAccion: a => { if (this.activo && this.estado === 'juego') this.cola.push(a); },
+      alGirar: (dx, dy) => { if (this.activo && this.estado === 'juego' && this.camAv) this.camAv.girar(dx, dy); }
+    });
+    this.hud.$.prompt.addEventListener('pointerdown', e => { if (this.tactil.activo && this.estado === 'juego') { e.preventDefault(); this.cola.push('usar'); } });
     this.hud.mostrarTitulo([]);
     this.hud.cargando('Forjando el reino…');
     this._escucharEntrada();
@@ -154,6 +164,8 @@ export class ModoAventura {
   }
 
   comenzar(nueva) {
+    // en móvil, el toque en «Comenzar» es el gesto que permite pasar a pantalla completa y horizontal
+    if (this.tactil && this.tactil.activo && !enPantallaCompleta()) pantallaCompleta(true);
     this.audio.iniciar();
     this.audio.ui();
     this.hud.cerrarPanel();
@@ -226,6 +238,7 @@ export class ModoAventura {
     if (this._geoLanza) { this._geoLanza.dispose(); this._matLanza.dispose(); }
     if (this.audio) this.audio.detener();
     if (this.hud) this.hud.destruir();
+    if (this.tactil) this.tactil.destruir();
     this._ocultarEtiquetas(false);
     if (this.escena.gAreas && this._areasPrev != null) this.escena.gAreas.visible = this._areasPrev;
     document.body.classList.remove('en-aventura', 'av-en-cine');
@@ -274,7 +287,9 @@ export class ModoAventura {
     const volver = this.estado === 'titulo' ? () => this.hud.cerrarPanel() : () => this.pausa();
     this._soltarPuntero();
     if (this.estado === 'juego') this.estado = 'pausa';
-    this.hud.panel('Controles', this.hud.htmlControles(), [{ texto: 'Volver', accion: volver }]);
+    const t = this.tactil && this.tactil.activo;
+    const nota = t && !pantallaCompletaDisponible() ? 'En iPhone, para jugar a pantalla completa: Compartir → «Añadir a pantalla de inicio» y abre el juego desde ese icono.' : '';
+    this.hud.panel('Controles', this.hud.htmlControles(t ? CONTROLES_TACTILES : null, nota), [{ texto: 'Volver', accion: volver }]);
   }
 
   pausa() {
@@ -302,6 +317,7 @@ export class ModoAventura {
   _on(obj, ev, fn, opt) { obj.addEventListener(ev, fn, opt); this._listeners.push([obj, ev, fn, opt]); }
 
   _bloquearPuntero() {
+    if (this.tactil && this.tactil.activo) return; // en táctil no hay ratón que capturar
     const c = this.renderer.domElement;
     try { const r = c.requestPointerLock && c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* sin pointer lock */ }
   }
@@ -309,13 +325,14 @@ export class ModoAventura {
 
   _escucharEntrada() {
     const c = this.renderer.domElement;
-    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     this._on(window, 'keydown', e => {
       if (!this.activo) return;
       if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
       if (teclasJuego.has(e.code)) e.preventDefault();
       if (e.code === 'Escape') { if (this.estado === 'pausa' && !document.pointerLockElement) this.reanudar(); else if (this.estado === 'juego') this.pausa(); return; }
       if (e.code === 'KeyM') { this.alternarSilencio(); return; }
+      if (e.code === 'KeyF' && !e.repeat) { pantallaCompleta(); return; }
       if (e.repeat) { this.teclas.add(e.code); return; }
       this.teclas.add(e.code);
       if (this.estado !== 'juego') return;
@@ -343,6 +360,9 @@ export class ModoAventura {
       if (!this.activo) return;
       if (!document.pointerLockElement && this.estado === 'juego' && !this.hud.panelAbierto) this.pausa();
     });
+    const alCambiarPantalla = () => { if (this.hud) this.hud.pantallaCompleta(enPantallaCompleta()); };
+    this._on(document, 'fullscreenchange', alCambiarPantalla);
+    this._on(document, 'webkitfullscreenchange', alCambiarPantalla);
     this._on(window, 'resize', () => { if (this.vfx) this.vfx.setAltoPantalla(this.renderer.domElement.clientHeight || innerHeight); });
   }
 
@@ -354,6 +374,10 @@ export class ModoAventura {
     const dt = Math.min(0.05, dtReal);
     this.hud.tick(dt);
     this._medirFps(dtReal);
+    if (this.tactil) {
+      this.tactil.setVisible(this.estado === 'juego' && !(this.camAv && this.camAv.cinematica) && !this.hud.panelAbierto);
+      if (this.estado === 'juego') this.tactil.tick(dt);
+    }
     if (this.estado === 'cargando') return;
     if (this.estado === 'titulo') { this._panorama(dt); this.vfx.actualizar(dt); return; }
     if (this.estado === 'pausa') { this.hud.prompt(null); return; }
@@ -370,15 +394,16 @@ export class ModoAventura {
     let mx = 0, mz = 0;
     if (!enCine && this.estado === 'juego') {
       const t = this.teclas;
-      const f = (t.has('KeyW') || t.has('ArrowUp') ? 1 : 0) - (t.has('KeyS') || t.has('ArrowDown') ? 1 : 0);
-      const r = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);
+      let f = (t.has('KeyW') || t.has('ArrowUp') ? 1 : 0) - (t.has('KeyS') || t.has('ArrowDown') ? 1 : 0);
+      let r = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);
+      if (!f && !r && this.tactil && this.tactil.mag > 0) { f = this.tactil.y; r = this.tactil.x; } // joystick analógico
       const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
       mx = fx * f - fz * r; mz = fz * f + fx * r;
     }
     const largo = Math.hypot(mx, mz);
     const mag = Math.min(1, largo);
     if (largo > 0) { mx /= largo; mz /= largo; }
-    const correr = this.teclas.has('ShiftLeft') || this.teclas.has('ShiftRight');
+    const correr = this.teclas.has('ShiftLeft') || this.teclas.has('ShiftRight') || !!(this.tactil && this.tactil.correr);
     let yawForzado = null;
     if (this.fijado && this.jugador.ataque) yawForzado = Math.atan2(this.fijado.pos.x - this.jugador.pos.x, this.fijado.pos.z - this.jugador.pos.z);
     else if (this.jugador.ataque || this.jugador.lanzando > 0) yawForzado = this.camAv.yaw;
@@ -448,7 +473,8 @@ export class ModoAventura {
         if (!gastarEstamina(j, AJUSTES.costeEsquiva)) continue;
         const dir = this._v1.set(0, 0, 0);
         const t = this.teclas;
-        const f = (t.has('KeyW') ? 1 : 0) - (t.has('KeyS') ? 1 : 0), r = (t.has('KeyD') ? 1 : 0) - (t.has('KeyA') ? 1 : 0);
+        let f = (t.has('KeyW') ? 1 : 0) - (t.has('KeyS') ? 1 : 0), r = (t.has('KeyD') ? 1 : 0) - (t.has('KeyA') ? 1 : 0);
+        if (!f && !r && this.tactil && this.tactil.mag > 0) { f = this.tactil.y; r = this.tactil.x; }
         const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
         dir.set(fx * f - fz * r, 0, fz * f + fx * r);
         ju.iniciarEsquiva(dir);
@@ -923,6 +949,7 @@ export class ModoAventura {
     // Interacción
     const obj = this.estado === 'juego' ? this.mundo.interactuable(p, this.partida) : null;
     this.hud.prompt(obj ? obj.texto : null);
+    if (this.tactil) { this.tactil.setUsable(!!obj); this.tactil.setSobrecargaLista(this.j.esencia >= this.j.esenciaMax && this.j.sobrecarga <= 0); }
   }
 }
 
