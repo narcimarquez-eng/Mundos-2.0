@@ -16,6 +16,7 @@ apps/cronicas/
   mundo/         Blueprint del mapa
   modelos/       jugador y enemigos animados (.glb con esqueleto) generados con Salón 3D (salon-3d-mejoras)
   herramientas/  pipeline reproducible del caballero (MakeHuman + armadura en Python bpy + auto-rig de Salón)
+                 y compresión del soldado (una malla, WebP, cuantización + meshopt)
   test/          tests de la lógica pura (se ejecutan con npm test)
   docs/capturas/ capturas de validación
 ```
@@ -56,6 +57,13 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | M | Silenciar el audio |
 | F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
+
+### Personaje (`js/personajes.js`)
+
+En el título y en la pausa, «Personaje» permite elegir el héroe: **Caballero Rúnico** o **Soldado de la Guardia**.
+El cambio es inmediato y se guarda en el navegador. Solo cambia el aspecto y las animaciones: la vida, los golpes y
+las habilidades son las mismas. Al abrirlo en el título aparece una vitrina con el héroe en reposo. Solo se descarga
+el modelo elegido; el otro se descarga cuando lo eliges.
 
 ### Calidad gráfica (`js/calidad.js`)
 
@@ -109,8 +117,9 @@ etiquetas `apple-mobile-web-app-*`.
 | `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
 | `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
-| `jugador.js` | Caballero Rúnico animado (`modelos/caballero.glb`, un clip por acción del combate) con capa procedural; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
+| `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb` o Soldado de la Guardia `modelos/soldado.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
+| `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. Solo cambia el aspecto |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor |
@@ -152,6 +161,7 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/orco_hacha.glb` | Saqueador del Umbral (valle, bosque, cascada) | `orco_hacha/orco_hacha_animado.glb` |
 | `modelos/orco_chaman.glb` | Chamán del Umbral (lanza orbes) | `orco_chaman/orco_chaman_animado.glb` |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
+| `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/caballero.glb` | **Jugador**: Caballero Rúnico | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
 
 Para cambiar un enemigo basta con sustituir su `.glb` por otro con los mismos nombres de clips, o añadir una

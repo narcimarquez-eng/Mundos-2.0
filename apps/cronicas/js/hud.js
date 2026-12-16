@@ -205,8 +205,12 @@ export class HUD {
   fps(txt) { this.$.fps.textContent = txt || ''; }
 
   // Panel modal: html + botones [{ texto, accion, secundario }]
-  panel(titulo, html, botones) {
+  // clase: variante opcional del panel (p. ej. 'av-vitrina': a la derecha, dejando ver la escena)
+  panel(titulo, html, botones, clase) {
     const c = this.$.caja;
+    if (this._clasePanel) this.$.panel.classList.remove(this._clasePanel);
+    this._clasePanel = clase || null;
+    if (clase) this.$.panel.classList.add(clase);
     c.innerHTML = `<h3>${titulo}</h3>${html || ''}<div class="av-acciones"></div>`;
     const acc = c.querySelector('.av-acciones');
     for (const b of botones || []) {

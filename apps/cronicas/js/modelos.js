@@ -5,6 +5,7 @@
 // Si un modelo no carga, el enemigo usa su versión procedural (enemigos.js): el juego nunca depende de los .glb.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const base = new URL('../modelos/', import.meta.url).href;
@@ -18,15 +19,21 @@ export const MODELOS = {
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
   // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.
-  caballero: { url: base + 'caballero.glb', altura: 1.98, centrarCadera: true, nombre: 'Caballero Rúnico' }
+  caballero: { url: base + 'caballero.glb', altura: 1.98, centrarCadera: true, jugable: true, nombre: 'Caballero Rúnico' },
+  // Jugador alternativo: soldado con textura PBR, comprimido (una malla, WebP 1024, geometría cuantizada + meshopt)
+  // con herramientas/soldado/comprimir.mjs. Sus clips llevan los mismos nombres que los del caballero.
+  // capa: false → ya trae faldón con huesos de tela; sin runas emisivas, la Sobrecarga lo enciende entero.
+  soldado: { url: base + 'soldado.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, nombre: 'Soldado de la Guardia' }
 };
 
 const cache = new Map();
+let loader = null;
 
-// Carga todos los modelos en paralelo. Devuelve { clave: { scene, clips, escala, def } } solo con los que cargaron.
-export async function cargarModelos(alProgreso) {
-  const loader = new GLTFLoader();
-  const claves = Object.keys(MODELOS);
+// Carga en paralelo los modelos pedidos (por defecto, los enemigos y el personaje jugable indicado; los demás
+// personajes se cargan al elegirlos). Devuelve { clave: { scene, clips, escala, def } } con todos los cargados.
+export async function cargarModelos(alProgreso, personaje = 'caballero') {
+  if (!loader) loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const claves = Object.keys(MODELOS).filter(k => !MODELOS[k].jugable || k === personaje);
   let hechos = 0;
   await Promise.all(claves.map(async k => {
     if (cache.has(k)) { hechos++; return; }
@@ -60,6 +67,13 @@ export async function cargarModelos(alProgreso) {
   const res = {};
   for (const [k, v] of cache) res[k] = v;
   return res;
+}
+
+// Carga (o devuelve de la caché) un solo modelo; null si no existe o falla.
+export async function cargarModelo(clave) {
+  if (!MODELOS[clave]) return null;
+  if (!cache.has(clave)) await cargarModelos(null, clave);
+  return cache.get(clave) || null;
 }
 
 export function liberarModelos() {

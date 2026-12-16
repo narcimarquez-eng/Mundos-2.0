@@ -53,20 +53,25 @@ function ondearCapa(capa, vel, t) {
   g.computeVertexNormals();
 }
 
-// Caballero animado (modelo de Salón 3D) con capa procedural colgada del hueso del pecho.
+// Héroe animado (modelo de Salón 3D: caballero o soldado, ver personajes.js) con capa procedural colgada del hueso
+// del pecho salvo que el modelo diga capa: false. Los materiales emisivos son las runas que arden en la Sobrecarga;
+// si no hay ninguno, el modelo usa copias propias de sus materiales y la Sobrecarga lo enciende entero (aura).
 export function crearCaballeroAnimado(datos) {
   const anim = new ModeloAnimado(datos);
   const raiz = anim.raiz;
   raiz.name = 'caballero';
-  const tela = new THREE.MeshStandardMaterial({ color: '#4e1a1c', roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
-  const capa = crearCapa(tela);
-  const pecho = anim.huesos.Chest;
-  if (pecho) {
-    // en unidades del modelo (antes de escalar): bajo la gola y pegada al espaldar
-    capa.position.set(0, 0.07, -0.17);
-    capa.scale.setScalar(1.02);
-    pecho.add(capa);
-  } else raiz.add(capa);
+  let capa = null, tela = null;
+  if (datos.def.capa !== false) {
+    tela = new THREE.MeshStandardMaterial({ color: '#4e1a1c', roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    capa = crearCapa(tela);
+    const pecho = anim.huesos.Chest;
+    if (pecho) {
+      // en unidades del modelo (antes de escalar): bajo la gola y pegada al espaldar
+      capa.position.set(0, 0.07, -0.17);
+      capa.scale.setScalar(1.02);
+      pecho.add(capa);
+    } else raiz.add(capa);
+  }
   // materiales rúnicos (emisivos) para el brillo de la Sobrecarga
   const runas = [];
   anim.obj.traverse(o => {
@@ -75,8 +80,14 @@ export function crearCaballeroAnimado(datos) {
     for (const m of ms) if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.1 && !runas.includes(m)) runas.push(m);
   });
   const original = runas.map(m => ({ color: m.color.clone(), emissive: m.emissive.clone(), intensidad: m.emissiveIntensity }));
+  const aura = [];
+  if (!runas.length) anim.obj.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.material.emissive) return;
+    o.material = o.material.clone(); // el original lo comparte la caché de modelos
+    aura.push(o.material);
+  });
   // no enumerable: Object3D.clone() copia userData con JSON y aquí hay referencias circulares (esqueleto, mezclador)
-  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, runas, original }, enumerable: false });
+  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, runas, original, aura }, enumerable: false });
   return raiz;
 }
 
@@ -187,12 +198,7 @@ export class Jugador {
     this.sdk = opts.sdk;
     this.scene = opts.scene;
     this.animado = null;
-    if (opts.modelo) {
-      try { this.modelo = crearCaballeroAnimado(opts.modelo); this.animado = this.modelo.userData.animado; }
-      catch (err) { console.warn('[Crónicas] caballero animado no disponible, uso el procedural', err); }
-    }
-    if (!this.animado) this.modelo = crearModeloCaballero();
-    this.scene.add(this.modelo);
+    this._crearModelo(opts.modelo);
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.yaw = 0;
@@ -359,6 +365,37 @@ export class Jugador {
     return { activo: a.activo, empieza, paso: a.paso };
   }
 
+  _crearModelo(datos) {
+    this.animado = null;
+    if (datos) {
+      try { this.modelo = crearCaballeroAnimado(datos); this.animado = this.modelo.userData.animado; }
+      catch (err) { console.warn('[Crónicas] personaje animado no disponible, uso el caballero procedural', err); }
+    }
+    if (!this.animado) this.modelo = crearModeloCaballero();
+    this.scene.add(this.modelo);
+  }
+
+  // Cambia el aspecto del héroe (menú «Personaje») conservando posición, orientación, visibilidad y Sobrecarga.
+  cambiarModelo(datos) {
+    const visible = this.modelo.visible, sobrecarga = !!this._sobrecarga;
+    this.destruir();
+    this._sobrecarga = false;
+    this._crearModelo(datos);
+    this.modelo.visible = visible;
+    this.modelo.position.copy(this.pos);
+    this.modelo.rotation.y = this.yaw;
+    this._ataqueAnim = null;
+    if (sobrecarga) { this.setSobrecarga(true); this._tSobrecarga = 0; }
+  }
+
+  // Pose de reposo para la vitrina del menú «Personaje» (título)
+  vitrina(dt) {
+    if (!this.animado) return;
+    this.animado.anim.reproducir('Idle', { fundido: 0.3 });
+    this.animado.anim.actualizar(dt);
+    if (this.animado.capa) ondearCapa(this.animado.capa, 0.1, performance.now() / 1000);
+  }
+
   // Animaciones de una sola vez que pide el juego
   morir() { this.caido = true; this.ataque = null; }
   celebrar(dur) { this.celebrando = dur || 3; }
@@ -367,11 +404,12 @@ export class Jugador {
     if (this._sobrecarga === v) return;
     this._sobrecarga = v;
     if (this.animado) {
-      const { runas, original } = this.animado;
+      const { runas, original, aura } = this.animado;
       runas.forEach((m, i) => {
         if (v) { m.color.set('#ffe2a0'); m.emissive.set('#ffb02e'); m.emissiveIntensity = original[i].intensidad * 1.8 + 1; }
         else { m.color.copy(original[i].color); m.emissive.copy(original[i].emissive); m.emissiveIntensity = original[i].intensidad; }
       });
+      for (const m of aura) { m.emissive.set(v ? '#ff7a1e' : '#000000'); m.emissiveIntensity = v ? 0.2 : 1; }
       if (v) this._tSobrecarga = CLIPS_CABALLERO.sobrecarga.dur;
       return;
     }
@@ -467,7 +505,7 @@ export class Jugador {
     else if (this.velH > 0.5) anim.reproducir('Walk', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 1.9, 0.7, 2.2) });
     else anim.reproducir('Idle', { fundido: 0.3 });
     anim.actualizar(dt);
-    ondearCapa(capa, this._velCapa(), performance.now() / 1000);
+    if (capa) ondearCapa(capa, this._velCapa(), performance.now() / 1000);
   }
 
   destruir() {
@@ -475,9 +513,10 @@ export class Jugador {
     if (this.animado) {
       // la geometría y los materiales del .glb son compartidos (los libera liberarModelos); solo la capa es propia
       this.setSobrecarga(false);
-      this.animado.anim.destruir();
-      this.animado.capa.geometry.dispose();
-      this.animado.tela.dispose();
+      const { anim, capa, tela, aura } = this.animado;
+      anim.destruir();
+      if (capa) { capa.geometry.dispose(); tela.dispose(); }
+      for (const m of aura) m.dispose();
       return;
     }
     this.modelo.traverse(o => { if (o.geometry) o.geometry.dispose(); });

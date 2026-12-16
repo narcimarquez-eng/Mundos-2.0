@@ -10,7 +10,8 @@ import {
 import { AudioAventura } from './audio.js';
 import { VFX } from './vfx.js';
 import { Jugador, CamaraAventura } from './jugador.js';
-import { cargarModelos, liberarModelos } from './modelos.js';
+import { cargarModelos, cargarModelo, liberarModelos } from './modelos.js';
+import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
 import { GestorEnemigos } from './enemigos.js';
 import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad } from './calidad.js';
@@ -136,7 +137,8 @@ export class ModoAventura {
       }
     });
     this.hud.cargando('Despertando a las criaturas del Umbral…');
-    const modelos = await cargarModelos();
+    this.personaje = leerPersonaje();
+    const modelos = await cargarModelos(null, this.personaje);
     if (!this.activo) return;
     this.enemigos = new GestorEnemigos({
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
@@ -147,7 +149,7 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
-    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos.caballero });
+    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
@@ -161,6 +163,7 @@ export class ModoAventura {
     const botones = [];
     if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
     botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.comenzar(true) });
+    botones.push({ texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() });
     botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
     botones.push({ texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() });
     if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
@@ -168,6 +171,7 @@ export class ModoAventura {
   }
 
   comenzar(nueva) {
+    this._mostrandoHeroe = false;
     // en móvil, el toque en «Comenzar» es el gesto que permite pasar a pantalla completa y horizontal
     if (this.tactil && this.tactil.activo && !enPantallaCompleta()) pantallaCompleta(true);
     this.audio.iniciar();
@@ -330,6 +334,44 @@ export class ModoAventura {
     for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => { ev.stopPropagation(); elegir(li.dataset.op); });
   }
 
+  // Menú de personaje: cambia el modelo del héroe al momento (el que no esté cargado se descarga al elegirlo).
+  // En el título, el héroe se muestra delante de la cámara mientras el panel está abierto.
+  mostrarPersonajes() {
+    const enTitulo = this.estado === 'titulo';
+    const volver = enTitulo ? () => { this._verHeroe(false); this.hud.cerrarPanel(); } : () => this.pausa();
+    this._soltarPuntero();
+    if (this.estado === 'juego') this.estado = 'pausa';
+    if (enTitulo) this._verHeroe(true);
+    const filas = Object.entries(PERSONAJES).map(([k, p]) =>
+      `<li data-op="${k}"${k === this.personaje ? ' class="av-sel"' : ''}><b>${k === this.personaje ? '✓ ' : ''}${p.nombre}</b><br><span>${p.desc}</span></li>`).join('');
+    const html = `<ul class="av-calidad">${filas}</ul><p style="text-align:center;font-size:13px;opacity:.85">Solo cambia el aspecto: la vida, los golpes y las habilidades son las mismas.</p>`;
+    const elegir = async k => {
+      if (k === this.personaje || this._cambiandoPersonaje) return;
+      this._cambiandoPersonaje = true;
+      this.hud.panel('Personaje', `<p style="text-align:center">Llamando a ${PERSONAJES[k].nombre}…</p>`, [], this.estado === 'titulo' ? 'av-vitrina' : null);
+      const datos = await cargarModelo(k);
+      this._cambiandoPersonaje = false;
+      if (!this.activo) return;
+      if (datos) {
+        this.personaje = k;
+        guardarPersonaje(k);
+        this.jugador.cambiarModelo(datos);
+        if (this.estado === 'titulo') this._verHeroe(true);
+      } else this.hud.aviso('No se pudo cargar el personaje', 3);
+      if (this.estado === 'titulo' || this.estado === 'pausa') this.mostrarPersonajes();
+    };
+    this.hud.panel('Personaje', html, [{ texto: 'Volver', accion: volver }], enTitulo ? 'av-vitrina' : null);
+    for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => { ev.stopPropagation(); elegir(li.dataset.op); });
+  }
+
+  // Muestra (o esconde) al héroe en el título, frente a la cámara del panorama.
+  _verHeroe(v) {
+    this._mostrandoHeroe = v;
+    this.hud.$.titulo.classList.toggle('av-fuera', v);
+    if (v) this.jugador.colocar(this.mundo.spawn.x, this.mundo.spawn.z, 0); // de cara a la cámara, con el bastión detrás
+    this.jugador.setVisible(v);
+  }
+
   pausa() {
     if (this.estado !== 'juego' && this.estado !== 'pausa') return;
     this.estado = 'pausa';
@@ -337,6 +379,7 @@ export class ModoAventura {
     const n = sellosActivos(this.partida);
     this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
       { texto: 'Continuar', accion: () => this.reanudar() },
+      { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
@@ -487,6 +530,16 @@ export class ModoAventura {
   }
 
   _panorama(dt) {
+    if (this._mostrandoHeroe) {
+      // vitrina del menú «Personaje»: el héroe en reposo a la izquierda de la pantalla, cámara de frente
+      const ju = this.jugador, f = new THREE.Vector3(Math.sin(ju.yaw), 0, Math.cos(ju.yaw));
+      const lado = new THREE.Vector3(f.z, 0, -f.x), pecho = ju.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+      const desvio = 0.45 * Math.sin(performance.now() / 4000);
+      this.camara.position.copy(pecho).addScaledVector(f, 3.3).addScaledVector(lado, -0.6 + desvio).add(new THREE.Vector3(0, 0.25, 0));
+      this.camara.lookAt(pecho.addScaledVector(lado, 0.95));
+      ju.vitrina(dt);
+      return;
+    }
     this._tPanorama += dt;
     const a = this._tPanorama * 0.035 + 0.6;
     const cx = 0, cz = -40, R = 210;
