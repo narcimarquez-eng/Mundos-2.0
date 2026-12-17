@@ -14,7 +14,11 @@ caballero, más 5 huesos de tela para el faldón. El original no se guarda en el
 | Texturas | 2 JPEG de 2048² (1,6 MB) | 2 WebP de 1024² (400 KB) |
 | Datos | float32 | Cuantizados (`KHR_mesh_quantization`) y comprimidos con `EXT_meshopt_compression` |
 
-El juego lo carga con el `MeshoptDecoder` de Three, configurado en `js/modelos.js`. Los clips llevan los nombres del
+El mismo script comprime `modelos/elfo_mago.glb` (Mago Elfo), que sale de `elfo_mago_mezcla_animado_1.glb`. Tiene
+la misma estructura: 24 piezas, túnica con 5 huesos de tela y bastón. Pasa de 6,7 MB a 1,35 MB y de 75 000 a
+41 000 triángulos.
+
+El juego carga los dos con el `MeshoptDecoder` de Three, configurado en `js/modelos.js`. Los clips llevan los nombres del
 caballero, así que `jugador.js` usa las mismas tablas de golpes, esquiva y salto para los dos personajes. Los
 tiempos de impacto coinciden porque los clips de combate vienen del mismo robot alado de Salón.
 
@@ -24,4 +28,5 @@ tiempos de impacto coinciden porque los clips de combate vienen del mismo robot 
 cd apps/cronicas/herramientas/soldado
 ln -s /ruta/a/salon-3d-mejoras/node_modules node_modules   # gltf-transform, meshoptimizer y sharp
 node comprimir.mjs ../../modelos/soldado.glb /ruta/a/soldado2_real_animado.glb
+node comprimir.mjs ../../modelos/elfo_mago.glb /ruta/a/elfo_mago_mezcla_animado_1.glb
 ```

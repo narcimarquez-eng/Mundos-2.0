@@ -27,7 +27,7 @@ const sems = prims[0].listSemantics(), datos = {}, idx = []; let off = 0;
 for (const s of sems) datos[s] = [];
 for (const p of prims) {
   p.setMaterial(mat);
-  for (const s of sems) datos[s].push(...p.getAttribute(s).getArray());
+  for (const s of sems) for (const v of p.getAttribute(s).getArray()) datos[s].push(v);
   for (const i of p.getIndices().getArray()) idx.push(i + off);
   off += p.getAttribute('POSITION').getCount();
 }
