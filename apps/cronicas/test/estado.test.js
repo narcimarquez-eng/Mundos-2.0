@@ -95,3 +95,30 @@ test('aventura: braseros, objetivos y guardado ida y vuelta', async () => {
   assert.strictEqual(S.deserializarPartida('{basura'), null);
   assert.strictEqual(S.deserializarPartida('{"version":9}'), null);
 });
+
+test('Antorchas del Viento: el plazo empieza con la primera, se apagan al agotarse y se resuelven con las 4', async () => {
+  const S = await cargar();
+  const p = S.crearPuzleAgujas();
+  assert.strictEqual(S.encenderAntorcha(p, 0, 10), 'primera');
+  assert.strictEqual(S.encenderAntorcha(p, 0, 10), 'ya');
+  assert.strictEqual(S.encenderAntorcha(p, 2, 10), 'encendida');
+  assert.ok(!S.actualizarAgujas(p, 4));
+  assert.ok(S.actualizarAgujas(p, 7), 'el viento las apaga');
+  assert.deepStrictEqual(p.encendidas, [false, false, false, false]);
+  for (const i of [3, 1, 0]) S.encenderAntorcha(p, i, 10);
+  assert.strictEqual(S.encenderAntorcha(p, 2, 10), 'resuelto');
+  assert.ok(p.resuelto && !S.actualizarAgujas(p, 99));
+});
+
+test('Pluma del Halcón: +1 vial; guardado antiguo sin antorchas y con 14 s en la resonancia se actualiza', async () => {
+  const S = await cargar();
+  const j = S.crearEstadoJugador({ reliquias: ['pluma'] });
+  assert.strictEqual(j.vialesMax, S.AJUSTES.viales + 1);
+  assert.strictEqual(j.viales, j.vialesMax);
+  const viejo = S.crearPartida(); delete viejo.agujas; viejo.resonancia.limite = 14;
+  const p = S.deserializarPartida(JSON.stringify(viejo));
+  assert.ok(p.agujas && !p.agujas.resuelto && p.agujas.encendidas.length === 4);
+  assert.strictEqual(p.resonancia.limite, S.AJUSTES.tiempoResonancia);
+  const r = S.crearPartida(); r.agujas.resuelto = true;
+  assert.ok(S.deserializarPartida(JSON.stringify(r)).agujas.encendidas.every(Boolean));
+});

@@ -103,11 +103,20 @@ etiquetas `apple-mobile-web-app-*`.
 ## Progresión
 
 - **Sello del Bosque** (oeste): gira los tres tótems (E o Lanza) hasta que el haz recorra los tres y llegue al santuario.
-- **Sello de la Cascada** (este): toca el pedestal junto al lago, memoriza la melodía de los cristales y dispárales con la Lanza en el mismo orden antes de que se disipe.
-- **Sello del Bastión** (noroeste): enciende los tres Braseros del Juramento de la rampa y la fortaleza, defendidos por centinelas.
+- **Sello de la Cascada** (este): toca el pedestal junto al lago, memoriza la melodía de los cristales y dispárales con la Lanza en el mismo orden antes de 22 s. Los tres cristales rodean el lago a 20–55 m del pedestal, dentro del alcance de la Lanza (unos 80 m). Una pasarela de madera (KonstruktJS) entra en el lago para apuntar mejor. En la región, la brújula los marca con ◆.
+- **Sello del Bastión** (noroeste): enciende los tres Braseros del Juramento (E de cerca o la Lanza), defendidos por centinelas:
+  1. al pie de la rampa, junto a una arcada en ruinas;
+  2. arriba de la rampa, junto a un muro de sillares;
+  3. en el centro del Templete del Juramento, en la meseta.
+
+  Apagados echan humo y brasas tenues, y la brújula marca con 🔥 los que faltan. Dos agujas de arenisca (GeoloJS) rodean la meseta.
 - Cada sello lanza una cinemática con un pilar de luz que forma un arco hacia el Portal Norte. Con los tres se disuelven las barreras del Arco de los Titanes y de la cumbre.
-- **Guardián Colosal del Umbral** (cumbre): barrido, golpe sísmico (salta o esquiva la onda) y aplastamiento. Al 50 % de vida, `WorldAPI.patch()` cambia el cielo a tormenta, el jefe se protege con un escudo y hay que destruir 3 Cristales de Enlace. La victoria aplica otro `patch()` con un amanecer dorado.
-- 3 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina) y Filo del Alba (+20 % de daño).
+- **Guardián Colosal del Umbral** (cumbre): barrido, golpe sísmico (salta o esquiva la onda) y aplastamiento. Al 50 % de vida, `WorldAPI.patch()` desata una tormenta con clima realista (AllWeatherJS: lluvia que choca con el suelo y rayos con trueno; en calidad Baja, la lluvia clásica). El jefe se protege con un escudo y hay que destruir 3 Cristales de Enlace. La victoria aplica otro `patch()` con un amanecer dorado.
+- **Prueba del Viento** (opcional, sureste): en el **Desfiladero de las Agujas**, un pasillo entre paredes y agujas de arenisca (GeoloJS) con una arcada en ruinas a la entrada (KonstruktJS).
+  - Enciende a mano (E) las 4 Antorchas del Viento, de llama azul, antes de que pasen 30 s desde la primera. Si no, el viento las apaga.
+  - Lo custodian una bestia, un orco y un chamán.
+  - Al lograrlo se abre el cofre del abrigo de roca del fondo, con la Pluma del Halcón.
+- 4 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina), Filo del Alba (+20 % de daño) y Pluma del Halcón (+1 vial de curación).
 - Autoguardado en `localStorage` (`cronicas-umbral-roto.v1`) cada 25 s, en hogueras, sellos y cofres.
 
 ## Arquitectura (`js/`)

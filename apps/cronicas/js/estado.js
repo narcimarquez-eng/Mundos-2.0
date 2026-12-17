@@ -24,6 +24,8 @@ export const AJUSTES = {
   curaVial: 48,
   viales: 3,
   iframesEsquiva: 0.36,
+  tiempoResonancia: 22,     // s para disparar a los 3 cristales tras la melodía
+  tiempoAgujas: 30,         // s para encender las 4 Antorchas del Viento desde la primera
   esencia: { muerte: 26, golpe: 4, cofre: 45, cristal: 12, sello: 50 }
 };
 
@@ -33,13 +35,14 @@ export function crearEstadoJugador(guardado) {
   const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length;
   const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length;
   const esenciaMax = AJUSTES.esenciaBase;
+  const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length;
   return {
     vida: vidaMax, vidaMax,
     estamina: estaminaMax, estaminaMax,
     esencia: Math.min(esenciaMax, g.esencia || 0), esenciaMax,
     danoExtra: rel.filter(r => r === 'filo').length * 0.2,
-    viales: g.viales == null ? AJUSTES.viales : g.viales,
-    vialesMax: AJUSTES.viales,
+    viales: g.viales == null ? vialesMax : Math.min(vialesMax, g.viales),
+    vialesMax,
     tSinGastar: 0,
     sobrecarga: 0,     // s restantes de Sobrecarga Rúnica
     iframes: 0,
@@ -155,7 +158,7 @@ export function cadenaTotems(p) {
 // ---------------------------------------------------------------------------
 export function crearPuzleResonancia(semilla) {
   const ordenes = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [1, 0, 2], [2, 1, 0]];
-  return { secuencia: ordenes[Math.abs(semilla | 0) % ordenes.length].slice(), progreso: 0, activo: false, tiempo: 0, resuelto: false, limite: 14 };
+  return { secuencia: ordenes[Math.abs(semilla | 0) % ordenes.length].slice(), progreso: 0, activo: false, tiempo: 0, resuelto: false, limite: AJUSTES.tiempoResonancia };
 }
 
 export function iniciarResonancia(p) {
@@ -197,6 +200,31 @@ export function encenderBrasero(p, i) {
 }
 
 // ---------------------------------------------------------------------------
+// Prueba opcional — Antorchas del Viento (Desfiladero de las Agujas): encender las 4 a mano antes de que el viento
+// las apague; el plazo empieza con la primera. Al lograrlo se abre el cofre de la Pluma del Halcón.
+// ---------------------------------------------------------------------------
+export const N_ANTORCHAS = 4;
+export function crearPuzleAgujas() { return { encendidas: Array(N_ANTORCHAS).fill(false), activo: false, tiempo: 0, resuelto: false }; }
+
+// Devuelve 'primera' | 'encendida' | 'resuelto' | 'ya'
+export function encenderAntorcha(p, i, limite = AJUSTES.tiempoAgujas) {
+  if (p.resuelto || p.encendidas[i]) return 'ya';
+  p.encendidas[i] = true;
+  if (p.encendidas.every(Boolean)) { p.resuelto = true; p.activo = false; p.tiempo = 0; return 'resuelto'; }
+  if (!p.activo) { p.activo = true; p.tiempo = limite; return 'primera'; }
+  return 'encendida';
+}
+
+// true si el viento acaba de apagarlas (plazo agotado)
+export function actualizarAgujas(p, dt) {
+  if (!p.activo || p.resuelto) return false;
+  p.tiempo -= dt;
+  if (p.tiempo > 0) return false;
+  p.activo = false; p.tiempo = 0; p.encendidas = p.encendidas.map(() => false);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Partida completa y guardado
 // ---------------------------------------------------------------------------
 export function crearPartida() {
@@ -206,6 +234,7 @@ export function crearPartida() {
     totems: crearPuzleTotems(),
     resonancia: crearPuzleResonancia(Math.floor(Math.random() * 6)),
     braseros: crearPuzleBraseros(),
+    agujas: crearPuzleAgujas(),
     cofres: [],
     reliquias: [],
     hogueras: [],
@@ -236,8 +265,12 @@ export function deserializarPartida(texto) {
     const p = Object.assign(base, o);
     p.sellos = Object.assign(crearPartida().sellos, o.sellos);
     p.totems = Object.assign(crearPuzleTotems(), o.totems);
-    p.resonancia = Object.assign(crearPuzleResonancia(0), o.resonancia, { activo: false, progreso: 0 });
+    p.resonancia = Object.assign(crearPuzleResonancia(0), o.resonancia, { activo: false, progreso: 0, limite: AJUSTES.tiempoResonancia });
     p.braseros = Object.assign(crearPuzleBraseros(), o.braseros);
+    // las antorchas no se guardan a medias: o está resuelta o empieza de cero
+    const ag = crearPuzleAgujas();
+    if (o.agujas && o.agujas.resuelto) { ag.resuelto = true; ag.encendidas = ag.encendidas.map(() => true); }
+    p.agujas = ag;
     return p;
   } catch (e) {
     return null;
