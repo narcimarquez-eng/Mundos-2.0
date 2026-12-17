@@ -3,7 +3,8 @@
 // Cada clave es también la de su modelo en MODELOS (modelos.js).
 export const PERSONAJES = {
   caballero: { nombre: 'Caballero Rúnico', desc: 'Armadura de placas con runas que arden en la Sobrecarga y capa al viento.' },
-  soldado: { nombre: 'Soldado de la Guardia', desc: 'Coraza labrada, faldón carmesí y espada larga. Su armadura brilla como brasas en la Sobrecarga.' }
+  soldado: { nombre: 'Soldado de la Guardia', desc: 'Coraza labrada, faldón carmesí y espada larga. Su armadura brilla como brasas en la Sobrecarga.' },
+  elfo: { nombre: 'Mago Elfo', desc: 'Túnica blanca y azul con bordados de oro y bastón de cristal. En la Sobrecarga le envuelve un resplandor arcano.' }
 };
 
 export const PERSONAJE_DEFECTO = 'caballero';

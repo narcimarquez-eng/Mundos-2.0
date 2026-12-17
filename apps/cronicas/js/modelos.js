@@ -23,7 +23,9 @@ export const MODELOS = {
   // Jugador alternativo: soldado con textura PBR, comprimido (una malla, WebP 1024, geometría cuantizada + meshopt)
   // con herramientas/soldado/comprimir.mjs. Sus clips llevan los mismos nombres que los del caballero.
   // capa: false → ya trae faldón con huesos de tela; sin runas emisivas, la Sobrecarga lo enciende entero.
-  soldado: { url: base + 'soldado.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, nombre: 'Soldado de la Guardia' }
+  soldado: { url: base + 'soldado.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, nombre: 'Soldado de la Guardia' },
+  // Tercer personaje, comprimido igual que el soldado: túnica con huesos de tela y bastón; aura arcana azul.
+  elfo: { url: base + 'elfo_mago.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, aura: '#2f8cff', nombre: 'Mago Elfo' }
 };
 
 const cache = new Map();

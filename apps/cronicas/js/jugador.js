@@ -55,7 +55,8 @@ function ondearCapa(capa, vel, t) {
 
 // Héroe animado (modelo de Salón 3D: caballero o soldado, ver personajes.js) con capa procedural colgada del hueso
 // del pecho salvo que el modelo diga capa: false. Los materiales emisivos son las runas que arden en la Sobrecarga;
-// si no hay ninguno, el modelo usa copias propias de sus materiales y la Sobrecarga lo enciende entero (aura).
+// si no hay ninguno, el modelo usa copias propias de sus materiales y la Sobrecarga lo enciende entero (aura del
+// color def.aura de MODELOS; brasas por defecto).
 export function crearCaballeroAnimado(datos) {
   const anim = new ModeloAnimado(datos);
   const raiz = anim.raiz;
@@ -87,7 +88,7 @@ export function crearCaballeroAnimado(datos) {
     aura.push(o.material);
   });
   // no enumerable: Object3D.clone() copia userData con JSON y aquí hay referencias circulares (esqueleto, mezclador)
-  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, runas, original, aura }, enumerable: false });
+  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, runas, original, aura, colorAura: datos.def.aura || '#ff7a1e' }, enumerable: false });
   return raiz;
 }
 
@@ -404,12 +405,12 @@ export class Jugador {
     if (this._sobrecarga === v) return;
     this._sobrecarga = v;
     if (this.animado) {
-      const { runas, original, aura } = this.animado;
+      const { runas, original, aura, colorAura } = this.animado;
       runas.forEach((m, i) => {
         if (v) { m.color.set('#ffe2a0'); m.emissive.set('#ffb02e'); m.emissiveIntensity = original[i].intensidad * 1.8 + 1; }
         else { m.color.copy(original[i].color); m.emissive.copy(original[i].emissive); m.emissiveIntensity = original[i].intensidad; }
       });
-      for (const m of aura) { m.emissive.set(v ? '#ff7a1e' : '#000000'); m.emissiveIntensity = v ? 0.2 : 1; }
+      for (const m of aura) { m.emissive.set(v ? colorAura : '#000000'); m.emissiveIntensity = v ? 0.2 : 1; }
       if (v) this._tSobrecarga = CLIPS_CABALLERO.sobrecarga.dur;
       return;
     }
