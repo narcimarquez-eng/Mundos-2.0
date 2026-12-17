@@ -1,0 +1,22 @@
+{
+  "name": "Afloramientos rocosos (GeoloJS)",
+  "size": 240,
+  "res": 129,
+  "biome": "templado",
+  "atmosphere": {
+    "timeOfDay": 15,
+    "sunAzimuth": 200,
+    "fogDensity": 0.08
+  },
+  "terrain": {
+    "preset": "rolling_hills",
+    "seed": 4
+  },
+  "pois": [
+    { "id": "arenisca", "type": "outcrop", "style": "sandstone", "x": -45, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 3 } },
+    { "id": "caliza", "type": "outcrop", "style": "limestone", "x": -15, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 5 } },
+    { "id": "granito", "type": "outcrop", "style": "granite", "x": 15, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 7 } },
+    { "id": "abrigo", "type": "outcrop", "style": "gohrisch", "form": "alcove", "x": 45, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 2 } },
+    { "id": "pilar", "type": "outcrop", "style": "sandstone", "form": "pillar", "x": -30, "z": -40, "rotation": 0, "props": { "size": 2, "seed": 8, "rubble": 0.3 } }
+  ]
+}

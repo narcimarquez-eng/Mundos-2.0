@@ -259,6 +259,27 @@
   registrarTipo({ id: 'muro', nombre: 'Muro', icono: '🧱', grupo: 'basicos', props: { largo: 20, alto: 4, grosor: 1.2, color: '#ffffff', textura: 'piedra/t01' },
     campos: [NUM('largo', 'Largo', 0.5, 500), NUM('alto', 'Alto', 0.1, 100), NUM('grosor', 'Grosor', 0.1, 20, 0.1), TEX, COLOR('color', 'Color (tiñe la textura)')] });
 
+  // GeoloJS: formas válidas por roca y caja de cada afloramiento (min/max locales a tam = 1)
+  const AFLORAMIENTOS = {
+    rocas: { arenisca: 'sandstone', caliza: 'limestone', granito: 'granite', gohrisch: 'gohrisch' },
+    formas: { pared: 'wall', repisa: 'shelf', pilar: 'pillar', abrigo: 'alcove' },
+    validas: { arenisca: ['pared', 'repisa', 'pilar'], caliza: ['pared'], granito: ['pared'], gohrisch: ['pared', 'abrigo'] },
+    textura: { arenisca: 'ocre', caliza: 'gris', granito: 'granito', gohrisch: 'estratos' },
+    caja: {
+      'arenisca/pared': [[-6.08, -0.55, -2.07], [6.18, 4.66, 1.81]], 'arenisca/repisa': [[-3.03, -0.55, -0.72], [3.04, 2.06, 1.31]],
+      'arenisca/pilar': [[-1.78, -0.55, -0.83], [1.46, 4.43, 1.62]], 'caliza/pared': [[-6.1, -0.55, -2.07], [6.18, 4.45, 1.97]],
+      'granito/pared': [[-6.44, -0.52, -2.61], [6.72, 4.08, 1.61]], 'gohrisch/pared': [[-3.18, -0.46, -1.29], [3.34, 2.06, 1.53]],
+      'gohrisch/abrigo': [[-1.97, -0.46, -1.71], [2.06, 4.42, 2.09]]
+    },
+    // Roca y forma efectivas (una forma no disponible para esa roca pasa a «pared»)
+    resolver(props) {
+      const roca = this.rocas[props && props.roca] ? props.roca : 'arenisca';
+      const forma = this.validas[roca].includes(props && props.forma) ? props.forma : 'pared';
+      return { roca, forma, caja: this.caja[roca + '/' + forma] };
+    }
+  };
+  const PIEDRAS_AFLORAMIENTO = [['ocre', 'Arenisca ocre'], ['gris', 'Caliza gris'], ['granito', 'Granito con líquenes'], ['estratos', 'En estratos'], ['oscura', 'Pizarra oscura'], ['musgo', 'Con musgo'], ['nevada', 'Roca con nieve']];
+
   // Árboles con modelo .glb (glb/arboles/, preparados con tools/preparar-arboles.mjs). alto: altura del modelo en m.
   // sencillo: especie dibujada por código que los sustituye si se desactivan los árboles realistas.
   const ARBOLES_GLB = {
@@ -332,6 +353,19 @@
       { k: 'sotobosque', n: 'Sotobosque', t: 'sel', op: [['natural', 'Natural (hierba de sombra y orla)'], ['hierba', 'Hierba'], ['hierbaAlta', 'Hierba alta'], ['flores', 'Flores'], ['prado', 'Como el prado de fuera'], ['nada', 'Suelo limpio']] },
       NUM('densidadSoto', 'Densidad del sotobosque', 0, 1, 0.05),
       NUM('variacion', 'Aleatoriedad (formas, inclinación y color)', 0, 1, 0.05),
+      NUM('semilla', 'Semilla', 1, 99999, 1)] });
+  // Afloramiento rocoso con la geometría geológica de GeoloJS (js/geo/afloramientos.js): pared estratificada, repisa,
+  // pilar o abrigo bajo roca, con derrubio al pie. Las medidas (m, a tam = 1, medidas con semilla 42) sirven para el
+  // colisionador del SDK y el radio de selección; la forma real varía un poco con la semilla.
+  registrarTipo({ id: 'afloramiento', nombre: 'Afloramiento rocoso', icono: '⛰', grupo: 'naturaleza',
+    props: { roca: 'arenisca', forma: 'pared', piedra: 'auto', tam: 2, derrubio: 0.5, hundir: 0.25, semilla: 1 },
+    campos: [
+      { k: 'roca', n: 'Roca', t: 'sel', op: [['arenisca', 'Arenisca roja en estratos'], ['caliza', 'Caliza con agujas y bolsas'], ['granito', 'Granito en bolos'], ['gohrisch', 'Arenisca oscura con aleros (Gohrisch)']] },
+      { k: 'forma', n: 'Forma (repisa y pilar: arenisca; abrigo: Gohrisch)', t: 'sel', op: [['pared', 'Pared'], ['repisa', 'Repisa baja'], ['pilar', 'Pilar'], ['abrigo', 'Abrigo bajo roca']] },
+      { k: 'piedra', n: 'Textura', t: 'sel', op: [['auto', 'Según la roca']].concat(PIEDRAS_AFLORAMIENTO) },
+      NUM('tam', 'Tamaño (× ~4.5 m de alto)', 0.5, 8, 0.1),
+      NUM('derrubio', 'Piedras caídas al pie', 0, 1, 0.05),
+      NUM('hundir', 'Hundir en el terreno (× tamaño)', 0, 1, 0.05),
       NUM('semilla', 'Semilla', 1, 99999, 1)] });
   // Plantío (área) con plantas procedurales de WeedsJS (js/geo/plantas-weeds.js): huertos, flores, helechos, humedales…
   registrarTipo({ id: 'plantio', nombre: 'Plantío / jardín (área)', icono: '🌻', grupo: 'naturaleza', forma: 'area', radioDefecto: 12,
@@ -2050,6 +2084,7 @@
       case 'fauna': return Math.max(4.0, (p.radio || 26) * 0.45) * (el.escala || 1);
       case 'portal_magico': return Math.max((p.ancho || 3.6) * 0.95, (p.alto || 5.4) * 0.65) * (el.escala || 1);
       case 'cofre_tesoro': return Math.max(1.5, (p.tam || 1.15) * 1.6) * (el.escala || 1);
+      case 'afloramiento': { const c = AFLORAMIENTOS.resolver(p).caja; return Math.max(c[1][0] - c[0][0], c[1][2] - c[0][2]) * 0.5 * (p.tam || 2) * (el.escala || 1); }
       case 'monolito': return ((p.estilo === 'menhir_circulo' ? 7.5 : (p.estilo === 'fuente_antigua' ? 4.4 : 3.2)) * (p.tam || 1.2)) * (el.escala || 1);
       case 'molino': return Math.max((p.radioAspas || 5.6) * 1.15, (p.alto || 12.5) * 0.48) * (el.escala || 1);
       case 'roca': return (p.tam || 3) * (el.escala || 1);
@@ -6518,7 +6553,7 @@
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, alturaCalzadaEn,
     esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
-    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda,
+    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
     FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,
     serializar, deserializar, remuestrear, bytesABase64, base64ABytes

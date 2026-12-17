@@ -280,6 +280,23 @@ export class MundoSDK {
             radio: (p.tam || 3) * 0.72 * s, transitable: true, superficie: 'piedra'
           });
           break;
+        case 'afloramiento': {
+          // Pared de GeoloJS: caja medida de cada roca/forma (a tam = 1), escalada y algo encogida para no chocar en el aire
+          const A = this.E && this.E.AFLORAMIENTOS;
+          if (!A) break;
+          const { caja } = A.resolver(p);
+          const k = clamp(p.tam || 2, 0.5, 8) * s;
+          const hundir = clamp(p.hundir == null ? 0.25 : Number(p.hundir) || 0, 0, 1);
+          const cx = (caja[0][0] + caja[1][0]) * 0.5 * k, cz = (caja[0][2] + caja[1][2]) * 0.5 * k;
+          const w = aMundoXZ(cx, cz, cos, sin);
+          this._agregarColisionador({
+            id: el.id, tipo: el.tipo, forma: 'obb',
+            x: el.x + w.x, z: el.z + w.z, yMin: baseY - 1, yMax: baseY + (caja[1][1] * 0.9 - hundir) * k,
+            hx: (caja[1][0] - caja[0][0]) * 0.5 * k * 0.86, hz: (caja[1][2] - caja[0][2]) * 0.5 * k * 0.8,
+            cos, sin, rotY: ang, transitable: true, superficie: 'piedra'
+          });
+          break;
+        }
         case 'puerta_monumental': {
           const ancho = clamp(p.ancho || 6.5, 2.4, 24) * s;
           const alto = clamp(p.alto || 7.8, 2.6, 26) * s;

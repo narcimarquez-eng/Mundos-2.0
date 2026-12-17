@@ -353,3 +353,27 @@ test('plantío WeedsJS: tipo de área registrado, estilos coherentes y se guarda
   assert.strictEqual(el2.props.radio, 9);
   assert.strictEqual(el2.props.orientacion, 30);
 });
+
+test('afloramiento GeoloJS: tipo registrado, combinaciones válidas y se guarda en .escenario.json', () => {
+  const def = E.TIPOS.afloramiento;
+  assert.ok(def, 'existe el tipo afloramiento');
+  const A = E.AFLORAMIENTOS;
+  // Cada roca y forma válida tiene caja medida, y las combinaciones no soportadas caen en pared
+  for (const [roca, formas] of Object.entries(A.validas)) {
+    for (const forma of formas) assert.ok(A.caja[roca + '/' + forma], `caja de ${roca}/${forma}`);
+  }
+  assert.strictEqual(A.resolver({ roca: 'caliza', forma: 'pilar' }).forma, 'pared');
+  assert.strictEqual(A.resolver({ roca: 'basalto' }).roca, 'arenisca');
+  const opRoca = def.campos.find(c => c.k === 'roca').op.map(o => o[0]).sort();
+  assert.deepStrictEqual(opRoca, Object.keys(A.rocas).sort());
+  // El radio crece con el tamaño (lo usan la colocación y las colisiones)
+  const a = E.crear({ plantilla: 'vacio', semilla: 3, res: 65 });
+  const el = E.crearElemento(a, 'afloramiento', 5, 6, { roca: 'gohrisch', forma: 'abrigo', tam: 3, semilla: 9 });
+  assert.ok(E.radioElemento(el) > 5);
+  const { escenario: b } = E.deserializar(JSON.stringify(E.serializar(a)));
+  const el2 = b.elementos.find(x => x.id === el.id);
+  assert.ok(el2, 'el afloramiento sobrevive a serializar/deserializar');
+  assert.strictEqual(el2.props.roca, 'gohrisch');
+  assert.strictEqual(el2.props.forma, 'abrigo');
+  assert.strictEqual(el2.props.semilla, 9);
+});

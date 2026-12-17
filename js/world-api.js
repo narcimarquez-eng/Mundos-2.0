@@ -311,6 +311,10 @@ const POI_SPECS = {
     nativeType: 'plantio', levelGround: false, isArea: true, focalWeight: 30,
     defaults: (seed) => ({ radio: 22, estilo: 'pradera_flores', densidad: 1, semilla: seed })
   },
+  outcrop: {
+    nativeType: 'afloramiento', levelGround: false, baseRadius: 7, focalWeight: 80,
+    defaults: (seed) => ({ roca: 'arenisca', forma: 'pared', tam: 2, derrubio: 0.5, semilla: seed })
+  },
   lake: {
     nativeType: 'lago', levelGround: false, isArea: true, aquatic: true, focalWeight: 45,
     defaults: (seed) => ({ radio: 22, profundidad: 4.5, semilla: seed })
@@ -386,7 +390,7 @@ const LEVEL_TYPES_NATIVE = new Set([
 ]);
 const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada']);
 const FLOATING_OK_NATIVE = new Set(['fauna', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
-const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'roca', 'arbol', 'camara', 'viento']);
+const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'roca', 'arbol', 'camara', 'viento', 'afloramiento']);
 
 const UI_HIDE_SELECTORS = [
   '#barra', '#herramientas', '#panel', '#estado', '#modos-transform',
@@ -1013,6 +1017,15 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     else if (st === 'gentle' || st === 'cascade') { out.ancho = 6; out.caudal = 0.85; }
     else if (st === 'wide' || st === 'curtain') { out.ancho = 14; out.caudal = 1.3; }
   }
+  // Afloramientos GeoloJS: roca y forma en inglés (style = roca, form = forma)
+  if (semanticType === 'outcrop' || semanticType === 'afloramiento') {
+    const rocas = { sandstone: 'arenisca', limestone: 'caliza', granite: 'granito', gohrisch: 'gohrisch', arenisca: 'arenisca', caliza: 'caliza', granito: 'granito' };
+    const formas = { wall: 'pared', cliff: 'pared', shelf: 'repisa', ledge: 'repisa', pillar: 'pilar', alcove: 'abrigo', overhang: 'abrigo', pared: 'pared', repisa: 'repisa', pilar: 'pilar', abrigo: 'abrigo' };
+    for (const k of ['estilo', 'roca', 'rock']) if (typeof out[k] === 'string' && rocas[normalizeKey(out[k])]) { out.roca = rocas[normalizeKey(out[k])]; if (k !== 'roca') delete out[k]; }
+    for (const k of ['form', 'forma']) if (typeof out[k] === 'string' && formas[normalizeKey(out[k])]) { out.forma = formas[normalizeKey(out[k])]; if (k !== 'forma') delete out[k]; }
+    if (out.escombros != null) { out.derrubio = Number(out.escombros); delete out.escombros; }
+    if (out.sink != null) { out.hundir = Number(out.sink); delete out.sink; }
+  }
   // Plantíos WeedsJS: estilos en inglés → estilos del editor
   if ((semanticType === 'garden' || semanticType === 'flower_meadow' || semanticType === 'plantio') && typeof out.estilo === 'string') {
     const st = normalizeKey(out.estilo);
@@ -1171,7 +1184,7 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const baseProps = spec.defaults ? spec.defaults(seed) : {};
   const directUserProps = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
   for (const directKey of [
-    'radius', 'width', 'height', 'style', 'color', 'channel', 'species', 'density', 'span',
+    'radius', 'width', 'height', 'style', 'form', 'color', 'channel', 'species', 'density', 'span',
     'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows'
   ]) {
     if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
@@ -1991,7 +2004,7 @@ export function getBlueprintSchema(E) {
           type: [
             'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
             'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
+            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
           ],
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
           pos: '{ x, z } o [x, z] (opcional si usas zone)',
@@ -2000,6 +2013,7 @@ export function getBlueprintSchema(E) {
           remove: 'boolean opcional en patch(): si es true, elimina completamente el POI (malla, colisionadores y referencia)',
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
           species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
+          outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           gardenStyle: 'style para garden/flower_meadow (plantas WeedsJS): vegetable | cottage | wildflowers | sunflowers | ferns | spring_wood | wetland | roadside (props: radius, density, maturity 0..1, wind 0..2, orientation°)',
           assetId: 'string opcional para type: "asset" (ID registrado en AssetRegistry o Poly Haven: rock_moss_set_01, rock_moss_set_02, boulder_01, namaqualand_boulder_02, wine_barrel_01, wooden_crate_01, street_lamp_01, wooden_lantern_01, painted_wooden_bench, wooden_picnic_table)',
           polyHavenId: 'string opcional para type: "asset" (carga en directo desde Poly Haven CC0 1K glTF sin API key)',
@@ -2242,7 +2256,7 @@ export function crearWorldAPI(ctx) {
           base.assetId = el.props.assetId || el.props.polyHavenId || '';
           if (el.props.targetHeight > 0) base.targetHeight = round2(el.props.targetHeight);
         }
-        if (el.tipo === 'plantio' && el.props) {
+        if ((el.tipo === 'plantio' || el.tipo === 'afloramiento') && el.props) {
           // Plantíos WeedsJS: conserva estilo y ajustes para que el Blueprint guardado se recargue igual
           const props = {};
           for (const [k, v] of Object.entries(el.props)) if (!k.startsWith('_') && v != null && v !== '') props[k] = v;
