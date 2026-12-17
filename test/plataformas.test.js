@@ -92,13 +92,17 @@ test('cada semilla da un nivel jugable, pida el tamaño que pida', () => {
 // ---------------------------------------------------------------------------
 // Compatibilidad: con las opciones por defecto, la misma semilla da EXACTAMENTE el mismo nivel que antes de añadir
 // bioma, dificultad y la ruta para el juego (huella de alturas, materiales, elementos, caminos, ambiente y juego;
-// sin juego.ruta/saltos/tramos, que son nuevos). Las huellas se sacaron con el código anterior a esos cambios.
+// sin juego.ruta/saltos/tramos, que son nuevos, ni ambiente.materialesCC0 cuando está vacío: es un ajuste posterior de la
+// biblioteca CC0 que no cambia el nivel). Las huellas se sacaron con el código anterior a esos cambios.
 const crypto = require('node:crypto');
 function huella(esc) {
   const h = crypto.createHash('sha1');
   h.update(Buffer.from(esc.terreno.alturas.buffer)); h.update(Buffer.from(esc.terreno.materiales.buffer));
   const t = Object.assign({}, esc.terreno); delete t.alturas; delete t.materiales; delete t.vegetacion;
-  h.update(JSON.stringify(t)); h.update(JSON.stringify(esc.elementos)); h.update(JSON.stringify(esc.caminos)); h.update(JSON.stringify(esc.ambiente));
+  h.update(JSON.stringify(t)); h.update(JSON.stringify(esc.elementos)); h.update(JSON.stringify(esc.caminos));
+  const a = Object.assign({}, esc.ambiente);
+  if (a.materialesCC0 && Object.values(a.materialesCC0).every(v => v == null)) delete a.materialesCC0;
+  h.update(JSON.stringify(a));
   const j = Object.assign({}, esc.juego); delete j.ruta; delete j.saltos; delete j.tramos; h.update(JSON.stringify(j));
   return h.digest('hex').slice(0, 16);
 }
