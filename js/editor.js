@@ -2452,6 +2452,38 @@ function panelEscenario() {
         renderPanel();
         programarGuardado();
       }),
+      ...(!t.agua.congelada ? [casilla('Mar oceánico con oleaje (Ultra Water)', !!t.agua.oceano, v => {
+        puntoDeshacer();
+        if (v) t.agua.oceano = true; else delete t.agua.oceano;
+        escena.construirAgua();
+        if (v && !escena.marOceanico) aviso('Este navegador no puede simular el oleaje (WebGL2 + EXT_color_buffer_float): se usa el agua clásica');
+        renderPanel();
+        programarGuardado();
+      })] : []),
+      ...(t.agua.oceano && !t.agua.congelada ? (() => {
+        const oc = () => (t.agua.oceano && typeof t.agua.oceano === 'object') ? t.agua.oceano : (t.agua.oceano = {});
+        const vAct = t.agua.oceano.viento != null ? t.agua.oceano.viento : 0;
+        return [
+          deslizador('Viento sobre el mar', vAct, 0, 25, 0.5, (v, fin) => {
+            if (fin) puntoDeshacer();
+            if (v <= 0) delete oc().viento; else oc().viento = v;
+            escena.actualizarOleaje();
+            if (fin) programarGuardado();
+          }, v => v <= 0 ? 'el del ambiente' : v + ' m/s'),
+          deslizador('Rumbo de las olas', t.agua.oceano.direccion != null ? t.agua.oceano.direccion : 20, 0, 359, 1, (v, fin) => {
+            if (fin) puntoDeshacer();
+            oc().direccion = v;
+            escena.actualizarOleaje();
+            if (fin) programarGuardado();
+          }, v => v + '°'),
+          deslizador('Picado (crestas)', t.agua.oceano.picado != null ? t.agua.oceano.picado : 0.85, 0, 1.5, 0.05, (v, fin) => {
+            if (fin) puntoDeshacer();
+            oc().picado = v;
+            escena.actualizarOleaje();
+            if (fin) programarGuardado();
+          }, v => Math.round(v * 100) + '%')
+        ];
+      })() : []),
       ...(t.agua.congelada ? [deslizador('Escarcha del hielo', t.agua.escarcha == null ? 1 : t.agua.escarcha, 0, 1, 0.05, (v, fin) => {
         if (fin) puntoDeshacer();
         if (Math.abs(v - 1) < 1e-4) delete t.agua.escarcha;

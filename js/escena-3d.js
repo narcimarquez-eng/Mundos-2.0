@@ -40,6 +40,7 @@ import { PipelinePostprocesado, crearOverlayComparador } from './postprocesado.j
 import { MundoSDK, FISICA_MATERIAL, FISICA_CAMINO } from './mundo-sdk.js';
 import { SistemaClima, AudioEntorno } from './clima-audio.js';
 import { ClimaAllWeather, cieloVolumetricoDisponible } from './clima-allweather.js';
+import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -2124,6 +2125,7 @@ export class Escena3D {
     const vn = viento != null ? viento : (amb && amb.viento != null ? amb.viento : 0.35);
     if (amb) { amb.clima = t; amb.climaIntensidad = it; amb.viento = vn; }
     if (this.clima) this.clima.configurar(t, it, vn);
+    this.actualizarOleaje(); // el viento también levanta el mar oceánico
     // Clima realista (AllWeatherJS): lluvia, nieve y rayos de verdad; también alimenta el cielo volumétrico
     this._configurarClimaAW();
     if (this.audio) this.audio.setClima(t, it, vn);
@@ -3445,6 +3447,7 @@ export class Escena3D {
   // Actualiza alturas y colores (en una región de la rejilla o entero)
   actualizarTerreno(reg, soloColor) {
     const esc = this.esc, t = esc.terreno, r = t.res;
+    if (!soloColor) this._fondoMarSucio = true; // el mar oceánico rehace su mapa de hondura
     if (!this.terreno || this.terreno.geometry.attributes.position.count !== r * r) return this.construirTerreno();
     const pos = this.terreno.geometry.attributes.position, col = this.terreno.geometry.attributes.color;
     const esEntero = !reg;
@@ -3618,9 +3621,24 @@ export class Escena3D {
 
   construirAgua() {
     const esc = this.esc, a = esc.terreno.agua;
-    if (this.agua) { this.gTerreno.remove(this.agua); this.agua.geometry.dispose(); this.agua = null; }
+    if (this.agua) { this.gTerreno.remove(this.agua); if (!this.agua.userData.marOceanico) this.agua.geometry.dispose(); this.agua = null; }
     if (!a.activa) return;
     const B = E.BIOMAS[esc.terreno.bioma] || E.BIOMAS.templado;
+    // Mar oceánico (oleaje FFT de Ultra Water): solo el agua general, sin hielo, y si el renderer puede simularlo
+    if (a.oceano && !a.congelada && this._marOceanicoPosible()) {
+      const mar = this._crearMarOceanico();
+      if (mar) {
+        const hondo = new THREE.Color(a.color || B.agua).multiplyScalar(0.5);
+        mar.u.uHondo.value.copy(hondo);
+        mar.u.uSomero.value.copy(new THREE.Color(a.color || B.agua).lerp(new THREE.Color('#5fb0a4'), 0.55));
+        mar.configurar(a.oceano, esc.ambiente);
+        mar.actualizarFondo(esc);
+        this.agua = mar.mesh;
+        this.agua.position.y = a.nivel;
+        this.gTerreno.add(this.agua);
+        return;
+      }
+    }
     const tam = this.o.editor || esc.terreno.bordes !== 'infinito' ? esc.terreno.tam : esc.terreno.tam * 8;
     const seg = Math.min(200, Math.max(64, Math.round(tam / 12)));
     const geo = new THREE.PlaneGeometry(tam, tam, seg, seg).rotateX(-Math.PI / 2);
@@ -3645,6 +3663,32 @@ export class Escena3D {
     this.agua = new THREE.Mesh(geo, matMar);
     this.agua.position.y = a.nivel; this.agua.receiveShadow = true; this.agua.name = 'agua'; this.agua.renderOrder = 2;
     this.gTerreno.add(this.agua);
+  }
+
+  _marOceanicoPosible() {
+    if (this._marOceanicoFallido) return false;
+    return marOceanicoDisponible(this.renderer);
+  }
+  _crearMarOceanico() {
+    if (this.marOceanico) return this.marOceanico;
+    try {
+      const mar = new MarOceanico(this.renderer, { tiempo: this.tiempoAgua });
+      const m = mar.material;
+      if (this.dirSol) { mar.u.uDirSol.value.copy(this.dirSol); mar.u.uColorSol.value.copy(this.sol.color).multiplyScalar((this._intensidadSol || this.sol.intensity) / 2.75); }
+      if (this.entornoAgua && this.entornoAgua.textura) m.envMap = this.entornoAgua.textura;
+      this.matsAgua.push(m); this._entornoPendiente = true;
+      this.marOceanico = mar;
+      return mar;
+    } catch (e) {
+      console.warn('[MarOceanico] no disponible, se usa el agua clásica:', e);
+      this._marOceanicoFallido = true;
+      return null;
+    }
+  }
+  // Viento o rumbo del oleaje cambiados (ambiente.viento, terreno.agua.oceano): sin reconstruir la malla
+  actualizarOleaje() {
+    const a = this.esc && this.esc.terreno.agua;
+    if (this.marOceanico && a && a.oceano && this.agua === this.marOceanico.mesh) this.marOceanico.configurar(a.oceano, this.esc.ambiente);
   }
 
   // --- Caminos ---
@@ -4983,6 +5027,13 @@ export class Escena3D {
     if (this.cieloIslas && this.cieloIslas.malla.visible) this.cieloIslas.actualizar(this.reloj);
     if (this.clima) this.clima.actualizar(dt, camara, this._zonasViento());
     if (this.climaAW && camara) this._actualizarClimaAW(dt, camara);
+    if (this.marOceanico && this.agua === this.marOceanico.mesh && this.agua.visible) {
+      if (this._fondoMarSucio || this.marOceanico._nivelFondo !== this.esc.terreno.agua.nivel) {
+        this._tFondoMar = (this._tFondoMar || 0) + dt;
+        if (this._tFondoMar > 0.4) { this._tFondoMar = 0; this._fondoMarSucio = false; this.marOceanico.actualizarFondo(this.esc); }
+      }
+      this.marOceanico.actualizar(dt, camara || this._ultimaCamara);
+    }
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
       let proxHoguera = 0;

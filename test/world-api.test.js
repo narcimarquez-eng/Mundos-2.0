@@ -166,3 +166,31 @@ test('outcrop (afloramiento GeoloJS): estilo y forma en inglés se traducen y vi
   assert.strictEqual(poi.type, 'outcrop');
   assert.strictEqual(poi.props.forma, 'abrigo');
 });
+
+test('mar oceánico (Ultra Water): water.ocean se traduce, viaja en el snapshot y se quita con false', async () => {
+  const { api, ctx } = await nuevaAPI();
+  assert.ok(JSON.stringify(api.getBlueprintSchema()).includes('"ocean"'), 'el esquema ofrece water.ocean');
+  const r = api.loadBlueprint(Object.assign({}, BASE, {
+    terrain: { preset: 'island', seed: 3 },
+    water: { ocean: { windSpeed: 14, windDirection: 400, choppiness: 3 } }
+  }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  const a = ctx.esc.terreno.agua;
+  assert.strictEqual(a.activa, true);
+  assert.deepStrictEqual(a.oceano, { viento: 14, direccion: 40, picado: 1.5 });
+  const bp = api.getCurrentBlueprint();
+  assert.deepStrictEqual(bp.water.ocean, { windSpeed: 14, windDirection: 40, choppiness: 1.5 });
+  // recargable
+  api.loadBlueprint(bp);
+  assert.deepStrictEqual(ctx.esc.terreno.agua.oceano, { viento: 14, direccion: 40, picado: 1.5 });
+  api.patch({ water: { ocean: true } });
+  assert.strictEqual(ctx.esc.terreno.agua.oceano, true);
+  assert.strictEqual(api.getCurrentBlueprint().water.ocean, true);
+  api.patch({ water: { ocean: false } });
+  assert.strictEqual(ctx.esc.terreno.agua.oceano, undefined);
+  assert.strictEqual(api.getCurrentBlueprint().water, undefined, 'sin oleaje no se escribe el bloque water');
+  // .escenario.json: el campo viaja con el resto del agua
+  api.patch({ water: { ocean: { windSpeed: 6 } } });
+  const json = JSON.parse(JSON.stringify(ctx.esc));
+  assert.deepStrictEqual(json.terreno.agua.oceano, { viento: 6 });
+});

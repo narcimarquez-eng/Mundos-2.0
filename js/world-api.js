@@ -1462,6 +1462,25 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
 }
 
 // --- Aplicar bioma, rocas, skyboxPreset y atmósfera al Escenario ---
+// water.ocean del Blueprint → terreno.agua.oceano: true | { viento (m/s), direccion (°), picado, marDeFondo } | null (agua clásica)
+function translateOcean(v) {
+  if (v == null || v === false) return null;
+  if (v === true) return true;
+  if (typeof v !== 'object') return null;
+  if (v.enabled === false || v.active === false) return null;
+  const out = {};
+  const num = (...ks) => { for (const k of ks) if (v[k] != null && Number.isFinite(Number(v[k]))) return Number(v[k]); return null; };
+  const viento = num('windSpeed', 'wind', 'viento');
+  const dir = num('windDirection', 'direction', 'direccion');
+  const picado = num('choppiness', 'chop', 'picado');
+  const fondo = num('swell', 'marDeFondo');
+  if (viento != null) out.viento = clamp(viento, 0.5, 30);
+  if (dir != null) out.direccion = ((dir % 360) + 360) % 360;
+  if (picado != null) out.picado = clamp(picado, 0, 1.5);
+  if (fondo != null) out.marDeFondo = clamp(fondo, 0, 1.5);
+  return Object.keys(out).length ? out : true;
+}
+
 function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
   const amb = esc.ambiente;
   const t = esc.terreno;
@@ -1526,6 +1545,10 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
     if (cfg.water.active != null) t.agua.activa = !!cfg.water.active;
     if (Number.isFinite(Number(cfg.water.level))) t.agua.nivel = Number(cfg.water.level);
     if (cfg.water.color) t.agua.color = String(cfg.water.color);
+    if (cfg.water.ocean !== undefined) {
+      const oc = translateOcean(cfg.water.ocean);
+      if (oc) t.agua.oceano = oc; else delete t.agua.oceano;
+    }
   }
   if (cfg.waterActive != null) t.agua.activa = !!cfg.waterActive;
   if (Number.isFinite(Number(cfg.waterLevel))) {
@@ -1976,6 +1999,19 @@ export function getBlueprintSchema(E) {
         default: 'dynamic_day',
         note: 'Extensible con WorldAPI.registerSkyboxPreset(id, { mode, texture, fogColor, horizonHeight }).'
       },
+      water: {
+        type: 'object',
+        description: 'Agua general (mar / nivel). Se aplica después del preset de terreno.',
+        properties: {
+          active: { type: 'boolean' },
+          level: { type: 'number', description: 'Nivel del agua en metros.' },
+          color: { type: 'string', description: 'Color del agua (#rrggbb).' },
+          ocean: {
+            type: 'boolean|object', default: false,
+            description: 'Mar oceánico con oleaje FFT (Ultra Water): true, o { windSpeed: 0.5–30 m/s (por defecto sale de atmosphere.wind), windDirection: grados, choppiness: 0–1.5, swell: 0–1.5 }. Las olas se amansan en lo somero y hacen espuma en las crestas y la orilla. Solo visual: la física usa el nivel plano. Sin WebGL2 + EXT_color_buffer_float, agua clásica.'
+          }
+        }
+      },
       rockStyle: {
         type: 'enum | object',
         values: ['auto', 'granite', 'limestone', 'mossy', 'stratified', 'sandstone', 'slate', 'basalt', 'volcanic', 'obsidian', 'snowy', 'mixed', 'none'],
@@ -2257,6 +2293,18 @@ export function crearWorldAPI(ctx) {
         ...(Number.isFinite(Number(terrainIn.snowLine)) ? { snowLine: Number(terrainIn.snowLine) } : {}),
         ...(Array.isArray(terrainIn.zones) ? { zones: deepClone(terrainIn.zones) } : {})
       },
+      ...(t.agua && t.agua.oceano ? {
+        water: {
+          active: !!t.agua.activa, level: round2(t.agua.nivel || 0),
+          ...(t.agua.color ? { color: t.agua.color } : {}),
+          ocean: t.agua.oceano === true ? true : {
+            ...(t.agua.oceano.viento != null ? { windSpeed: t.agua.oceano.viento } : {}),
+            ...(t.agua.oceano.direccion != null ? { windDirection: t.agua.oceano.direccion } : {}),
+            ...(t.agua.oceano.picado != null ? { choppiness: t.agua.oceano.picado } : {}),
+            ...(t.agua.oceano.marDeFondo != null ? { swell: t.agua.oceano.marDeFondo } : {})
+          }
+        }
+      } : {}),
       pois: (esc.elementos || []).map(el => {
         const base = Object.assign({}, el.props && el.props._bpCfg ? deepClone(el.props._bpCfg) : {}, {
           id: (el.props && el.props._bpId) || el.id,
@@ -2470,6 +2518,7 @@ export function crearWorldAPI(ctx) {
         const prevWaterActive = esc.terreno.agua && esc.terreno.agua.activa;
         const prevWaterLevel = esc.terreno.agua && esc.terreno.agua.nivel;
         const prevWaterColor = esc.terreno.agua && esc.terreno.agua.color;
+        const prevOcean = JSON.stringify((esc.terreno.agua && esc.terreno.agua.oceano) || null);
         const prevGrass = esc.terreno.hierbaAuto;
 
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
@@ -2491,6 +2540,7 @@ export function crearWorldAPI(ctx) {
           terrainDirty = true;
           blocksDirty = true;
         }
+        if (JSON.stringify(esc.terreno.agua.oceano || null) !== prevOcean) waterDirty = true;
         if (esc.terreno.agua.activa !== prevWaterActive || esc.terreno.agua.nivel !== prevWaterLevel || esc.terreno.agua.color !== prevWaterColor) {
           waterDirty = true;
           blocksDirty = true;

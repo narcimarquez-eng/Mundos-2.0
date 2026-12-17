@@ -1,0 +1,25 @@
+{
+  "name": "Isla en mar abierto (oleaje Ultra Water)",
+  "size": 320,
+  "res": 161,
+  "biome": "tropical",
+  "skyboxPreset": "dynamic_day",
+  "atmosphere": {
+    "timeOfDay": 16.5,
+    "sunAzimuth": 210,
+    "fogDensity": 0.08,
+    "clouds": 0.35,
+    "wind": 0.45
+  },
+  "terrain": {
+    "preset": "island",
+    "seed": 11
+  },
+  "water": {
+    "ocean": { "windSpeed": 10, "windDirection": 30, "choppiness": 0.9 }
+  },
+  "pois": [
+    { "id": "faro", "type": "watchtower", "x": 0, "z": 0, "rotation": 0 },
+    { "id": "hoguera", "type": "campfire", "x": 8, "z": 6 }
+  ]
+}
