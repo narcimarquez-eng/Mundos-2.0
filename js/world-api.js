@@ -170,6 +170,18 @@ const SKYBOX_PRESETS = {
     defaultFogDensity: 0.22,
     aliases: ['foto_noche', 'night_360']
   },
+  volumetric_clouds: {
+    id: 'volumetric_clouds',
+    label: 'Nubes volumétricas (AllWeatherJS)',
+    mode: 'volumetrico',
+    texture: 'allweatherjs-volumetric',
+    fogColor: '#b4c9d8',
+    horizonHeight: 0,
+    defaultTimeOfDay: 15.5,
+    defaultClouds: 0.5,
+    defaultFogDensity: 0.18,
+    aliases: ['volumetric', 'volumetrico', 'allweather', 'realistic_clouds', 'weather_sky']
+  },
   procedural_sky: {
     id: 'procedural_sky',
     label: 'Atmósfera clásica Sky',
@@ -526,7 +538,7 @@ function extractAtmosphere(cfg) {
   const merged = {};
   const keys = [
     'timeOfDay', 'sunAzimuth', 'exposure', 'sunIntensity',
-    'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind'
+    'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind', 'realisticWeather'
   ];
   for (const k of keys) {
     if (atm[k] !== undefined) merged[k] = atm[k];
@@ -1504,6 +1516,7 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
   if (atm.weather != null) amb.clima = resolveWeather(atm.weather);
   if (Number.isFinite(Number(atm.weatherIntensity))) amb.climaIntensidad = clamp(Number(atm.weatherIntensity), 0, 1);
   if (Number.isFinite(Number(atm.wind))) amb.viento = clamp(Number(atm.wind), 0, 1);
+  if (atm.realisticWeather != null) amb.climaRealista = !!atm.realisticWeather;
 
   if (cfg.grassDensity != null && Number.isFinite(Number(cfg.grassDensity))) {
     t.hierbaAuto = clamp(Number(cfg.grassDensity), 0, 1);
@@ -1981,7 +1994,8 @@ export function getBlueprintSchema(E) {
           ambientLight: { type: 'number (0..2.5)', default: 1.0 },
           fogDensity: { type: 'number (0..1)', default: 0.25 },
           clouds: { type: 'number (0..1)', default: 0.42 },
-          weather: { type: 'enum', values: ['clear', 'rain', 'storm', 'snow', 'dust', 'ash', 'fireflies'], default: 'clear' }
+          weather: { type: 'enum', values: ['clear', 'rain', 'storm', 'snow', 'dust', 'ash', 'fireflies'], default: 'clear' },
+          realisticWeather: { type: 'boolean', default: false, description: 'Lluvia, nieve y rayos de AllWeatherJS (gotas que chocan con el suelo, no caen bajo techo, trueno con retraso). Combínalo con skyboxPreset "volumetric_clouds" para nubes 3D que siguen al clima.' }
         }
       },
       terrain: {
@@ -2206,7 +2220,7 @@ export function crearWorldAPI(ctx) {
     if ((forceAll || atm.clouds != null || skyPreset) && typeof escena.setNubes === 'function') {
       escena.setNubes(amb.nubes);
     }
-    if ((forceAll || atm.weather != null || atm.weatherIntensity != null || atm.wind != null) && typeof escena.setClima === 'function') {
+    if ((forceAll || atm.weather != null || atm.weatherIntensity != null || atm.wind != null || atm.realisticWeather != null) && typeof escena.setClima === 'function') {
       escena.setClima(amb.clima, amb.climaIntensidad, amb.viento);
     }
     if (skyPreset) {
@@ -2233,7 +2247,8 @@ export function crearWorldAPI(ctx) {
         ambientLight: round2(amb.intensidadAmbiente == null ? 1.0 : amb.intensidadAmbiente),
         fogDensity: round2(amb.niebla),
         clouds: round2(amb.nubes == null ? 0.42 : amb.nubes),
-        weather: amb.clima || 'despejado'
+        weather: amb.clima || 'despejado',
+        ...(amb.climaRealista ? { realisticWeather: true } : {})
       },
       terrain: {
         preset: terrainIn.preset || terrainIn.type || 'valley_cliff',
@@ -2302,7 +2317,7 @@ export function crearWorldAPI(ctx) {
       if (!id || typeof id !== 'string') throw new Error('WorldAPI.registerSkyboxPreset: id inválido.');
       const key = normalizeKey(id);
       const src = cfg && typeof cfg === 'object' ? cfg : {};
-      const validModes = new Set(['dinamico', 'islas', 'foto', 'procedural']);
+      const validModes = new Set(['dinamico', 'islas', 'foto', 'procedural', 'volumetrico']);
       const mode = validModes.has(src.mode) ? src.mode : 'dinamico';
       SKYBOX_PRESETS[key] = {
         id: key,

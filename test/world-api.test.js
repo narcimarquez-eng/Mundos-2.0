@@ -126,3 +126,43 @@ test('meseta con talud: borde transitable comparado con la pared clásica', () =
   const clasica = crearMeseta(null), suave = crearMeseta(0.45);
   assert.ok(suave < clasica * 0.5, `talud ${suave.toFixed(2)} vs pared ${clasica.toFixed(2)}`);
 });
+
+test('clima realista y cielo volumétrico (AllWeatherJS): esquema, carga y snapshot recargable', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const esquema = api.getBlueprintSchema();
+  assert.ok(JSON.stringify(esquema).includes('volumetric_clouds'), 'el esquema ofrece el cielo volumétrico');
+  assert.ok(JSON.stringify(esquema).includes('realisticWeather'), 'el esquema ofrece el clima realista');
+  const r = api.loadBlueprint(Object.assign({}, BASE, {
+    skyboxPreset: 'volumetric', atmosphere: { weather: 'storm', weatherIntensity: 0.9, realisticWeather: true }
+  }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  assert.strictEqual(ctx.esc.ambiente.cielo, 'volumetrico');
+  assert.strictEqual(ctx.esc.ambiente.climaRealista, true);
+  assert.strictEqual(ctx.esc.ambiente.clima, 'tormenta');
+  const bp = api.getCurrentBlueprint();
+  assert.strictEqual(bp.skyboxPreset, 'volumetric_clouds');
+  assert.strictEqual(bp.atmosphere.realisticWeather, true);
+  api.patch({ atmosphere: { realisticWeather: false } });
+  assert.strictEqual(ctx.esc.ambiente.climaRealista, false);
+  assert.strictEqual(api.getCurrentBlueprint().atmosphere.realisticWeather, undefined, 'sin clima realista no se escribe el campo');
+  // Los escenarios de siempre no ganan campos nuevos
+  api.loadBlueprint(BASE);
+  assert.strictEqual(ctx.esc.ambiente.climaRealista, undefined);
+});
+
+test('outcrop (afloramiento GeoloJS): estilo y forma en inglés se traducen y viajan en el snapshot', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const r = api.loadBlueprint(Object.assign({}, BASE, {
+    pois: [{ id: 'risco', type: 'outcrop', style: 'gohrisch', form: 'alcove', pos: { x: 40, z: 40 }, props: { size: 1.5, rubble: 0.2, seed: 4 } }]
+  }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  const el = ctx.esc.elementos.find(e => e.tipo === 'afloramiento');
+  assert.ok(el, 'se crea el afloramiento');
+  assert.strictEqual(el.props.roca, 'gohrisch');
+  assert.strictEqual(el.props.forma, 'abrigo');
+  assert.strictEqual(el.props.tam, 1.5);
+  assert.strictEqual(el.props.derrubio, 0.2);
+  const poi = api.getCurrentBlueprint().pois.find(p => p.id === 'risco');
+  assert.strictEqual(poi.type, 'outcrop');
+  assert.strictEqual(poi.props.forma, 'abrigo');
+});

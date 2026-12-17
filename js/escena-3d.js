@@ -39,6 +39,7 @@ import {
 import { PipelinePostprocesado, crearOverlayComparador } from './postprocesado.js';
 import { MundoSDK, FISICA_MATERIAL, FISICA_CAMINO } from './mundo-sdk.js';
 import { SistemaClima, AudioEntorno } from './clima-audio.js';
+import { ClimaAllWeather, cieloVolumetricoDisponible } from './clima-allweather.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -2123,6 +2124,8 @@ export class Escena3D {
     const vn = viento != null ? viento : (amb && amb.viento != null ? amb.viento : 0.35);
     if (amb) { amb.clima = t; amb.climaIntensidad = it; amb.viento = vn; }
     if (this.clima) this.clima.configurar(t, it, vn);
+    // Clima realista (AllWeatherJS): lluvia, nieve y rayos de verdad; también alimenta el cielo volumétrico
+    this._configurarClimaAW();
     if (this.audio) this.audio.setClima(t, it, vn);
     // Sincronizar sutilmente densidad de niebla / nubes cuando hay tormenta o lluvia
     if (this.cieloDinamico && (t === 'lluvia' || t === 'tormenta')) {
@@ -2133,6 +2136,26 @@ export class Escena3D {
       this.cieloDinamico.ajustar({ nubes: amb.nubes == null ? 0.45 : amb.nubes });
     }
     this._aplicarHorizonteYAtmosfera();
+  }
+  // ¿Hace falta la simulación de AllWeatherJS? (clima realista activado o cielo volumétrico)
+  _usaClimaAW() {
+    const amb = this.esc && this.esc.ambiente;
+    return !!(amb && (amb.climaRealista || amb.cielo === 'volumetrico'));
+  }
+  _configurarClimaAW() {
+    const amb = this.esc && this.esc.ambiente;
+    if (!this._usaClimaAW()) {
+      if (this.climaAW) this.climaAW.configurar({ tipo: 'despejado', precipitacion: false });
+      return;
+    }
+    if (!this.climaAW) this.climaAW = new ClimaAllWeather(this, E);
+    this.climaAW.configurar({
+      tipo: amb.clima || 'despejado', intensidad: amb.climaIntensidad, viento: amb.viento,
+      nubes: amb.nubes, niebla: this._niebla, precipitacion: !!amb.climaRealista
+    });
+    this.climaAW.setHora(this.hora != null ? this.hora : amb.hora);
+    // Las partículas de siempre se apartan cuando AllWeatherJS hace la lluvia o la nieve (las estelas siguen)
+    if (this.climaAW.precipitacion && this.clima) this.clima.configurar('despejado', amb.climaIntensidad, amb.viento);
   }
   setAudioActivo(v) {
     return this.audio ? this.audio.setActivo(v) : false;
@@ -2223,6 +2246,12 @@ export class Escena3D {
       this._intensidadSol += (ibl ? 0.7 : 0.5) * noche * mSol;
       colSol.lerp(new THREE.Color('#a9bfef'), noche);
     }
+    // Cielo volumétrico: las nubes de AllWeatherJS tapan el sol (luz directa más débil cuanto más cubierto)
+    if (this.modoCielo === 'volumetrico' && this.climaAW && this.climaAW.cielo) {
+      this._factorNubesSol = this.climaAW.luzSolar;
+      this._intensidadSol *= this._factorNubesSol;
+    }
+    if (this.climaAW) this.climaAW.setHora(h);
     this._baseSolColor = colSol.clone();
     this._baseSolInt = this._intensidadSol;
     this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche) : 0) * fAmbMediodia * mAmb;
@@ -2349,8 +2378,15 @@ export class Escena3D {
     this.vegetacion.setAtmosferaFria(frio);
   }
   // modo: 'dinamico' (nubes animadas + sol HDR + estrellas, por defecto), 'foto' (fotos 360°), 'islas' (islas flotantes PBR) o 'procedural' (Sky clásico)
+  // y 'volumetrico' (AllWeatherJS: nubes volumétricas que siguen al clima; si el equipo no puede, queda el dinámico)
   setCielo(modo) {
-    this.modoCielo = modo === 'foto' ? 'foto' : modo === 'islas' ? 'islas' : modo === 'procedural' ? 'procedural' : 'dinamico';
+    if (modo === 'volumetrico' && !cieloVolumetricoDisponible(this.renderer)) {
+      console.warn('[cielo] El cielo volumétrico necesita WebGL 2 con EXT_color_buffer_float; se usa el dinámico.');
+      modo = 'dinamico';
+    }
+    this.modoCielo = modo === 'foto' ? 'foto' : modo === 'islas' ? 'islas' : modo === 'procedural' ? 'procedural' : modo === 'volumetrico' ? 'volumetrico' : 'dinamico';
+    if (this.modoCielo !== 'volumetrico' && this.climaAW) this.climaAW.desactivarCielo();
+    this._configurarClimaAW();
     const alCargar = () => { this._entornoPendiente = true; if (this.entornoAgua) this.entornoAgua.ultima = null; };
     if (this.modoCielo === 'foto') this.cieloFoto.cargar(alCargar);
     if (this.modoCielo === 'islas' && this.cieloIslas) this.cieloIslas.cargar(alCargar);
@@ -2360,19 +2396,23 @@ export class Escena3D {
     if (this.entornoAgua) this.entornoAgua.ultima = null;
   }
   _mostrarCielo() {
-    const din = this.modoCielo === 'dinamico';
+    // El volumétrico se dibuja solo (fondo opaco al fondo de la escena); mientras carga se ve el dinámico
+    const vol = this.modoCielo === 'volumetrico';
+    const volListo = vol && !!(this.climaAW && this.climaAW.cielo);
+    const din = this.modoCielo === 'dinamico' || (vol && !volListo);
     const foto = this.modoCielo === 'foto';
     const islas = this.modoCielo === 'islas';
     if (this.cieloDinamico) this.cieloDinamico.malla.visible = din;
     this.cieloFoto.malla.visible = foto;
     if (this.cieloIslas) this.cieloIslas.malla.visible = islas;
-    this.cielo.visible = !din && !foto && !islas && (this._dia == null ? 1 : this._dia) > 0.02;
+    this.cielo.visible = !din && !foto && !islas && !volListo && (this._dia == null ? 1 : this._dia) > 0.02;
   }
   // Fuerza de las sombras de nubes (0–1): en dinámico y procedural sigue al deslizador de nubes; en fotos/islas, suave constante.
   _sombraNubes() {
     if (!this.fotorrealismo.atmosfera) return 0;
     const a = this.esc && this.esc.ambiente;
     if (!a || a.sombrasNubes === false || this.o.sombrasNubes === false) return 0;
+    if (this.modoCielo === 'volumetrico' && this.climaAW && this.climaAW.cielo) return 0; // usa las sombras reales
     const base = (this.modoCielo === 'foto' || this.modoCielo === 'islas') ? 0.65 : Math.min(1, (a.nubes == null ? 0.45 : a.nubes) * 1.6);
     return base * (a.sombrasNubes == null ? 1 : +a.sombrasNubes) * (this._dia == null ? 1 : this._dia);
   }
@@ -2393,7 +2433,7 @@ export class Escena3D {
     if (this.cieloDinamico) {
       this.cieloDinamico.ajustar({ nubes: n });
       this._entornoPendiente = true;
-    }
+    }    if (this.climaAW) this._configurarClimaAW();
   }
   crearMaterialAgua(opts) {
     this._cacheAgua = this._cacheAgua || {};
@@ -2418,6 +2458,7 @@ export class Escena3D {
   setNiebla(n) { // 0–1
     const nv = n == null ? 0.35 : THREE.MathUtils.clamp(Number(n), 0, 1);
     this._niebla = nv;
+    if (this.climaAW) this._configurarClimaAW();
     if (!this.fotorrealismo.atmosfera) {
       this.scene.fog = null;
     } else {
@@ -2883,6 +2924,7 @@ export class Escena3D {
     this.setHora(esc.ambiente.hora);
     this.setNiebla(esc.ambiente.niebla);
     this.setNubes(esc.ambiente.nubes == null ? 0.4 : esc.ambiente.nubes);
+    if (this.climaAW) this.climaAW._configurado = false; // escenario nuevo: el tiempo empieza ya como está, sin transición
     this.setCielo(esc.ambiente.cielo);
     this.setClima(esc.ambiente.clima || 'despejado', esc.ambiente.climaIntensidad, esc.ambiente.viento);
     this.reconstruirSDK();
@@ -4940,6 +4982,7 @@ export class Escena3D {
     if (this.cieloFoto && this.cieloFoto.malla.visible) this.cieloFoto.actualizar(this.reloj);
     if (this.cieloIslas && this.cieloIslas.malla.visible) this.cieloIslas.actualizar(this.reloj);
     if (this.clima) this.clima.actualizar(dt, camara, this._zonasViento());
+    if (this.climaAW && camara) this._actualizarClimaAW(dt, camara);
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
       let proxHoguera = 0;
@@ -4974,6 +5017,12 @@ export class Escena3D {
     // sombras de nubes en el terreno
     const uT = this.terreno && this.terreno.material && this.terreno.material.userData.u;
     if (uT && uT.uTiempo) { uT.uTiempo.value = this.reloj; uT.uSombraNubes.value = this._sombraNubes(); }
+    if (uT && uT.uNubesAW) {
+      const su = this.modoCielo === 'volumetrico' && this.climaAW && this.climaAW.uniformesSombra;
+      const fuerza = su && this.fotorrealismo.atmosfera && !(this.esc && this.esc.ambiente && this.esc.ambiente.sombrasNubes === false);
+      uT.uNubesAW.value = fuerza ? 1 : 0;
+      if (fuerza) for (const k of ['cloudShadeMap', 'cloudCentre', 'cloudAxisU', 'cloudAxisV', 'cloudStrength']) if (su[k]) uT[k].value = su[k].value;
+    }
     if (this.cielo.material.uniforms.time) this.cielo.material.uniforms.time.value = this.reloj;
     for (const m of this.mezcladores) m.update(dt);
     const tj = this.tiempoJuego();
@@ -4985,6 +5034,25 @@ export class Escena3D {
           if (vivo.pueblo.update) vivo.pueblo.update(tj);
           if (camara && vivo.pueblo.updateTreeLod) vivo.pueblo.updateTreeLod(camara);
         }
+      }
+    }
+  }
+  _actualizarClimaAW(dt, camara) {
+    const aw = this.climaAW;
+    // El cielo volumétrico necesita la cámara: se crea en el primer fotograma (en segundo plano)
+    if (this.modoCielo === 'volumetrico' && !aw.cielo && !aw._cieloPromesa && !aw.cieloFallido && camara.isPerspectiveCamera) {
+      aw.activarCielo(this.renderer, camara).then(cielo => {
+        if (!cielo && aw.cieloFallido && this.modoCielo === 'volumetrico') { this.setCielo('dinamico'); return; }
+        this._mostrarCielo(); this.setHora(this.hora);
+      });
+    }
+    aw.actualizar(dt, camara, this.dirSol);
+    // Si cambia mucho la cubierta de nubes (transiciones del clima), reajusta la luz del sol
+    if (this.modoCielo === 'volumetrico' && aw.cielo) {
+      this._tLuzNubes = (this._tLuzNubes || 0) - dt;
+      if (this._tLuzNubes <= 0) {
+        this._tLuzNubes = 0.5;
+        if (Math.abs(aw.luzSolar - (this._factorNubesSol || 1)) > 0.02 && this.hora != null) this.setHora(this.hora);
       }
     }
   }

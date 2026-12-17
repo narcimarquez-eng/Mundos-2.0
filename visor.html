@@ -63,10 +63,11 @@
     <div class="campo"><label>Intensidad del sol</label><span class="val" id="val-sol"></span><input type="range" id="inp-sol" min="0" max="2.2" step="0.05"></div>
     <div class="campo"><label>Luz ambiental</label><span class="val" id="val-amb"></span><input type="range" id="inp-amb" min="0" max="2.2" step="0.05"></div>
     <div class="campo"><label>Ciclo de día automático</label><input type="checkbox" id="chk-ciclo"></div>
-    <div class="campo"><label>Cielo</label><select id="sel-cielo"><option value="dinamico">Dinámico (nubes animadas + sol HDR + estrellas)</option><option value="islas">Islas flotantes PBR (relieve + sol dinámico)</option><option value="foto">Fotos 360° (con deriva y halo solar)</option><option value="procedural">Atmósfera clásica (Sky)</option></select></div>
+    <div class="campo"><label>Cielo</label><select id="sel-cielo"><option value="dinamico">Dinámico (nubes animadas + sol HDR + estrellas)</option><option value="volumetrico">Volumétrico (nubes 3D que siguen al clima)</option><option value="islas">Islas flotantes PBR (relieve + sol dinámico)</option><option value="foto">Fotos 360° (con deriva y halo solar)</option><option value="procedural">Atmósfera clásica (Sky)</option></select></div>
     <div class="campo"><label>Nubes</label><span class="val" id="val-nubes"></span><input type="range" id="inp-nubes" min="0" max="1" step="0.01"></div>
     <div class="campo"><label>Niebla</label><span class="val" id="val-niebla"></span><input type="range" id="inp-niebla" min="0" max="1" step="0.01"></div>
     <div class="campo"><label>Clima dinámico</label><select id="sel-clima"><option value="despejado">Despejado</option><option value="lluvia">Lluvia</option><option value="tormenta">Tormenta eléctrica</option><option value="nieve">Nieve</option><option value="polvo">Polvo / arena</option><option value="ceniza">Ceniza volcánica</option><option value="luciernagas">Polen / luciérnagas</option></select></div>
+    <div class="campo"><label><input type="checkbox" id="chk-clima-real"> Lluvia, nieve y rayos realistas</label></div>
     <div class="campo"><label>Intensidad del clima</label><span class="val" id="val-clima-int"></span><input type="range" id="inp-clima-int" min="0.1" max="1" step="0.05"></div>
     <div class="campo"><label>Viento</label><span class="val" id="val-viento"></span><input type="range" id="inp-viento" min="0" max="1" step="0.05"></div>
     <div class="campo"><label>Audio ambiental y superficies</label><input type="checkbox" id="chk-audio"></div>

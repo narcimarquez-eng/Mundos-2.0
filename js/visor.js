@@ -377,6 +377,7 @@ $('sel-cielo').addEventListener('change', e => { esc.ambiente.cielo = e.target.v
 $('chk-ciclo').addEventListener('change', e => { prefs.ciclo = e.target.checked; guardarPrefs(); });
 $('inp-niebla').addEventListener('input', e => { esc.ambiente.niebla = +e.target.value; escena.setNiebla(esc.ambiente.niebla); $('val-niebla').textContent = Math.round(esc.ambiente.niebla * 100) + '%'; });
 $('sel-clima').addEventListener('change', e => { esc.ambiente.clima = e.target.value; escena.setClima(esc.ambiente.clima); });
+$('chk-clima-real').addEventListener('change', e => { esc.ambiente.climaRealista = e.target.checked; escena.setClima(esc.ambiente.clima || 'despejado'); });
 $('inp-clima-int').addEventListener('input', e => { esc.ambiente.climaIntensidad = +e.target.value; escena.setClima(esc.ambiente.clima || 'despejado', esc.ambiente.climaIntensidad, esc.ambiente.viento); $('val-clima-int').textContent = Math.round(esc.ambiente.climaIntensidad * 100) + '%'; });
 $('inp-viento').addEventListener('input', e => { esc.ambiente.viento = +e.target.value; escena.setClima(esc.ambiente.clima || 'despejado', esc.ambiente.climaIntensidad, esc.ambiente.viento); $('val-viento').textContent = Math.round(esc.ambiente.viento * 100) + '%'; });
 $('chk-audio').addEventListener('change', e => { if (escena) escena.setAudioActivo(e.target.checked); });
@@ -400,7 +401,8 @@ function rellenarAjustes() {
   const sol = esc.ambiente.intensidadSol == null ? 1.0 : esc.ambiente.intensidadSol; $('inp-sol').value = sol; $('val-sol').textContent = Math.round(sol * 100) + '%';
   const amb = esc.ambiente.intensidadAmbiente == null ? 1.0 : esc.ambiente.intensidadAmbiente; $('inp-amb').value = amb; $('val-amb').textContent = Math.round(amb * 100) + '%';
   const nb = esc.ambiente.nubes == null ? 0.4 : esc.ambiente.nubes; $('inp-nubes').value = nb; $('val-nubes').textContent = Math.round(nb * 100) + '%';
-  $('sel-cielo').value = esc.ambiente.cielo === 'foto' ? 'foto' : esc.ambiente.cielo === 'islas' ? 'islas' : esc.ambiente.cielo === 'procedural' ? 'procedural' : 'dinamico';
+  $('sel-cielo').value = ['foto', 'islas', 'procedural', 'volumetrico'].includes(esc.ambiente.cielo) ? esc.ambiente.cielo : 'dinamico';
+  $('chk-clima-real').checked = !!esc.ambiente.climaRealista;
   $('inp-niebla').value = esc.ambiente.niebla; $('val-niebla').textContent = Math.round(esc.ambiente.niebla * 100) + '%';
   $('sel-clima').value = esc.ambiente.clima || 'despejado';
   const ci = esc.ambiente.climaIntensidad == null ? 0.55 : esc.ambiente.climaIntensidad;

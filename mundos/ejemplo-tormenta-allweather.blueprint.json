@@ -1,0 +1,28 @@
+{
+  "name": "Tormenta sobre los afloramientos (AllWeatherJS)",
+  "size": 240,
+  "res": 129,
+  "biome": "templado",
+  "skyboxPreset": "volumetric_clouds",
+  "atmosphere": {
+    "timeOfDay": 16,
+    "sunAzimuth": 200,
+    "fogDensity": 0.12,
+    "clouds": 0.6,
+    "weather": "storm",
+    "weatherIntensity": 0.85,
+    "wind": 0.5,
+    "realisticWeather": true
+  },
+  "terrain": {
+    "preset": "rolling_hills",
+    "seed": 4
+  },
+  "pois": [
+    { "id": "casa", "type": "house", "x": 0, "z": 30, "rotation": 0 },
+    { "id": "arenisca", "type": "outcrop", "style": "sandstone", "x": -45, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 3 } },
+    { "id": "caliza", "type": "outcrop", "style": "limestone", "x": -15, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 5 } },
+    { "id": "granito", "type": "outcrop", "style": "granite", "x": 15, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 7 } },
+    { "id": "abrigo", "type": "outcrop", "style": "gohrisch", "form": "alcove", "x": 45, "z": 0, "rotation": 0, "props": { "size": 1.6, "seed": 2 } }
+  ]
+}

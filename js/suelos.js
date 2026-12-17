@@ -382,6 +382,20 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
 }
 
 // MEJORA 3: Terreno Triplanar PBR completo (normal + roughness + AO + mezcla por altura / height-blending)
+// Búsqueda en el mapa de sombras de nubes de AllWeatherJS (copia de shadowLookup en js/vendor/allweatherjs/clouds/sunbeams.js).
+// Sin cielo volumétrico uNubesAW = 0 y no se muestrea; el muestreador lleva una textura vacía para que el programa valga.
+const GLSL_SOMBRA_NUBES_AW = `
+uniform sampler2D cloudShadeMap;
+uniform vec3 cloudCentre, cloudAxisU, cloudAxisV;
+uniform float cloudStrength;
+float cloudShadow(vec3 p) {
+  vec3 v = p - cloudCentre;
+  vec2 uv = vec2(dot(v, cloudAxisU), dot(v, cloudAxisV));
+  float nearGrid = 1. - smoothstep(.428, .495, max(abs(uv.x), abs(uv.y)));
+  return cloudStrength * nearGrid * textureLod(cloudShadeMap, uv + .5, .65).r;
+}
+`;
+
 export function materialTerreno(suelos, mezcla, esc, opts) {
   const baja = opts && opts.calidad === 'baja';
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 1.55 });
@@ -394,6 +408,13 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
     uEscala: { value: ESCALA_TERRENO },
     uTiempo: { value: 0 },
     uSombraNubes: { value: 0 },
+    // Sombras de las nubes del cielo volumétrico (AllWeatherJS): la escena copia aquí cada fotograma el mapa de sombras
+    uNubesAW: { value: 0 },
+    cloudShadeMap: { value: null },
+    cloudCentre: { value: new THREE.Vector3() },
+    cloudAxisU: { value: new THREE.Vector3(1, 0, 0) },
+    cloudAxisV: { value: new THREE.Vector3(0, 0, 1) },
+    cloudStrength: { value: 0 },
     uPbrActivo: { value: 1 },
     uRuptura: { value: 1 },
     uReboteActivo: { value: 1 },
@@ -420,6 +441,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       uniform highp sampler2DArray uMezcla;
       uniform highp sampler2DArray uCapasNorm;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
+      uniform float uNubesAW;
+      ${GLSL_SOMBRA_NUBES_AW}
       uniform float uNeblinaCalida, uBaseAltura, uHumidoLadera;
       uniform highp float uNumCuevas;
       uniform highp vec4 uCuevaPos[8];
@@ -727,6 +750,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           float nn = ruidoSuelo(qn) * 0.55 + ruidoSuelo(qn * 2.3 + 5.1) * 0.3 + ruidoSuelo(qn * 5.2 - 2.7) * 0.15;
           diffuseColor.rgb *= mix(1.0, 0.6, smoothstep(0.5, 0.66, nn) * uSombraNubes);
         }
+        // Nubes volumétricas: la sombra real de las nubes del cielo (proyectada desde el sol)
+        if (uNubesAW > 0.5) diffuseColor.rgb *= 1.0 - 0.62 * cloudShadow(vPosMundo);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(0.95, tRoughPbr, uPbrActivo);`)
@@ -844,6 +869,8 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
       uniform highp sampler2DArray uMezcla;
       uniform highp sampler2DArray uCapasNorm;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
+      uniform float uNubesAW;
+      ${GLSL_SOMBRA_NUBES_AW}
       uniform float uNeblinaCalida, uBaseAltura, uHumidoLadera, uEstiloFormacion, uCapaRocaDef;
       uniform vec3 uDirSol, uRebote, uColorBrumaCalida;
       vec3 tNormPert;
@@ -1052,6 +1079,8 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
           float nn = ruidoSuelo(qn) * 0.55 + ruidoSuelo(qn * 2.3 + 5.1) * 0.3 + ruidoSuelo(qn * 5.2 - 2.7) * 0.15;
           diffuseColor.rgb *= mix(1.0, 0.6, smoothstep(0.5, 0.66, nn) * uSombraNubes);
         }
+        // Nubes volumétricas: la sombra real de las nubes del cielo (proyectada desde el sol)
+        if (uNubesAW > 0.5) diffuseColor.rgb *= 1.0 - 0.62 * cloudShadow(vPosMundo);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(uEstiloFormacion > 2.5 ? 0.26 : 0.92, tRoughPbr, uPbrActivo);`)
