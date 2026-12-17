@@ -49,6 +49,7 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
   - `js/geo/fuego.js` — `campfire` (`hoguera`), antorchas y lava.
   - `js/geo/plantas-weeds.js` — `garden` y `flower_meadow` (`plantio`): huertos, jardines, girasoles, helechales, humedales y praderas de flores con la geometría de WeedsJS (copia local en `js/vendor/weedsjs/`, solo `weedsjs/geometry`, compatible con `WebGLRenderer`).
   - `js/geo/afloramientos.js` — `outcrop` (`afloramiento`): paredes, repisas, pilares y abrigos de arenisca, caliza, granito y arenisca de Gohrisch con piedras caídas, generados con GeoloJS (copia local en `js/vendor/geolojs/`, en un worker; sin WebGPU) y pintados con las fotos de `js/rocas.js`.
+  - `js/geo/construcciones.js` — `structure` (`construccion`): catálogo de 27 construcciones de KonstruktJS (copia local en `js/vendor/konstruktjs/`, MIT, sin WebGPU) — vallas, muros, puentes (de piedra, cubierto, colgante, pasarela, pasaderas) y jardín (pérgola, cenador, templete, invernadero, laberinto…). El catálogo `CONSTRUCCIONES` está en `js/escenario-core.js`. Se adaptan al terreno y al agua, chocan (OBB de cada pieza) y sus tableros, peldaños y suelos se pisan (`forma: 'superficie'` en `js/mundo-sdk.js`).
   - `js/casas-pueblo-3d.js`, `js/pueblos3d.js` — `house` (`casa_pueblo`) y `village_cluster` (`pueblo`).
   - `js/escenario-core.js` — núcleo de datos, rejilla de alturas, biomas, trazador y suavizado de caminos (`caminos`) y serialización `.escenario.json`.
 - **Terreno, materiales PBR, vegetación y skyboxes:**

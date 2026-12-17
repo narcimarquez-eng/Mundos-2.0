@@ -230,6 +230,7 @@
     { id: 'juego', nombre: 'Marcas de juego' },
     { id: 'modelos', nombre: 'Modelos GLB' },
     { id: 'puentes', nombre: 'Puentes' },
+    { id: 'construcciones', nombre: 'Construcciones (vallas, muros, puentes, jardín)' },
     { id: 'rpg', nombre: 'RPG (zonas, mazmorras, enemigos)' }
   ];
   function registrarTipo(def) {
@@ -278,6 +279,52 @@
       return { roca, forma, caja: this.caja[roca + '/' + forma] };
     }
   };
+  // KonstruktJS (js/geo/construcciones.js): estructuras que se adaptan al terreno y al agua. modo 'tramo': de -largo/2 a
+  // +largo/2 por el eje x local (con «curva», un punto medio desplazado); 'centro': el centro y la entrada hacia +x (largo = diámetro).
+  // largo: [defecto, mín, máx] en m; tamano: opción de KonstruktJS que recibe el largo (centro); agua: se mide el agua al construir.
+  const CONSTRUCCIONES = {
+    valla_estacas: { n: 'Valla de estacas', g: 'Vallas y muros', kind: 'picket', modo: 'tramo', largo: [12, 2, 60] },
+    valla_troncos: { n: 'Valla de troncos partidos', g: 'Vallas y muros', kind: 'post-rail', modo: 'tramo', largo: [14, 3, 60], op: { section: 'split' } },
+    cerca_zigzag: { n: 'Cerca en zigzag', g: 'Vallas y muros', kind: 'worm', modo: 'tramo', largo: [14, 3, 60] },
+    empalizada: { n: 'Empalizada', g: 'Vallas y muros', kind: 'palisade', modo: 'tramo', largo: [10, 1, 60], op: { style: 'pointed', height: 1.8 } },
+    seto: { n: 'Seto recortado', g: 'Vallas y muros', kind: 'hedge', modo: 'tramo', largo: [10, 1, 60], op: { species: 'hornbeam', height: 1.4 } },
+    cercado_puerta: { n: 'Cercado con puerta doble', g: 'Vallas y muros', kind: 'yardFence', modo: 'tramo', largo: [10, 5, 40], op: { style: 'picket', gate: 'double' } },
+    muro_piedra_seca: { n: 'Muro de piedra seca', g: 'Vallas y muros', kind: 'dryStone', modo: 'tramo', largo: [12, 1, 60] },
+    muro_sillares: { n: 'Muro de sillares', g: 'Vallas y muros', kind: 'wall', modo: 'tramo', largo: [10, 1, 60], op: { height: 1.6 } },
+    muro_gaviones: { n: 'Muro de gaviones', g: 'Vallas y muros', kind: 'gabion', modo: 'tramo', largo: [8, 1, 40] },
+    muro_bancal: { n: 'Muro de bancal con barandilla', g: 'Vallas y muros', kind: 'vineyardWall', modo: 'tramo', largo: [12, 2, 60], op: { parapet: 'rails' } },
+    portada_verja: { n: 'Portada con verja de hierro', g: 'Vallas y muros', kind: 'gardenPortal', modo: 'tramo', largo: [8, 4, 20], op: { gate: 'double', door: 'iron' } },
+    arcada_ruina: { n: 'Arcada en ruinas', g: 'Vallas y muros', kind: 'arcade', modo: 'tramo', largo: [10, 3, 40], op: { condition: 'ruin' } },
+    puente_piedra: { n: 'Puente de arco de piedra', g: 'Puentes', kind: 'archBridge', modo: 'tramo', largo: [12, 4, 40], op: { profile: 'masonry' }, agua: true },
+    puente_arco_madera: { n: 'Puente de arco de madera', g: 'Puentes', kind: 'archBridge', modo: 'tramo', largo: [10, 3, 30], agua: true },
+    puente_cubierto: { n: 'Puente de madera cubierto', g: 'Puentes', kind: 'timberBridge', modo: 'tramo', largo: [14, 4, 40], op: { style: 'covered' }, agua: true },
+    puente_colgante_tablas: { n: 'Puente colgante de tablas', g: 'Puentes', kind: 'suspensionBridge', modo: 'tramo', largo: [20, 6, 60], agua: true },
+    pasarela: { n: 'Pasarela / embarcadero', g: 'Puentes', kind: 'boardwalk', modo: 'tramo', largo: [12, 2, 60], agua: true },
+    pasaderas: { n: 'Pasaderas de piedra', g: 'Puentes', kind: 'stepping', modo: 'tramo', largo: [6, 1, 30], agua: true },
+    pergola: { n: 'Pérgola', g: 'Jardín y pueblo', kind: 'pergola', modo: 'tramo', largo: [8, 2.5, 30] },
+    cenador: { n: 'Cenador', g: 'Jardín y pueblo', kind: 'gazebo', modo: 'centro', largo: [5, 3, 9], tamano: 'radius', agua: true },
+    templete: { n: 'Templete de columnas', g: 'Jardín y pueblo', kind: 'rotunda', modo: 'centro', largo: [6, 3, 12], tamano: 'radius' },
+    pabellon: { n: 'Pabellón sobre pilotes', g: 'Jardín y pueblo', kind: 'pavilion', modo: 'tramo', largo: [6, 1.6, 12], agua: true },
+    invernadero: { n: 'Invernadero', g: 'Jardín y pueblo', kind: 'greenhouse', modo: 'tramo', largo: [6, 3, 20] },
+    mercado: { n: 'Mercado cubierto', g: 'Jardín y pueblo', kind: 'shelter', modo: 'tramo', largo: [10, 2.4, 18], op: { profile: 'market' } },
+    fuente_piedra: { n: 'Fuente de piedra', g: 'Jardín y pueblo', kind: 'basin', modo: 'tramo', largo: [3, 1.2, 14] },
+    escalinata: { n: 'Escalinata de piedra', g: 'Jardín y pueblo', kind: 'stoneStairs', modo: 'tramo', largo: [5, 1, 30] },
+    laberinto: { n: 'Laberinto de piedra', g: 'Jardín y pueblo', kind: 'labyrinth', modo: 'centro', largo: [3, 1, 10] }
+  };
+  Object.defineProperty(CONSTRUCCIONES, 'resolver', { enumerable: false, value(props) {
+    const id = CONSTRUCCIONES[props && props.estructura] ? props.estructura : 'valla_estacas';
+    const d = CONSTRUCCIONES[id];
+    const L = Number(props && props.largo);
+    const largo = Math.min(d.largo[2], Math.max(d.largo[1], Number.isFinite(L) && L > 0 ? L : d.largo[0]));
+    return { id, def: d, largo };
+  } });
+  // id de KonstruktJS (o nombre en inglés) → id del catálogo
+  Object.defineProperty(CONSTRUCCIONES, 'porKind', { enumerable: false, value(kind) {
+    if (CONSTRUCCIONES[kind]) return kind;
+    const k = String(kind || '').toLowerCase();
+    for (const [id, d] of Object.entries(CONSTRUCCIONES)) if (d.kind.toLowerCase() === k) return id;
+    return null;
+  } });
   const PIEDRAS_AFLORAMIENTO = [['ocre', 'Arenisca ocre'], ['gris', 'Caliza gris'], ['granito', 'Granito con líquenes'], ['estratos', 'En estratos'], ['oscura', 'Pizarra oscura'], ['musgo', 'Con musgo'], ['nevada', 'Roca con nieve']];
 
   // Árboles con modelo .glb (glb/arboles/, preparados con tools/preparar-arboles.mjs). alto: altura del modelo en m.
@@ -366,6 +413,17 @@
       NUM('tam', 'Tamaño (× ~4.5 m de alto)', 0.5, 8, 0.1),
       NUM('derrubio', 'Piedras caídas al pie', 0, 1, 0.05),
       NUM('hundir', 'Hundir en el terreno (× tamaño)', 0, 1, 0.05),
+      NUM('semilla', 'Semilla', 1, 99999, 1)] });
+  // Construcción de KonstruktJS (js/geo/construcciones.js): vallas, muros, puentes y edificios de jardín que se adaptan al terreno
+  registrarTipo({ id: 'construccion', nombre: 'Construcción (KonstruktJS)', icono: '🏛', grupo: 'construcciones',
+    props: { estructura: 'valla_estacas', largo: 0, ancho: 0, alto: 0, curva: 0, acabado: 'fotos', semilla: 1 },
+    campos: [
+      { k: 'estructura', n: 'Estructura', t: 'sel', op: Object.entries(CONSTRUCCIONES).map(([id, d]) => [id, d.g + ' · ' + d.n]) },
+      NUM('largo', 'Largo / diámetro (m; 0 = el de la estructura)', 0, 60, 0.5),
+      NUM('ancho', 'Ancho (m; 0 = el de la estructura)', 0, 12, 0.1),
+      NUM('alto', 'Alto (m; 0 = el de la estructura)', 0, 6, 0.1),
+      NUM('curva', 'Curva (m de flecha; solo tramos)', -20, 20, 0.5),
+      { k: 'acabado', n: 'Acabado', t: 'sel', op: [['fotos', 'Fotos del motor (madera, piedra, tejado)'], ['procedural', 'Texturas propias de KonstruktJS']] },
       NUM('semilla', 'Semilla', 1, 99999, 1)] });
   // Plantío (área) con plantas procedurales de WeedsJS (js/geo/plantas-weeds.js): huertos, flores, helechos, humedales…
   registrarTipo({ id: 'plantio', nombre: 'Plantío / jardín (área)', icono: '🌻', grupo: 'naturaleza', forma: 'area', radioDefecto: 12,
@@ -2084,6 +2142,7 @@
       case 'fauna': return Math.max(4.0, (p.radio || 26) * 0.45) * (el.escala || 1);
       case 'portal_magico': return Math.max((p.ancho || 3.6) * 0.95, (p.alto || 5.4) * 0.65) * (el.escala || 1);
       case 'cofre_tesoro': return Math.max(1.5, (p.tam || 1.15) * 1.6) * (el.escala || 1);
+      case 'construccion': { const c = CONSTRUCCIONES.resolver(p); return (c.def.modo === 'centro' ? c.largo * 0.75 : c.largo * 0.5 + Math.abs(Number(p.curva) || 0) * 0.5 + 1) * (el.escala || 1); }
       case 'afloramiento': { const c = AFLORAMIENTOS.resolver(p).caja; return Math.max(c[1][0] - c[0][0], c[1][2] - c[0][2]) * 0.5 * (p.tam || 2) * (el.escala || 1); }
       case 'monolito': return ((p.estilo === 'menhir_circulo' ? 7.5 : (p.estilo === 'fuente_antigua' ? 4.4 : 3.2)) * (p.tam || 1.2)) * (el.escala || 1);
       case 'molino': return Math.max((p.radioAspas || 5.6) * 1.15, (p.alto || 12.5) * 0.48) * (el.escala || 1);
@@ -6553,7 +6612,7 @@
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, alturaCalzadaEn,
     esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
-    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS,
+    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
     FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,
     serializar, deserializar, remuestrear, bytesABase64, base64ABytes

@@ -1,0 +1,23 @@
+{
+  "name": "Valle del molino (construcciones KonstruktJS)",
+  "size": 240,
+  "res": 161,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_day",
+  "atmosphere": { "timeOfDay": 15.5, "sunAzimuth": 200, "fogDensity": 0.1, "clouds": 0.35 },
+  "terrain": { "preset": "plains", "seed": 7 },
+  "pois": [
+    { "id": "puente", "type": "structure", "kind": "puente_piedra", "pos": { "x": 0, "z": 0 }, "rotation": 0, "props": { "length": 16 } },
+    { "id": "puente_madera", "type": "structure", "kind": "puente_cubierto", "pos": { "x": 0, "z": -60 }, "rotation": 0, "props": { "length": 16 } },
+    { "id": "cenador", "type": "structure", "kind": "cenador", "pos": { "x": 26, "z": 22 }, "rotation": 200 },
+    { "id": "templete", "type": "structure", "kind": "templete", "pos": { "x": -30, "z": 26 }, "rotation": 340 },
+    { "id": "pergola", "type": "structure", "kind": "pergola", "pos": { "x": 30, "z": -12 }, "rotation": 90, "props": { "length": 10 } },
+    { "id": "valla", "type": "structure", "kind": "valla_estacas", "pos": { "x": 40, "z": 40 }, "rotation": 0, "props": { "length": 24, "curve": 3 } },
+    { "id": "muro", "type": "structure", "kind": "muro_piedra_seca", "pos": { "x": -36, "z": -8 }, "rotation": 90, "props": { "length": 22, "curve": -3 } },
+    { "id": "cerca", "type": "structure", "kind": "cerca_zigzag", "pos": { "x": -40, "z": 54 }, "rotation": 15, "props": { "length": 20 } },
+    { "id": "arcada", "type": "structure", "kind": "arcada_ruina", "pos": { "x": -22, "z": -40 }, "rotation": 30, "props": { "length": 10 } }
+  ],
+  "paths": [
+    { "id": "rio", "style": "river", "width": 7, "points": [{ "x": 0, "z": -118 }, { "x": -4, "z": -60 }, { "x": 2, "z": 0 }, { "x": -2, "z": 60 }, { "x": 0, "z": 118 }] }
+  ]
+}

@@ -160,6 +160,8 @@ export class MundoSDK {
     this._celdas.clear();
     this._pueblosRegistrados = 0;
     this._firmaPueblos = '';
+    this._firmaConstrucciones = '';
+    this.superficies = [];
     const esc = this.esc, E = this.E;
     if (!esc || !E) return;
 
@@ -848,7 +850,42 @@ export class MundoSDK {
   }
 
   // Añade colisionadores de casas, edificios, puestos, fuente, murallas y árboles cuando el generador de pueblos los construye
+  // Construcciones de KonstruktJS (js/geo/construcciones.js): se construyen al cargar la biblioteca; sus cajas y su suelo
+  // pisable llegan por escena3D.construccionesVivas
+  sincronizarConstrucciones() {
+    const vivas = this.escena3D && this.escena3D.construccionesVivas;
+    if (!vivas) return;
+    const partes = [];
+    for (const [id, cv] of vivas.entries()) {
+      if (!this.E.buscarElemento(this.esc, id)) { vivas.delete(id); continue; }
+      partes.push(id + ':' + cv._ver);
+    }
+    const firma = partes.join('|');
+    if (firma === this._firmaConstrucciones) return;
+    this._firmaConstrucciones = firma;
+    if (this.colisionadores.some(c => c.origen === 'construccion')) {
+      const base = this.colisionadores.filter(c => c.origen !== 'construccion');
+      this.colisionadores = [];
+      this._celdas.clear();
+      for (const c of base) this._agregarColisionador(c);
+    }
+    this.superficies = [];
+    for (const [id, cv] of vivas.entries()) {
+      for (const c of cv.colisionadores || []) {
+        this._agregarColisionador(Object.assign({}, c, {
+          origen: 'construccion', tipo: 'construccion', elementoId: id, forma: 'obb',
+          transitable: true, superficie: c.material === 'stone' ? 'piedra' : 'madera'
+        }));
+      }
+      if (cv.superficie) {
+        const sp = Object.assign({}, cv.superficie, { id: id + '_suelo', origen: 'construccion', tipo: 'construccion', elementoId: id, forma: 'superficie', transitable: true, superficie: 'madera' });
+        this._agregarColisionador(sp);
+      }
+    }
+  }
+
   sincronizarPueblosVivos() {
+    this.sincronizarConstrucciones();
     if (!this.escena3D || !this.escena3D.pueblosVivos) return;
     const vivos = this.escena3D.pueblosVivos;
     const partesFirma = [];
@@ -1179,6 +1216,16 @@ export class MundoSDK {
             }
           }
         }
+      } else if (c.forma === 'superficie') {
+        // suelo de una construcción de KonstruktJS (tablero, peldaños, suelos): consulta puntual en su marco
+        const { lx, lz } = aLocalXZ(x, z, c.x, c.z, c.cos, c.sin);
+        if (Math.abs(lx) <= c.hx && Math.abs(lz) <= c.hz && c.muestra) {
+          const h = c.muestra(x, z, yPies);
+          if (h && !h.bloqueado && h.y <= yPies + tol + 0.4 && h.y > yMax) {
+            yMax = h.y;
+            soporte = c;
+          }
+        }
       } else if (c.forma === 'puente_colgante') {
         const { lx, lz } = aLocalXZ(x, z, c.x, c.z, c.cos, c.sin);
         if (Math.abs(lx) <= c.hx + r * 0.3 && Math.abs(lz) <= c.hz + r * 0.4) {
@@ -1238,7 +1285,7 @@ export class MundoSDK {
     const cerca = this.colisionadoresCerca(pos.x, pos.z, radio + 0.5);
     for (let i = 0; i < cerca.length; i++) {
       const c = cerca[i];
-      if (c.desactivado || c.plataformaUnaVia || c.forma === 'rampa' || c.forma === 'arco' || c.forma === 'puente_colgante') continue;
+      if (c.desactivado || c.plataformaUnaVia || c.forma === 'rampa' || c.forma === 'arco' || c.forma === 'puente_colgante' || c.forma === 'superficie') continue;
       // Si estamos por encima de la parte superior o por debajo de la base, no bloquea horizontalmente
       if (pos.y >= c.yMax - pasoAlto || pos.y + alto <= c.yMin) continue;
 

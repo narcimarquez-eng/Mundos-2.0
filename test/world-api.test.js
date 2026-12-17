@@ -194,3 +194,33 @@ test('mar oceánico (Ultra Water): water.ocean se traduce, viaja en el snapshot 
   const json = JSON.parse(JSON.stringify(ctx.esc));
   assert.deepStrictEqual(json.terreno.agua.oceano, { viento: 6 });
 });
+
+test('structure (construcción KonstruktJS): kind en inglés o del catálogo, medidas y snapshot recargable', async () => {
+  const { api, ctx } = await nuevaAPI();
+  assert.ok(JSON.stringify(api.getBlueprintSchema()).includes('structure'), 'el esquema ofrece structure');
+  const r = api.loadBlueprint(Object.assign({}, BASE, {
+    pois: [
+      { id: 'puente', type: 'structure', kind: 'archBridge', pos: { x: 30, z: 30 }, rotation: 90, props: { length: 14, finish: 'procedural' } },
+      { id: 'valla', type: 'structure', kind: 'valla_estacas', pos: { x: -30, z: 40 }, length: 20, curve: 3 }
+    ]
+  }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  const els = ctx.esc.elementos.filter(e => e.tipo === 'construccion');
+  assert.strictEqual(els.length, 2);
+  const puente = els.find(e => e.props._bpId === 'puente'), valla = els.find(e => e.props._bpId === 'valla');
+  assert.strictEqual(puente.props.estructura, 'puente_piedra');
+  assert.strictEqual(puente.props.largo, 14);
+  assert.strictEqual(puente.props.acabado, 'procedural');
+  assert.strictEqual(valla.props.estructura, 'valla_estacas');
+  assert.strictEqual(valla.props.curva, 3);
+  assert.strictEqual(E.CONSTRUCCIONES.resolver({ estructura: 'cenador', largo: 50 }).largo, 9, 'el largo se limita al rango de la estructura');
+  assert.ok(E.radioElemento(puente) >= 7);
+  const bp = api.getCurrentBlueprint();
+  const poi = bp.pois.find(p => p.id === 'puente');
+  assert.strictEqual(poi.type, 'structure');
+  assert.strictEqual(poi.props.estructura, 'puente_piedra');
+  api.loadBlueprint(bp);
+  assert.strictEqual(ctx.esc.elementos.find(e => e.props._bpId === 'puente').props.estructura, 'puente_piedra');
+  api.patch({ pois: [{ id: 'valla', kind: 'muro_piedra_seca' }] });
+  assert.strictEqual(ctx.esc.elementos.find(e => e.props._bpId === 'valla').props.estructura, 'muro_piedra_seca');
+});

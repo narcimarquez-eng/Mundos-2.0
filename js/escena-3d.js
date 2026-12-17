@@ -15,6 +15,7 @@ import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
 import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { crearAfloramiento } from './geo/afloramientos.js';
+import { crearConstruccion } from './geo/construcciones.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo } from './pueblos3d.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
@@ -949,6 +950,7 @@ registrarDibujo('molino', crearMolinoReal);
 // Plantíos con WeedsJS (huertos, flores, helechos, humedales…)
 registrarDibujo('plantio', crearPlantioWeeds);
 registrarDibujo('afloramiento', crearAfloramiento);
+registrarDibujo('construccion', crearConstruccion);
 // ----- Elementos del juego de plataformas, con la estética del decorado -----
 // Trampolín: seta grande (sombrero de color tierra con motas claras) o tronco elástico (corteza y testa)
 registrarDibujo('trampolin', (el) => {
@@ -4382,6 +4384,7 @@ export class Escena3D {
       tiempo: () => self.tiempoJuego(),
       estadoLuzDia: self.estadoLuzDia,
       calidad: self.o.calidad,
+      matFoto: (id, color, extra) => matFoto(id, color, extra),
       alCambiar: () => self.o.alCambiar && self.o.alCambiar()
     };
   }

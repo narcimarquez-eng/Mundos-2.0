@@ -324,6 +324,15 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `maderaPolyHaven` (`'dark_wood'`), `piedraPolyHaven` (`''`)
   - `antorchas` (`true`), `balanceo` (`true`), `semilla` (`1`)
 
+### `construccion` — Construcción (KonstruktJS)
+- **Grupo**: `construcciones`. WorldAPI: POI `structure` (`kind` acepta el id del catálogo o el *kind* de KonstruktJS, p. ej. `archBridge`).
+- **Forma**: `punto`. Las de tramo (vallas, muros, puentes, pérgolas…) van **a lo largo de `X` local**, de `-largo/2` a `+largo/2`; las de centro (`cenador`, `templete`, `laberinto`) se centran en el punto y su entrada mira a `+X`.
+- **Colocación**: se adapta sola al terreno; los puentes (y cenador, pabellón) también al agua. Choca pieza a pieza y sus tableros, peldaños y suelos se pisan.
+- **Propiedades**:
+  - `estructura`: vallas y muros `valla_estacas`, `valla_troncos`, `cerca_zigzag`, `empalizada`, `seto`, `cercado_puerta`, `muro_piedra_seca`, `muro_sillares`, `muro_gaviones`, `muro_bancal`, `portada_verja`, `arcada_ruina`; puentes `puente_piedra`, `puente_arco_madera`, `puente_cubierto`, `puente_colgante_tablas`, `pasarela`, `pasaderas`; jardín y pueblo `pergola`, `cenador`, `templete`, `pabellon`, `invernadero`, `mercado`, `fuente_piedra`, `escalinata`, `laberinto`
+  - `largo` (`0` = el de la estructura, 0–60 m), `ancho` y `alto` (`0` = automáticos), `curva` (−20–20 m, solo vallas, muros y caminos)
+  - `acabado` (`'fotos'` = texturas del motor | `'procedural'` = acabados de KonstruktJS), `semilla` (`1`)
+
 ---
 
 ## 6. Marcas de juego (`juego`)
