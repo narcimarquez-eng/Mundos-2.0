@@ -32,12 +32,13 @@ const SPAWNS = [
   ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146], ['acolito', -162, -176],
   ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30, 'orco'], ['bestia', -196, 42],
   ['acolito', 196, -36], ['acolito', 138, -46], ['centinela', 150, -6, 'orco'], ['bestia', 128, -62], ['bestia', 196, -12],
-  ['centinela', -7, -56], ['centinela', 7, -56]
+  ['centinela', -7, -56], ['centinela', 7, -56],
+  ['bestia', 146, 111], ['centinela', 186, 112, 'orco'], ['acolito', 200, 104] // Desfiladero de las Agujas
 ];
 
-const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.85, timeOfDay: 17.3, fogDensity: 0.3, clouds: 0.95, exposure: 1.08, sunIntensity: 0.85, ambientLight: 1.15, wind: 0.9 } };
-const ATM_ALBA = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 7.1, sunAzimuth: 105, fogDensity: 0.13, clouds: 0.22, exposure: 1.18, sunIntensity: 1.5, ambientLight: 1.2, wind: 0.2 } };
-const ATM_BASE = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 16.8, sunAzimuth: 245, fogDensity: 0.18, clouds: 0.35, exposure: 1.12, sunIntensity: 1.4, ambientLight: 1.15, wind: 0.3 } };
+const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.85, timeOfDay: 17.3, fogDensity: 0.3, clouds: 0.95, exposure: 1.08, sunIntensity: 0.85, ambientLight: 1.15, wind: 0.9, realisticWeather: true } };
+const ATM_ALBA = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 7.1, sunAzimuth: 105, fogDensity: 0.13, clouds: 0.22, exposure: 1.18, sunIntensity: 1.5, ambientLight: 1.2, wind: 0.2, realisticWeather: false } };
+const ATM_BASE = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 16.8, sunAzimuth: 245, fogDensity: 0.18, clouds: 0.35, exposure: 1.12, sunIntensity: 1.4, ambientLight: 1.15, wind: 0.3, realisticWeather: false } };
 
 function cargarCss() {
   if (document.getElementById('css-aventura')) return;
@@ -129,7 +130,7 @@ export class ModoAventura {
     this.vfx = new VFX(this.scene, alturaEn);
     this.vfx.setAltoPantalla(this.renderer.domElement.clientHeight || innerHeight);
     this.mundo = new MundoAventura({
-      E: this.E, esc: this.esc, scene: this.scene, vfx: this.vfx, audio: this.audio,
+      E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, vfx: this.vfx, audio: this.audio,
       callbacks: {
         sello: n => this.activarSello(n),
         aviso: (t, d) => this.hud.aviso(t, d),
@@ -276,7 +277,10 @@ export class ModoAventura {
   }
 
   _patch(p) {
-    try { if (window.WorldAPI) window.WorldAPI.patch(JSON.parse(JSON.stringify(p))); } catch (e) { console.warn('[Aventura] patch', e); }
+    const q = JSON.parse(JSON.stringify(p));
+    // la lluvia y los rayos de AllWeatherJS, solo en calidad Media o Alta
+    if (q.atmosphere && q.atmosphere.realisticWeather && this.nivelCalidad === 'baja') q.atmosphere.realisticWeather = false;
+    try { if (window.WorldAPI) window.WorldAPI.patch(q); } catch (e) { console.warn('[Aventura] patch', e); }
     if (this.nivelCalidad) aplicarCalidad(this.escena, this.nivelCalidad); // el parche no debe deshacer la calidad elegida
   }
 
@@ -377,7 +381,7 @@ export class ModoAventura {
     this.estado = 'pausa';
     this._soltarPuntero();
     const n = sellosActivos(this.partida);
-    this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
+    this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/${Object.keys(RELIQUIAS).length}</b></p>`, [
       { texto: 'Continuar', accion: () => this.reanudar() },
       { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
@@ -883,7 +887,7 @@ export class ModoAventura {
       this.estado = 'pausa';
       this._soltarPuntero();
       this.hud.panel('El Umbral ha sido sellado', `<p>El Guardián Colosal se desmorona y un amanecer dorado baña el reino por primera vez en siglos.</p>
-        <p style="text-align:center">Tiempo: <b>${min} min</b> · Reliquias: <b>${this.partida.reliquias.length}/3</b></p>`, [
+        <p style="text-align:center">Tiempo: <b>${min} min</b> · Reliquias: <b>${this.partida.reliquias.length}/${Object.keys(RELIQUIAS).length}</b></p>`, [
         { texto: 'Seguir explorando', accion: () => this.reanudar() },
         { texto: 'Volver al título', secundario: true, accion: () => this.salir() }
       ]);
@@ -948,6 +952,7 @@ export class ModoAventura {
     const vidaAntes = this.j.vidaMax, estAntes = this.j.estaminaMax;
     const nuevo = crearEstadoJugador({ reliquias: this.partida.reliquias, esencia: this.j.esencia, viales: this.j.viales });
     this.j.vidaMax = nuevo.vidaMax; this.j.estaminaMax = nuevo.estaminaMax; this.j.danoExtra = nuevo.danoExtra;
+    if (nuevo.vialesMax > this.j.vialesMax) { this.j.viales += nuevo.vialesMax - this.j.vialesMax; this.j.vialesMax = nuevo.vialesMax; }
     this.j.vida += this.j.vidaMax - vidaAntes; this.j.estamina += this.j.estaminaMax - estAntes;
     this.hud.region(info.nombre, info.desc);
     this.guardar();
@@ -1007,7 +1012,7 @@ export class ModoAventura {
     if (r && r !== this.regionActual) {
       this.regionActual = r;
       if (!this.fase && this.estado !== 'cine') this.hud.region(r.nombre, r.sub);
-      this.audio.setAmbiente({ viento: r.id === 'cumbre' ? 1 : 0.5, cristal: r.id === 'cascada' ? 1 : 0 });
+      this.audio.setAmbiente({ viento: r.id === 'cumbre' || r.id === 'agujas' ? 1 : 0.5, cristal: r.id === 'cascada' ? 1 : 0 });
     }
   }
 
@@ -1016,7 +1021,11 @@ export class ModoAventura {
     const p = this.partida;
     if (r === 'bosque' && !p.sellos.bosque) return 'Gira los tótems (E o Lanza): el haz debe recorrer los tres y llegar al santuario';
     if (r === 'cascada' && !p.sellos.cascada) return p.resonancia.activo ? `Dispara a los cristales en orden (${p.resonancia.progreso}/3) · ${Math.ceil(p.resonancia.tiempo)} s` : 'Toca el pedestal junto al lago y repite la melodía con la Lanza Arcana';
-    if (r === 'bastion' && !p.sellos.bastion) return `Enciende los Braseros del Juramento (${p.braseros.encendidos.filter(Boolean).length}/3)`;
+    if (r === 'bastion' && !p.sellos.bastion) return `Enciende los Braseros del Juramento 🔥 (${p.braseros.encendidos.filter(Boolean).length}/3): E de cerca o la Lanza; síguelos en la brújula`;
+    if (r === 'agujas' && !p.agujas.resuelto) return p.agujas.activo
+      ? `Enciende las Antorchas del Viento (${p.agujas.encendidas.filter(Boolean).length}/4) · ${Math.ceil(p.agujas.tiempo)} s`
+      : 'Prueba del Viento: enciende las 4 antorchas a mano (E); en cuanto prendas la primera, corre';
+    if (r === 'agujas' && !p.cofres.includes('cofre_agujas')) return 'El sello del viento se ha roto: abre el cofre del abrigo de roca';
     return null;
   }
 
@@ -1037,6 +1046,14 @@ export class ModoAventura {
     if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
     for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) add('h-' + h.id, '🕯️', h.x, h.z, true);
     for (const c of this.mundo.cofres) if (!c.abierto && Math.hypot(c.x - p.x, c.z - p.z) < 70) add('c-' + c.id, '◈', c.x, c.z);
+    // piezas de las pruebas: braseros sin encender, cristales y antorchas, cuando estás en su región o cerca
+    const reg = this.regionActual && this.regionActual.id, cerca = (x, z, r) => Math.hypot(x - p.x, z - p.z) < r;
+    if (!this.partida.sellos.bastion) this.mundo.braseros.forEach((b, i) => { if (!this.partida.braseros.encendidos[i] && (reg === 'bastion' || cerca(b.x, b.z, 110))) add('b-' + i, '🔥', b.x, b.z); });
+    if (!this.partida.sellos.cascada && reg === 'cascada') this.mundo.cristales.forEach((c, i) => add('k-' + i, '◆', c.m.position.x, c.m.position.z, true));
+    if (!this.partida.agujas.resuelto) {
+      if (reg === 'agujas') this.mundo.antorchas.forEach((b, i) => { if (!this.partida.agujas.encendidas[i]) add('a-' + i, '🌀', b.x, b.z); });
+      else if (this.partida.hogueras.length >= 2 || cerca(174, 111, 160)) add('agujas', '🌀', 174, 111, true);
+    }
     this.hud.brujula(rumbo, marcas);
     // Interacción
     const obj = this.estado === 'juego' ? this.mundo.interactuable(p, this.partida) : null;

@@ -3,7 +3,8 @@
 // Todo lo que crea vive en un grupo propio y se libera en destruir().
 import * as THREE from 'three';
 import {
-  girarTotem, cadenaTotems, iniciarResonancia, golpearCristal, actualizarResonancia, encenderBrasero, ganarEsencia
+  girarTotem, cadenaTotems, iniciarResonancia, golpearCristal, actualizarResonancia, encenderBrasero, ganarEsencia,
+  encenderAntorcha, actualizarAgujas, N_ANTORCHAS
 } from './estado.js';
 
 export const REGIONES = [
@@ -11,6 +12,7 @@ export const REGIONES = [
   { id: 'bastion', nombre: 'Bastión de las Ruinas Caídas', sub: 'Juramentos de fuego olvidados', x: -150, z: -150, r: 82 },
   { id: 'cascada', nombre: 'Cuenca de la Cascada Esmeralda', sub: 'El agua aún recuerda las canciones', x: 170, z: -50, r: 92 },
   { id: 'bosque', nombre: 'Bosque de los Monolitos', sub: 'Los tótems guardan la luz primera', x: -180, z: 15, r: 88 },
+  { id: 'agujas', nombre: 'Desfiladero de las Agujas', sub: 'El viento guarda lo que el fuego olvidó', x: 174, z: 111, r: 62 },
   { id: 'valle', nombre: 'Bastión del Valle', sub: 'Último refugio de los Guardianes', x: 0, z: 110, r: 140 }
 ];
 
@@ -22,8 +24,14 @@ const HOGUERAS = [
 const RELIQUIAS = {
   corazon: { nombre: 'Corazón de Granito', desc: '+25 de vida máxima' },
   aliento: { nombre: 'Aliento del Viento', desc: '+25 de estamina máxima' },
-  filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' }
+  filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' },
+  pluma: { nombre: 'Pluma del Halcón', desc: '+1 vial de curación' }
 };
+
+// Braseros del Juramento (Bastión) y Antorchas del Viento (Desfiladero de las Agujas)
+const POS_BRASEROS = [[-100, -84], [-141, -126], [-160, -150]]; // el tercero, en el centro del templete
+const POS_ANTORCHAS = [[126, 104], [150, 118], [180, 105], [204, 117]];
+const COFRE_AGUJAS = { x: 214, z: 111 };
 export { RELIQUIAS };
 
 const NOTAS_RES = [0, 2, 4];
@@ -32,7 +40,7 @@ function matStd(c, extra) { return new THREE.MeshStandardMaterial(Object.assign(
 
 export class MundoAventura {
   constructor(o) {
-    this.E = o.E; this.esc = o.esc; this.scene = o.scene; this.vfx = o.vfx; this.audio = o.audio;
+    this.E = o.E; this.esc = o.esc; this.scene = o.scene; this.vfx = o.vfx; this.audio = o.audio; this.sdk = o.sdk || null;
     this.al = o.callbacks || {};
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-mundo';
     this.scene.add(this.grupo);
@@ -42,6 +50,7 @@ export class MundoAventura {
     const m = (c, e) => { const x = matStd(c, e); this._mats.push(x); return x; };
     this.M = {
       hierro: m('#2c2b2a', { metalness: 0.85, roughness: 0.5 }),
+      hierroDoble: m('#2c2b2a', { metalness: 0.85, roughness: 0.5, side: THREE.DoubleSide }),
       bronce: m('#8a6a3a', { metalness: 0.9, roughness: 0.35 }),
       piedra: m('#7a7065', { roughness: 0.95 }),
       madera: m('#4a3423', { roughness: 0.85 }),
@@ -55,6 +64,7 @@ export class MundoAventura {
     this._crearTotems();
     this._crearResonancia();
     this._crearBraseros();
+    this._crearAgujas();
     this._crearCofres();
     this._crearBarreras();
     this.enlaces = [];
@@ -184,47 +194,104 @@ export class MundoAventura {
   // Puzle 3 — Braseros del Juramento
   // ---------------------------------------------------------------------------
   _crearBraseros() {
-    const pos = [[-100, -84], [-141, -126], [-158, -146]];
-    this.braseros = pos.map(([x, z]) => {
-      const y = this.alturaEn(x, z);
-      const g = new THREE.Group(); g.position.set(x, y, z);
-      for (let k = 0; k < 3; k++) {
-        const a = k / 3 * Math.PI * 2;
-        const pata = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.5, 5), this.M.hierro);
-        pata.position.set(Math.cos(a) * 0.45, 0.7, Math.sin(a) * 0.45); pata.rotation.z = Math.cos(a) * 0.18; pata.rotation.x = -Math.sin(a) * 0.18;
-        g.add(pata);
-      }
-      const cuenco = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.45, 0.55, 12, 1, true), this.M.hierro); cuenco.position.y = 1.55;
-      cuenco.material.side = THREE.DoubleSide;
-      const brasas = new THREE.Mesh(new THREE.CircleGeometry(0.72, 12).rotateX(-Math.PI / 2), matStd('#1a1410', { emissive: new THREE.Color('#ff5a1a'), emissiveIntensity: 0 }));
-      this._mats.push(brasas.material);
-      brasas.position.y = 1.6;
-      // Llama: conos aditivos (sin PointLight, para no alterar el número de luces de la escena)
-      const matLlama = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.1, 0.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      this._mats.push(matLlama);
-      const llama = new THREE.Group(); llama.position.y = 1.62; llama.visible = false;
-      for (let k = 0; k < 3; k++) {
-        const c = new THREE.Mesh(new THREE.ConeGeometry(0.42 - k * 0.1, 1.3 + k * 0.35, 8, 1, true), matLlama);
-        c.position.y = 0.6 + k * 0.15; c.rotation.y = k; llama.add(c);
-      }
-      g.add(cuenco, brasas, llama);
-      this.grupo.add(g);
-      return { g, brasas, llama, matLlama, x, z, y, p: new THREE.Vector3(x, y + 1.8, z) };
-    });
+    this.braseros = POS_BRASEROS.map(([x, z]) => this._crearFuego(x, z, { llama: [2.4, 1.1, 0.3], brasa: '#ff5a1a' }));
+  }
+
+  // Brasero de piedra y hierro (2,3 m) con llama de conos aditivos (sin PointLight, para no alterar el número de luces
+  // de la escena). Apagado deja ver brasas tenues y una columna de humo, para encontrarlo de lejos.
+  _crearFuego(x, z, o) {
+    const y = this._sueloEn(x, z);
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.8, 0.9, 8), this.M.piedra); base.position.y = 0.45;
+    const fuste = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.8, 8), this.M.piedra); fuste.position.y = 1.3;
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2 + Math.PI / 4;
+      const garra = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.1), this.M.hierro);
+      garra.position.set(Math.cos(a) * 0.62, 1.85, Math.sin(a) * 0.62); garra.rotation.z = Math.cos(a) * 0.5; garra.rotation.x = -Math.sin(a) * 0.5;
+      g.add(garra);
+    }
+    const cuenco = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.5, 0.6, 14, 1, true), this.M.hierroDoble); cuenco.position.y = 1.95;
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.06, 6, 20).rotateX(Math.PI / 2), this.M.bronce); aro.position.y = 2.25;
+    const brasas = new THREE.Mesh(new THREE.CircleGeometry(0.85, 14).rotateX(-Math.PI / 2), matStd('#1a1410', { emissive: new THREE.Color(o.brasa), emissiveIntensity: 0.35 }));
+    this._mats.push(brasas.material);
+    brasas.position.y = 2.0;
+    const matLlama = new THREE.MeshBasicMaterial({ color: new THREE.Color(...o.llama), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this._mats.push(matLlama);
+    const llama = new THREE.Group(); llama.position.y = 2.02; llama.visible = false;
+    for (let k = 0; k < 3; k++) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.5 - k * 0.12, 1.6 + k * 0.4, 8, 1, true), matLlama);
+      c.position.y = 0.75 + k * 0.18; c.rotation.y = k; llama.add(c);
+    }
+    g.add(base, fuste, cuenco, aro, brasas, llama);
+    this.grupo.add(g);
+    return { g, brasas, llama, matLlama, x, z, y, p: new THREE.Vector3(x, y + 2.2, z), color: o.chispa || ['#ff8a2a', '#ffd36a'] };
+  }
+
+  // Suelo pisable en (x, z): terreno o, si la hay, la construcción encima (el templete del tercer brasero)
+  _sueloEn(x, z) {
+    const t = this.alturaEn(x, z);
+    if (!this.sdk) return t;
+    try {
+      const h = this.sdk.alturaSueloBajo(x, t + 4, z, 0.3, 0.5).altura;
+      return Number.isFinite(h) && h > t - 0.5 ? h : t;
+    } catch (e) { return t; }
+  }
+
+  // Las construcciones (KonstruktJS) llegan al cabo de unos segundos: recoloca los fuegos sobre su suelo real
+  _asentarFuegos() {
+    for (const b of this.braseros.concat(this.antorchas)) {
+      const y = this._sueloEn(b.x, b.z);
+      if (Math.abs(y - b.y) > 0.02) { b.y = y; b.g.position.y = y; b.p.y = y + 2.2; }
+    }
+  }
+
+  _animarFuego(b, on, i, dt) {
+    b.llama.visible = on;
+    if (on) {
+      b.matLlama.opacity = 0.55 + Math.sin(this.t * 13 + i) * 0.12 + Math.random() * 0.1;
+      b.llama.scale.set(1, 0.85 + Math.sin(this.t * 9 + i * 2) * 0.12 + Math.random() * 0.08, 1);
+      b.llama.rotation.y += dt * 2;
+      if (Math.random() < dt * 30) this.vfx.emitir(b.x + (Math.random() - 0.5) * 0.9, b.y + 2.3, b.z + (Math.random() - 0.5) * 0.9, { color: Math.random() < 0.5 ? b.color[0] : b.color[1], vel: 0.6, subida: 3.2, vida: 0.9, tam: 0.45 });
+    } else if (Math.random() < dt * 5) {
+      // humo y alguna brasa: se ve desde lejos aunque esté apagado
+      this.vfx.emitir(b.x + (Math.random() - 0.5) * 0.4, b.y + 2.2, b.z + (Math.random() - 0.5) * 0.4, { color: Math.random() < 0.85 ? '#8a847c' : b.color[0], vel: 0.25, subida: 2.6, vida: 2.4, tam: 0.7, dispersion: 0.4 });
+    }
+    b.brasas.material.emissiveIntensity = on ? 2.5 : 0.35 + Math.sin(this.t * 2.2 + i) * 0.15;
   }
 
   _actualizarBraseros(partida, dt) {
-    for (let i = 0; i < 3; i++) {
-      const b = this.braseros[i], on = partida.braseros.encendidos[i];
-      b.llama.visible = on;
-      if (on) {
-        b.matLlama.opacity = 0.55 + Math.sin(this.t * 13 + i) * 0.12 + Math.random() * 0.1;
-        b.llama.scale.set(1, 0.85 + Math.sin(this.t * 9 + i * 2) * 0.12 + Math.random() * 0.08, 1);
-        b.llama.rotation.y += dt * 2;
-      }
-      b.brasas.material.emissiveIntensity = on ? 2.5 : 0;
-      if (on && Math.random() < dt * 30) this.vfx.emitir(b.x + (Math.random() - 0.5) * 0.8, b.y + 1.8, b.z + (Math.random() - 0.5) * 0.8, { color: Math.random() < 0.5 ? '#ff8a2a' : '#ffd36a', vel: 0.6, subida: 3.2, vida: 0.9, tam: 0.45 });
-    }
+    this._tAsentar = (this._tAsentar || 0) + dt;
+    if (this.t < 40 && this._tAsentar > 1) { this._tAsentar = 0; this._asentarFuegos(); }
+    for (let i = 0; i < this.braseros.length; i++) this._animarFuego(this.braseros[i], partida.braseros.encendidos[i], i, dt);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Prueba opcional — Antorchas del Viento del Desfiladero de las Agujas
+  // ---------------------------------------------------------------------------
+  _crearAgujas() {
+    this.antorchas = POS_ANTORCHAS.slice(0, N_ANTORCHAS).map(([x, z]) => this._crearFuego(x, z, { llama: [0.9, 2.0, 2.8], brasa: '#3fb8ff', chispa: ['#8fe0ff', '#e8fbff'] }));
+  }
+
+  _actualizarAgujas(partida, dt) {
+    const p = partida.agujas;
+    if (actualizarAgujas(p, dt)) { this.audio && this.audio.error(); this.al.aviso && this.al.aviso('El viento apaga las antorchas… vuelve a empezar', 3); }
+    for (let i = 0; i < this.antorchas.length; i++) this._animarFuego(this.antorchas[i], p.encendidas[i], i + 3, dt);
+  }
+
+  _encenderAntorcha(i, partida) {
+    const r = encenderAntorcha(partida.agujas, i);
+    if (r === 'ya') return;
+    const b = this.antorchas[i];
+    this.audio && this.audio.fuego();
+    this.vfx.emitir(b.x, b.y + 2.2, b.z, { n: 50, color: '#9fe8ff', vel: 4, subida: 3, vida: 1, tam: 0.5 });
+    const n = partida.agujas.encendidas.filter(Boolean).length;
+    if (r === 'resuelto') {
+      this.audio && this.audio.sello();
+      const c = this.cofres.find(c => c.id === 'cofre_agujas');
+      if (c) this.vfx.emitir(c.x, c.y + 1, c.z, { n: 90, color: '#bff0ff', vel: 5, subida: 4, vida: 1.4, tam: 0.35 });
+      this.al.aviso && this.al.aviso('¡El viento se aquieta! El cofre del abrigo de roca se ha abierto', 3.5);
+    } else if (r === 'primera') this.al.aviso && this.al.aviso(`¡El viento despierta! Enciende las otras antorchas antes de que se apaguen (${Math.round(partida.agujas.tiempo)} s)`, 3.5);
+    else this.al.aviso && this.al.aviso(`Antorcha del Viento encendida (${n}/${N_ANTORCHAS})`, 2);
   }
 
   // ---------------------------------------------------------------------------
@@ -235,7 +302,8 @@ export class MundoAventura {
     const lista = [
       { id: 'cofre_cascada', x: q ? q.x + 2.2 : 208, z: q ? q.z + 1.5 : -46, reliquia: 'corazon' },
       { id: 'cofre_bosque', x: -216, z: -34, reliquia: 'filo' },
-      { id: 'cofre_bastion', x: -152, z: -180, reliquia: 'aliento' }
+      { id: 'cofre_bastion', x: -152, z: -180, reliquia: 'aliento' },
+      { id: 'cofre_agujas', x: COFRE_AGUJAS.x, z: COFRE_AGUJAS.z, reliquia: 'pluma', sellado: true }
     ];
     this.cofres = lista.map(c => {
       const y = this.alturaEn(c.x, c.z);
@@ -352,7 +420,11 @@ export class MundoAventura {
     const prueba = (d, max, obj) => { if (d < max && d < bd) { bd = d; mejor = obj; } };
     const d2 = (x, z) => Math.hypot(pos.x - x, pos.z - z);
     for (const h of this.hogueras) prueba(d2(h.x, h.z), 4.2, { tipo: 'hoguera', h, texto: `<span class="av-tecla">E</span> Descansar en la ${h.nombre}` });
-    for (const c of this.cofres) if (!c.abierto) prueba(d2(c.x, c.z), 2.8, { tipo: 'cofre', c, texto: '<span class="av-tecla">E</span> Abrir el cofre' });
+    for (const c of this.cofres) if (!c.abierto) {
+      if (c.sellado && !partida.agujas.resuelto) prueba(d2(c.x, c.z), 2.8, { tipo: 'cofre_sellado', c, texto: '🔒 Sellado por el viento: enciende las 4 Antorchas del Desfiladero' });
+      else prueba(d2(c.x, c.z), 2.8, { tipo: 'cofre', c, texto: '<span class="av-tecla">E</span> Abrir el cofre' });
+    }
+    if (!partida.agujas.resuelto) this.antorchas.forEach((b, i) => { if (!partida.agujas.encendidas[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'antorcha', i, texto: '<span class="av-tecla">E</span> Encender la Antorcha del Viento' }); });
     if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, { tipo: 'totem', i, texto: '<span class="av-tecla">E</span> Girar el tótem rúnico' });
     if (!partida.sellos.cascada) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
     if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'brasero', i, texto: '<span class="av-tecla">E</span> Encender el brasero del Juramento' }); });
@@ -365,6 +437,8 @@ export class MundoAventura {
     else if (obj.tipo === 'pedestal') this._pedestal(partida);
     else if (obj.tipo === 'brasero') this._encender(obj.i, partida);
     else if (obj.tipo === 'cofre') this._abrirCofre(obj.c, partida, jugadorEstado);
+    else if (obj.tipo === 'antorcha') this._encenderAntorcha(obj.i, partida);
+    else if (obj.tipo === 'cofre_sellado') { this.audio && this.audio.error(); this.al.aviso && this.al.aviso('Un sello de viento lo cierra. Enciende las cuatro antorchas del desfiladero antes de que se apaguen', 3.2); }
   }
 
   _girar(i, partida) {
@@ -445,6 +519,7 @@ export class MundoAventura {
     this._actualizarTotems(partida, dt);
     this._actualizarResonancia(partida, dt);
     this._actualizarBraseros(partida, dt);
+    this._actualizarAgujas(partida, dt);
     this._actualizarCofres(dt);
     for (const e of this.enlaces) {
       e.c.rotation.y += dt * 1.5;

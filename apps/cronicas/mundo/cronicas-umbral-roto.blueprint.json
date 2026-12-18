@@ -290,8 +290,8 @@
       "id": "cristal_1",
       "type": "crystals",
       "pos": {
-        "x": 132,
-        "z": -4
+        "x": 138,
+        "z": -2
       },
       "scale": 1,
       "rotation": -88.26
@@ -301,8 +301,8 @@
       "id": "cristal_2",
       "type": "crystals",
       "pos": {
-        "x": 196,
-        "z": -24
+        "x": 162,
+        "z": -4
       },
       "scale": 1,
       "rotation": -83.02
@@ -313,8 +313,8 @@
       "id": "cristal_3",
       "type": "crystals",
       "pos": {
-        "x": 214,
-        "z": -102
+        "x": 168,
+        "z": -58
       },
       "scale": 1,
       "rotation": -64.52
@@ -461,6 +461,212 @@
       },
       "scale": 1,
       "rotation": 0
+    },
+    {
+      "id": "pasarela_resonancia",
+      "type": "structure",
+      "kind": "pasarela",
+      "pos": {
+        "x": 140,
+        "z": -24
+      },
+      "rotation": 18,
+      "props": {
+        "length": 16
+      }
+    },
+    {
+      "id": "arcada_brasero",
+      "type": "structure",
+      "kind": "arcada_ruina",
+      "pos": {
+        "x": -104,
+        "z": -90
+      },
+      "rotation": 40,
+      "props": {
+        "length": 9
+      }
+    },
+    {
+      "id": "muro_brasero",
+      "type": "structure",
+      "kind": "muro_sillares",
+      "pos": {
+        "x": -147,
+        "z": -121
+      },
+      "rotation": 130,
+      "props": {
+        "length": 10,
+        "curve": 2
+      }
+    },
+    {
+      "id": "templete_juramento",
+      "type": "structure",
+      "kind": "templete",
+      "pos": {
+        "x": -160,
+        "z": -150
+      },
+      "rotation": 220,
+      "props": {
+        "length": 9
+      }
+    },
+    {
+      "id": "aguja_bastion_1",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": -126,
+        "z": -168
+      },
+      "rotation": 250,
+      "form": "pillar",
+      "props": {
+        "size": 2.4,
+        "seed": 11,
+        "rubble": 0.4
+      }
+    },
+    {
+      "id": "aguja_bastion_2",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": -204,
+        "z": -126
+      },
+      "rotation": 120,
+      "form": "pillar",
+      "props": {
+        "size": 2.8,
+        "seed": 12,
+        "rubble": 0.4
+      }
+    },
+    {
+      "id": "arcada_agujas",
+      "type": "structure",
+      "kind": "arcada_ruina",
+      "pos": {
+        "x": 116,
+        "z": 111
+      },
+      "rotation": 90,
+      "props": {
+        "length": 12
+      }
+    },
+    {
+      "id": "pared_agujas_n1",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": 148,
+        "z": 100
+      },
+      "rotation": 0,
+      "props": {
+        "size": 3,
+        "seed": 21,
+        "rubble": 0.6
+      }
+    },
+    {
+      "id": "pared_agujas_s1",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": 152,
+        "z": 122
+      },
+      "rotation": 180,
+      "props": {
+        "size": 3,
+        "seed": 22,
+        "rubble": 0.6
+      }
+    },
+    {
+      "id": "pared_agujas_n2",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": 190,
+        "z": 101
+      },
+      "rotation": 0,
+      "props": {
+        "size": 2.6,
+        "seed": 23,
+        "rubble": 0.5
+      }
+    },
+    {
+      "id": "pared_agujas_s2",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": 192,
+        "z": 121
+      },
+      "rotation": 180,
+      "props": {
+        "size": 2.6,
+        "seed": 24,
+        "rubble": 0.5
+      }
+    },
+    {
+      "id": "pilar_agujas_1",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": 137,
+        "z": 112
+      },
+      "rotation": 30,
+      "form": "pillar",
+      "props": {
+        "size": 1.6,
+        "seed": 25,
+        "rubble": 0.3
+      }
+    },
+    {
+      "id": "pilar_agujas_2",
+      "type": "outcrop",
+      "style": "sandstone",
+      "pos": {
+        "x": 166,
+        "z": 110
+      },
+      "rotation": 200,
+      "form": "pillar",
+      "props": {
+        "size": 1.8,
+        "seed": 26,
+        "rubble": 0.3
+      }
+    },
+    {
+      "id": "abrigo_agujas",
+      "type": "outcrop",
+      "style": "gohrisch",
+      "pos": {
+        "x": 226,
+        "z": 111
+      },
+      "rotation": -90,
+      "form": "alcove",
+      "props": {
+        "size": 2.5,
+        "seed": 27,
+        "rubble": 0.3
+      }
     }
   ],
   "cameras": {
