@@ -89,15 +89,17 @@ export function construirModelo(K, el, esc, baseY) {
       ? [{ x: -largo / 2, z: 0 }, { x: 0, z: -curva }, { x: largo / 2, z: 0 }]
       : [{ x: -largo / 2, z: 0 }, { x: largo / 2, z: 0 }];
   }
-  // Si lo pedido no cabe (un vano imposible, un ancho fuera de rango…), se reintenta con lo de la estructura
-  const intentos = [op, Object.assign({}, def.op || {}, { seed: semilla }, def.modo === 'centro' && def.tamano ? { [def.tamano]: op[def.tamano] } : {}), { seed: semilla }];
+  // Si lo pedido no cabe (un vano imposible, un ancho fuera de rango…), se reintenta con lo de la estructura y,
+  // antes de perder su perfil (p. ej. el de mampostería del puente de piedra), sin agua; lo último, solo la semilla
+  const base = Object.assign({}, def.op || {}, { seed: semilla }, def.modo === 'centro' && def.tamano ? { [def.tamano]: op[def.tamano] } : {});
+  const seco = { heightAt: alturaLocal };
+  const intentos = [[op, terreno], [base, terreno]];
+  if (terreno.waterAt) intentos.push([op, seco], [base, seco]);
+  intentos.push([{ seed: semilla }, terreno]);
+  if (terreno.waterAt) intentos.push([{ seed: semilla }, seco]);
   let ultimoError = null;
-  for (const o of intentos) {
-    try { return { modelo: K.buildStructure(def.kind, puntos, o, terreno), terreno, kind: def.kind, opciones: o }; }
-    catch (e) { ultimoError = e; }
-  }
-  if (def.agua && terreno.waterAt) { // sin agua (p. ej. un puente sobre seco)
-    try { return { modelo: K.buildStructure(def.kind, puntos, { seed: semilla }, { heightAt: alturaLocal }), terreno: { heightAt: alturaLocal }, kind: def.kind, opciones: { seed: semilla } }; }
+  for (const [o, t] of intentos) {
+    try { return { modelo: K.buildStructure(def.kind, puntos, o, t), terreno: t, kind: def.kind, opciones: o, seco: t === seco && !!terreno.waterAt }; }
     catch (e) { ultimoError = e; }
   }
   throw ultimoError || new Error('KonstruktJS: no se pudo construir ' + def.kind);
@@ -183,7 +185,7 @@ export function crearConstruccion(el, ctx) {
       quitarModelo();
       modelo = res.modelo;
       interior.add(modelo.group);
-      g.userData.construccion = { kind: res.kind, stats: modelo.stats, plan: modelo.plan };
+      g.userData.construccion = { kind: res.kind, opciones: res.opciones, seco: !!res.seco, stats: modelo.stats, plan: modelo.plan };
       if (escena) {
         escena.construccionesVivas = escena.construccionesVivas || new Map();
         const f = fisicaDe(K, el, res, baseY);

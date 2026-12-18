@@ -57,7 +57,7 @@ export class LagosWatery {
     cargarWatery()
       .then(({ createWater }) => createWater({
         renderer: e.renderer, seed: 6138, detail: false, backend: 'cpu',
-        level: 0, bodies: [], mirror: 0, dynamics: 0, wind: 0.26, caustics: 1.45, shoreFoam: 1, haze: 0.004
+        level: 0, bodies: [], mirror: 0, dynamics: 0, wind: 0.26, caustics: 1.45, shoreFoam: 1, haze: 0.0006
       }))
       .then(agua => { this.agua = agua; this.estado = 'listo'; this._firma = '#'; fin(); })
       .catch(err => {
@@ -140,10 +140,16 @@ export class LagosWatery {
   // Dibuja la escena con el agua compuesta encima. Devuelve false si no toca (el motor dibuja como siempre).
   dibujar(scene, camara, destino) {
     if (this.estado !== 'listo' || !this.activos.length || !camara || !camara.isPerspectiveCamera) return false;
+    const info = this.e.renderer.info, auto = info.autoReset;
     try {
+      // cuenta el fotograma entero (escena + pasadas del agua) en renderer.info, no solo la última pasada
+      if (auto) info.reset();
+      info.autoReset = false;
       this.agua.render(scene, camara, this._tiempo, destino);
+      info.autoReset = auto;
       return true;
     } catch (err) {
+      info.autoReset = auto;
       console.warn('WateryJS falló al dibujar; se vuelve al agua clásica:', err);
       this.estado = 'fallido'; this.error = String(err && err.message || err);
       this.activos = []; this._mostrarClasicos(new Set());

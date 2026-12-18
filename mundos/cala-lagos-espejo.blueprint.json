@@ -1,0 +1,566 @@
+{
+  "name": "La Cala de los Lagos Espejo",
+  "size": 320,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "volumetric_clouds",
+  "rockStyle": "stratified",
+  "atmosphere": {
+    "timeOfDay": 17.6,
+    "sunAzimuth": 215,
+    "exposure": 1.05,
+    "sunIntensity": 1.15,
+    "ambientLight": 1,
+    "fogDensity": 0.2,
+    "clouds": 0.5,
+    "weather": "despejado"
+  },
+  "terrain": {
+    "preset": "cove",
+    "seed": 77,
+    "reliefScale": 1.1
+  },
+  "water": {
+    "active": true,
+    "level": 0,
+    "ocean": {
+      "windSpeed": 9,
+      "windDirection": 200,
+      "choppiness": 0.9,
+      "swell": 0.8
+    }
+  },
+  "pois": [
+    {
+      "id": "inicio",
+      "type": "spawn",
+      "pos": {
+        "x": -12,
+        "z": 52
+      },
+      "scale": 1,
+      "rotation": 180
+    },
+    {
+      "id": "hoguera_playa",
+      "type": "campfire",
+      "pos": {
+        "x": -24,
+        "z": 60
+      },
+      "scale": 1,
+      "rotation": 158.2
+    },
+    {
+      "style": "tall",
+      "id": "cascada",
+      "type": "waterfall",
+      "pos": {
+        "x": 11.54,
+        "z": -34.27
+      },
+      "scale": 1,
+      "rotation": -4.92
+    },
+    {
+      "radius": 13,
+      "realistic": true,
+      "color": "#1f7a88",
+      "id": "poza_cascada",
+      "type": "lake",
+      "pos": {
+        "x": 12,
+        "z": -20
+      },
+      "scale": 1,
+      "rotation": 0,
+      "carveBasin": false
+    },
+    {
+      "radius": 18,
+      "realistic": true,
+      "color": "#2a7f86",
+      "id": "lago_espejo",
+      "type": "lake",
+      "pos": {
+        "x": -48,
+        "z": 2
+      },
+      "scale": 1,
+      "rotation": 0,
+      "carveBasin": false
+    },
+    {
+      "radius": 11,
+      "realistic": true,
+      "color": "#246f8f",
+      "id": "lago_alto",
+      "type": "lake",
+      "pos": {
+        "x": 46,
+        "z": 12
+      },
+      "scale": 1,
+      "rotation": 0,
+      "carveBasin": false
+    },
+    {
+      "kind": "pasarela",
+      "length": 34,
+      "id": "pasarela_lago",
+      "type": "structure",
+      "pos": {
+        "x": -48,
+        "z": 2
+      },
+      "scale": 1,
+      "rotation": 90,
+      "props": {
+        "estructura": "pasarela",
+        "largo": 34,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 323
+      }
+    },
+    {
+      "kind": "templete",
+      "id": "templete",
+      "type": "structure",
+      "pos": {
+        "x": -48,
+        "z": -26
+      },
+      "scale": 1,
+      "rotation": 270,
+      "props": {
+        "estructura": "templete",
+        "largo": 0,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 360
+      }
+    },
+    {
+      "kind": "cenador",
+      "id": "cenador",
+      "type": "structure",
+      "pos": {
+        "x": 64,
+        "z": 26
+      },
+      "scale": 1,
+      "rotation": 210,
+      "props": {
+        "estructura": "cenador",
+        "largo": 0,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 397
+      }
+    },
+    {
+      "kind": "pasaderas",
+      "length": 18,
+      "id": "pasaderas",
+      "type": "structure",
+      "pos": {
+        "x": 46,
+        "z": 12
+      },
+      "scale": 1,
+      "rotation": 30,
+      "props": {
+        "estructura": "pasaderas",
+        "largo": 18,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 434
+      }
+    },
+    {
+      "kind": "puente_piedra",
+      "length": 14,
+      "finish": "procedural",
+      "id": "puente_rio",
+      "type": "structure",
+      "pos": {
+        "x": 12,
+        "z": 30
+      },
+      "scale": 1,
+      "rotation": 0,
+      "props": {
+        "estructura": "puente_piedra",
+        "largo": 14,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "procedural",
+        "semilla": 471
+      }
+    },
+    {
+      "kind": "arcada_ruina",
+      "length": 12,
+      "id": "arcada",
+      "type": "structure",
+      "pos": {
+        "x": -86,
+        "z": 28
+      },
+      "scale": 1,
+      "rotation": 60,
+      "props": {
+        "estructura": "arcada_ruina",
+        "largo": 12,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 508
+      }
+    },
+    {
+      "style": "mossy",
+      "id": "ruina_oeste",
+      "type": "ruin",
+      "pos": {
+        "x": -112,
+        "z": 6
+      },
+      "scale": 1,
+      "rotation": 93.07
+    },
+    {
+      "id": "atalaya",
+      "type": "watchtower",
+      "pos": {
+        "x": 106,
+        "z": -34
+      },
+      "scale": 1,
+      "rotation": -72.22
+    },
+    {
+      "id": "cueva",
+      "type": "cave",
+      "pos": {
+        "x": -68.3,
+        "z": -18.6
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "cofre",
+      "type": "chest",
+      "pos": {
+        "x": -81.1,
+        "z": -34.35
+      },
+      "scale": 1,
+      "rotation": 67.04
+    },
+    {
+      "id": "cristales",
+      "type": "crystals",
+      "pos": {
+        "x": -10,
+        "z": -104
+      },
+      "scale": 1,
+      "rotation": 5.49
+    },
+    {
+      "style": "arcano",
+      "id": "portal",
+      "type": "portal",
+      "pos": {
+        "x": 0,
+        "z": -92
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "guardian",
+      "type": "guardian_statue",
+      "pos": {
+        "x": -14,
+        "z": -86
+      },
+      "scale": 1,
+      "rotation": 160
+    },
+    {
+      "kind": "muro_piedra_seca",
+      "length": 26,
+      "curve": -2,
+      "id": "muro_campos",
+      "type": "structure",
+      "pos": {
+        "x": -40,
+        "z": 40
+      },
+      "scale": 1,
+      "rotation": 10,
+      "props": {
+        "estructura": "muro_piedra_seca",
+        "largo": 26,
+        "ancho": 0,
+        "alto": 0,
+        "curva": -2,
+        "acabado": "fotos",
+        "semilla": 804
+      }
+    },
+    {
+      "props": {
+        "radio": 9,
+        "estilo": "huerto",
+        "densidad": 0.6,
+        "tamano": 1,
+        "viento": 0.6,
+        "borde": 0.35,
+        "orientacion": 0,
+        "holgura": 0,
+        "semilla": 841
+      },
+      "id": "huerto",
+      "type": "garden",
+      "pos": {
+        "x": -56,
+        "z": 46
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "props": {
+        "radio": 18,
+        "estilo": "pradera_flores",
+        "densidad": 0.45,
+        "tamano": 1,
+        "viento": 0.6,
+        "borde": 0.35,
+        "orientacion": 0,
+        "holgura": 0,
+        "semilla": 878
+      },
+      "id": "pradera",
+      "type": "flower_meadow",
+      "pos": {
+        "x": 4,
+        "z": 8
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "props": {
+        "radius": 30,
+        "density": 0.32
+      },
+      "id": "bosque_este",
+      "type": "forest",
+      "pos": {
+        "x": 96,
+        "z": 6
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "props": {
+        "radius": 22,
+        "density": 0.32
+      },
+      "id": "bosque_oeste",
+      "type": "forest",
+      "pos": {
+        "x": -118,
+        "z": -24
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "style": "sandstone",
+      "props": {
+        "roca": "arenisca",
+        "forma": "pilar",
+        "piedra": "auto",
+        "tam": 1.4,
+        "derrubio": 0.5,
+        "hundir": 0.25,
+        "semilla": 989
+      },
+      "id": "farallon",
+      "type": "outcrop",
+      "pos": {
+        "x": 47.12,
+        "z": 75.06
+      },
+      "scale": 1,
+      "rotation": -147.88
+    },
+    {
+      "style": "sandstone",
+      "props": {
+        "roca": "arenisca",
+        "forma": "pared",
+        "piedra": "auto",
+        "tam": 1.6,
+        "derrubio": 0.6,
+        "hundir": 0.25,
+        "semilla": 1026
+      },
+      "id": "pared_cala",
+      "type": "outcrop",
+      "pos": {
+        "x": 96,
+        "z": 72
+      },
+      "scale": 1,
+      "rotation": 250
+    },
+    {
+      "id": "casa_1",
+      "type": "house",
+      "pos": {
+        "x": -72,
+        "z": 62
+      },
+      "scale": 1,
+      "rotation": 200
+    },
+    {
+      "id": "casa_2",
+      "type": "house",
+      "pos": {
+        "x": -84,
+        "z": 50
+      },
+      "scale": 1,
+      "rotation": 160
+    },
+    {
+      "id": "casa_3",
+      "type": "house",
+      "pos": {
+        "x": -62,
+        "z": 72
+      },
+      "scale": 1,
+      "rotation": 230
+    },
+    {
+      "kind": "pasarela",
+      "length": 20,
+      "id": "embarcadero",
+      "type": "structure",
+      "pos": {
+        "x": -66.99,
+        "z": 97.14
+      },
+      "scale": 1,
+      "rotation": 70,
+      "props": {
+        "estructura": "pasarela",
+        "largo": 20,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 1174
+      }
+    }
+  ],
+  "paths": [
+    {
+      "id": "c_31",
+      "name": "inicio → puente_rio",
+      "style": "tierra",
+      "width": 3.6,
+      "from": "inicio",
+      "to": "puente_rio"
+    },
+    {
+      "id": "c_32",
+      "name": "puente_rio → poza_cascada",
+      "style": "grava",
+      "width": 3.2,
+      "from": "puente_rio",
+      "to": "poza_cascada"
+    },
+    {
+      "id": "c_33",
+      "name": "inicio → casa_1",
+      "style": "tierra",
+      "width": 3.6,
+      "from": "inicio",
+      "to": "casa_1"
+    },
+    {
+      "id": "c_34",
+      "name": "casa_1 → arcada",
+      "style": "tierra",
+      "width": 3,
+      "from": "casa_1",
+      "to": "arcada"
+    },
+    {
+      "id": "c_35",
+      "name": "puente_rio → cenador",
+      "style": "grava",
+      "width": 3,
+      "from": "puente_rio",
+      "to": "cenador"
+    },
+    {
+      "id": "c_36",
+      "name": "cenador → atalaya",
+      "style": "tierra",
+      "width": 3,
+      "from": "cenador",
+      "to": "atalaya"
+    },
+    {
+      "id": "c_37",
+      "name": "poza_cascada → 12,85",
+      "style": "riachuelo",
+      "width": 6,
+      "points": [
+        {
+          "x": 12,
+          "z": -7.45
+        },
+        {
+          "x": 4.13,
+          "z": 15.66
+        },
+        {
+          "x": 0.87,
+          "z": 38.78
+        },
+        {
+          "x": 4.13,
+          "z": 61.89
+        },
+        {
+          "x": 12,
+          "z": 85
+        }
+      ]
+    }
+  ]
+}
