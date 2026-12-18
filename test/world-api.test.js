@@ -224,3 +224,25 @@ test('structure (construcción KonstruktJS): kind en inglés o del catálogo, me
   api.patch({ pois: [{ id: 'valla', kind: 'muro_piedra_seca' }] });
   assert.strictEqual(ctx.esc.elementos.find(e => e.props._bpId === 'valla').props.estructura, 'muro_piedra_seca');
 });
+
+test('lake realistic (agua realista WateryJS): se traduce a props.realista, sobrevive al snapshot y al patch', async () => {
+  const { api, ctx } = await nuevaAPI();
+  assert.ok(JSON.stringify(api.getBlueprintSchema()).includes('lakeRealistic'), 'el esquema documenta realistic');
+  const r = api.loadBlueprint(Object.assign({}, BASE, {
+    pois: [
+      { id: 'lago', type: 'lake', pos: { x: 20, z: 20 }, radius: 18, realistic: true },
+      { id: 'charca', type: 'lake', pos: { x: -40, z: -40 }, radius: 10 }
+    ]
+  }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  const lago = () => ctx.esc.elementos.find(e => e.props._bpId === 'lago');
+  assert.strictEqual(lago().props.realista, true);
+  assert.ok(!ctx.esc.elementos.find(e => e.props._bpId === 'charca').props.realista);
+  const bp = api.getCurrentBlueprint();
+  assert.strictEqual(bp.pois.find(p => p.id === 'lago').realistic, true);
+  assert.strictEqual(bp.pois.find(p => p.id === 'charca').realistic, undefined);
+  api.loadBlueprint(bp);
+  assert.strictEqual(lago().props.realista, true);
+  api.patch({ pois: [{ id: 'lago', realistic: false }] });
+  assert.ok(!lago().props.realista);
+});

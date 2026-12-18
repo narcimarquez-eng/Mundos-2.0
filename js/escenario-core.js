@@ -456,6 +456,7 @@
     props: { radio: 30, nivel: 0, color: '#2f6f8f', excavar: true, forma: 1 },
     campos: [NUM('radio', 'Radio', 3, 2000, 1), NUM('nivel', 'Altura del agua (sobre el suelo del centro)', -20, 20, 0.1), COLOR('color', 'Color del agua'),
       NUM('forma', 'Semilla de la forma de la orilla', 1, 99999, 1),
+      { k: 'realista', n: 'Agua realista (WateryJS: refracción, cáusticas, vista bajo el agua)', t: 'bool' },
       { k: 'congelada', n: 'Agua congelada (hielo)', t: 'bool' },
       { k: 'escarcha', n: 'Escarcha del hielo (0–1)', t: 'rango', min: 0, max: 1, paso: 0.05, def: 1 }] });
 

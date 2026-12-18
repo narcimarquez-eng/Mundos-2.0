@@ -833,6 +833,7 @@ export class ModoPrueba {
         if (this.escena.clima && col.suelo && (col.suelo.enAgua || correr)) {
           this.escena.clima.emitirEstela(this.pos.x, this.pos.y, this.pos.z, col.suelo.colorPolvo, col.suelo.enAgua ? 5 : 2, col.suelo.enAgua ? 1.8 : 0.9, 1.2);
         }
+        if (col.suelo && col.suelo.enAgua && this.escena.lagosWatery) this.escena.lagosWatery.vadear(this.pos.x, this.pos.z, correr ? 1.2 : 0.8);
       }
     } else {
       const k = 1 - Math.exp(-10 * dt);
@@ -951,6 +952,7 @@ export class ModoPrueba {
           const wx = this.pos.x - nfx * 1.45 + nrx * sx;
           const wz = this.pos.z - nfz * 1.45 + nrz * sx;
           this.escena.clima.emitirEstela(wx, this.pos.y + 0.12, wz, col.suelo.colorPolvo, col.suelo.enAgua ? 3 : 2, col.suelo.enAgua ? 2.2 : 1.1, derrape ? 2.4 : 1.2);
+          if (col.suelo.enAgua && this.escena.lagosWatery) this.escena.lagosWatery.salpicar(wx, wz, 1.6);
         }
       }
     }

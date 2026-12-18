@@ -216,7 +216,8 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 ### `lago` — Lago (área)
 - **Forma**: `area`
 - **Colocación**: coloca una lámina orgánica en el círculo de radio `radio` a altura `alturaEn(x, z) + nivel`. Si `excavar: true`, hunde el vaso del terreno automáticamente. Los bloques rocosos de acantilado no se generan sobre la superficie del lago (esté helado o líquido).
-- **Propiedades**: `radio` (`30`), `nivel` (`0`, -20 a +20 m), `color` (`'#2f6f8f'`), `excavar` (`true`), `forma` (`1`, semilla de orilla), `congelada` (`false`, hielo glaciar), `escarcha` (`1` por defecto, 0–1: controla escarcha/blanqueo en lagos helados poco hondos), opcional `lava` (`boolean`).
+- **Propiedades**: `radio` (`30`), `nivel` (`0`, -20 a +20 m), `color` (`'#2f6f8f'`), `excavar` (`true`), `forma` (`1`, semilla de orilla), `congelada` (`false`, hielo glaciar), `escarcha` (`1` por defecto, 0–1: controla escarcha/blanqueo en lagos helados poco hondos), opcional `lava` (`boolean`), `realista` (`false`).
+- **Agua realista** (`realista: true`; WorldAPI `lake` con `realistic: true`): WateryJS (`js/lago-wateryjs.js`, copia local en `js/vendor/wateryjs/`) dibuja el agua con refracción del fondo, cáusticas, reflejos, espuma de orilla y vista bajo el agua. Se aplica a 4 lagos como mucho a la vez (los más cercanos a la cámara, hasta 650 m del borde); los demás, los helados y los de lava se ven con la lámina clásica, igual que si el equipo no tiene WebGL2 con búferes en coma flotante. La física (nado, nivel) no cambia.
 
 ### `cascada` — Cascada
 - **Forma**: `punto`

@@ -42,6 +42,7 @@ import { MundoSDK, FISICA_MATERIAL, FISICA_CAMINO } from './mundo-sdk.js';
 import { SistemaClima, AudioEntorno } from './clima-audio.js';
 import { ClimaAllWeather, cieloVolumetricoDisponible } from './clima-allweather.js';
 import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
+import { LagosWatery, lagoEsRealista } from './lago-wateryjs.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -749,6 +750,9 @@ registrarDibujo('lago', (el, ctx) => {
       : ctx.materialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8a80', hondura: 1.6, clave: 'lago' + hondo.getHexString() }));
   const m = new THREE.Mesh(geo, matLago);
   m.position.y = (p.nivel || 0) + 0.05; m.receiveShadow = true; m.renderOrder = 2;
+  m.userData.aguaLago = true; // lámina clásica: se oculta si este lago lo dibuja WateryJS (agua realista)
+  const lw = ctx.escena && ctx.escena.lagosWatery;
+  if (lw && lagoEsRealista(el) && lw.activos.includes(el.id)) m.visible = false;
   const g = new THREE.Group(); g.add(m); g.userData.sinEscala = true; return g;
 });
 
@@ -2012,6 +2016,7 @@ export class Escena3D {
     this.vegetacion = new Vegetacion({ renderer: this.renderer, loader: this.loader, calidad: this.o.calidad, especies: Object.assign({}, E.ARBOLES_GLB, E.ARBOLES_EZ || {}, E.ARBOLES_PROC || {}) });
     this.raiz.add(this.vegetacion.grupo);
     this.tiempoAgua = { value: 0 };
+    this.lagosWatery = new LagosWatery(this); // lagos con agua realista (WateryJS)
     this.matsAgua = [];
     this.entornoAgua = new EntornoAgua(this.renderer);
     this.pradera = new Pradera({ renderer: this.renderer, calidad: this.o.calidad });
@@ -2889,6 +2894,8 @@ export class Escena3D {
       });
       this.post.actualizarAtmosfera(this._dia, this._ocaso, this._calidezTarde, this._mediodia);
     }
+    // lagos con agua realista: WateryJS dibuja la escena y compone el agua encima (si no toca, devuelve false)
+    this.post.dibujarEscena = this.lagosWatery ? (cam, destino) => this.lagosWatery.dibujar(this.scene, cam, destino) : null;
     if (this.comparador && this.comparador.activo) {
       this.post.renderDividido(
         camara,
@@ -5037,6 +5044,7 @@ export class Escena3D {
       }
       this.marOceanico.actualizar(dt, camara || this._ultimaCamara);
     }
+    if (this.lagosWatery) this.lagosWatery.actualizar(dt, camara || this._ultimaCamara);
     if (this.audio && camara && this.esc && this.esc.elementos) {
       let proxCascada = 0;
       let proxHoguera = 0;

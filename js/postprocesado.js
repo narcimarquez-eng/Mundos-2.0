@@ -90,6 +90,7 @@ export class PipelinePostprocesado {
     this._alto = 0;
     this._pr = 0;
     this._falloComposer = false;
+    this.dibujarEscena = null; // (camara, destino) => true si ya ha dibujado la escena (agua realista)
 
     if (!this.softwareGl) this._inicializar();
   }
@@ -106,6 +107,12 @@ export class PipelinePostprocesado {
       this.composer.setSize(w, h);
 
       this.renderPass = new RenderPass(this.scene, this.camara);
+      // Si dibujarEscena se encarga (agua realista de WateryJS), pinta la escena en el búfer del composer
+      const renderOriginal = this.renderPass.render.bind(this.renderPass);
+      this.renderPass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
+        if (this.dibujarEscena && this.dibujarEscena(this.renderPass.camera, this.renderPass.renderToScreen ? null : readBuffer)) return;
+        renderOriginal(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+      };
       this.composer.addPass(this.renderPass);
 
       // SSAO en espacio de pantalla (esquinas de edificios, calles, rocas y troncos)
@@ -257,6 +264,7 @@ export class PipelinePostprocesado {
         this._falloComposer = true;
       }
     }
+    if (this.dibujarEscena && this.dibujarEscena(cam, null)) return;
     this.renderer.render(this.scene, cam);
   }
 

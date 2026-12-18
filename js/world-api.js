@@ -950,6 +950,7 @@ function translatePoiProps(semanticType, userProps, baseProps) {
   if (!userProps || typeof userProps !== 'object') return out;
   const alias = {
     style: 'estilo',
+    realistic: 'realista',
     width: 'ancho',
     height: 'alto',
     depth: 'fondo',
@@ -1212,7 +1213,7 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const baseProps = spec.defaults ? spec.defaults(seed) : {};
   const directUserProps = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
   for (const directKey of [
-    'radius', 'width', 'height', 'style', 'form', 'kind', 'length', 'curve', 'finish', 'color', 'channel', 'species', 'density', 'span',
+    'radius', 'width', 'height', 'style', 'form', 'kind', 'length', 'curve', 'finish', 'realistic', 'color', 'channel', 'species', 'density', 'span',
     'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows'
   ]) {
     if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
@@ -2080,6 +2081,7 @@ export function getBlueprintSchema(E) {
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
           species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
+          lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
           gardenStyle: 'style para garden/flower_meadow (plantas WeedsJS): vegetable | cottage | wildflowers | sunflowers | ferns | spring_wood | wetland | roadside (props: radius, density, maturity 0..1, wind 0..2, orientation°)',
           assetId: 'string opcional para type: "asset" (ID registrado en AssetRegistry o Poly Haven: rock_moss_set_01, rock_moss_set_02, boulder_01, namaqualand_boulder_02, wine_barrel_01, wooden_crate_01, street_lamp_01, wooden_lantern_01, painted_wooden_bench, wooden_picnic_table)',
@@ -2332,6 +2334,7 @@ export function crearWorldAPI(ctx) {
           rotation: round2(el.rotY || 0)
         });
         if (el.tipo === 'lago') base.carveBasin = false; // el relieve ya está excavado: no volver a hundirlo al recargar
+        if (el.tipo === 'lago' && el.props && el.props.realista) base.realistic = true; // agua realista (WateryJS)
         if (el.tipo === 'asset_cc0' && el.props) {
           base.source = el.props.source || 'polyhaven';
           base.assetId = el.props.assetId || el.props.polyHavenId || '';
@@ -2670,7 +2673,7 @@ export function crearWorldAPI(ctx) {
             if (poi.scale != null && Number.isFinite(Number(poi.scale))) existing.escala = clamp(Number(poi.scale), 0.25, 4);
             if (poi.name) { existing.nombre = String(poi.name); existing.props.nombre = String(poi.name); }
             const directUpdates = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
-            for (const dk of ['style', 'kind', 'length', 'curve', 'finish', 'species', 'color', 'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows']) {
+            for (const dk of ['style', 'kind', 'length', 'curve', 'finish', 'realistic', 'species', 'color', 'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows']) {
               if (poi[dk] != null) directUpdates[dk] = poi[dk];
             }
             if (Object.keys(directUpdates).length) {
