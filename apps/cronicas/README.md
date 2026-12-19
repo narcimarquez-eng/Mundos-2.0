@@ -16,7 +16,8 @@ apps/cronicas/
   mundo/         Blueprint del mapa
   modelos/       jugador y enemigos animados (.glb con esqueleto) generados con Salón 3D (salon-3d-mejoras)
   herramientas/  pipeline reproducible del caballero (MakeHuman + armadura en Python bpy + auto-rig de Salón)
-                 y compresión del soldado y del mago elfo (una malla, WebP, cuantización + meshopt)
+                 y compresión del soldado y del mago elfo (una malla, WebP, cuantización + meshopt); el
+                 guerrero león con la espada del soldado trasplantada (herramientas/guerrero/)
   test/          tests de la lógica pura (se ejecutan con npm test)
   docs/capturas/ capturas de validación
 ```
@@ -60,7 +61,8 @@ renombras ids del Blueprint, actualiza también ese módulo.
 
 ### Personaje (`js/personajes.js`)
 
-En el título y en la pausa, «Personaje» permite elegir el héroe: **Caballero Rúnico**, **Soldado de la Guardia** o **Mago Elfo**.
+En el título y en la pausa, «Personaje» permite elegir el héroe: **Caballero Rúnico**, **Soldado de la Guardia**, **Mago Elfo** o
+**Guerrero León** (armadura negra y dorada con la espada larga del Soldado).
 El cambio es inmediato y se guarda en el navegador. Solo cambia el aspecto y las animaciones: la vida, los golpes y
 las habilidades son las mismas. Al abrirlo en el título aparece una vitrina con el héroe en reposo. Solo se descarga
 el modelo elegido; los demás se descargan cuando los eliges.
@@ -72,8 +74,8 @@ En el título y en la pausa, «Calidad gráfica» ofrece cuatro opciones. La ele
 | Nivel | Qué hace |
 |---|---|
 | **Automática** | Baja en móviles y tabletas, Media en ordenadores |
-| **Baja** | Mundo creado en calidad baja: sin sombras, texturas de suelo de 256 px y sin adornos de detalle. Perfil `movil`, resolución ×0,85, sin bloom ni hierba |
-| **Media** | Sombras en cascada, hierba y bloom a resolución ×1,25 como máximo |
+| **Baja** | Mundo creado en calidad baja: sin sombras, texturas de suelo de 256 px y sin adornos de detalle. Perfil `movil`, resolución ×0,85, sin bloom ni hierba; el lago con el agua clásica y la tormenta con la lluvia clásica |
+| **Media** | Sombras en cascada, hierba y bloom a resolución ×1,25 como máximo. Agua realista en el lago |
 | **Alta** | Perfil cinematográfico con SSAO y resolución nativa hasta 2× |
 
 Entre Media y Alta el cambio es instantáneo (`escena.setFotorrealismo`). Pasar a Baja o salir de ella recrea el mundo
@@ -104,6 +106,9 @@ etiquetas `apple-mobile-web-app-*`.
 
 - **Sello del Bosque** (oeste): gira los tres tótems (E o Lanza) hasta que el haz recorra los tres y llegue al santuario.
 - **Sello de la Cascada** (este): toca el pedestal junto al lago, memoriza la melodía de los cristales y dispárales con la Lanza en el mismo orden antes de 22 s. Los tres cristales rodean el lago a 20–55 m del pedestal, dentro del alcance de la Lanza (unos 80 m). Una pasarela de madera (KonstruktJS) entra en el lago para apuntar mejor. En la región, la brújula los marca con ◆.
+  El lago usa el agua realista del motor (WateryJS, `lake.realistic`): refracción del fondo, cáusticas, reflejos y
+  espuma en la orilla. Al caminar o esquivar por el agua salen ondas, y la Lanza que cae al lago salpica. En calidad
+  Baja, o sin WebGL2 con búferes en coma flotante, se ve el agua clásica.
 - **Sello del Bastión** (noroeste): enciende los tres Braseros del Juramento (E de cerca o la Lanza), defendidos por centinelas:
   1. al pie de la rampa, junto a una arcada en ruinas;
   2. arriba de la rampa, junto a un muro de sillares;
@@ -126,12 +131,12 @@ etiquetas `apple-mobile-web-app-*`.
 | `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
 | `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
-| `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb` o Mago Elfo `modelos/elfo_mago.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
+| `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb` o Guerrero León `modelos/guerrero_leon.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. Solo cambia el aspecto |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
-| `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor |
+| `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor (incluido el agua realista del lago) |
 | `tactil.js` | Mandos táctiles (joystick analógico, cámara por arrastre, botones de acción con multitáctil) y pantalla completa con giro a horizontal |
 | `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
 | `aventura.js` | Orquestador: carga, entrada, combate, jefe, cinemáticas, guardado, salida limpia |
@@ -172,6 +177,7 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
 | `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
+| `modelos/guerrero_leon.glb` | **Jugador** (alternativo): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |
 | `modelos/caballero.glb` | **Jugador**: Caballero Rúnico | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
 
 Para cambiar un enemigo basta con sustituir su `.glb` por otro con los mismos nombres de clips, o añadir una

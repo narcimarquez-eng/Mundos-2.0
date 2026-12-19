@@ -3,7 +3,8 @@
 //  · base: la calidad con la que el motor crea el mundo (crearMundo({ calidad })): sombras, texturas del suelo y
 //    adornos de detalle. Cambiarla exige recargar la página (la partida se guarda antes).
 //  · el resto se aplica al momento con escena.setFotorrealismo(): perfil de rendimiento (cascadas de sombra,
-//    tamaño del mapa de sombras), resolución de render, bloom, SSAO y la hierba de pradera.
+//    tamaño del mapa de sombras), resolución de render, bloom, SSAO, la hierba de pradera y el agua realista de los
+//    lagos (WateryJS; el lago clásico en Baja).
 // Sin Three.js ni DOM: se puede probar con node --test.
 
 export const CLAVE_CALIDAD = 'cronicas-umbral-roto.calidad';
@@ -11,15 +12,15 @@ export const CLAVE_CALIDAD = 'cronicas-umbral-roto.calidad';
 export const NIVELES = {
   baja: {
     nombre: 'Baja', desc: 'Móviles y equipos modestos: sin sombras ni hierba, resolución reducida y sin bloom.',
-    base: 'baja', perfil: 'movil', pixelRatio: 0.85, bloom: false, ssao: false, hierba: false
+    base: 'baja', perfil: 'movil', pixelRatio: 0.85, bloom: false, ssao: false, hierba: false, aguaRealista: false
   },
   media: {
     nombre: 'Media', desc: 'Equilibrada: sombras en cascada, hierba y bloom a resolución estándar.',
-    base: 'media', perfil: 'equilibrado', pixelRatio: 1.25, bloom: true, ssao: false, hierba: true
+    base: 'media', perfil: 'equilibrado', pixelRatio: 1.25, bloom: true, ssao: false, hierba: true, aguaRealista: true
   },
   alta: {
     nombre: 'Alta', desc: 'Máxima: resolución nativa (hasta 2×), oclusión ambiental (SSAO) y todos los efectos.',
-    base: 'media', perfil: 'cinematografico', pixelRatio: 2, bloom: true, ssao: true, hierba: true
+    base: 'media', perfil: 'cinematografico', pixelRatio: 2, bloom: true, ssao: true, hierba: true, aguaRealista: true
   }
 };
 
@@ -56,5 +57,30 @@ export function aplicarCalidad(escena, nivel) {
     escena.setFotorrealismo({ perfil: n.perfil, pixelRatio: n.pixelRatio, bloom: n.bloom, ssao: n.ssao, autoFps: false }, { sinReconstruir: true });
   }
   if (escena.pradera && escena.pradera.setVisible) escena.pradera.setVisible(n.hierba);
+  aplicarAguaRealista(escena, n.aguaRealista);
   return n;
+}
+
+// Lagos con «agua realista» en el Blueprint (lake.realistic → props.realista): los deja así o los pasa al agua
+// clásica. El valor del Blueprint se recuerda aparte, así que se puede volver a activar.
+const realistaBlueprint = new WeakMap();
+export function aplicarAguaRealista(escena, activa) {
+  const els = escena && escena.esc && escena.esc.elementos;
+  if (!els) return 0;
+  let cambios = 0, encendidos = 0;
+  for (const el of els) {
+    if (el.tipo !== 'lago' || !el.props) continue;
+    if (!realistaBlueprint.has(el)) realistaBlueprint.set(el, !!el.props.realista);
+    const v = !!activa && realistaBlueprint.get(el);
+    if (v) encendidos++;
+    if (!!el.props.realista !== v) { el.props.realista = v; cambios++; }
+    if (!v) {
+      // vuelve a mostrar la lámina clásica (WateryJS la oculta mientras dibuja el lago)
+      const g = escena.objetos && escena.objetos.get(el.id);
+      if (g) g.traverse(o => { if (o.userData && o.userData.aguaLago) o.visible = true; });
+    }
+  }
+  const lw = escena.lagosWatery;
+  if (cambios && lw) { lw._firma = '#'; if (!encendidos) lw.activos = []; }
+  return encendidos;
 }

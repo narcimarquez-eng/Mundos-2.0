@@ -47,3 +47,23 @@ test('aplicarCalidad configura el motor (perfil, resolución, efectos y hierba)'
   assert.strictEqual(llamadas[1][0].ssao, true);
   assert.strictEqual(hierba, true);
 });
+
+test('el agua realista de los lagos se apaga en Baja y vuelve a encenderse', async () => {
+  const C = await cargar();
+  const lamina = { userData: { aguaLago: true }, visible: false };
+  const lago = { id: 'l1', tipo: 'lago', props: { realista: true } };
+  const clasico = { id: 'l2', tipo: 'lago', props: {} };
+  const escena = {
+    o: {}, esc: { elementos: [lago, clasico, { id: 'x', tipo: 'roca', props: {} }] },
+    objetos: new Map([['l1', { traverse: f => f(lamina) }]]),
+    lagosWatery: { _firma: 'a', activos: ['l1'] }
+  };
+  C.aplicarCalidad(escena, 'baja');
+  assert.strictEqual(lago.props.realista, false);
+  assert.strictEqual(lamina.visible, true, 'la lámina clásica vuelve a verse');
+  assert.deepStrictEqual(escena.lagosWatery.activos, []);
+  C.aplicarCalidad(escena, 'alta');
+  assert.strictEqual(lago.props.realista, true);
+  assert.strictEqual(clasico.props.realista, undefined, 'un lago clásico del Blueprint sigue siendo clásico');
+  assert.strictEqual(escena.lagosWatery._firma, '#', 'WateryJS vuelve a tomar el lago');
+});

@@ -25,7 +25,10 @@ export const MODELOS = {
   // capa: false → ya trae faldón con huesos de tela; sin runas emisivas, la Sobrecarga lo enciende entero.
   soldado: { url: base + 'soldado.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, nombre: 'Soldado de la Guardia' },
   // Tercer personaje, comprimido igual que el soldado: túnica con huesos de tela y bastón; aura arcana azul.
-  elfo: { url: base + 'elfo_mago.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, aura: '#2f8cff', nombre: 'Mago Elfo' }
+  elfo: { url: base + 'elfo_mago.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, aura: '#2f8cff', nombre: 'Mago Elfo' },
+  // Cuarto personaje: armadura negra y oro con la espada del soldado trasplantada a su mano (herramientas/guerrero/).
+  // Cuerpo, cabeza y espada en 3 primitivas; aura dorada en la Sobrecarga.
+  leon: { url: base + 'guerrero_leon.glb', altura: 1.88, centrarCadera: true, jugable: true, capa: false, aura: '#ffb02e', nombre: 'Guerrero León' }
 };
 
 const cache = new Map();
