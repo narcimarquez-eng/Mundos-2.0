@@ -272,5 +272,5 @@ WorldAPI.patch({ removePois: ['casas'] });                               // quit
 
 - `ridge`, `valley`: un tercer número en cada punto es la cota exacta; sin él se usan `height` o `depth`.
 - `coast` con `closed: true` convierte en mar todo lo de fuera; para añadir una isla a un mar que ya existe, `island`.
-- Conjuntos: `farmstead`, `market_square`, `camp`, `pier`, `ruined_sanctuary`, `garden_retreat`, o los tuyos en `sets`. Bancos, faroles, barriles y cajas se descargan de Poly Haven: sin conexión se ve un marco en su lugar.
+- Conjuntos: `farmstead`, `market_square`, `camp`, `pier`, `ruined_sanctuary`, `garden_retreat`, o los tuyos en `sets`. Los modelos de Poly Haven del catálogo (bancos, faroles, barriles, cajas, rocas…) están en `assets/models/cc0/` y se ven sin conexión; cualquier otro `polyHavenId` se descarga.
 - `exact: true` deja un objeto justo en `pos`; sin él se aparta de otros objetos y del agua, y lo avisa en `report.warnings`.

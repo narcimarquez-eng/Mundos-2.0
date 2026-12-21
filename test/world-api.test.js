@@ -459,3 +459,18 @@ test('conjuntos: se colocan, se mueven, se giran y se quitan enteros', async () 
   assert.ok(api.patch({ removePois: ['farmstead'] }).ok);
   assert.strictEqual(grupo('farmstead').length, 0);
 });
+
+test('los modelos de Poly Haven del catálogo tienen copia local, así se ven sin conexión', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { CURATED_CC0_CATALOG, rutaModeloLocal } = await import('../js/asset-registry.js');
+  const { CONJUNTOS } = await import('../js/world-composicion.js');
+  const ids = [...CURATED_CC0_CATALOG.filter(a => a.type === 'model').map(a => a.id), ...Object.values(CONJUNTOS).flatMap(c => c.members).filter(m => m.type === 'asset').map(m => m.assetId)];
+  for (const id of new Set(ids)) {
+    const ruta = rutaModeloLocal(id);
+    assert.ok(ruta, `${id} no está en MODELOS_LOCALES`);
+    const b = fs.readFileSync(path.join(__dirname, '..', ruta));
+    assert.strictEqual(b.toString('latin1', 0, 4), 'glTF', id);
+    assert.strictEqual(b.readUInt32LE(8), b.length, id);
+  }
+  assert.strictEqual(rutaModeloLocal('boulder_01', '2k'), null);
+});

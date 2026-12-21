@@ -13,6 +13,16 @@ export const POLYHAVEN_THUMB_BASE = 'https://cdn.polyhaven.com/asset_img/thumbs'
 export const DRACO_DECODER_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.6/';
 export const LOCAL_MODELS_BASE = 'assets/models/';
 
+// Modelos de Poly Haven con copia en assets/models/cc0/<id>.glb (1K): se ven sin conexión. La crea
+// tools/preparar-modelos-cc0.mjs, que lee esta lista.
+export const MODELOS_LOCALES = new Set([
+  'rock_moss_set_01', 'rock_moss_set_02', 'boulder_01', 'namaqualand_boulder_02', 'wine_barrel_01', 'wooden_crate_01',
+  'street_lamp_01', 'wooden_lantern_01', 'painted_wooden_bench', 'wooden_picnic_table'
+]);
+export function rutaModeloLocal(id, resolucion = '1k') {
+  return resolucion === '1k' && MODELOS_LOCALES.has(id) ? `${globalThis.MUNDOS_BASE || ''}${LOCAL_MODELS_BASE}cc0/${id}.glb` : null;
+}
+
 // Habilitar caché nativa de Three.js para evitar lecturas repetidas de recursos
 if (THREE.Cache) THREE.Cache.enabled = true;
 
@@ -665,8 +675,16 @@ export class AssetRegistry {
     const promise = (async () => {
       try {
         let gltf = null;
-        if (descriptor.source === 'polyhaven') {
-          const files = await this.resolvePolyHavenFiles(descriptor.polyHavenId || descriptor.id, 'model', resolution);
+        const phId = descriptor.polyHavenId || descriptor.id;
+        const local = descriptor.source === 'polyhaven' ? rutaModeloLocal(phId, resolution) : null;
+        if (local) {
+          gltf = await this._getBaseLoader().loadAsync(local).catch(err => {
+            console.warn(`[AssetRegistry] Sin copia local de "${phId}", se pide a Poly Haven:`, err && err.message ? err.message : err);
+            return null;
+          });
+        }
+        if (gltf) { /* copia local */ } else if (descriptor.source === 'polyhaven') {
+          const files = await this.resolvePolyHavenFiles(phId, 'model', resolution);
           if (!files || !files.url) return null;
 
           // Mapear includes relativos del glTF (bin + textures/*.jpg) a sus URLs reales en dl.polyhaven.org
