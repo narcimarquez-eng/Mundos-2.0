@@ -232,7 +232,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `realista` (`false`)
 - **Agua realista** (`realista: true`; WorldAPI `waterfall` con `realistic: true`): WateryJS dibuja un chorro en caída libre de un solo salto. Necesita una **pared casi vertical**: el labio se coloca en el punto más alto desde el que el agua cae sin tocar la roca y, si no quedan 3 m de salto, se ve la cascada clásica (con aviso en la consola). Hasta 260 m de la cámara.
 - **Rápidos realistas de un río** (`realista: true` en un camino de tipo `riachuelo`; WorldAPI `paths[].realistic`; casilla en el panel del río): lámina de hasta 42 m en el tramo más cercano a la cámara (hasta 160 m), con la corriente rodeando las rocas del río. Necesita pendiente suave (14 % como mucho) y sin escalones; si no, agua clásica.
-- WateryJS solo tiene una lámina libre: se dibuja lo más cercano a la cámara, la cascada o los rápidos. La física no cambia.
+- WateryJS solo tiene una lámina libre: se dibuja lo más cercano a la cámara, la cascada o los rápidos (a menos de 60 m del salto manda la cascada). La física no cambia.
 
 ### `cueva` — Cueva transitable
 - **Forma**: `punto`

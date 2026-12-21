@@ -18,6 +18,7 @@ const MAX_LAGOS = 4;          // límite de WateryJS (masas de agua visibles a l
 const DIST_MAX = 650;         // m: más lejos del borde no merece la pena la pasada extra
 const RADIO_AGUA = 1.25;      // el agua del lago llega hasta radio × 1,25 (igual que aguaEn del núcleo)
 const DIST_CASCADA = 260;     // m: cascada realista más cercana que se dibuja con WateryJS (solo una a la vez)
+const CERCA_CASCADA = 60;     // m: a menos distancia, la cascada tiene prioridad sobre los rápidos
 const DIST_RAPIDOS = 160;     // m: tramo de rápidos realista más cercano (comparte la única lámina con las cascadas)
 const LARGO_RAPIDOS = 42;     // m de río que cubre la lámina de rápidos
 const PASO_RAPIDOS = 12;      // m: el tramo se desplaza a saltos (no se rehace cada fotograma al caminar)
@@ -237,7 +238,8 @@ export class LagosWatery {
 
   _elegirLamina(camara) {
     const cas = this._elegirCascada(camara), rap = this._elegirRapidos(camara);
-    if (cas && rap) return rap.dist < cas.dist ? rap : cas;
+    // Con un río al pie, los rápidos siempre estarían más cerca: cerca del salto manda la cascada
+    if (cas && rap) return cas.dist < CERCA_CASCADA || cas.dist <= rap.dist ? cas : rap;
     return cas || rap;
   }
 

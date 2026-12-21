@@ -88,6 +88,15 @@ Sigue siempre este protocolo paso a paso al crear o iterar un escenario:
    - Comprueba que no hay errores de consola y que `typeof window.WorldAPI === 'object'` es `true`.
 2. **Consultar el esquema vivo (nunca inventar IDs):**
    - Ejecuta `window.WorldAPI.getBlueprintSchema()` en la consola del navegador para leer los valores válidos actuales de `biome`, `skyboxPreset`, `rockStyle`, `terrain.preset`, `pois[].type`, `zone` y `paths[].style`.
+   - Coordenadas en metros con el origen en el centro: `x` al este, `z` al sur; `rotation` 0 mira al sur y 90 al este.
+   - **Para un mapa preciso, trabaja por fases** (relieve → agua → caminos → lugares principales → detalle y pintura) y mide antes de colocar:
+     - `WorldAPI.surveyTerrain({ cells, center, size })`: mapa de alturas en texto, con agua, laderas y paredes.
+     - `WorldAPI.probe({ x, z })`, `probe([puntos])` o `probe({ from, to, step })`: medidas exactas o perfil entre dos puntos.
+     - `WorldAPI.findSites({ kind, near, within, … })`: explanadas (`flat`), paredes (`cliff`, con `rotation` y si admite cascada realista), orillas (`shore`), cimas (`summit`) y cauces suaves (`river`, con sus `points`).
+     - `WorldAPI.captureMap({ center, size, grid })` o el preset `'map'` de `captureViews`: plano cenital con cuadrícula, curvas de nivel y los `id` de los objetos.
+     - `paint` (en `loadBlueprint` y `patch`): suelo y vegetación en círculos, franjas o polígonos exactos. `terrainZones` en `patch` retoca el relieve sin rehacer el mundo.
+     - El código está en `js/world-medicion.js`.
+     - Ejemplo hecho así, con cascada y rápidos realistas, zonas en metros y pintura: `mundos/garganta-de-los-rapidos.blueprint.json`.
 3. **Generar el mundo base:**
    - Ejecuta `const res = window.WorldAPI.loadBlueprint(blueprintJson)` y verifica que `res.ok === true`.
    - Puedes partir de `mundos/ejemplo-pandora.blueprint.json` como plantilla de referencia.

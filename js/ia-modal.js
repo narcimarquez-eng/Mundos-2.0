@@ -118,7 +118,10 @@ export function buildGeminiBridgePrompt(schema) {
     'Reglas importantes:',
     '- Usa solo valores válidos de biome, skyboxPreset, rockStyle, terrain.preset y pois[].type del esquema.',
     '- Coloca entre 4 y 8 POIs con ids únicos y zonas relativas (center, north_cliff, south_meadow, east_hill, west_grove, near:<id>).',
-    '- Conecta los POIs principales con paths (dirt o cobblestone).',
+    '- Conecta los POIs principales con paths (dirt o cobblestone). Los ríos son paths de style river con points de la parte alta a la baja.',
+    '- El motor tiene opciones realistas; úsalas cuando encajen con la descripción, siguiendo las condiciones del esquema: water.ocean (mar con oleaje), realistic: true en lake, en waterfall (pared casi vertical) y en paths de style river (pendiente suave), atmosphere.realisticWeather (lluvia, nieve o tormenta) y skyboxPreset volumetric_clouds.',
+    '- Para enriquecer el paisaje usa también garden, flower_meadow, outcrop y structure (vallas, muros, puentes, jardín; elige kind del esquema).',
+    '- Para precisión usa pos en metros (origen en el centro, x al este, z al sur) también en terrain.zones, y paint para claros, playas y flores.',
     '- Asegúrate de que el centro del mapa tenga buena luz solar (salvo que pida noche).',
     '',
     'DESCRIBE AQUÍ EL MUNDO QUE QUIERES:',
@@ -130,7 +133,9 @@ export function buildReviewBridgePrompt(blueprint, report) {
   return [
     'Te adjunto las 3 capturas reales (hero, aerial, walk_start) de mi mundo 3D junto con el Blueprint actual y el informe espacial.',
     'Por favor, analiza composición, luz, sombras, posibles obstáculos frente a la cámara, coherencia de niebla/skybox y cualquier warning.',
-    'Devuélveme ÚNICAMENTE un JSON de retoque compatible con WorldAPI.patch(partialJson) (sin regenerar el terreno completo) y 2-3 líneas explicando qué corriges.',
+    'Devuélveme ÚNICAMENTE un JSON de retoque compatible con WorldAPI.patch(partialJson) (sin regenerar el terreno completo) y 2-3 líneas explicando qué corriges. Si incluyes paths, envía la lista completa: sustituye a la anterior.',
+    'El informe trae terrainSurvey: el mapa de alturas en metros (x al este, z al sur, origen en el centro). Úsalo para dar pos exactas, retocar relieve con terrainZones y pintar suelo o vegetación con paint.',
+    'Opciones realistas que puedes activar o quitar si mejoran la escena: realistic en POIs lake y waterfall (pared casi vertical) y en paths de style river; atmosphere.realisticWeather con lluvia, nieve o tormenta; skyboxPreset volumetric_clouds.',
     '',
     'BLUEPRINT ACTUAL:',
     '```json',
@@ -142,6 +147,14 @@ export function buildReviewBridgePrompt(blueprint, report) {
     JSON.stringify(report || {}, null, 2),
     '```'
   ].join('\n');
+}
+
+// Medidas para que la IA retoque con coordenadas reales (si fallan, la mejora sigue sin ellas)
+function planoCenital(api) {
+  try { return [api.captureMap({ width: 1024, format: 'image/jpeg' })]; } catch (_) { return []; }
+}
+function medidasTerreno(api) {
+  try { return { terrainSurvey: api.surveyTerrain({ cells: 20 }) }; } catch (_) { return {}; }
 }
 
 async function copiarTexto(texto) {
@@ -478,9 +491,9 @@ export function initModalIA({ aviso } = {}) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          views: lastAutoViews.map(v => ({ preset: v.preset, dataUrl: v.dataUrl })),
+          views: [...lastAutoViews.slice(0, 3), ...planoCenital(api)].map(v => ({ preset: v.preset, dataUrl: v.dataUrl })),
           blueprint: currentBp,
-          report: reportNow,
+          report: Object.assign({}, reportNow, medidasTerreno(api)),
           model: selModelo.value
         })
       });
@@ -648,7 +661,7 @@ export function initModalIA({ aviso } = {}) {
       const api = getAPI();
       const bp = api.getCurrentBlueprint();
       const rep = api.getSceneReport();
-      const txt = buildReviewBridgePrompt(bp, rep);
+      const txt = buildReviewBridgePrompt(bp, Object.assign({}, rep, medidasTerreno(api)));
       const ok = await copiarTexto(txt);
       setEstadoPuente(ok ? '✓ Informe espacial + JSON actual copiado. Súbelo junto con los JPG a Gemini para pedir un Patch.' : 'No se pudo copiar al portapapeles.', ok ? 'ok' : 'err');
       if (ok) notificar('📋 Informe + JSON copiado');

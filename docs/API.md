@@ -129,7 +129,7 @@ const Escenario = require('./js/escenario-core.js');
 
 const esc = Escenario.crear({ plantilla: 'mundo_prueba', semilla: 77 });
 console.log('Altura en (0, 30):', Escenario.alturaEn(esc, 0, 30));
-console.log('Material en (0, 30):', Escenario.materialEn(esc, 0, 30));
+console.log('Material en (0, 30):', MundoAPI.terreno.materialEn(0, 30));
 console.log('Vegetación en (0, 30):', Escenario.vegetacionEn(esc, 0, 30));
 
 // Serializar / deserializar a JSON portable
@@ -139,7 +139,7 @@ const { escenario: restaurado } = Escenario.deserializar(json);
 
 ### Funciones principales de `Escenario`
 - **Ciclo de vida**: `crear(opts)`, `serializar(esc, opts)`, `deserializar(datos)`, `registrarTipo(def)`, `registrarPlantilla(def)`, `registrarArbolGlb(id, def)`
-- **Terreno**: `alturaEn(esc, x, z)`, `pendienteEn(esc, x, z)`, `materialEn(esc, x, z)`, `vegetacionEn(esc, x, z)`, `rangoAlturas(esc)`, `generarTerreno(esc, opts)`, `esculpir(esc, opts)`, `pintar(esc, opts)`, `pintarVegetacion(esc, opts)`
+- **Terreno**: `alturaEn(esc, x, z)`, `pendienteEn(esc, x, z)`, `materialEn(esc, i, j)` (índices de la rejilla), `vegetacionEn(esc, x, z)`, `rangoAlturas(esc)`, `generarTerreno(esc, opts)`, `esculpir(esc, opts)`, `pintar(esc, opts)`, `pintarVegetacion(esc, opts)`
 - **Caminos y agua**: `crearCamino(esc, opts)`, `muestrearCamino(camino, paso)`, `caminoEn(esc, x, z)`, `ajustarTerrenoACamino(esc, camino, opts)`, `excavarLago(esc, lago)`, `nivelesRio(esc, camino)`, `puentesDeCamino(esc, camino)`, `colocarPuentesNaturales(esc, rng, opts)`
 - **Cuevas y pueblos**: `envolverCuevaConMontana(esc, cueva, opts)`, `atravesarPueblo(esc, pueblo, camino)`, `puntoSalidaPueblo(pueblo, angulo)`
 - **Plataformas**: `nivelPlataformas(esc, rng, opts)`, `comprobarNivelPlataformas(esc)`, `estadoPeligro(el, t)`, `saltoCabe(salto)`
@@ -220,4 +220,25 @@ Ejemplo con `curl`:
 ```bash
 curl http://localhost:3000/api/capacidades
 curl http://localhost:3000/api/arboles
+```
+
+---
+
+## Medir y pintar con `window.WorldAPI`
+
+Coordenadas en metros con el origen en el centro: `x` al este, `z` al sur.
+
+```js
+WorldAPI.surveyTerrain({ cells: 20 });                          // mapa de alturas en texto
+WorldAPI.probe({ from: [0, -60], to: [0, 140], step: 5 });      // perfil: desnivel, pendiente máxima, agua
+WorldAPI.findSites({ kind: 'cliff', minHeight: 15, count: 3 }); // flat | cliff | shore | summit | river
+WorldAPI.captureMap({ center: [0, 0], size: 120, grid: 10 });   // { dataUrl, legend, … }
+WorldAPI.patch({
+  terrainZones: [{ mode: 'flatten', pos: { x: -40, z: 84 }, radius: 14, targetHeight: 20 }],
+  paint: [
+    { material: 'sand', pos: { x: 30, z: 60 }, radius: 12 },
+    { material: 'gravel', points: [[0, 0], [20, 30]], width: 5 },
+    { vegetation: 'flowers', density: 0.8, area: [[14, 60], [24, 62], [24, 100], [12, 100]] }
+  ]
+});
 ```

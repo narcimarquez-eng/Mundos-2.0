@@ -188,7 +188,7 @@ test('mar oceánico (Ultra Water): water.ocean se traduce, viaja en el snapshot 
   assert.strictEqual(api.getCurrentBlueprint().water.ocean, true);
   api.patch({ water: { ocean: false } });
   assert.strictEqual(ctx.esc.terreno.agua.oceano, undefined);
-  assert.strictEqual(api.getCurrentBlueprint().water, undefined, 'sin oleaje no se escribe el bloque water');
+  assert.strictEqual(api.getCurrentBlueprint().water.ocean, undefined, 'sin oleaje queda solo el agua general');
   // .escenario.json: el campo viaja con el resto del agua
   api.patch({ water: { ocean: { windSpeed: 6 } } });
   const json = JSON.parse(JSON.stringify(ctx.esc));
@@ -271,4 +271,98 @@ test('waterfall realistic y river realistic (WateryJS): sobreviven al snapshot y
   comprobar();
   api.patch({ pois: [{ id: 'salto', realistic: false }] });
   assert.ok(!ctx.esc.elementos.find(e => e.props._bpId === 'salto').props.realista);
+});
+
+test('el esquema y los prompts para IA documentan todas las opciones del motor', async () => {
+  const { api } = await nuevaAPI();
+  const { buildGeminiBridgePrompt } = await import('../js/ia-modal.js');
+  const esquema = api.getBlueprintSchema();
+  const f = esquema.properties;
+  assert.ok(f.paths.itemShape.points && f.paths.itemShape.realistic && f.paths.itemShape.closed);
+  assert.ok(f.atmosphere.fields.wind && f.atmosphere.fields.realisticWeather && f.atmosphere.fields.weatherIntensity);
+  assert.ok(f.water.properties.ocean);
+  assert.ok(f.terrain.fields.preset.nativeValues.includes('tepuis'));
+  const prompt = buildGeminiBridgePrompt(esquema);
+  for (const k of ['waterfallRealistic', 'lakeRealistic', 'volumetric_clouds', 'outcrop', 'garden', 'flower_meadow', 'structureKind', 'water.ocean', 'realisticWeather']) {
+    assert.ok(prompt.includes(k), k);
+  }
+});
+
+test('medir: probe, surveyTerrain y findSites dan coordenadas que cumplen lo pedido', async () => {
+  const { api, ctx } = await nuevaAPI();
+  assert.throws(() => api.surveyTerrain(), /escenario activo/);
+  const r = api.loadBlueprint({
+    name: 'Medida', size: 256, res: 257, biome: 'temperate', water: { active: true, level: 0 },
+    terrain: { preset: 'plains', seed: 5, zones: [
+      { mode: 'flatten', pos: { x: 0, z: 0 }, radius: 120, targetHeight: 10 },
+      { mode: 'cliff', pos: { x: 0, z: -90 }, radius: 34, height: 30, talud: 0.05, irregular: 0 },
+      { mode: 'lower', pos: { x: 70, z: 70 }, radius: 30, height: 20 }
+    ] }
+  });
+  assert.strictEqual(r.ok, true, r.error);
+  const p = api.probe({ x: 0, z: 0 });
+  assert.ok(Math.abs(p.height - 10) < 0.2 && p.slopeDeg < 1, JSON.stringify(p));
+  assert.ok(api.probe([70, 70]).waterDepth > 5);
+  assert.strictEqual(api.probe({ x: 999, z: 0 }).outOfBounds, true);
+  const perfil = api.probe({ from: [0, 0], to: [0, -90], step: 3 });
+  assert.ok(perfil.climb > 25 && perfil.maxSlopeDeg > 45 && !perfil.crossesWater);
+  const mapa = api.surveyTerrain({ cells: 16 });
+  assert.strictEqual(mapa.rows.length, 16);
+  assert.ok(mapa.rows.every(f => f.cells.split(' ').length === 16));
+  assert.ok(mapa.rows.some(f => f.cells.includes('~')));
+  const muro = api.findSites({ kind: 'cliff', near: { x: 0, z: -90 }, within: 60, minHeight: 15 })[0];
+  assert.ok(muro.wallHeight >= 15, JSON.stringify(muro));
+  // la rotación mira hacia fuera de la pared: alejándose por ella el terreno no sube
+  const a = muro.rotation * Math.PI / 180;
+  assert.ok(ctx.E.alturaEn(ctx.esc, muro.x - Math.sin(a) * 14, muro.z - Math.cos(a) * 14) > ctx.E.alturaEn(ctx.esc, muro.x, muro.z) + 8);
+  for (const s of api.findSites({ kind: 'flat', radius: 12 })) assert.ok(s.unevenness < 4 && api.probe(s).slopeDeg < 9);
+  const orilla = api.findSites({ kind: 'shore' })[0];
+  assert.ok(orilla && api.probe(orilla).waterDepth === undefined);
+  assert.throws(() => api.findSites({ kind: 'otra' }), /kind debe ser/);
+});
+
+test('paint: círculo, franja y polígono exactos; se acumula en patch y se recarga igual', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const r = api.loadBlueprint({
+    name: 'Pintura', size: 256, res: 257, terrain: { preset: 'plains', seed: 5 },
+    paint: [
+      { material: 'sand', pos: { x: 40, z: 40 }, radius: 10, soft: 0 },
+      { material: 'gravel', points: [[-60, 0], [-20, 0]], width: 6, soft: 0 },
+      { vegetation: 'flowers', density: 0.9, area: [[0, -60], [30, -60], [30, -30], [0, -30]], soft: 0 },
+      { material: 'chocolate', pos: { x: 0, z: 0 }, radius: 5 }
+    ]
+  });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.ok(r.report.warnings.some(w => /chocolate/.test(w.message)));
+  const mat = (x, z) => { const t = ctx.esc.terreno; return t.materiales[Math.round(z + 128) * t.res + Math.round(x + 128)]; };
+  const veg = (x, z) => { const t = ctx.esc.terreno; return ctx.E.decodVegetacion(t.vegetacion[Math.round(z + 128) * t.res + Math.round(x + 128)]).tipo; };
+  assert.deepStrictEqual([mat(40, 40), mat(49, 40), mat(52, 40)], [5, 5, 0]);
+  assert.deepStrictEqual([mat(-40, 2), mat(-40, 5)], [9, 0]);
+  assert.strictEqual(veg(15, -45), 'flores');
+  assert.strictEqual(api.probe({ x: 40, z: 40 }).material, 'sand');
+  assert.strictEqual(api.probe({ x: -40, z: 40 }).material, 'grass');
+  assert.strictEqual(api.probe({ x: 15, z: -45 }).vegetation, 'flowers');
+  const p2 = api.patch({ paint: [{ material: 'mud', vegetation: 'none', pos: { x: 0, z: 60 }, radius: 6, soft: 0 }] });
+  assert.strictEqual(p2.ok, true, p2.error);
+  const antes = Array.from(ctx.esc.terreno.materiales);
+  const bp = api.getCurrentBlueprint();
+  assert.strictEqual(bp.paint.length, 5);
+  api.loadBlueprint(bp);
+  assert.deepStrictEqual(Array.from(ctx.esc.terreno.materiales), antes);
+});
+
+test('patch de terrainZones: el Blueprint conserva las zonas anteriores y recoloca los objetos', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const refrescados = [];
+  api.loadBlueprint(Object.assign({}, BASE, { water: { active: true, level: -3 } }));
+  ctx.escena = { actualizarElemento: el => refrescados.push(el.props._bpId), construirCaminos() {}, actualizarTerreno() {} };
+  api.patch({ terrainZones: [{ mode: 'raise', pos: { x: 0, z: 40 }, radius: 20, height: 6 }] });
+  const r = api.patch({ terrainZones: [{ mode: 'lower', pos: { x: -90, z: 90 }, radius: 12, height: 4 }] });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.ok(refrescados.includes('fuente'));
+  assert.ok(!refrescados.includes('inicio'));
+  const bp = api.getCurrentBlueprint();
+  assert.strictEqual(bp.terrainZones.length, 2);
+  assert.strictEqual(bp.terrain.zones.length, 2);
+  assert.strictEqual(bp.water.level, -3);
 });
