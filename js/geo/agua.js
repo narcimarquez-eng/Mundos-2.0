@@ -644,6 +644,9 @@ export function crearCascadaReal(el, ctx) {
   const bruma = p.bruma == null ? 0.85 : clamp(p.bruma, 0, 1);
   const conRocas = p.rocas !== false;
   const conPoza = p.poza !== false;
+  // Cascada realista (WateryJS, js/lago-wateryjs.js): un solo salto libre; el velo y la poza de aquí se ocultan
+  // mientras WateryJS dibuja el chorro (las rocas, la bruma y las gotas se quedan)
+  const realista = !!p.realista && !lava;
   const aguaPolyHaven = p.aguaPolyHaven || '';
   const semilla = p.semilla || 1;
   const rnd = crearRnd(semilla * 131 + Math.round((el.x || 0) * 13 + (el.z || 0) * 29 + ancho * 7));
@@ -767,7 +770,7 @@ export function crearCascadaReal(el, ctx) {
   };
 
   // Mesetas geológicas escalonadas integradas en la ladera (el agua corre sobre cada meseta y cae sin dejar huecos)
-  const mesetas = alto >= 10.5
+  const mesetas = realista ? [] : alto >= 10.5
     ? [
         { ty: 0.34, hw: 0.068, avance: clamp(0.85 + alto * 0.025, 0.90, 1.35) },
         { ty: 0.67, hw: 0.072, avance: clamp(0.95 + alto * 0.028, 1.00, 1.45) }
@@ -1353,7 +1356,7 @@ export function crearCascadaReal(el, ctx) {
     geoVeloCascada(ancho, alto, salto, segXCont, segYCont, 0.02, 0.28, perfilVelo, obstaculosAgua),
     matExt
   );
-  veloExt.renderOrder = 3;
+  veloExt.renderOrder = 3; veloExt.userData.aguaCascada = true;
   g.add(veloExt);
 
   const matInt = crearMaterialCascada({
@@ -1364,7 +1367,7 @@ export function crearCascadaReal(el, ctx) {
     geoVeloCascada(ancho * 0.84, alto, salto, Math.max(10, Math.round(segXCont * 0.72)), Math.max(22, Math.round(segYCont * 0.78)), -0.06, 0.22, perfilVelo, obstaculosAgua),
     matInt
   );
-  veloInt.renderOrder = 2;
+  veloInt.renderOrder = 2; veloInt.userData.aguaCascada = true;
   g.add(veloInt);
 
   // 2b) Abanicos 3D de dispersión que saltan suavemente desde las piedras golpeadas por el chorro
@@ -1384,7 +1387,7 @@ export function crearCascadaReal(el, ctx) {
       faseTramo: 5.2
     });
     const veloDisp = new THREE.Mesh(geoDisp, matDisp);
-    veloDisp.renderOrder = 4;
+    veloDisp.renderOrder = 4; veloDisp.userData.aguaCascada = true;
     g.add(veloDisp);
   }
 
@@ -1396,7 +1399,7 @@ export function crearCascadaReal(el, ctx) {
     const matPoza = crearMaterialPozaEspuma(p.color, estiloAgua, ctx.tiempoAgua, aguaPolyHaven);
     const poza = new THREE.Mesh(new THREE.PlaneGeometry(rPoza * 2.1, rPoza * 1.85).rotateX(-Math.PI / 2), matPoza);
     poza.position.set(0, yPoza, zPozaFinal + 0.45);
-    poza.renderOrder = 3;
+    poza.renderOrder = 3; poza.userData.aguaCascada = true;
     g.add(poza);
   } else if (conPoza && lava) {
     const rPoza = Math.max(ancho * 0.78, 2.4);
@@ -1631,6 +1634,13 @@ export function crearCascadaReal(el, ctx) {
     g.userData.actualizarLuzDia(ctx && ctx.estadoLuzDia);
   }
 
+  if (realista) {
+    // Datos del salto en coordenadas locales (y sobre la base del elemento) para el chorro de WateryJS
+    g.userData.wateryCascada = { ancho, alto, zLabio: zInicioCentro, zPie: zPieCentro, yPie: yPieCentro, zPoza: zPozaFinal, yPoza, semilla, color: p.color };
+    // Lo que no es agua sólida sigue: si ya hay chorro realista para esta cascada, el velo clásico nace oculto
+    const lw = ctx && ctx.escena && ctx.escena.lagosWatery;
+    if (lw && lw.cascadaActiva === el.id) g.traverse(o => { if (o.userData.aguaCascada) o.visible = false; });
+  }
   g.userData.sinEscala = true;
   return g;
 }

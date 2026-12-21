@@ -1,6 +1,6 @@
 import {
-  DataTexture, RedFormat, RGFormat, DepthTexture, Frustum, HalfFloatType, LinearFilter, Matrix3, Matrix4, Mesh, OrthographicCamera,
-  PlaneGeometry, RenderTarget, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector4
+  DataTexture, RedFormat, RGFormat, DepthTexture, Frustum, HalfFloatType, LinearFilter, Matrix3, Matrix4, OrthographicCamera,
+  RenderTarget, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector4
 } from 'three'
 import { detailedBands, waterBands } from './spectrum.js'
 import { bakeWaveAtlas } from './wave-compute.js'
@@ -15,6 +15,7 @@ import { createWakeField } from './wake-field.js'
 import { wakePeriods, wakeSchedule } from './shedding.js'
 import { hollowLimit, memoryBins } from './shore-memory.js'
 import { createShoreGrid } from './shore-grid.js'
+import { createSurfaceSet } from './surface-set.js'
 import { createFoamDrift } from './foam-drift.js'
 import { createDynamics } from './dynamics.js'
 import { sheetTarget } from './sheet.js'
@@ -157,7 +158,7 @@ export async function createWater({
   const screen = new Scene()
   const events = slots.map(() => ({ time: -Infinity, x: 0, z: 0, strength: 0, silt:0, vx:0, vz:0, radius:.085 }))
   const lifts=slots.map((_,i)=>u['waLift'+i].value)
-  let disposed = false, drawing = false, cursor = 0, time = 0, frame = 0, mesh, underwater
+  let disposed = false, drawing = false, warming = null, cursor = 0, time = 0, frame = 0, surface
   const cfg = { ...defaults }
   // `run` is cfg with the gated current (flow × stream). The stream gate
   // scales every velocity without re-baking paths, and the vortex and
@@ -632,7 +633,7 @@ export async function createWater({
     u.waSection.value.set(active.sx,active.sz,radius,Number(!!cfg.network))
     u.waInside.value.set(active.vx,active.vz,0,0)
     const swash=cfg.sheet?.runout
-    u.waWashState.value.set(swash?.sim.nz??0,swash?.sim.blend??0,0,0)
+    u.waWashState.value.set(swash?.sim.nz??0,swash?.sim.displayBlend??swash?.sim.blend??0,0,0)
     if(profileAt(v[12],v[14])&&!cutSwash(swash,camera.near,v,p,seconds)) {
       columnBody.gap=undefined;columnBody.foam=columnBody.vy=0
       const probe=cfg.sheet.columnAt(v[12],v[13],v[14],seconds,columnBody)
@@ -676,7 +677,7 @@ export async function createWater({
     u.waClip.value.set(camera.near, camera.far, 1 / source.width, 1 / source.height)
     u.waOpt.value.w = camera.reversedDepth ? 1 : 0
     // Keep the drop cycle continuous over long-running clocks (1.83 and 2.24 Hz).
-    u.waClock.value.set(time % 100, (time % 0.81) / 0.81,
+    u.waClock.value.set(time % 100, (time / 0.81) % 128,
       time * (cfg.current[0] + 0.016), time * (cfg.current[1] + 0.009))
     const {phase,short,fine,light:lightTime}=waveTime(time,cfg,origin,clock)
     clockActive=true
@@ -716,7 +717,7 @@ export async function createWater({
       u.waSheetDepth.value=layer.depthTexture
     }
     renderer.setRenderTarget(output,face,outputMip)
-    if(underwater){
+    {
       // Outside the sensor's range only one medium can be visible.
       // The conservative bound includes camera roll, asymmetric frusta,
       // local surface tilt and the interface's wave evaluation band.
@@ -725,11 +726,33 @@ export async function createWater({
       const bound=radius*(1+Math.max(Math.abs(z),Math.abs(1-z))/x+Math.max(Math.abs(w),Math.abs(1-w))/y)*1.5+(port ? .19 : 0)
       const gap=u.waEye.value.y-(port?cfg.level:u.waMedium.value.x)
       const mixed=u.waSection.value.w>1.5
-      mesh.visible=mixed||(radius?gap>=-bound:!u.waMedium.value.y)
-      underwater.visible=mixed||(radius?gap<=bound:!!u.waMedium.value.y)
+      surface.select(mixed||(radius?gap>=-bound:!u.waMedium.value.y),mixed||(radius?gap<=bound:!!u.waMedium.value.y))
+    }
+    if(splash){
+      splash.frame(camera,seconds,source.depthTexture,cfg.sheet?layer.depthTexture:null,source.height)
+      if(u.waMedium.value.y)splash.object.visible=false
+    }
+    if(warming){
+      // Compile for exactly the target, textures and state of this pass.
+      warming.ready=surface.prepare()
+      return
     }
     renderer.render(screen, camera2d)
+    surface.drawn()
     frame++
+  }
+
+  // Airborne water from createSplash(), drawn over the finished surface.
+  // The host keeps ownership. Pass null to detach it.
+  let splash=null
+  async function setSplash(next){
+    splash?.object?.removeFromParent()
+    splash=null
+    if(!next)return
+    const object=next.object??await next.prepare(target.depthTexture)
+    if(disposed)return
+    screen.add(object)
+    splash=next
   }
 
   function pass(scene, camera, source, seconds, output) {
@@ -799,9 +822,8 @@ export async function createWater({
   function dispose() {
     if (disposed) return
     disposed = true
-    mesh?.geometry.dispose()
-    mesh?.material.dispose()
-    underwater?.material.dispose()
+    splash?.object?.removeFromParent()
+    surface?.dispose()
     rays?.dispose()
     boundary?.dispose()
     bankMap?.dispose();bankGrid?.dispose()
@@ -818,20 +840,13 @@ export async function createWater({
   }
   try {
     set(settings)
-    const glMaterial=wet=>new ShaderMaterial({
-      name: wet?'WateryJS submerged':'WateryJS surface', uniforms: u, vertexShader,
-      fragmentShader:cameraFragment(wet), depthTest: false, depthWrite: false
-    })
-    const material = gpu ? native.createPass(u) : glMaterial(false)
-    mesh = new Mesh(new PlaneGeometry(2, 2), material)
-    mesh.frustumCulled = false
-    if (gpu) mesh.onBeforeRender = material.userData.sync
-    else {
-      underwater=new Mesh(mesh.geometry,glMaterial(true))
-      underwater.frustumCulled=false
-      screen.add(underwater)
-    }
-    screen.add(mesh)
+    surface=createSurfaceSet({renderer,screen,camera:camera2d,uniforms:u,
+      expected:()=>[cfg.sheet?.plume&&'plume',cfg.sheet?.plume&&'mist',cfg.memory&&'ponds',contacts.live&&'hulls'],
+      material:(wet,off)=>gpu?native.createPass(u,wet,off):
+      new ShaderMaterial({
+        name: wet?'WateryJS submerged':'WateryJS surface', uniforms: u, vertexShader,
+        fragmentShader:cameraFragment(wet,off), depthTest: false, depthWrite: false
+      })})
   } catch (error) {
     dispose()
     throw error
@@ -1015,7 +1030,7 @@ export async function createWater({
     cfg.weatherField?.set(state)
   }
   return {
-    set, disturb, wade, clear, dispose, contact, heightAt, columnAt, sample,
+    set, setSplash, disturb, wade, clear, dispose, contact, heightAt, columnAt, sample,
     weather,
     levelAt,
     /**
@@ -1181,13 +1196,25 @@ export async function createWater({
       if (!scene?.isObject3D) throw new TypeError('Expected a Three.js scene')
       pass(scene, camera, target, seconds, output)
     },
+    /**
+     * Compile the surface shader off the main thread. Runs the passes that
+     * render() would, leaves the output alone, and resolves once a first
+     * render() with the same output no longer blocks.
+     */
+    async prepare(scene, camera, seconds = time, output = renderer.getRenderTarget()) {
+      if (!scene?.isObject3D) throw new TypeError('Expected a Three.js scene')
+      const job = warming = {}
+      try { pass(scene, camera, target, seconds, output) }
+      finally { warming = null }
+      await job.ready
+    },
     compose(camera, source, seconds, output = null) {
       pass(null, camera, source, seconds, output)
     },
     get stats() {
       return {
         renderer: gpu ? 'webgpu' : 'webgl2', waves: atlas.backend, fallback: atlas.issue, hdr,
-        localWeather:!!run.weatherField,
+        localWeather:!!run.weatherField, surface:surface.stats,
         runout:cfg.sheet?.runout?.backend??null,
         network:cfg.network?{...cfg.network.stats,visible:view?.ids??[],dropped:view?.dropped??0}:null,
         lightField: u.waPool.value.z>0 ? cfg.lightField : 0, crossing: u.waPort.value.x, foamDrift:u.waDrift.value.y, shedding:!!u.waDrift.value.w, dynamics: dynamics?.stats,

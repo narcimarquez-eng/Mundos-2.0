@@ -917,6 +917,7 @@ function panelCaminos() {
       deslizador('Ancho', c.ancho, 1, 60, 0.5, (v, fin) => { c.ancho = v; if (fin) { terminarEdicionCamino(); } else escena.construirCaminos(); }, v => v + ' m'),
       casilla('Circuito cerrado', c.cerrado, v => { puntoDeshacer(); c.cerrado = v; terminarEdicionCamino(); }),
       casilla('Líneas en los bordes', c.bordes, v => { c.bordes = v; terminarEdicionCamino(); }),
+      E.esRio(c) ? casilla('Rápidos realistas (WateryJS: corriente y espuma alrededor de las rocas, en el tramo cercano a la cámara)', !!c.realista, v => { if (v) c.realista = true; else delete c.realista; terminarEdicionCamino(); }) : null,
       E.esRio(c) ? ayuda('El agua corre del primer punto (verde) al último y nunca sube: «Excavar cauce» hunde el terreno a lo largo del río. Donde cruza un camino queda un vado.') : null,
       ayuda(c.puntos.length + ' puntos · ' + Math.round((E.muestrearCamino(c, 3).slice(-1)[0] || { d: 0 }).d) + ' m. Toca para añadir al final, toca sobre el camino para insertar, arrastra un punto para moverlo y botón derecho sobre un punto para quitarlo.'),
       botones(

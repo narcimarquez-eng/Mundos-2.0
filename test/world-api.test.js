@@ -246,3 +246,29 @@ test('lake realistic (agua realista WateryJS): se traduce a props.realista, sobr
   api.patch({ pois: [{ id: 'lago', realistic: false }] });
   assert.ok(!lago().props.realista);
 });
+
+test('waterfall realistic y river realistic (WateryJS): sobreviven al snapshot y al patch', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const puntos = [{ x: -40, z: 0 }, { x: 0, z: 5 }, { x: 40, z: 0 }];
+  const r = api.loadBlueprint(Object.assign({}, BASE, {
+    pois: [{ id: 'salto', type: 'waterfall', pos: { x: 20, z: 20 }, realistic: true }],
+    paths: [
+      { style: 'river', width: 6, points: puntos, realistic: true },
+      { style: 'dirt', width: 4, points: puntos.map(p => ({ x: p.x, z: p.z + 40 })), realistic: true }
+    ]
+  }));
+  assert.strictEqual(r.ok, true, JSON.stringify(r.error || ''));
+  const comprobar = () => {
+    assert.strictEqual(ctx.esc.elementos.find(e => e.props._bpId === 'salto').props.realista, true);
+    assert.strictEqual(ctx.esc.caminos.find(c => c.tipo === 'riachuelo').realista, true);
+    assert.ok(!ctx.esc.caminos.find(c => c.tipo !== 'riachuelo').realista, 'solo los ríos');
+  };
+  comprobar();
+  const bp = api.getCurrentBlueprint();
+  assert.strictEqual(bp.pois.find(p => p.id === 'salto').realistic, true);
+  assert.deepStrictEqual(bp.paths.map(p => p.realistic), [true, undefined]);
+  api.loadBlueprint(bp);
+  comprobar();
+  api.patch({ pois: [{ id: 'salto', realistic: false }] });
+  assert.ok(!ctx.esc.elementos.find(e => e.props._bpId === 'salto').props.realista);
+});
