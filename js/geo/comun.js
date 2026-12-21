@@ -21,11 +21,11 @@ export function _texturasMusgoReal() {
     return t;
   };
   _TEX_MUSGO_CACHE = {
-    parche: cargar('assets/texturas/musgo/musgo_parche.png', true, false),
+    parche: cargar('assets/texturas/musgo/musgo_parche.webp', true, false),
     parcheN: cargar('assets/texturas/musgo/musgo_parche_n.jpg', false, false),
     pbr: cargar('assets/texturas/musgo/musgo_pbr.jpg', true, true),
     pbrN: cargar('assets/texturas/musgo/musgo_pbr_n.jpg', false, true),
-    hiedra: cargar('assets/texturas/musgo/hiedra_colgante.png', true, false),
+    hiedra: cargar('assets/texturas/musgo/hiedra_colgante.webp', true, false),
     hiedraN: cargar('assets/texturas/musgo/hiedra_colgante_n.jpg', false, false)
   };
   return _TEX_MUSGO_CACHE;

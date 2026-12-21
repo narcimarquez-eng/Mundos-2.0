@@ -1,5 +1,5 @@
 // Texturas reales del suelo y de los caminos, en una sola textura por capas (DataArrayTexture):
-//   - 12 texturas del atlas de terreno de ambientCG (assets/terreno/atlas.jpg, CC0), una por material del suelo
+//   - celdas del atlas de terreno de ambientCG (assets/terreno/celda-NN.webp, CC0; tools/preparar-celdas-suelo.mjs)
 //   - fotos de la biblioteca del Creador de Pueblos (assets/texturas/suelo/…) para caminos y baldosa
 // El terreno mezcla las capas con un «mapa de mezcla» (pesos por punto de la rejilla, filtrados para que las
 // transiciones sean suaves) y los caminos llevan su capa por vértice. Se repiten en metros y se muestrean dos veces
@@ -53,43 +53,49 @@ function cargarImagen(src) {
   return new Promise((ok, mal) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => mal(new Error('No se pudo cargar ' + src)); im.src = rutaMundos(src); });
 }
 
+// Archivos de una capa: { foto, normal } (la normal es opcional: sin ella el relieve sale de la foto)
+function archivosCapa(c) {
+  if (c.atlas != null) return { foto: 'assets/terreno/celda-' + c.atlas + '.webp' };
+  if (c.hd) return { foto: 'assets/texturas/terreno_hd/' + c.hd + '.jpg', normal: 'assets/texturas/terreno_hd/' + c.hd + '_n.jpg' };
+  if (c.roca) return { foto: 'assets/rocas/' + c.roca + '.jpg', normal: 'assets/rocas/' + c.roca + '_n.jpg' };
+  return { foto: 'assets/texturas/' + c.foto + '.jpg' };
+}
+// Capas que los shaders muestrean en cualquier mundo: hierba, hierba seca, tierra, grava, musgo y roca
+const CAPAS_BASE = [0, 1, 2, 3, 8, 9];
+
 let promesa = null;
-// Carga las texturas una vez: Promise<{ capas: DataArrayTexture (RGB=albedo, A=altura), normales: DataArrayTexture (RG=normal, B=roughness, A=AO), atlasCelda(i) }>
+// Prepara las texturas una vez: Promise<{ capas: DataArrayTexture (RGB=albedo, A=altura), normales: DataArrayTexture
+// (RG=normal, B=roughness, A=AO), pedirCapas(indices), atlasCelda(i) }>
+// Se resuelve con las capas básicas; las demás (nieve, hielo, arena, otras rocas…) se descargan con pedirCapas() la
+// primera vez que el mundo las usa. Mientras llegan se ven con el color plano del material.
 export function cargarSuelos(tam) {
   if (promesa) return promesa;
   tam = tam || 512;
   promesa = (async () => {
-    const atlas = await cargarImagen('assets/terreno/atlas.jpg');
-    const fotos = {};
-    const normalesRoca = {};
-    const hdKeys = [...new Set(CAPAS.filter(c => c.hd).map(c => c.hd))];
-    const rocaKeys = [...new Set(CAPAS.filter(c => c.roca).map(c => c.roca))];
-    await Promise.all(CAPAS.filter(c => c.foto).map(async c => { fotos[c.foto] = await cargarImagen('assets/texturas/' + c.foto + '.jpg'); }));
-    await Promise.all(hdKeys.map(async k => {
-      fotos['hd/' + k] = await cargarImagen('assets/texturas/terreno_hd/' + k + '.jpg');
-      normalesRoca['hd/' + k] = await cargarImagen('assets/texturas/terreno_hd/' + k + '_n.jpg').catch(() => null);
-    }));
-    await Promise.all(rocaKeys.map(async k => {
-      fotos['roca/' + k] = await cargarImagen('assets/rocas/' + k + '.jpg');
-      normalesRoca['roca/' + k] = await cargarImagen('assets/rocas/' + k + '_n.jpg').catch(() => null);
-    }));
     const cv = document.createElement('canvas'); cv.width = cv.height = tam;
     const ctx = cv.getContext('2d', { willReadFrequently: true });
     const tamCapa = tam * tam * 4;
     const datos = new Uint8Array(tamCapa * CAPAS.length);
     const datosNorm = new Uint8Array(tamCapa * CAPAS.length);
     const alturaTmp = new Float32Array(tam * tam);
-    const celda = atlas.width / 10;
 
+    // Color plano (y relieve neutro) hasta que llegue la foto
+    const plano = new THREE.Color();
     CAPAS.forEach((c, i) => {
+      const id = Object.keys(CAPA_MATERIAL).find(k => CAPAS[CAPA_MATERIAL[k]] === c || archivosCapa(CAPAS[CAPA_MATERIAL[k]]).foto === archivosCapa(c).foto);
+      const mat = E.MATERIALES.find(m => m.id === +id);
+      const hex = plano.set(mat ? mat.color : '#7a8a5a').getHex(THREE.SRGBColorSpace);
+      const r = hex >> 16, g = (hex >> 8) & 255, b = hex & 255, rug = Math.round((RUGOSIDAD_CAPA[i] ?? 0.86) * 255);
+      new Uint32Array(datos.buffer, i * tamCapa, tam * tam).fill(((128 << 24) | (b << 16) | (g << 8) | r) >>> 0);
+      new Uint32Array(datosNorm.buffer, i * tamCapa, tam * tam).fill(((201 << 24) | (rug << 16) | (128 << 8) | 128) >>> 0);
+    });
+
+    const pintarCapa = (i, foto, normal) => {
+      const c = CAPAS[i];
       ctx.clearRect(0, 0, tam, tam);
-      if (c.atlas != null) ctx.drawImage(atlas, (c.atlas % 10) * celda, Math.floor(c.atlas / 10) * celda, celda, celda, 0, 0, tam, tam);
-      else if (c.hd) ctx.drawImage(fotos['hd/' + c.hd], 0, 0, tam, tam);
-      else if (c.roca) {
-        ctx.filter = 'brightness(' + (GANANCIA_ROCA[c.roca] || 1) + ')';
-        ctx.drawImage(fotos['roca/' + c.roca], 0, 0, tam, tam);
-        ctx.filter = 'none';
-      } else ctx.drawImage(fotos[c.foto], 0, 0, tam, tam);
+      if (c.roca) ctx.filter = 'brightness(' + (GANANCIA_ROCA[c.roca] || 1) + ')';
+      ctx.drawImage(foto, 0, 0, tam, tam);
+      ctx.filter = 'none';
 
       const img = ctx.getImageData(0, 0, tam, tam).data;
       const baseOff = i * tamCapa;
@@ -115,10 +121,9 @@ export function cargarSuelos(tam) {
 
       // 2) Empaqueta PBR (R=normalX, G=normalY, B=roughness, A=AO de cavidad) en datosNorm
       let normReal = null;
-      const keyN = c.roca ? ('roca/' + c.roca) : (c.hd ? ('hd/' + c.hd) : null);
-      if (keyN && normalesRoca[keyN]) {
+      if (normal) {
         ctx.clearRect(0, 0, tam, tam);
-        ctx.drawImage(normalesRoca[keyN], 0, 0, tam, tam);
+        ctx.drawImage(normal, 0, 0, tam, tam);
         normReal = ctx.getImageData(0, 0, tam, tam).data;
       }
       const roughBase = RUGOSIDAD_CAPA[i] != null ? RUGOSIDAD_CAPA[i] : 0.86;
@@ -154,7 +159,7 @@ export function cargarSuelos(tam) {
           datosNorm[baseOff + o + 3] = Math.round(ao * 255);
         }
       }
-    });
+    };
 
     const crearArrayTex = arr => {
       const t = new THREE.DataArrayTexture(arr, tam, tam, CAPAS.length);
@@ -169,15 +174,45 @@ export function cargarSuelos(tam) {
     const tex = crearArrayTex(datos);
     const texNorm = crearArrayTex(datosNorm);
 
+    // Descarga las capas que falten. Las que comparten foto (tierra del suelo y de los caminos) llegan juntas, y cada
+    // tanda sube la textura a la tarjeta una sola vez.
+    const pedidas = new Map(); // foto → promesa
+    const pedirCapas = async (indices, exigir) => {
+      const nuevas = [], espera = [];
+      for (const i of indices) {
+        if (!CAPAS[i]) continue;
+        const { foto, normal } = archivosCapa(CAPAS[i]);
+        if (pedidas.has(foto)) { espera.push(pedidas.get(foto)); continue; }
+        const p = Promise.all([cargarImagen(foto), normal ? cargarImagen(normal).catch(() => null) : null]);
+        pedidas.set(foto, p); espera.push(p);
+        nuevas.push([foto, p]);
+      }
+      let pintadas = 0;
+      for (const [foto, p] of nuevas) {
+        try {
+          const [im, nor] = await p;
+          CAPAS.forEach((c, i) => { if (archivosCapa(c).foto === foto) pintarCapa(i, im, nor); });
+          pintadas++;
+        } catch (e) {
+          pedidas.delete(foto); // se podrá reintentar
+          if (exigir) throw e;
+          console.warn('Textura del suelo:', e.message);
+        }
+      }
+      if (pintadas) { tex.needsUpdate = true; texNorm.needsUpdate = true; }
+      await Promise.allSettled(espera);
+    };
+    await pedirCapas(CAPAS_BASE, true);
+
+    // Una celda del atlas como textura suelta (islotes): se rellena al llegar la imagen
     const cacheCelda = {};
     const atlasCelda = i => {
       if (cacheCelda[i]) return cacheCelda[i];
-      const c2 = document.createElement('canvas'); c2.width = c2.height = 256;
-      c2.getContext('2d').drawImage(atlas, (i % 10) * celda, Math.floor(i / 10) * celda, celda, celda, 0, 0, 256, 256);
-      const t = new THREE.CanvasTexture(c2); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const t = new THREE.TextureLoader().load(rutaMundos(archivosCapa({ atlas: i }).foto));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       return (cacheCelda[i] = t);
     };
-    return { capas: tex, normales: texNorm, atlasCelda };
+    return { capas: tex, normales: texNorm, pedirCapas, atlasCelda };
   })();
   promesa.catch(e => { console.warn('Texturas del suelo:', e); promesa = null; });
   return promesa;
@@ -220,6 +255,7 @@ export function crearMezcla(res) {
   t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.needsUpdate = true;
+  t.userData.capas = new Set(); // capas con algún peso: las que hay que tener descargadas
   return t;
 }
 // Escribe en la mezcla el material de cada punto de la región (uno de los 24 canales a 255)
@@ -241,7 +277,8 @@ function _ruidoMezcla(x, z) {
 
 export function actualizarMezcla(mezcla, esc, reg, rango) {
   const t = esc.terreno, r = t.res, d = mezcla.image.data, capa = r * r * 4, h = t.alturas, p = E.paso(esc);
-  const pon = (k, ci, w) => { const o = (ci >> 2) * capa + k * 4 + (ci & 3); d[o] = Math.min(255, d[o] + w); };
+  const usadas = mezcla.userData.capas || (mezcla.userData.capas = new Set());
+  const pon = (k, ci, w) => { usadas.add(ci); const o = (ci >> 2) * capa + k * 4 + (ci & 3); d[o] = Math.min(255, d[o] + w); };
   const CAPA_TIERRA = CAPA_MATERIAL[3], CAPA_GRAVA = CAPA_MATERIAL[9], CAPA_SECA = CAPA_MATERIAL[2];
   for (let j = reg.j0; j <= reg.j1; j++) for (let i = reg.i0; i <= reg.i1; i++) {
     const k = j * r + i;

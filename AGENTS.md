@@ -18,6 +18,7 @@ npm run dev      # Arranca server.js en http://0.0.0.0:3000 (equivalente a npm s
 npm run build    # Verifica sintaxis del servidor (node --check server.js)
 npm run lint     # Verificación rápida (node --check server.js)
 npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.test.js)
+npm run empaquetar  # Genera _site/, la web comprimida que se publica en GitHub Pages (no hace falta para desarrollar)
 ```
 
 - **Puerto exacto:** `3000` (`PORT` configurable por variable de entorno).
@@ -53,7 +54,13 @@ npm test         # Ejecuta la batería de tests del núcleo (node --test test/*.
   - `js/casas-pueblo-3d.js`, `js/pueblos3d.js` — `house` (`casa_pueblo`) y `village_cluster` (`pueblo`).
   - `js/unir-piezas.js` — `unirPiezas(raiz)`: al construir un elemento de `TIPOS_UNIBLES`, `Escena3D` une las mallas quietas que comparten material (menos órdenes de dibujo, misma imagen). **Si un constructor anima una malla o un grupo** (lo mueve, gira, escala u oculta), márcalo con `userData.movil = true`; si no, quedará soldado al resto. Los materiales con `onBeforeCompile` solo se unen con `material.userData.unible = true` (su shader no debe usar la posición local). Se desactiva con `escena.o.unirPiezas = false`.
   - `js/escenario-core.js` — núcleo de datos, rejilla de alturas, biomas, trazador y suavizado de caminos (`caminos`) y serialización `.escenario.json`.
+- **Publicación (`tools/empaquetar.mjs`):** en desarrollo `js/` se sirve en módulos sueltos; al publicar, el workflow de Pages ejecuta `npm run empaquetar`, que junta con esbuild los módulos de cada página en `_site/paquete/` (three incluido, sin CDN), reduce cada worker a un archivo y comprime el resto. No toca las fuentes. Al escribir código del motor:
+  - Rutas a recursos: relativas a la página (`assets/…`, con `rutaMundos`) o `new URL('./x', import.meta.url)`; ambas siguen valiendo empaquetadas.
+  - Workers: siempre `new Worker(new URL('./x.js', import.meta.url), { type: 'module' })`, para que el empaquetador los encuentre.
+  - Los módulos que se inyectan en marcha se leen de `SCRIPTS` en `js/pueblos3d.js`. Una lista nueva en otro archivo hay que añadirla a `modulosInyectados()`.
+  - Si actualizas three, cambia a la vez el `importmap` de las páginas y `devDependencies.three` (el empaquetador falla si no coinciden).
 - **Terreno, materiales PBR, vegetación y skyboxes:**
+  - `js/suelos.js` descarga al principio solo las capas de suelo básicas (`CAPAS_BASE`); el resto (nieve, arena, hielo, otras rocas…) llega con `suelos.pedirCapas(indices)` cuando la mezcla del terreno, un camino o un acantilado las usa. Si un shader nuevo muestrea una capa fija, añádela a `CAPAS_BASE`. Las celdas del atlas (`assets/terreno/celda-NN.webp`) se sacan con `node tools/preparar-celdas-suelo.mjs`.
   - `js/suelos.js` — malla 3D del terreno, shader triplanar, mezcla de piedra/musgo por pendiente y micro-relieve en caminos de tierra.
   - `js/rocas.js` — formaciones rocosas y acantilados (`caliza_estratificada`, `granito_anguloso`, `basalto_columnar`, `volcanica_obsidiana`).
   - `js/pbr-locales.js`, `js/pbr-relieve.js`, `js/texturas-lib.js`, `js/fotorrealismo.js` — carga y caché de texturas PBR (locales en `assets/terreno/`, `assets/rocas/`, `assets/texturas/` y Poly Haven 2K), CSM, IBL y 5 pilares.

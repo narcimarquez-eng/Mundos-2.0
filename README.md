@@ -167,6 +167,7 @@ La clave `GEMINI_API_KEY` se lee **siempre en el servidor (`server.js`)** median
 2. **Despliegue de `server.js` desde GitHub (Cloud Run, Render, Railway, Fly.io) o local**:
    - Define el secreto `GEMINI_API_KEY` en **Settings → Secrets and variables → Actions** (o en las variables de entorno de tu plataforma conectada al repo), o crea un `.env` local a partir de `.env.example`.
 3. **GitHub Pages (estático, mediante `.github/workflows/deploy-pages.yml`)**:
+   - Al subir a `main`, el workflow ejecuta `npm run empaquetar` (`tools/empaquetar.mjs`): junta y comprime el código en `_site/` y publica esa carpeta. Para verla en local: `npm run empaquetar` y sirve `_site/` con cualquier servidor estático.
    - GitHub Pages no ejecuta Node.js y por seguridad no debe llevar `GEMINI_API_KEY` en archivos públicos.
    - Puedes usar el modo **Puente JSON (Sin API / 0 €)** sin servidor, o crear en GitHub la variable pública **Settings → Secrets and variables → Actions → Variables → `AI_API_BASE_URL`** apuntando a tu instancia desplegada de `server.js` (donde vive `GEMINI_API_KEY` con `AI_CORS_ORIGIN=https://<tu-usuario>.github.io`).
 

@@ -35,15 +35,19 @@ jobs:
             fs.writeFileSync("js/ai-config.js", content, "utf8");
           '
 
-      - name: Preparar artefacto estático
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm install --no-save --no-package-lock --no-audit --no-fund
+
+      # Junta y comprime el código en _site/ (tools/empaquetar.mjs). Falla si una página pide un archivo que no existe
+      - name: Empaquetar la web
         run: |
-          mkdir -p _site
-          cp -r index.html editor.html visor.html creador-de-pueblos.html juego-25d.html css js assets glb public mundos apps enemigos-editor _site/ 2>/dev/null || true
-          # Portada, editor y juegos: falla el despliegue si falta alguna página principal
-          for f in index.html editor.html visor.html juego-25d.html creador-de-pueblos.html; do test -f "_site/$f"; done
-          # Apps construidas sobre el motor (js/runtime.js): falla el despliegue si falta la de Crónicas o su mapa
-          test -f _site/apps/cronicas/index.html
-          test -f _site/apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json
+          npm run empaquetar
+          for f in index.html editor.html visor.html juego-25d.html creador-de-pueblos.html apps/cronicas/index.html apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json; do test -f "_site/$f"; done
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
