@@ -300,7 +300,9 @@ app.post('/api/ai/generate-blueprint', async (req, res) => {
       '- Elige biome, skyboxPreset, rockStyle y atmosphere coherentes con la descripción.',
       '- Usa terrain.preset válido (valley_cliff, highlands, cove, island, plains) con seed entera y reliefScale entre 0.5 y 1.6.',
       '- Coloca entre 4 y 8 POIs bien distribuidos usando zonas relativas (center, north_cliff, south_meadow, east_hill, west_grove, northwest, southeast, near:<id>) con ids cortos y únicos.',
-      '- Conecta los POIs principales con 1 a 3 paths coherentes (dirt o cobblestone).',
+      '- Conecta los POIs principales con 1 a 3 paths coherentes (dirt o cobblestone). Los ríos son paths de style river con points de la parte alta a la baja.',
+      '- El motor tiene opciones realistas; úsalas cuando encajen con la descripción, siguiendo las condiciones del esquema: water.ocean (mar con oleaje), realistic: true en lake, en waterfall (pared casi vertical) y en paths de style river (pendiente suave), atmosphere.realisticWeather (lluvia, nieve o tormenta) y skyboxPreset volumetric_clouds.',
+      '- Para enriquecer el paisaje usa también garden, flower_meadow, outcrop y structure (vallas, muros, puentes, jardín; elige kind del esquema).',
       '- Evita dejar el centro sin luz solar salvo que el usuario pida explícitamente noche.'
     ].join('\n');
 
@@ -379,7 +381,8 @@ app.post('/api/ai/improve-blueprint', async (req, res) => {
       'Analiza las imágenes y el informe espacial buscando: composición, iluminación y sombras, obstáculos (árboles/rocas) tapando la vista, coherencia de niebla/skybox y cualquier warning del informe.',
       'Devuelve EXCLUSIVAMENTE un objeto JSON válido con exactamente dos claves:',
       '{ "patch": { ...parche conciso válido para WorldAPI.patch()... }, "notes": "2-3 líneas en español resumiendo qué se ha corregido" }',
-      'Reglas para "patch": modifica solo lo necesario (atmosphere, skyboxPreset, rockStyle, mover/ajustar/eliminar POIs por id o ajustar paths). No devuelvas terreno completo ni campos vacíos.'
+      'Reglas para "patch": modifica solo lo necesario (atmosphere, skyboxPreset, rockStyle, mover/ajustar/eliminar POIs por id o ajustar paths). No devuelvas terreno completo ni campos vacíos. Si incluyes paths, envía la lista completa: sustituye a la anterior.',
+      'Opciones realistas que puedes activar o quitar si mejoran la escena: realistic en POIs lake y waterfall (pared casi vertical) y en paths de style river; atmosphere.realisticWeather con lluvia, nieve o tormenta; skyboxPreset volumetric_clouds.'
     ].join('\n');
 
     parts.push({

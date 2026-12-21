@@ -272,3 +272,18 @@ test('waterfall realistic y river realistic (WateryJS): sobreviven al snapshot y
   api.patch({ pois: [{ id: 'salto', realistic: false }] });
   assert.ok(!ctx.esc.elementos.find(e => e.props._bpId === 'salto').props.realista);
 });
+
+test('el esquema y los prompts para IA documentan todas las opciones del motor', async () => {
+  const { api } = await nuevaAPI();
+  const { buildGeminiBridgePrompt } = await import('../js/ia-modal.js');
+  const esquema = api.getBlueprintSchema();
+  const f = esquema.properties;
+  assert.ok(f.paths.itemShape.points && f.paths.itemShape.realistic && f.paths.itemShape.closed);
+  assert.ok(f.atmosphere.fields.wind && f.atmosphere.fields.realisticWeather && f.atmosphere.fields.weatherIntensity);
+  assert.ok(f.water.properties.ocean);
+  assert.ok(f.terrain.fields.preset.nativeValues.includes('tepuis'));
+  const prompt = buildGeminiBridgePrompt(esquema);
+  for (const k of ['waterfallRealistic', 'lakeRealistic', 'volumetric_clouds', 'outcrop', 'garden', 'flower_meadow', 'structureKind', 'water.ocean', 'realisticWeather']) {
+    assert.ok(prompt.includes(k), k);
+  }
+});

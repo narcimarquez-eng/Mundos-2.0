@@ -2049,13 +2049,15 @@ export function getBlueprintSchema(E) {
           fogDensity: { type: 'number (0..1)', default: 0.25 },
           clouds: { type: 'number (0..1)', default: 0.42 },
           weather: { type: 'enum', values: ['clear', 'rain', 'storm', 'snow', 'dust', 'ash', 'fireflies'], default: 'clear' },
+          weatherIntensity: { type: 'number (0..1)', description: 'Intensidad de la lluvia, nieve, polvo…' },
+          wind: { type: 'number (0..1)', description: 'Viento: mueve la vegetación, la lluvia y las olas del mar.' },
           realisticWeather: { type: 'boolean', default: false, description: 'Lluvia, nieve y rayos de AllWeatherJS (gotas que chocan con el suelo, no caen bajo techo, trueno con retraso). Combínalo con skyboxPreset "volumetric_clouds" para nubes 3D que siguen al clima.' }
         }
       },
       terrain: {
         type: 'object',
         fields: {
-          preset: { type: 'enum', values: ['valley_cliff', 'highlands', 'cove', 'island', 'plains', 'archipelago'], default: 'valley_cliff' },
+          preset: { type: 'enum', values: ['valley_cliff', 'highlands', 'cove', 'island', 'plains', 'archipelago'], nativeValues: ((E && E.TIPOS_TERRENO) || []).map(t => t[0]), default: 'valley_cliff', description: 'También admite los nativeValues (relieve en bruto, sin zona central allanada). Con paredes casi verticales, buenas para waterfall realistic: tepuis, mesas, canones, desfiladero.' },
           seed: { type: 'integer', default: 42 },
           reliefScale: { type: 'number', range: [0.3, 2.0], default: 1.0 },
           snowLine: { type: 'number (m, opcional)', description: 'Cota de nieve. Por defecto solo el bioma nevado tiene nieve en cumbres.' },
@@ -2083,6 +2085,7 @@ export function getBlueprintSchema(E) {
           species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
+          lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
           gardenStyle: 'style para garden/flower_meadow (plantas WeedsJS): vegetable | cottage | wildflowers | sunflowers | ferns | spring_wood | wetland | roadside (props: radius, density, maturity 0..1, wind 0..2, orientation°)',
@@ -2098,7 +2101,12 @@ export function getBlueprintSchema(E) {
         itemShape: {
           from: '<poi_id> | zone | [x, z]',
           to: '<poi_id> | zone | [x, z]',
-          style: 'cobblestone | dirt | gravel | stone | sand | river',
+          points: '[{ x, z }, …] o [[x, z], …] (2 o más; en lugar de from/to: trazado exacto). En un river el agua corre del primer punto al último y nunca sube: ordénalos de la parte alta a la baja',
+          style: 'cobblestone | dirt | gravel | stone | sand | asphalt | mud | snow | river',
+          closed: 'boolean (circuito cerrado)',
+          curve: 'number (m de curva lateral, solo con from/to)',
+          name: 'string opcional',
+          adjustTerrain: 'boolean (defecto true: allana el terreno bajo el camino o excava el cauce del río)',
           width: 'number (metros, defecto 4.2)',
           realistic: 'boolean (solo style river: rápidos realistas de WateryJS en el tramo de hasta 42 m más cercano a la cámara; pendiente suave, hasta el 14 %; requiere WebGL2)'
         }

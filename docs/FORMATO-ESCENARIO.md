@@ -33,7 +33,7 @@ Unidades en **metros**. Ejes como en three.js: `x` y `z` en el suelo, `y` hacia 
 | `bioma` | `templado`, `desierto`, `tropical`, `nevado`, `volcanico` u `otono`: decide los materiales automáticos y el color del agua. |
 | `rocaPared` | Roca de las paredes, riscos y cumbres de roca: `auto` (la del bioma, por defecto), `mezcla`, `granito`, `gris`, `musgo`, `estratos`, `ocre`, `oscura` o `roca` (la genérica). Materiales 14–19 = esas piedras. |
 | `gen` | Parámetros con los que se generó: `{ tipo, escala, altura, octavas, base, semilla, riscos }` (`riscos`: 0–1, riscos en las laderas altas). `tipo`: `plano`, `colinas`, `montanas`, `isla`, `archipielago`, `valle`, `dunas`, `mesetas`, `canon`, `crater`, y de relieve llamativo `canones`, `desfiladero`, `mesas`, `acantilados`, `tepuis`. |
-| `agua` | `{ activa, nivel, color }`: plano de agua a esa altura (`color` null = el del bioma). |
+| `agua` | `{ activa, nivel, color }`: plano de agua a esa altura (`color` null = el del bioma). `oceano` (opcional): `true` u objeto `{ viento, direccion, picado, marDeFondo }` = mar oceánico con oleaje (solo visual). |
 | `bordes` | `cortado` (bloque) o `infinito` (en el visor el agua llega al horizonte y no se dibuja el borde). |
 | `cotaNieve` | Opcional: altura (m) a partir de la que el material automático es la «cima» del bioma (nieve en el templado). Sin ella, la cima es el 18 % más alto del terreno si hay más de 40 m de desnivel. |
 
@@ -52,7 +52,9 @@ Además, opcionales (los archivos de antes se cargan con listas vacías):
 - `tramos: [{ desde, hasta, tipo }]`: superficie distinta entre dos distancias (m desde el inicio). Si se solapan, manda el último. En un circuito (`cerrado`) un tramo con `hasta < desde` pasa por la salida.
 - `barreras: [{ tipo, lado, desde, hasta, separacion }]`: `tipo` = `cinta`, `valla_madera`, `guardarrail`, `neumaticos`, `muro`, `balas_paja`, `conos` o `valla_publi`; `lado` = `ambos`, `izq` o `der` (izquierda según el sentido del camino); `separacion` = metros desde el borde del camino.
 
-Con `tipo: "riachuelo"` el camino es agua: corre del primer punto al último, `profundidad` (opcional, m) es la hondura del cauce (por defecto 22 % del ancho, entre 0,5 y 2 m).
+Con `tipo: "riachuelo"` el camino es agua: corre del primer punto al último, `profundidad` (opcional, m) es la hondura del cauce (por defecto 22 % del ancho, entre 0,5 y 2 m). `realista: true` (opcional) = rápidos realistas en el tramo más cercano a la cámara (solo visual).
+
+Los elementos `lago` y `cascada` admiten `props.realista: true` (agua realista, solo visual). El detalle de todos los elementos, incluidos `plantio`, `afloramiento` y `construccion`, y de `ambiente.climaRealista` y el cielo `volumetrico`, está en `docs/REFERENCIA-ELEMENTOS.md`.
 
 Los puntos son de control: la línea real es una curva Catmull-Rom que pasa por ellos (`Escenario.muestrearCamino(c, paso)` → `[{ x, z, d }]`, `d` = metros desde el inicio). `cerrado` une el último con el primero (circuito). `tipo`: `tierra`, `grava`, `asfalto`, `piedra`, `arena`, `barro`, `nieve`. `bordes`: líneas blancas a los lados.
 
