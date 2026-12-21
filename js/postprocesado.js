@@ -155,6 +155,7 @@ export class PipelinePostprocesado {
         });
       };
       this.composer.addPass(this.ssaoPass);
+      this.ssaoPass.setSize(w, h); // addPass la deja a la resolución del composer; ver sincronizarTamano
 
       // Bloom sutil para farolas, destellos del agua, cristales y horizonte en hora dorada
       // Umbral alto (0.93) e intensidad contenida para dar halo sin quemar portal ni cascada a blanco puro
@@ -243,7 +244,9 @@ export class PipelinePostprocesado {
       this.composer.setPixelRatio(pr);
       this.composer.setSize(w, h);
       if (this.bloomPass) this.bloomPass.resolution.set(Math.max(2, Math.floor(w / 2)), Math.max(2, Math.floor(h / 2)));
-      if (this.ssaoPass) this.ssaoPass.setSize(w, h);
+      // el SSAO va a 1× aunque la imagen vaya a 2×; con resolución dinámica baja con ella
+      const f = this.factorResolucion || 1;
+      if (this.ssaoPass) this.ssaoPass.setSize(Math.max(2, Math.floor(w * f)), Math.max(2, Math.floor(h * f)));
     }
   }
 
