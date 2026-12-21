@@ -67,7 +67,7 @@ export async function crearMundo(opciones) {
 
   const escena = new Escena3D({
     scene, renderer, editor: false, calidad: o.calidad, controles: orbita,
-    recorteLejano: o.recorteLejano !== false, maxLuces: o.maxLuces,
+    recorteLejano: o.recorteLejano !== false, maxLuces: o.maxLuces, resolucionDinamica: o.resolucionDinamica,
     arbolesRealistas: o.arbolesRealistas, texturasSuelo: o.texturasSuelo, pueblosReales: o.pueblosReales, pradera: o.pradera,
     etiquetas: false, mostrarAreas: false,
     cargarModeloLocal: id => A.cargarModelo(id),

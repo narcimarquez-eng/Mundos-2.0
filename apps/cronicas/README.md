@@ -84,6 +84,10 @@ con `crearMundo({ calidad })`: el juego guarda la partida y se recarga.
 El mismo menú muestra los FPS, lo que ha tardado la carga por etapas (programa, mundo, gráficos y personajes) y el botón
 «Mostrar/Ocultar FPS» del contador en pantalla (oculto por defecto en móviles; la elección se guarda).
 
+Si el equipo no llega a 60 FPS, el motor baja la resolución en escalones y la recupera cuando le sobra
+(`js/resolucion-dinamica.js`; límite en `resolucion.minima` de cada nivel). El contador de FPS muestra el tamaño real
+de la imagen y el porcentaje.
+
 Los niveles fijan también cuántas luces puntuales hay a la vez (`maxLuces`), y los enemigos no se dibujan a partir de cierta
 distancia (`RECORTE` en `js/enemigos.js`), siempre mayor que los 90 m a los que despiertan.
 

@@ -45,6 +45,7 @@ import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
 import { LagosWatery, lagoEsRealista } from './lago-wateryjs.js';
 import { unirPiezas, TIPOS_UNIBLES } from './unir-piezas.js';
 import { RecorteLejano } from './recorte-lejano.js';
+import { ResolucionDinamica } from './resolucion-dinamica.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -2725,6 +2726,7 @@ export class Escena3D {
       calidad: this.o.calidad,
       perfil: sig.perfil,
       pixelRatio: sig.pixelRatio,
+      factorResolucion: this.resolucion ? this.resolucion.factor : 1,
       dia: this._dia == null ? 1 : this._dia,
       scene: this.scene
     });
@@ -2888,10 +2890,29 @@ export class Escena3D {
     priorizar(spots, MAX_SP);
   }
 
+  // Resolución dinámica (js/resolucion-dinamica.js), si se pide con `o.resolucionDinamica`
+  _ajustarResolucion() {
+    const cfg = this.o.resolucionDinamica;
+    if (!cfg || this.o.editor || (this.comparador && this.comparador.activo)) return;
+    const base = resolverPixelRatio(this.fotorrealismo.pixelRatio, this.fotorrealismo.perfil);
+    let cambio = false;
+    if (!this.resolucion || this._cfgResolucion !== cfg || this._baseResolucion !== base) {
+      if (!this.resolucion) this.resolucion = new ResolucionDinamica(cfg);
+      this.resolucion.configurar(cfg, base);
+      this._cfgResolucion = cfg; this._baseResolucion = base;
+      cambio = true;
+    } else if (Math.abs(this.renderer.getPixelRatio() - base * this.resolucion.factor) > 0.01) {
+      return; // otro la ha cambiado a propósito (WorldAPI.captureViews): no medir ni tocar
+    }
+    if (this.resolucion.fotograma(performance.now())) cambio = true;
+    if (cambio) this.renderer.setPixelRatio(base * this.resolucion.factor);
+  }
+
   // Render principal del motor (usa EffectComposer si aplica, y soporta comparador dividido en vivo)
   render(camara) {
     if (!camara) return;
     this._ultimaCamara = camara;
+    this._ajustarResolucion();
     this._aplicarPresupuestoLuces(camara);
     if (!this.post) {
       const f = this.fotorrealismo;
@@ -2914,6 +2935,7 @@ export class Escena3D {
     const sombrasAuto = sm.autoUpdate;
     if (!dividido && sombrasAuto) { sm.autoUpdate = false; sm.needsUpdate = true; }
     if (this.csm) this.csm.turnoSombras(camara, this.o.editor || dividido || !sombrasAuto);
+    this.post.factorResolucion = this.resolucion ? this.resolucion.factor : 1;
     // lagos con agua realista: WateryJS dibuja la escena y compone el agua encima (si no toca, devuelve false)
     this.post.dibujarEscena = this.lagosWatery ? (cam, destino) => this.lagosWatery.dibujar(this.scene, cam, destino) : null;
     if (this.comparador && this.comparador.activo) {

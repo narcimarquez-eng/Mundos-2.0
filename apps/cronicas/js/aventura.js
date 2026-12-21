@@ -542,7 +542,13 @@ export class ModoAventura {
 
   _medirFps(dt) {
     const f = this._fps; f.n++; f.t += dt;
-    if (f.t >= 1) { f.txt = Math.round(f.n / f.t) + ' FPS'; f.n = 0; f.t = 0; this.hud.fps(f.txt + ' · ' + NIVELES[this.nivelCalidad].nombre); this.fpsMedio = parseInt(f.txt, 10); }
+    if (f.t >= 1) { f.txt = Math.round(f.n / f.t) + ' FPS'; f.n = 0; f.t = 0; this.hud.fps(f.txt + ' · ' + NIVELES[this.nivelCalidad].nombre + this._textoResolucion()); this.fpsMedio = parseInt(f.txt, 10); }
+  }
+
+  // tamaño real de la imagen y, si el motor la ha bajado para ganar fluidez, a qué porcentaje
+  _textoResolucion() {
+    const c = this.renderer.domElement, r = this.escena && this.escena.resolucion;
+    return ` · ${c.width}×${c.height}` + (r && r.factor < 0.999 ? ` (${Math.round(r.factor * 100)} %)` : '');
   }
 
   _verFps(ver) {

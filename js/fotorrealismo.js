@@ -1429,7 +1429,7 @@ export function aplicarPostprocesado(renderer, sol, controles, activo, opts) {
   const tipoAntes = renderer.shadowMap.type;
   const habAntes = renderer.shadowMap.enabled;
 
-  const dprObj = resolverPixelRatio(opts.pixelRatio, opts.perfil);
+  const dprObj = resolverPixelRatio(opts.pixelRatio, opts.perfil) * (opts.factorResolucion || 1);
   if (Math.abs(renderer.getPixelRatio() - dprObj) > 0.01) renderer.setPixelRatio(dprObj);
 
   if (activo) {
