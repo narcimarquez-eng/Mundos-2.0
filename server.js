@@ -384,7 +384,7 @@ app.post('/api/ai/improve-blueprint', async (req, res) => {
       'Devuelve EXCLUSIVAMENTE un objeto JSON válido con exactamente dos claves:',
       '{ "patch": { ...parche conciso válido para WorldAPI.patch()... }, "notes": "2-3 líneas en español resumiendo qué se ha corregido" }',
       'Reglas para "patch": modifica solo lo necesario (atmosphere, skyboxPreset, rockStyle, mover/ajustar/eliminar POIs por id o ajustar paths). No devuelvas terreno completo ni campos vacíos. Si incluyes paths, envía la lista completa: sustituye a la anterior.',
-      'La captura "map" es un plano cenital con cuadrícula en metros y el informe trae terrainSurvey, el mapa de alturas (x al este, z al sur, origen en el centro): úsalos para dar pos exactas, retocar relieve con terrainZones ({ mode, pos, radius, height }) y pintar con paint ({ material, vegetation, pos, radius | points, width | area }).',
+      'La captura "map" es un plano cenital con cuadrícula en metros y el informe trae terrainSurvey, el mapa de alturas (x al este, z al sur, origen en el centro): y cada warning puede traer fix, un parche listo que puedes copiar; úsalos para dar pos exactas, retocar relieve con terrainZones ({ mode, pos, radius, height }) y pintar con paint ({ material, vegetation, pos, radius | points, width | area }).',
       'Opciones realistas que puedes activar o quitar si mejoran la escena: realistic en POIs lake y waterfall (pared casi vertical) y en paths de style river; atmosphere.realisticWeather con lluvia, nieve o tormenta; skyboxPreset volumetric_clouds.'
     ].join('\n');
 

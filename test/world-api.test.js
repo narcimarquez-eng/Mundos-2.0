@@ -474,3 +474,54 @@ test('los modelos de Poly Haven del catálogo tienen copia local, así se ven si
   }
   assert.strictEqual(rutaModeloLocal('boulder_01', '2k'), null);
 });
+
+test('la revisión señala cada problema en su sitio y su arreglo lo quita', async () => {
+  const { api } = await nuevaAPI();
+  const res = api.loadBlueprint(Object.assign({}, LLANO, {
+    terrain: { preset: 'plains', seed: 5, zones: [LLANO.terrain.zones[0], { mode: 'heightmap', pos: [-80, -60], size: [50, 60], soft: 0, heights: [[24, 24], [24, 24]] }] },
+    pois: [
+      { id: 'salida', type: 'spawn', pos: [60, 60] }, { id: 'casa', type: 'house', pos: [60, 61], exact: true },
+      { id: 'cofre', type: 'chest', pos: [40, 0], exact: true }, { id: 'salto', type: 'waterfall', pos: [90, -90], snapToCliff: false, height: 14 },
+      { id: 'puente', type: 'structure', kind: 'puente_piedra', pos: [90, 20], length: 12 }
+    ],
+    paths: [
+      { name: 'Río', style: 'river', width: 8, points: [[0, -100], [0, 100]] },
+      { name: 'Vado', style: 'dirt', width: 3, points: [[-40, 0], [70, 0]] },
+      { name: 'Subida', style: 'dirt', width: 3, adjustTerrain: false, points: [[-20, -60], [-52, -60], [-80, -60]] }
+    ],
+    cameras: { hero: { pos: [80, 2, 80], lookAt: [0, 10, 0] } }
+  }));
+  assert.ok(res.ok, res.error);
+  const de = (code, r = api.getSceneReport()) => r.warnings.find(w => w.code === code);
+  for (const code of ['PATH_IN_WATER', 'PATH_STEEP', 'POI_ON_PATH', 'SPAWN_BLOCKED', 'WATERFALL_NO_WALL', 'BRIDGE_OVER_NOTHING', 'CAMERA_BURIED']) {
+    const w = de(code);
+    assert.ok(w, `falta ${code}: ${api.getSceneReport().warnings.map(q => q.code)}`);
+    assert.ok(w.at.every(Number.isFinite), code);
+  }
+  assert.ok(Math.abs(de('PATH_IN_WATER').at[0]) < 3);
+  for (const code of ['PATH_IN_WATER', 'PATH_STEEP', 'POI_ON_PATH', 'SPAWN_BLOCKED', 'WATERFALL_NO_WALL', 'CAMERA_BURIED']) {
+    const w = de(code);
+    assert.ok(w.fix, `${code} sin arreglo: ${w.message}`);
+    const p = api.patch(w.fix);
+    assert.ok(p.ok, p.error);
+    assert.ok(!de(code, p.report), `${code} sigue: ${(de(code, p.report) || {}).message}`);
+  }
+  // Guardado y recargado, los arreglos siguen ahí
+  const otra = api.loadBlueprint(api.getCurrentBlueprint());
+  assert.ok(otra.ok, otra.error);
+  assert.deepStrictEqual(otra.report.warnings.filter(w => /PATH_IN_WATER|PATH_STEEP|SPAWN_BLOCKED|WATERFALL|CAMERA/.test(w.code)).map(w => w.message), []);
+});
+
+test('imagen de alturas: gris a metros, transparencia y detalle', async () => {
+  const { zonaDeImagen } = await import('../js/world-imagen.js');
+  const w = 64, h = 32, data = new Uint8ClampedArray(w * h * 4);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4; data[k] = data[k + 1] = data[k + 2] = Math.round(i / (w - 1) * 255); data[k + 3] = j < 8 && i > 56 ? 0 : 255; }
+  const z = zonaDeImagen({ data, width: w, height: h }, { min: 5, max: 25, cells: 33 });
+  assert.deepStrictEqual([z.heights.length, z.heights[0].length], [17, 33]);
+  assert.ok(z.heights[8][0] < 5.6 && z.heights[8][32] > 24.4 && Math.abs(z.heights[8][16] - 15) < 0.6);
+  assert.strictEqual(z.heights[0][32], null);
+  const { api, ctx } = await nuevaAPI();
+  assert.ok(api.loadBlueprint({ size: 256, res: 129, terrain: { preset: 'plains', zones: [z] } }).ok);
+  assert.ok(Math.abs(E.alturaEn(ctx.esc, 0, 40) - 15) < 0.6);
+  assert.ok(zonaDeImagen({ data, width: w, height: h }, { min: 5, max: 25, invert: true }).heights[16][0] > 24);
+});
