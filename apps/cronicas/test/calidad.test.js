@@ -67,3 +67,21 @@ test('el agua realista de los lagos se apaga en Baja y vuelve a encenderse', asy
   assert.strictEqual(clasico.props.realista, undefined, 'un lago clásico del Blueprint sigue siendo clásico');
   assert.strictEqual(escena.lagosWatery._firma, '#', 'WateryJS vuelve a tomar el lago');
 });
+
+test('contador de FPS: oculto por defecto en táctil, visible en ordenador, y se recuerda lo elegido', async () => {
+  const C = await cargar();
+  const a = almacen();
+  assert.strictEqual(C.leerVerFps(true, a), false);
+  assert.strictEqual(C.leerVerFps(false, a), true);
+  C.guardarVerFps(true, a);
+  assert.strictEqual(C.leerVerFps(true, a), true);
+  C.guardarVerFps(false, a);
+  assert.strictEqual(C.leerVerFps(false, a), false);
+});
+
+test('el texto de carga reparte el tiempo por etapas', async () => {
+  const C = await cargar();
+  assert.strictEqual(C.textoCarga(null), '');
+  assert.strictEqual(C.textoCarga({ codigo: 1200, mundo: 9000 }), '');
+  assert.strictEqual(C.textoCarga({ codigo: 1200, mundo: 9000, titulo: 12500 }), 'Carga: 12,5 s (programa 1,2 · mundo 7,8 · gráficos y personajes 3,5)');
+});

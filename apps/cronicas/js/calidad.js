@@ -84,3 +84,20 @@ export function aplicarAguaRealista(escena, activa) {
   if (cambios && lw) { lw._firma = '#'; if (!encendidos) lw.activos = []; }
   return encendidos;
 }
+
+// Contador de FPS en pantalla: apagado por defecto en móviles (tapa), encendido en ordenador. Se cambia en «Calidad gráfica».
+export const CLAVE_FPS = 'cronicas-umbral-roto.fps';
+export function leerVerFps(tactil, almacen = globalThis.localStorage) {
+  try { const v = almacen.getItem(CLAVE_FPS); return v === null ? !tactil : v === '1'; } catch (e) { return !tactil; }
+}
+export function guardarVerFps(ver, almacen = globalThis.localStorage) {
+  try { almacen.setItem(CLAVE_FPS, ver ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+}
+
+// Texto con lo que ha tardado la carga. t: milisegundos desde que se abrió la página en cada etapa
+// { codigo (programa descargado), mundo (mundo construido), titulo (todo listo: primeros fotogramas, con sus shaders y texturas, y modelos) }
+export function textoCarga(t) {
+  if (!t || !(t.titulo > 0)) return '';
+  const s = ms => (Math.max(0, ms) / 1000).toFixed(1).replace('.', ',');
+  return `Carga: ${s(t.titulo)} s (programa ${s(t.codigo)} · mundo ${s(t.mundo - t.codigo)} · gráficos y personajes ${s(t.titulo - t.mundo)})`;
+}
