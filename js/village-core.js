@@ -7284,7 +7284,8 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
   if (typeof window !== 'undefined') {
     setTimeout(() => {
       try { preloadPuestosGLB(window.THREE); } catch (e) {}
-      try { preloadPuentesGLB(window.THREE); } catch (e) {}
+      // dentro del motor los pueblos no llevan río: si alguno pide un puente, cargarPuenteGLB lo trae en ese momento
+      if (!window.Escenario) try { preloadPuentesGLB(window.THREE); } catch (e) {}
     }, 25);
   }
 })();

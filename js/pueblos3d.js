@@ -18,6 +18,12 @@ function script(src, tipo) {
 export function cargarGeneradorPueblos() {
   if (window.VillageLib) return Promise.resolve(window.VillageLib);
   if (!carga) carga = (async () => {
+    // se ejecutan en orden, pero se descargan todos a la vez
+    for (const [src, tipo] of SCRIPTS) {
+      const l = document.createElement('link');
+      l.rel = tipo ? 'modulepreload' : 'preload'; if (!tipo) l.as = 'script';
+      l.href = rutaMundos(src); document.head.appendChild(l);
+    }
     for (const [src, tipo] of SCRIPTS) await script(src, tipo);
     // los módulos se ejecutan al cargar; village-core deja window.VillageLib
     for (let k = 0; k < 50 && !window.VillageLib; k++) await new Promise(r => setTimeout(r, 50));

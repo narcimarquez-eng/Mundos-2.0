@@ -88,7 +88,7 @@ export class MatorralDesierto {
     this.mallas = null;
     this.centro = null;
     this.listo = false;
-    cargarAtlas().then(meta => this._preparar(meta)).catch(e => console.warn('Sin atlas de cactus:', e));
+    this._pedido = false; // el atlas solo se descarga si el mundo tiene suelo donde crezca algo
   }
   _preparar(meta) {
     const tex = new THREE.TextureLoader().load(rutaMundos('assets/desierto/cactus-atlas.webp'));
@@ -222,8 +222,12 @@ export class MatorralDesierto {
 
   actualizar(camara, dt) {
     this.uTiempo.value += dt;
-    if (!this.listo || !this.esc) return;
+    if (!this.esc) return;
     if (!this._hayDesierto()) { for (const k in this.mallas) this.mallas[k].malla.count = 0; return; }
+    if (!this.listo) {
+      if (!this._pedido) { this._pedido = true; cargarAtlas().then(meta => this._preparar(meta)).catch(e => console.warn('Sin atlas de cactus:', e)); }
+      return;
+    }
     const cx = camara.position.x, cz = camara.position.z;
     if (!this.centro || this._pendiente || Math.hypot(cx - this.centro.x, cz - this.centro.z) > 4) {
       this.centro = { x: cx, z: cz };

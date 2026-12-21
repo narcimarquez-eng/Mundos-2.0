@@ -24,7 +24,7 @@ import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, Entorn
 import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
 import { CieloIslasPBR } from './cielo-islas.js';
-import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
+import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, capaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
 import {
   PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
   normalizarPilares, esTodoFotorrealista, esSinRealismo, resolverPixelRatio,
@@ -2046,6 +2046,12 @@ export class Escena3D {
     this.texSuelo = texturaRuido(256, 200, 55, 11);
   }
 
+  // Vuelca los materiales del suelo en la mezcla y descarga las texturas que este mundo use por primera vez
+  _refrescarMezcla(reg, rango) {
+    actualizarMezcla(this.mezcla, this.esc, reg, rango);
+    if (this.suelos) this.suelos.pedirCapas(this.mezcla.userData.capas);
+  }
+
   desactivarSuelos(motivo) {
     if (this._sinSuelos) return;
     this._sinSuelos = true; this.suelos = null; this._matCamino = null;
@@ -3349,7 +3355,7 @@ export class Escena3D {
     const mat = this._matAcantiladoCC0
       ? this._matAcantiladoCC0
       : (usaShaderTerreno
-        ? materialFormacionAcantilado(this.terreno.material, estilo, capaDef)
+        ? (this.suelos && this.suelos.pedirCapas([capaDef]), materialFormacionAcantilado(this.terreno.material, estilo, capaDef))
         : materialRoca(piedraDom, 4.8));
 
     const mesh = new THREE.InstancedMesh(geoFormacionAcantilado(estilo), mat, elegidos.length);
@@ -3533,7 +3539,7 @@ export class Escena3D {
       col.setXYZ(k, cr, cg, cb);
     }
     pos.needsUpdate = true; col.needsUpdate = true;
-    if (this.mezcla) actualizarMezcla(this.mezcla, esc, { i0, i1, j0, j1 }, this._rango);
+    if (this.mezcla) this._refrescarMezcla({ i0, i1, j0, j1 }, this._rango);
     if (this.pradera) this.pradera.invalidar(i0 === 0 && j0 === 0 && i1 === r - 1 && j1 === r - 1 ? null : reg);
     if (!soloColor) {
       this.terreno.geometry.computeVertexNormals();
@@ -3767,7 +3773,7 @@ export class Escena3D {
     this.construirBarreras();
     if (this.mezcla && this.esc && !this._construyendoEscena) {
       const r = this.esc.terreno.res;
-      actualizarMezcla(this.mezcla, this.esc, { i0: 0, i1: r - 1, j0: 0, j1: r - 1 }, this._rango);
+      this._refrescarMezcla({ i0: 0, i1: r - 1, j0: 0, j1: r - 1 }, this._rango);
     }
   }
   construirBarreras() {
@@ -4243,6 +4249,11 @@ export class Escena3D {
     let pesos = null;
     const pesosEn = d => { const p = new Array(8).fill(0); for (const dd of [d - 1.5, d, d, d + 1.5]) p[Math.max(0, tipos.indexOf(E.superficieEn(c, dd)))] += 0.25; return p; };
     const escTex = escalaCamino(c.tipo);
+    if (tex) { // texturas de las superficies de este camino (las demás no se descargan)
+      const capas = new Set([capaCamino(c.tipo)]);
+      for (const q of mu) capas.add(capaCamino(E.superficieEn(c, q.d)));
+      this.suelos.pedirCapas(capas);
+    }
     const pA = [], pB = [], extra = [];
     let base = null, lineas = false;
     const muestraSup = d => {
@@ -4729,7 +4740,7 @@ export class Escena3D {
     const esFuente = el.tipo === 'fuente' || (el.tipo === 'monolito' && el.props && el.props.estilo === 'fuente_antigua');
     if (esFuente && this.mezcla && this.esc && !this._construyendoEscena) {
       const r = this.esc.terreno.res;
-      actualizarMezcla(this.mezcla, this.esc, { i0: 0, i1: r - 1, j0: 0, j1: r - 1 }, this._rango);
+      this._refrescarMezcla({ i0: 0, i1: r - 1, j0: 0, j1: r - 1 }, this._rango);
       if (this.pradera) this.pradera.invalidar();
     }
   }
