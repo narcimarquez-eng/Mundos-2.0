@@ -366,3 +366,96 @@ test('patch de terrainZones: el Blueprint conserva las zonas anteriores y recolo
   assert.strictEqual(bp.terrain.zones.length, 2);
   assert.strictEqual(bp.water.level, -3);
 });
+
+test('relieve por trazos: cresta, valle, costa y mapa de alturas pasan por las cotas pedidas', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const res = api.loadBlueprint({ size: 256, res: 257, biome: 'temperate', water: { active: true, level: 4 }, terrain: { preset: 'plains', seed: 5, zones: [
+    { mode: 'heightmap', heights: [[10, 10], [10, 10]] },
+    { mode: 'ridge', points: [[-90, -80, 30], [-20, -90, 45], [60, -80, 35]], width: 50 },
+    { mode: 'valley', points: [[0, -40, 9], [0, 40, 5]], width: 30, floor: 8 },
+    { mode: 'coast', points: [[-100, 70], [0, 60], [100, 75]], sea: 'south', depth: 8, shelf: 20, beach: 12 },
+    { mode: 'coast', points: [[0, 0], [1, 1]] }
+  ] } });
+  assert.ok(res.ok, res.error);
+  const y = (x, z) => E.alturaEn(ctx.esc, x, z);
+  assert.ok(Math.abs(y(-20, -90) - 45) < 1.5, `cresta ${y(-20, -90)}`);
+  assert.ok(Math.abs(y(60, -80) - 35) < 1.5, `cresta ${y(60, -80)}`);
+  assert.ok(Math.abs(y(0, -38) - 9) < 0.6, `valle ${y(0, -38)}`);
+  assert.ok(Math.abs(y(-60, 0) - 10) < 0.2, `llano ${y(-60, 0)}`);
+  assert.ok(y(0, 110) < -3.5, `mar ${y(0, 110)}`);
+  assert.ok(y(-60, 30) > 6.5, `tierra ${y(-60, 30)}`);
+  assert.ok(res.report.warnings.some(w => /falta sea/.test(w.message)));
+  const suma = await nuevaAPI();
+  assert.ok(suma.api.loadBlueprint({ size: 256, res: 129, water: { active: true, level: 4 }, terrain: { preset: 'plains', zones: [
+    { mode: 'coast', points: [[-100, 0], [100, 0]], sea: 'south' }, { mode: 'island', points: [[-20, 70], [0, 50], [20, 70], [0, 90]], shelf: 15 }] } }).ok);
+  const ys = (x, z) => E.alturaEn(suma.ctx.esc, x, z);
+  assert.ok(ys(0, 70) > 6 && ys(0, -60) > 6 && ys(80, 70) < 0, `isla ${ys(0, 70)} ${ys(0, -60)} ${ys(80, 70)}`);
+  const isla = await nuevaAPI();
+  assert.ok(isla.api.loadBlueprint({ size: 256, res: 129, water: { active: true, level: 4 }, terrain: { preset: 'plains', zones: [{ mode: 'coast', closed: true, points: [[-50, 0], [0, -50], [50, 0], [0, 50]] }] } }).ok);
+  assert.ok(E.alturaEn(isla.ctx.esc, 0, 0) > 6 && E.alturaEn(isla.ctx.esc, 100, 100) < 0);
+});
+
+const LLANO = { size: 256, res: 257, biome: 'temperate', terrain: { preset: 'plains', seed: 5, zones: [{ mode: 'heightmap', heights: [[10, 10], [10, 10]] }] } };
+const porId = (esc, id) => esc.elementos.find(e => e.props._bpId === id);
+
+test('relaciones: relativeTo, faceTo y place a lo largo de un camino, en corro y en cuadrícula', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const res = api.loadBlueprint(Object.assign({}, LLANO, {
+    terrain: { preset: 'highlands', seed: 5, height: 20 },
+    pois: [
+      { id: 'casa', type: 'house', pos: [0, -40], rotation: 90 },
+      { id: 'cofre', type: 'chest', relativeTo: 'casa', front: 12, left: 5, faceTo: 'casa' }
+    ],
+    paths: [{ name: 'Paseo', style: 'dirt', width: 4, points: [[-80, 40], [80, 40]] }, { name: 'Cruce', style: 'dirt', width: 4, points: [[0, 20], [0, 80]] }],
+    place: [
+      { id: 'faroles', poi: { type: 'asset', assetId: 'street_lamp_01' }, along: 'Paseo', every: 16, side: 'both', offset: 1 },
+      { id: 'casas', poi: { type: 'house' }, along: 'Paseo', every: 30, side: 'left', offset: 9, start: 5, end: 60, maxSlope: 60 },
+      { id: 'corro', poi: { type: 'totem' }, around: [70, -60], count: 4, radius: 20, avoid: false },
+      { id: 'huerta', poi: { type: 'tree' }, grid: { rows: 2, cols: 3, spacing: 9 }, center: [-80, -70], avoid: false }
+    ]
+  }));
+  assert.ok(res.ok, res.error);
+  // La casa mira al este: 12 m por delante = +x; su izquierda es el norte
+  const cofre = porId(ctx.esc, 'cofre');
+  assert.deepStrictEqual([cofre.x, cofre.z], [12, -45]);
+  assert.ok(Math.abs(cofre.rotY - 292.62) < 0.1, `rot ${cofre.rotY}`);
+  const f = ctx.esc.elementos.filter(e => e.props._bpCfg && e.props._bpCfg.group === 'faroles');
+  assert.strictEqual(f.length, 20); // 11 por lado menos los 2 que caen en el cruce
+  for (const e of f) { assert.ok(Math.abs(Math.abs(e.z - 40) - 3) < 0.05); assert.strictEqual(Math.round(e.rotY) % 360, e.z > 40 ? 180 : 0); }
+  assert.ok(res.report.warnings.some(w => /faroles.*camino 2/.test(w.message)));
+  const c1 = porId(ctx.esc, 'corro_1');
+  assert.deepStrictEqual([c1.x, c1.z, c1.rotY], [70, -40, 180]);
+  assert.strictEqual(ctx.esc.elementos.filter(e => /^huerta_/.test(e.props._bpId)).length, 6);
+  // El Blueprint guardado repite exactamente el mundo
+  const bp = api.getCurrentBlueprint(), foto = esc => esc.elementos.map(e => [e.props._bpId, e.x, e.z, e.rotY, E.alturaEn(esc, e.x, e.z).toFixed(1)].join()).sort();
+  const antes = foto(ctx.esc);
+  assert.ok(api.loadBlueprint(bp).ok);
+  assert.deepStrictEqual(foto(ctx.esc), antes);
+  assert.ok(api.patch({ removePois: ['faroles'] }).ok);
+  assert.strictEqual(ctx.esc.elementos.filter(e => /^faroles/.test(e.props._bpId)).length, 0);
+});
+
+test('conjuntos: se colocan, se mueven, se giran y se quitan enteros', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const { CONJUNTOS } = await import('../js/world-composicion.js');
+  const kinds = Object.keys(CONJUNTOS);
+  const res = api.loadBlueprint(Object.assign({}, LLANO, {
+    size: 512, sets: { puesto: { radius: 8, members: [{ type: 'campfire' }, { type: 'chest', front: 4 }] } },
+    pois: [...kinds.map((kind, i) => ({ id: kind, type: 'set', kind, pos: [-160 + (i % 3) * 120, -120 + Math.floor(i / 3) * 120] })), { id: 'mio', type: 'set', kind: 'puesto', pos: [150, 150] }]
+  }));
+  assert.ok(res.ok, res.error);
+  const grupo = id => ctx.esc.elementos.filter(e => e.props._bpCfg && e.props._bpCfg.group === id);
+  for (const k of kinds) assert.strictEqual(grupo(k).length, CONJUNTOS[k].members.length, k);
+  assert.deepStrictEqual(res.report.warnings.filter(w => /POI_OVERLAP|BLUEPRINT_NOTE/.test(w.code)), []);
+  assert.ok(api.patch({ pois: [{ id: 'mio', pos: [150, 100], rotation: 90 }] }).ok);
+  const [fuego, cofre] = grupo('mio');
+  assert.deepStrictEqual([fuego.x, fuego.z, cofre.x, cofre.z, cofre.rotY], [150, 100, 154, 100, 90]);
+  assert.ok(api.patch({ pois: [{ id: 'nuevo', type: 'set', kind: 'puesto', relativeTo: 'mio', back: 30 }] }).ok);
+  assert.strictEqual(grupo('nuevo').length, 2);
+  const bp = api.getCurrentBlueprint(), n = ctx.esc.elementos.length;
+  assert.ok(bp.terrainZones.length >= 3);
+  assert.ok(api.loadBlueprint(bp).ok);
+  assert.strictEqual(ctx.esc.elementos.length, n);
+  assert.ok(api.patch({ removePois: ['farmstead'] }).ok);
+  assert.strictEqual(grupo('farmstead').length, 0);
+});

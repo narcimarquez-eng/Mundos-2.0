@@ -96,6 +96,7 @@ Sigue siempre este protocolo paso a paso al crear o iterar un escenario:
      - `WorldAPI.captureMap({ center, size, grid })` o el preset `'map'` de `captureViews`: plano cenital con cuadrícula, curvas de nivel y los `id` de los objetos.
      - `paint` (en `loadBlueprint` y `patch`): suelo y vegetación en círculos, franjas o polígonos exactos. `terrainZones` en `patch` retoca el relieve sin rehacer el mundo.
      - El código está en `js/world-medicion.js`.
+     - **Dibujar y componer** (`js/world-composicion.js`): zonas `ridge`, `valley`, `coast`, `island` (con `points`) y `heightmap`; `relativeTo`/`front`/`left`/`faceTo` en un POI; `place` para repetir a lo largo de un camino, en corro o en cuadrícula; `type: "set"` para conjuntos prefabricados (`CONJUNTOS`) o propios (`sets`). Todo se convierte en POIs sueltos. Ejemplo: `mundos/puerto-de-la-cresta.blueprint.json` (guardado con `place` y `set` sin expandir, para que sirva de plantilla).
      - Ejemplo hecho así, con cascada y rápidos realistas, zonas en metros y pintura: `mundos/garganta-de-los-rapidos.blueprint.json`.
 3. **Generar el mundo base:**
    - Ejecuta `const res = window.WorldAPI.loadBlueprint(blueprintJson)` y verifica que `res.ok === true`.

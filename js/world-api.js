@@ -3,8 +3,9 @@
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
 import { assetRegistry } from './asset-registry.js';
 import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, SITE_KINDS } from './world-medicion.js';
+import { modoTrazo, aplicarTrazo, resolverRelacion, expandirColocacion, conjunto, miembrosConjunto, CONJUNTOS } from './world-composicion.js';
 
-export const WORLD_API_VERSION = '2.2.0';
+export const WORLD_API_VERSION = '2.3.0';
 
 const DEG = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -764,7 +765,7 @@ function applyRamp(E, esc, ax, az, bx, bz, width, hA, hB) {
   }
 }
 
-function applyTerrainZones(E, esc, zones) {
+function applyTerrainZones(E, esc, zones, avisos, nivelAgua) {
   if (!Array.isArray(zones) || !zones.length) return;
   const tam = esc.terreno.tam;
   const half = tam * 0.5;
@@ -772,6 +773,12 @@ function applyTerrainZones(E, esc, zones) {
   for (const raw of zones) {
     if (!raw) continue;
     const zCfg = typeof raw === 'string' ? { zone: raw } : raw;
+    if (modoTrazo(zCfg)) { // crestas, valles, costas y mapas de alturas (js/world-composicion.js)
+      const aviso = aplicarTrazo(E, esc, zCfg, Number.isFinite(nivelAgua) ? nivelAgua : (esc.terreno.agua.nivel || 0));
+      if (aviso && avisos) avisos.push(aviso);
+      E.olvidarRango(esc);
+      continue;
+    }
     const zoneKey = normalizeKey(zCfg.zone || zCfg.area || zCfg.id || '');
     const anchor = ZONE_ANCHORS[zoneKey] || null;
 
@@ -1199,31 +1206,10 @@ function snapToCliffFoot(E, esc, x, z) {
   return { x: cx - up.gx / ul * 2, z: cz - up.gz / ul * 2, rotY: Math.atan2(-up.gx / ul, -up.gz / ul) * RAD2DEG, wall: behindH - footH };
 }
 
-function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
-  const poi = typeof rawPoi === 'string' ? { type: rawPoi } : Object.assign({}, rawPoi);
-  const spec = resolvePoiSpec(E, poi.type);
-  if (!spec) {
-    return { warning: `Tipo de POI desconocido "${poi.type}", omitido.` };
-  }
-
+// Dónde va un POI: pos exacta, near:<id> o zona; con exact: true no se aparta de nada
+function resolvePoiPosition(E, esc, poi, spec, radius, idx, placedById, placedSolids, rng, margin) {
   const tam = esc.terreno.tam;
   const half = tam * 0.5;
-  const margin = Math.max(10, tam * 0.06);
-  const seed = Number.isFinite(Number(poi.seed)) ? Number(poi.seed) : (101 + idx * 37);
-
-  const baseProps = spec.defaults ? spec.defaults(seed) : {};
-  const directUserProps = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
-  for (const directKey of [
-    'radius', 'width', 'height', 'style', 'form', 'kind', 'length', 'curve', 'finish', 'realistic', 'color', 'channel', 'species', 'density', 'span',
-    'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows'
-  ]) {
-    if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
-  }
-  const mergedProps = translatePoiProps(spec.semanticType, directUserProps, baseProps);
-
-  const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
-  const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
-
   // 1) Resolver coordenada inicial: explícita {x,z}/[x,z], near:<id>, o zone
   let x = 0, z = 0;
   const prefersCliff = spec.nativeType === 'cascada' || spec.nativeType === 'cueva';
@@ -1268,14 +1254,95 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
     z = spot.z;
   }
 
+  if (poi.exact === true && hasExplicitCoords) {
+    const lim = half - 2;
+    return { x: clamp(x, -lim, lim), z: clamp(z, -lim, lim), explicit: true, moved: 0 };
+  }
+
   // 3) Evitar solapamientos graves entre POIs sólidos
   const resolved = deconflictPosition(E, esc, x, z, radius, placedSolids, !!spec.isArea, !!spec.aquatic, margin);
-  x = resolved.x;
-  z = resolved.z;
+  return { x: resolved.x, z: resolved.z, explicit: hasExplicitCoords, moved: hasExplicitCoords ? Math.hypot(resolved.x - x, resolved.z - z) : 0 };
+}
+
+// Objeto ya colocado, por id, nombre o tipo: { x, z, rotY, radius }
+const buscadorPor = placedById => ref => {
+  const r = ref == null || typeof ref === 'object' ? null : placedById.get(normalizeKey(String(ref).replace(/^near:/i, '')));
+  return r ? { x: r.el.x, z: r.el.z, rotY: r.el.rotY || 0, radius: r.radius } : null;
+};
+
+// type: 'set' → sus miembros como POIs sueltos y la explanada que los sostiene
+function expandSet(E, esc, poi, idx, placedById, placedSolids, rng, sets) {
+  const def = Array.isArray(poi.members) ? conjunto('_', { _: { radius: poi.radius, members: poi.members } }) : conjunto(poi.kind || poi.style, sets);
+  if (!def) return { pois: [], avisos: [`Conjunto "${poi.kind || poi.id || '?'}" desconocido (${Object.keys(CONJUNTOS).join(', ')}, uno de sets o members).`] };
+  const escala = clamp(Number(poi.scale) || 1, 0.6, 2.5), R = def.radius * escala, avisos = [];
+  const id = String(poi.id || `${normalizeKey(poi.kind || 'set')}_${idx + 1}`);
+  const sitio = Object.assign({}, poi); delete sitio.scale;
+  const p = resolvePoiPosition(E, esc, sitio, { nativeType: 'casa_pueblo', aquatic: R === 0 }, Math.max(4, R * 0.7), idx, placedById, placedSolids, rng, Math.max(10, R * 0.7));
+  if (p.moved > 0.5) avisos.push(`Conjunto "${id}" movido ${p.moved.toFixed(1)} m de su pos: chocaba con otro objeto, el agua o el borde (exact: true lo deja donde pides).`);
+  const x = round2(p.x), z = round2(p.z), rot = Number(poi.rotation ?? poi.rotY) || 0;
+  const zona = R > 0 && poi.levelGround !== false ? explanada(E, esc, x, z, R) : null;
+  return { pois: miembrosConjunto(def, id, x, z, rot, escala), zona, avisos };
+}
+
+// flatten aplana del todo hasta 0,72 × radius y se funde con el terreno en 0,42 × radius más
+function explanada(E, esc, x, z, R) {
+  const ag = esc.terreno.agua;
+  return { mode: 'flatten', pos: { x, z }, radius: round2(R / 0.72), targetHeight: round2(Math.max(E.alturaEn(esc, x, z), ag && ag.activa ? ag.nivel + 1.2 : -Infinity)) };
+}
+
+const esConjunto = poi => !!poi && typeof poi === 'object' && normalizeKey(poi.type) === 'set';
+
+// Entrada de `place` → POIs, con los caminos y objetos que ya hay
+function expandPlace(E, esc, item, indice, placedById, placedSolids) {
+  return expandirColocacion(E, esc, item, {
+    indice, solidos: placedSolids, buscar: buscadorPor(placedById),
+    camino: ref => (esc.caminos || []).find(c => normalizeKey(c.nombre) === normalizeKey(ref) || c.id === ref) || null,
+    radio: poi => {
+      const spec = resolvePoiSpec(E, poi.type);
+      if (!spec) return 2;
+      if (spec.nativeType === 'construccion') return 1; // tramos: van pegados unos a otros
+      const directos = Object.assign({}, poi.props);
+      for (const k of ['radius', 'width', 'height', 'style', 'kind', 'length', 'species', 'assetId', 'targetHeight']) if (poi[k] != null) directos[k] = poi[k];
+      const r = E.radioElemento({ tipo: spec.nativeType, props: translatePoiProps(spec.semanticType, directos, spec.defaults ? spec.defaults(1) : {}), escala: Number(poi.scale) || 1 });
+      return Number.isFinite(r) ? r : 2;
+    }
+  });
+}
+
+function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
+  const poi = typeof rawPoi === 'string' ? { type: rawPoi } : Object.assign({}, rawPoi);
+  const spec = resolvePoiSpec(E, poi.type);
+  if (!spec) {
+    return { warning: `Tipo de POI desconocido "${poi.type}", omitido.` };
+  }
+
+  const tam = esc.terreno.tam;
+  const half = tam * 0.5;
+  const margin = Math.max(10, tam * 0.06);
+  const seed = Number.isFinite(Number(poi.seed)) ? Number(poi.seed) : (101 + idx * 37);
+
+  const baseProps = spec.defaults ? spec.defaults(seed) : {};
+  const directUserProps = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
+  for (const directKey of [
+    'radius', 'width', 'height', 'style', 'form', 'kind', 'length', 'curve', 'finish', 'realistic', 'color', 'channel', 'species', 'density', 'span',
+    'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows'
+  ]) {
+    if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
+  }
+  const mergedProps = translatePoiProps(spec.semanticType, directUserProps, baseProps);
+
+  const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
+  const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
+
+  // 1–3) Coordenada inicial, ajuste al relieve y separación de otros objetos
+  const pos = resolvePoiPosition(E, esc, poi, spec, radius, idx, placedById, placedSolids, rng, margin);
+  let x = pos.x, z = pos.z;
+  const hasExplicitCoords = pos.explicit;
 
   // 3b) Pendiente válida: cuevas encajadas en una pared de roca; el resto fuera de pendientes > 35°
   const notes = [];
-  const fixed = fixPoiSlope(E, esc, spec.nativeType, x, z, radius, placedSolids, margin, hasExplicitCoords, poi.allowSteep === true);
+  if (pos.moved > 0.5) notes.push(`POI "${poi.id || spec.semanticType}" movido ${pos.moved.toFixed(1)} m de su pos: chocaba con otro objeto, el agua o el borde (exact: true lo deja donde pides).`);
+  const fixed = fixPoiSlope(E, esc, spec.nativeType, x, z, radius, placedSolids, margin, hasExplicitCoords, poi.allowSteep === true || poi.exact === true);
   if (fixed.moved) {
     notes.push(`POI "${poi.id || spec.semanticType}" recolocado ${fixed.dist.toFixed(1)} m: ${fixed.reason}.`);
     x = fixed.x; z = fixed.z;
@@ -1998,7 +2065,7 @@ export function getBlueprintSchema(E) {
     methods: {
       'WorldAPI.getBlueprintSchema()': 'Devuelve este esquema autodescriptivo y un blueprint de ejemplo mínimo.',
       'WorldAPI.loadBlueprint(blueprintJson)': 'Valida y genera un mundo completo editable. Devuelve { ok, report } o { ok: false, error }.',
-      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, water y POIs (por id; remove: true los quita) sin regenerar el mundo. paths sustituye TODOS los caminos; addPaths añade. terrainZones retoca el relieve ya hecho (mismas zonas que terrain.zones; objetos y caminos se recolocan). paint pinta suelo y vegetación. Devuelve { ok, report }.',
+      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, water y POIs (por id; remove: true los quita) sin regenerar el mundo. paths sustituye TODOS los caminos; addPaths añade. terrainZones retoca el relieve ya hecho (mismas zonas que terrain.zones; objetos y caminos se recolocan). place repite objetos por relaciones. paint pinta suelo y vegetación. Devuelve { ok, report }.',
       'WorldAPI.surveyTerrain({ cells, center, size })': 'Mapa de alturas en texto con agua, laderas y paredes (cells 4..64, defecto 16; center y size amplían una zona). Úsalo antes de colocar nada.',
       'WorldAPI.probe(punto | [puntos] | { from, to, step })': 'Mide altura, pendiente, agua, material y vegetación en puntos exactos, o el perfil entre dos puntos (desnivel, pendiente máxima, si cruza agua).',
       'WorldAPI.findSites({ kind, near, within, count, radius, maxSlope, minHeight, length })': `Busca sitios libres. kind: ${SITE_KINDS.join(' | ')}. flat = explanada de radius m; cliff = pie de una pared de minHeight m con su rotation (realisticWaterfall: true si admite cascada realista); shore = orilla; summit = cima; river = points de un cauce de length m con pendiente suave (admite rápidos realistas).`,
@@ -2080,7 +2147,13 @@ export function getBlueprintSchema(E) {
             itemShape: {
               pos: '{ x, z } en metros (exacto; tiene prioridad sobre zone)',
               zone: 'north_cliff | central_plain | south_bay | ... (si no das pos)',
-              mode: 'raise | lower | flatten | cliff | plateau | canyon | terrace | smooth | ramp',
+              mode: 'raise | lower | flatten | cliff | plateau | canyon | terrace | smooth | ramp | ridge | valley | coast | island | heightmap',
+              points: '[[x, z] o [x, z, cota], …] para dibujar ridge, valley, coast e island: curva suave que pasa por todos los puntos. Con cota (m), la cresta o el fondo pasa exactamente por esa altura',
+              ridge: 'cresta por points: width (m de pie a pie), height (m que sube si los puntos no llevan cota), profile round | sharp | cliff, irregular 0..0.5, closed (anillo)',
+              valley: 'valle por points: width, floor (m de fondo plano), depth (m, si no hay cota), profile, irregular. Ideal antes de un river: da cotas que bajen',
+              coast: 'costa por points: sea = rumbo ("south", "northeast"…) o un punto [x, z] dentro del mar; closed: true sin sea = todo el mapa es mar menos lo de dentro. depth (m de fondo), shelf (m hasta llegar a ese fondo), beach (m de playa), height (m de la tierra sobre el agua tras la playa), level (cota del agua; por defecto water.level). Necesita water: { active: true, level }',
+              island: 'como coast, con points cerrados: añade una isla en un mar que ya existe, sin tocar lo demás (depth, shelf, beach, height)',
+              heightmap: 'heights: [[…], …] cotas en metros, filas de norte a sur y columnas de oeste a este (null = no tocar), sobre pos y size (m o [ancho, largo]; por defecto todo el mapa), soft (m de borde que se funde)',
               radius: 'metros (> 1.2; mínimo 8) o fracción de medio mapa (<= 1.2)',
               height: 'metros que sube o baja (raise, lower, cliff, plateau, canyon)',
               targetHeight: 'cota final exacta en metros (mode flatten)',
@@ -2103,7 +2176,7 @@ export function getBlueprintSchema(E) {
           type: [
             'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
             'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
+            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'set', 'spawn'
           ],
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
           pos: '{ x, z } o [x, z] en metros (recomendado para precisión; opcional si usas zone)',
@@ -2111,6 +2184,10 @@ export function getBlueprintSchema(E) {
           snapToCliff: 'boolean (waterfall y cave: true por defecto, se mueven al pie de la pared más cercana; false = pos exacta)',
           levelGround: 'boolean (allanar el terreno bajo el objeto; por defecto en edificios y monumentos)',
           levelRadius: 'number opcional (m que se allanan)',
+          relativeTo: '<poi_id> o [x, z]: coloca respecto a otro objeto (que vaya antes en la lista) con front | back | left | right en m desde el punto de vista de ese objeto; hereda su rotation',
+          faceTo: '<poi_id> o [x, z]: lo orienta hacia ahí',
+          exact: 'boolean: deja el objeto justo en pos aunque roce con otro (por defecto se aparta y avisa)',
+          set: `type "set" = conjunto prefabricado que se coloca entero con pos, rotation y scale: kind ${Object.entries(CONJUNTOS).map(([k, c]) => `${k} (${c.n})`).join(' | ')}, o uno tuyo de sets. Crea POIs sueltos (id, id_2, …); en patch, mover, girar o quitar por ese id afecta a todo el conjunto`,
           distance: 'number (m, con zone near:<id>)', angle: 'number (grados, con near: 0 este, 90 sur)',
           scale: 'number (0.25..4, defecto 1)',
           rotation: 'number (grados Y)',
@@ -2130,6 +2207,19 @@ export function getBlueprintSchema(E) {
           props: 'object opcional con propiedades avanzadas del constructor'
         }
       },
+      place: {
+        type: 'array (opcional; en loadBlueprint y patch)',
+        description: 'Repite un POI por relaciones, después de poner pois y paths. Omite las copias que caen en agua, caminos, otros objetos o pendientes (y lo dice en warnings). Crea POIs sueltos id_1, id_2…; removePois con ese id quita todos.',
+        itemShape: {
+          id: 'string', poi: '{ type, … } lo que se repite (su rotation se suma)',
+          along: '<name de un path> o [[x, z], …]', every: 'm entre copias (o count)', side: 'right | left | both | alternate | center (según el sentido del camino)', offset: 'm desde el borde del camino', start: 'm', end: 'm',
+          around: '<poi_id> o [x, z]', count: 'copias', radius: 'm', arc: '[desde, hasta] en grados (0 sur, 90 este)',
+          grid: '{ rows, cols, spacing: m o [x, z] }', center: '[x, z] o <poi_id>', rotation: 'grados de la cuadrícula',
+          facing: 'path | away | along (hileras), in | out (corro), random, grados o <poi_id>. Por defecto mira al camino o al centro; así una structure (valla, muro, seto) con length = every hace una línea continua',
+          jitter: 'm de desorden', scaleJitter: '0..0.8', seed: 'integer', avoid: 'boolean (defecto true)', maxSlope: 'grados (defecto 35)'
+        }
+      },
+      sets: { type: 'object (opcional)', description: 'Conjuntos propios: { nombre: { radius: m que se allanan, members: [{ type, … }, { type, left, front, rotation, … }] } }. El primer miembro va en el centro. Se usan con type "set" y kind nombre.' },
       grassDensity: { type: 'number (0..1)', default: 0.72, description: 'Hierba automática en todo el mapa.' },
       paint: {
         type: 'array (opcional; en loadBlueprint y patch)',
@@ -2253,8 +2343,16 @@ export function crearWorldAPI(ctx) {
     }) || null;
   }
 
+  // Miembros de un conjunto o de una entrada de place (comparten group)
+  function miembrosGrupo(esc, id) {
+    const k = normalizeKey(id);
+    return (esc.elementos || []).filter(el => el.props && el.props._bpCfg && el.props._bpCfg.group && normalizeKey(el.props._bpCfg.group) === k);
+  }
+
   function findPoisMatchingRemoval(esc, entry) {
     if (!esc || !entry) return [];
+    const grupo = miembrosGrupo(esc, typeof entry === 'string' ? entry : entry.id);
+    if (grupo.length) return grupo;
     const els = esc.elementos || [];
     if (typeof entry === 'string') {
       const el = findExistingPoi(esc, entry);
@@ -2408,6 +2506,7 @@ export function crearWorldAPI(ctx) {
         }
         return base;
       }),
+      ...(bp.sets && typeof bp.sets === 'object' ? { sets: deepClone(bp.sets) } : {}),
       ...(Array.isArray(bp.terrainZones) ? { terrainZones: deepClone(bp.terrainZones) } : {}),
       ...(Array.isArray(bp.paint) && bp.paint.length ? { paint: deepClone(bp.paint) } : {}),
       ...(t.hierbaAuto != null ? { grassDensity: round2(t.hierbaAuto) } : {}),
@@ -2525,13 +2624,15 @@ export function crearWorldAPI(ctx) {
         esc.ambiente.intensidadSol = 1.0;
         esc.ambiente.intensidadAmbiente = 1.0;
 
+        const buildWarnings = [], zonasConjuntos = [];
+        const nivelBp = bp.water && typeof bp.water === 'object' && bp.water.level != null ? Number(bp.water.level) : NaN;
         // 1) Relieve base + zonas opcionales
         applyTerrainBase(E, esc, Object.assign({ seed }, terrainCfg));
         if (Array.isArray(terrainCfg.zones)) {
-          applyTerrainZones(E, esc, terrainCfg.zones);
+          applyTerrainZones(E, esc, terrainCfg.zones, buildWarnings, nivelBp);
         }
         if (Array.isArray(bp.terrainZones)) {
-          applyTerrainZones(E, esc, bp.terrainZones);
+          applyTerrainZones(E, esc, bp.terrainZones, buildWarnings, nivelBp);
         }
 
         // 2) Bioma, rocas, skyboxPreset y atmósfera
@@ -2543,19 +2644,36 @@ export function crearWorldAPI(ctx) {
         else delete esc.terreno.cotaNieve;
         if (bp.cameras) setBlueprintCameras(esc, bp.cameras, false);
 
+        let nPoi = 0;
+        const trasCaminos = [];
+        const ponerPoi = (rawPoi, idx) => {
+          const rel = resolverRelacion(rawPoi, buscadorPor(placedById));
+          if (rel.aviso) buildWarnings.push(rel.aviso);
+          if (esConjunto(rel.poi)) {
+            const c = expandSet(E, esc, rel.poi, idx, placedById, placedSolids, rng, bp.sets);
+            buildWarnings.push(...c.avisos);
+            if (c.zona) { applyTerrainZones(E, esc, [c.zona]); zonasConjuntos.push(c.zona); }
+            c.pois.forEach(q => ponerPoi(q, 1000 + nPoi++));
+            return;
+          }
+          const resPoi = placeSinglePoi(E, esc, rel.poi, idx, placedById, placedSolids, rng);
+          if (resPoi.warning) buildWarnings.push(resPoi.warning);
+          if (resPoi.notes && resPoi.notes.length) buildWarnings.push(...resPoi.notes);
+        };
+
         // 3) Colocar POIs con snapping exacto, anti-solapamiento y nivelación de base
         const rng = E.mulberry32(seed * 97 + 13);
         const placedById = new Map();
         const placedSolids = [];
-        const buildWarnings = [];
         // Antes de los POIs y caminos: así cada uno despeja su sitio encima de lo pintado
         if (Array.isArray(bp.paint)) buildWarnings.push(...pintarCapas(E, esc, bp.paint));
 
         if (Array.isArray(bp.pois)) {
+          // afterPaths: salieron de place, que nivela su base con los caminos ya hechos (salvo que un camino llegue a ellos)
+          const extremos = new Set((Array.isArray(bp.paths) ? bp.paths : []).flatMap(q => q ? [normalizeKey(q.from), normalizeKey(q.to)] : []));
           bp.pois.forEach((rawPoi, idx) => {
-            const resPoi = placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng);
-            if (resPoi.warning) buildWarnings.push(resPoi.warning);
-            if (resPoi.notes && resPoi.notes.length) buildWarnings.push(...resPoi.notes);
+            if (rawPoi && rawPoi.afterPaths === true && !extremos.has(normalizeKey(rawPoi.id))) trasCaminos.push([rawPoi, idx]);
+            else ponerPoi(rawPoi, idx);
           });
         }
 
@@ -2568,6 +2686,14 @@ export function crearWorldAPI(ctx) {
             else buildWarnings.push(`Camino #${idx + 1} omitido: no se pudieron resolver los extremos (${pCfg && pCfg.from} -> ${pCfg && pCfg.to}).`);
           });
         }
+
+        // Colocación por relaciones: necesita los caminos y objetos ya puestos
+        trasCaminos.forEach(([q, idx]) => ponerPoi(q, idx));
+        if (Array.isArray(bp.place)) bp.place.forEach((item, k) => {
+          const c = expandPlace(E, esc, item, k, placedById, placedSolids);
+          buildWarnings.push(...c.avisos);
+          c.pois.forEach(q => ponerPoi(q, 1000 + nPoi++));
+        });
 
         if (createdPathsCount && typeof E.conectarCaminosPueblo === 'function') {
           for (const el of esc.elementos) {
@@ -2596,7 +2722,7 @@ export function crearWorldAPI(ctx) {
           try { worldApi.setCamera('hero'); } catch (_) { /* noop */ }
         }
 
-        currentBlueprint = normalizeBlueprintSnapshot(esc, bp, skyPreset);
+        currentBlueprint = normalizeBlueprintSnapshot(esc, zonasConjuntos.length ? Object.assign({}, bp, { terrainZones: [...(bp.terrainZones || []), ...zonasConjuntos] }) : bp, skyPreset);
         const report = worldApi.getSceneReport();
         if (buildWarnings.length) {
           for (const w of buildWarnings) {
@@ -2661,10 +2787,10 @@ export function crearWorldAPI(ctx) {
         }
 
         // Alturas antes de tocar el relieve: lo que quede a otra altura se recoloca al final
-        const bases = Array.isArray(patch.terrainZones) && patch.terrainZones.length
-          ? new Map((esc.elementos || []).map(el => [el.id, E.alturaEn(esc, el.x, el.z)])) : null;
-        if (bases) {
-          applyTerrainZones(E, esc, patch.terrainZones);
+        const bases = new Map((esc.elementos || []).map(el => [el.id, E.alturaEn(esc, el.x, el.z)]));
+        const zonasConjuntos = [];
+        if (Array.isArray(patch.terrainZones) && patch.terrainZones.length) {
+          applyTerrainZones(E, esc, patch.terrainZones, patchWarnings);
           terrainDirty = true;
           blocksDirty = true;
           sdkDirty = true;
@@ -2744,7 +2870,38 @@ export function crearWorldAPI(ctx) {
         const handleUpsertPoi = (rawPoi, idx, forceUpdateOnly) => {
           if (!rawPoi) return;
           if (isRemovalEntry(rawPoi)) return;
-          const poi = typeof rawPoi === 'string' ? { type: rawPoi } : rawPoi;
+          const rel = resolverRelacion(typeof rawPoi === 'string' ? { type: rawPoi } : rawPoi, buscadorPor(placedById));
+          if (rel.aviso) patchWarnings.push(rel.aviso);
+          let poi = rel.poi;
+          const allanar = zona => { applyTerrainZones(E, esc, [zona]); zonasConjuntos.push(zona); terrainDirty = blocksDirty = roadsDirty = sdkDirty = true; };
+          const grupo = poi.id ? miembrosGrupo(esc, poi.id) : [];
+          if (grupo.length > 1) { // mover o girar un conjunto entero alrededor de su objeto central
+            const giro = poi.rotation ?? poi.rotY, centro = grupo.find(el => normalizeKey(el.props._bpId) === normalizeKey(poi.id));
+            const destino = parseXZ(poi.pos) || parseXZ(poi.position) || parseXZ(poi);
+            if (!centro && (destino || giro != null)) patchWarnings.push(`"${poi.id}" es un grupo de place: para moverlo, quítalo con removePois y vuelve a colocarlo.`);
+            else if (destino || giro != null) {
+              const ox = centro.x, oz = centro.z, a = giro != null ? (Number(giro) - (centro.rotY || 0)) * DEG : 0, x = destino ? destino.x : ox, z = destino ? destino.z : oz;
+              const R = Number(centro.props._bpCfg && centro.props._bpCfg.groupRadius) || 0;
+              if (destino && R > 0 && poi.levelGround !== false) allanar(explanada(E, esc, round2(x), round2(z), R));
+              for (const el of grupo) {
+                const dx = el.x - ox, dz = el.z - oz;
+                el.x = round2(x + dx * Math.cos(a) + dz * Math.sin(a));
+                el.z = round2(z - dx * Math.sin(a) + dz * Math.cos(a));
+                el.rotY = round2((((el.rotY || 0) + a * RAD2DEG) % 360 + 360) % 360);
+                if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(el);
+              }
+              sdkDirty = true;
+              poi = Object.assign({}, poi);
+              for (const k of ['pos', 'position', 'x', 'z', 'rotation', 'rotY']) delete poi[k];
+            }
+            if (!centro || esConjunto(poi)) return;
+          } else if (esConjunto(poi)) {
+            const c = expandSet(E, esc, poi, esc.elementos.length + idx, placedById, placedSolids, rng, patch.sets || (currentBlueprint && currentBlueprint.sets));
+            patchWarnings.push(...c.avisos);
+            if (c.zona) allanar(c.zona);
+            c.pois.forEach((q, i) => handleUpsertPoi(q, idx + i, false));
+            return;
+          }
           const existing = poi.id ? findExistingPoi(esc, poi.id) : null;
 
           if (existing) {
@@ -2838,6 +2995,12 @@ export function crearWorldAPI(ctx) {
           });
         }
 
+        if (Array.isArray(patch.place)) patch.place.forEach((item, k) => {
+          const c = expandPlace(E, esc, item, k, placedById, placedSolids);
+          patchWarnings.push(...c.avisos);
+          c.pois.forEach((q, i) => handleUpsertPoi(q, i, false));
+        });
+
         if (escena) {
           if (terrainFullRebuild && typeof escena.construirTerreno === 'function') {
             escena.construirTerreno();
@@ -2847,7 +3010,7 @@ export function crearWorldAPI(ctx) {
           if (waterDirty && typeof escena.construirAgua === 'function') {
             escena.construirAgua();
           }
-          if (bases && typeof escena.actualizarElemento === 'function') {
+          if (terrainDirty && typeof escena.actualizarElemento === 'function') {
             for (const el of esc.elementos) {
               if (bases.has(el.id) && Math.abs(E.alturaEn(esc, el.x, el.z) - bases.get(el.id)) > 0.02) escena.actualizarElemento(el);
             }
@@ -2876,7 +3039,7 @@ export function crearWorldAPI(ctx) {
         // Zonas y pintura se acumulan: el Blueprint guardado debe rehacer también las de antes
         const suma = {};
         for (const k of ['terrainZones', 'paint']) {
-          const lista = [...((currentBlueprint && currentBlueprint[k]) || []), ...(Array.isArray(patch[k]) ? patch[k] : [])];
+          const lista = [...((currentBlueprint && currentBlueprint[k]) || []), ...(Array.isArray(patch[k]) ? patch[k] : []), ...(k === 'terrainZones' ? zonasConjuntos : [])];
           if (lista.length) suma[k] = lista;
         }
         currentBlueprint = normalizeBlueprintSnapshot(esc, Object.assign({}, currentBlueprint || {}, patch, { terrain: (currentBlueprint && currentBlueprint.terrain) || patch.terrain }, suma), skyPreset);
@@ -3204,7 +3367,7 @@ export function crearWorldAPI(ctx) {
           });
         }
         if (!isArea && !FLOATING_OK_NATIVE.has(el.tipo)) {
-          solidPois.push({ entry, x: el.x, z: el.z, radius });
+          solidPois.push({ entry, x: el.x, z: el.z, radius, group: p._bpCfg && p._bpCfg.group });
         }
       }
 
@@ -3212,6 +3375,7 @@ export function crearWorldAPI(ctx) {
       for (let i = 0; i < solidPois.length; i++) {
         for (let j = i + 1; j < solidPois.length; j++) {
           const a = solidPois[i], b = solidPois[j];
+          if (a.group && a.group === b.group) continue; // conjunto o hilera: van juntos a propósito
           const centerDist = Math.hypot(a.x - b.x, a.z - b.z);
           const edgeGap = centerDist - (a.radius + b.radius);
           const isLargePair = a.radius >= 3.5 && b.radius >= 3.5;

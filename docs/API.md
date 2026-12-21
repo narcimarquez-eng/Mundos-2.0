@@ -242,3 +242,35 @@ WorldAPI.patch({
   ]
 });
 ```
+
+---
+
+## Dibujar el relieve y componer con `window.WorldAPI`
+
+```js
+WorldAPI.loadBlueprint({
+  size: 384, water: { active: true, level: 4 },
+  terrain: { preset: 'plains', zones: [
+    { mode: 'heightmap', heights: [[26, 24, 28], [12, 10, 13], [8, 7, 8]] },              // cotas, de norte a sur
+    { mode: 'ridge', points: [[-130, -110, 52], [20, -150, 56], [185, -90, 40]], width: 95, profile: 'sharp' },
+    { mode: 'coast', points: [[-192, 70], [0, 50], [192, 80]], sea: 'south', depth: 10, beach: 14 },
+    { mode: 'island', points: [[90, 150], [118, 132], [142, 150], [120, 170]] }
+  ] },
+  pois: [
+    { id: 'plaza', type: 'set', kind: 'market_square', pos: [0, -5] },                    // conjunto prefabricado
+    { id: 'cofre', type: 'chest', relativeTo: 'plaza', front: 20, left: 4, faceTo: 'plaza' }
+  ],
+  paths: [{ name: 'Calle Mayor', style: 'cobblestone', points: [[128, 34], [30, 1]] }],
+  place: [                                                                               // repetir por relaciones
+    { id: 'casas', poi: { type: 'house' }, along: 'Calle Mayor', every: 21, side: 'both', offset: 9 },
+    { id: 'corro', poi: { type: 'totem' }, around: 'plaza', count: 6, radius: 32 }
+  ]
+});
+WorldAPI.patch({ pois: [{ id: 'plaza', pos: [10, -10], rotation: 45 }] }); // mueve el conjunto entero
+WorldAPI.patch({ removePois: ['casas'] });                               // quita todas las casas de la hilera
+```
+
+- `ridge`, `valley`: un tercer número en cada punto es la cota exacta; sin él se usan `height` o `depth`.
+- `coast` con `closed: true` convierte en mar todo lo de fuera; para añadir una isla a un mar que ya existe, `island`.
+- Conjuntos: `farmstead`, `market_square`, `camp`, `pier`, `ruined_sanctuary`, `garden_retreat`, o los tuyos en `sets`. Bancos, faroles, barriles y cajas se descargan de Poly Haven: sin conexión se ve un marco en su lugar.
+- `exact: true` deja un objeto justo en `pos`; sin él se aparta de otros objetos y del agua, y lo avisa en `report.warnings`.

@@ -1,0 +1,448 @@
+{
+  "name": "Puerto de la Cresta",
+  "size": 384,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_day",
+  "rockStyle": "limestone",
+  "atmosphere": {
+    "timeOfDay": 16.2,
+    "sunAzimuth": 25,
+    "exposure": 1.05,
+    "clouds": 0.35,
+    "fogDensity": 0.12,
+    "wind": 0.3
+  },
+  "water": {
+    "active": true,
+    "level": 4
+  },
+  "terrain": {
+    "preset": "plains",
+    "seed": 23,
+    "zones": [
+      {
+        "mode": "heightmap",
+        "heights": [
+          [
+            26,
+            24,
+            24,
+            26,
+            28
+          ],
+          [
+            18,
+            16,
+            15,
+            17,
+            20
+          ],
+          [
+            13,
+            11,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            8,
+            8,
+            8,
+            10
+          ],
+          [
+            8,
+            7,
+            7,
+            7,
+            8
+          ]
+        ]
+      },
+      {
+        "mode": "ridge",
+        "points": [
+          [
+            -185,
+            -60,
+            30
+          ],
+          [
+            -130,
+            -110,
+            52
+          ],
+          [
+            -60,
+            -140,
+            62
+          ],
+          [
+            20,
+            -150,
+            56
+          ],
+          [
+            100,
+            -130,
+            66
+          ],
+          [
+            185,
+            -90,
+            40
+          ]
+        ],
+        "width": 95,
+        "profile": "sharp",
+        "irregular": 0.3,
+        "seed": 4
+      },
+      {
+        "mode": "coast",
+        "points": [
+          [
+            -192,
+            70
+          ],
+          [
+            -120,
+            85
+          ],
+          [
+            -60,
+            62
+          ],
+          [
+            0,
+            50
+          ],
+          [
+            60,
+            62
+          ],
+          [
+            110,
+            95
+          ],
+          [
+            192,
+            80
+          ]
+        ],
+        "sea": "south",
+        "depth": 10,
+        "shelf": 45,
+        "beach": 14,
+        "height": 2.5
+      },
+      {
+        "mode": "island",
+        "points": [
+          [
+            90,
+            150
+          ],
+          [
+            118,
+            132
+          ],
+          [
+            142,
+            150
+          ],
+          [
+            120,
+            170
+          ]
+        ],
+        "depth": 10,
+        "shelf": 18,
+        "beach": 8,
+        "height": 4
+      }
+    ]
+  },
+  "pois": [
+    {
+      "id": "plaza",
+      "type": "set",
+      "kind": "market_square",
+      "pos": [
+        0,
+        -5
+      ]
+    },
+    {
+      "id": "embarcadero",
+      "type": "set",
+      "kind": "pier",
+      "pos": [
+        -8,
+        43
+      ]
+    },
+    {
+      "id": "granja",
+      "type": "set",
+      "kind": "farmstead",
+      "pos": [
+        -105,
+        5
+      ],
+      "rotation": 70
+    },
+    {
+      "id": "jardin",
+      "type": "set",
+      "kind": "garden_retreat",
+      "pos": [
+        78,
+        -22
+      ]
+    },
+    {
+      "id": "santuario",
+      "type": "set",
+      "kind": "ruined_sanctuary",
+      "pos": [
+        -45,
+        -75
+      ]
+    },
+    {
+      "id": "campamento",
+      "type": "set",
+      "kind": "camp",
+      "pos": [
+        -88,
+        44
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "torre",
+      "type": "watchtower",
+      "pos": [
+        120,
+        150
+      ],
+      "faceTo": "plaza"
+    },
+    {
+      "id": "bosque_norte",
+      "type": "forest",
+      "pos": [
+        50,
+        -88
+      ],
+      "radius": 32,
+      "density": 0.5
+    },
+    {
+      "id": "bosque_oeste",
+      "type": "forest",
+      "pos": [
+        -140,
+        -40
+      ],
+      "radius": 30,
+      "density": 0.45
+    },
+    {
+      "id": "inicio",
+      "type": "spawn",
+      "pos": [
+        118,
+        30
+      ],
+      "faceTo": "plaza"
+    }
+  ],
+  "paths": [
+    {
+      "name": "Calle Mayor",
+      "style": "cobblestone",
+      "width": 4.5,
+      "points": [
+        [
+          128,
+          34
+        ],
+        [
+          80,
+          20
+        ],
+        [
+          30,
+          1
+        ],
+        [
+          27,
+          -3
+        ]
+      ]
+    },
+    {
+      "name": "Camino de la granja",
+      "style": "dirt",
+      "width": 3.2,
+      "points": [
+        [
+          -27,
+          -3
+        ],
+        [
+          -55,
+          6
+        ],
+        [
+          -86,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "Bajada al puerto",
+      "style": "cobblestone",
+      "width": 3.5,
+      "points": [
+        [
+          0,
+          14
+        ],
+        [
+          -3,
+          28
+        ],
+        [
+          -6,
+          40
+        ]
+      ]
+    },
+    {
+      "name": "Senda del santuario",
+      "style": "dirt",
+      "width": 2.6,
+      "points": [
+        [
+          -6,
+          -24
+        ],
+        [
+          -22,
+          -42
+        ],
+        [
+          -38,
+          -56
+        ]
+      ]
+    }
+  ],
+  "place": [
+    {
+      "id": "casas",
+      "poi": {
+        "type": "house"
+      },
+      "along": "Calle Mayor",
+      "every": 21,
+      "side": "both",
+      "offset": 9,
+      "start": 4,
+      "end": 84
+    },
+    {
+      "id": "faroles",
+      "poi": {
+        "type": "asset",
+        "assetId": "street_lamp_01"
+      },
+      "along": "Calle Mayor",
+      "every": 14,
+      "side": "alternate",
+      "offset": 0.7
+    },
+    {
+      "id": "valla_granja",
+      "poi": {
+        "type": "structure",
+        "kind": "valla_troncos",
+        "length": 8
+      },
+      "along": "Camino de la granja",
+      "every": 8,
+      "side": "left",
+      "offset": 1.5
+    },
+    {
+      "id": "cipreses",
+      "poi": {
+        "type": "tree",
+        "species": "ptt_cipres_monterey"
+      },
+      "along": "Senda del santuario",
+      "every": 9,
+      "side": "both",
+      "offset": 3,
+      "scaleJitter": 0.2,
+      "start": 9
+    }
+  ],
+  "paint": [
+    {
+      "material": "sand",
+      "points": [
+        [
+          -192,
+          68
+        ],
+        [
+          -120,
+          83
+        ],
+        [
+          -60,
+          60
+        ],
+        [
+          0,
+          48
+        ],
+        [
+          60,
+          60
+        ],
+        [
+          110,
+          93
+        ],
+        [
+          192,
+          78
+        ]
+      ],
+      "width": 18,
+      "soft": 4,
+      "vegetation": "none"
+    }
+  ],
+  "cameras": {
+    "hero": {
+      "pos": [
+        62,
+        34,
+        92
+      ],
+      "lookAt": [
+        -10,
+        10,
+        -20
+      ]
+    }
+  }
+}
