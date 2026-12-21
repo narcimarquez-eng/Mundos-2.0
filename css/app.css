@@ -546,6 +546,7 @@ dialog.dlg-ia {
 .ia-warn-lista { margin: 2px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
 .ia-warn-lista li.warn { color: #f6d38b; }
 .ia-warn-lista li.err { color: #ffaba8; }
+.ia-warn-fix { font-size: 11px; padding: 2px 8px; margin-left: 4px; }
 .ia-det-json {
   background: #10151d;
   border: 1px solid var(--borde);

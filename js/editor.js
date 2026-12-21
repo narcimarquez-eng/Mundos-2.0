@@ -2519,6 +2519,22 @@ function panelEscenario() {
     botones(boton('🎲 Semilla', () => { g.semilla = Math.floor(Math.random() * 99999) + 1; renderPanel(); }),
       boton('⛰ Generar', () => { puntoDeshacer(); E.generarTerreno(esc); escena.actualizarTerreno(); escena.construirAgua(); escena.construirCaminos(); escena.reconstruirElementos(); programarGuardado(); }, 'primario')));
 
+  const img = Object.assign({ min: 0, max: 60 }, imagenRelieve);
+  imagenRelieve = img;
+  cuerpo.append(titulo('Relieve desde una imagen'),
+    ayuda('Imagen de alturas en gris: lo <b>blanco</b> es lo más alto y lo <b>negro</b>, lo más bajo. Ocupa todo el mapa y <b>sustituye el relieve</b> (se puede deshacer).'),
+    numero('Altura de lo negro (m)', img.min, -1000, 3000, 1, v => { img.min = v; }),
+    numero('Altura de lo blanco (m)', img.max, -1000, 3000, 1, v => { img.max = v; }),
+    botones(boton('🖼 Elegir imagen…', () => {
+      const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+      f.addEventListener('change', async () => {
+        if (!f.files[0]) return;
+        try { const r = await window.WorldAPI.loadHeightImage(f.files[0], { min: img.min, max: img.max, cells: Math.min(257, t.res), apply: true }); if (!r.ok) throw new Error(r.error); }
+        catch (e) { alert(e.message); }
+      });
+      f.click();
+    }, 'primario')));
+
   cuerpo.append(titulo('Tamaño y detalle'),
     selector('Tamaño del terreno', t.tam, opcionesTam(t.tam), v => {
       v = +v; if (v === t.tam) return;
@@ -2553,6 +2569,8 @@ function panelEscenario() {
     }
   });
 }
+
+let imagenRelieve = null; // alturas elegidas en «Relieve desde una imagen»
 
 // ---------------------------------------------------------------------------
 // Selector de modelos

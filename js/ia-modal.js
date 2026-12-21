@@ -135,6 +135,7 @@ export function buildReviewBridgePrompt(blueprint, report) {
     'Te adjunto las 3 capturas reales (hero, aerial, walk_start) de mi mundo 3D junto con el Blueprint actual y el informe espacial.',
     'Por favor, analiza composición, luz, sombras, posibles obstáculos frente a la cámara, coherencia de niebla/skybox y cualquier warning.',
     'Devuélveme ÚNICAMENTE un JSON de retoque compatible con WorldAPI.patch(partialJson) (sin regenerar el terreno completo) y 2-3 líneas explicando qué corriges. Si incluyes paths, envía la lista completa: sustituye a la anterior.',
+    'Cada warning trae at [x, z] y, si tiene arreglo automático, fix: un parche ya listo que puedes copiar en tu respuesta.',
     'El informe trae terrainSurvey: el mapa de alturas en metros (x al este, z al sur, origen en el centro). Úsalo para dar pos exactas, retocar relieve con terrainZones y pintar suelo o vegetación con paint.',
     'Opciones realistas que puedes activar o quitar si mejoran la escena: realistic en POIs lake y waterfall (pared casi vertical) y en paths de style river; atmosphere.realisticWeather con lluvia, nieve o tormenta; skyboxPreset volumetric_clouds.',
     '',
@@ -331,6 +332,12 @@ export function initModalIA({ aviso } = {}) {
       const li = document.createElement('li');
       li.className = w.severity === 'error' ? 'err' : 'warn';
       li.textContent = `[${w.code || 'AVISO'}] ${w.message || ''}`;
+      if (w.fix) { // arreglo propuesto por la revisión (js/world-revision.js)
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'ia-warn-fix'; b.textContent = 'Arreglar';
+        b.addEventListener('click', () => { const r = window.WorldAPI.patch(w.fix); if (r.ok) renderWarnings(container, r.report); else b.textContent = r.error; });
+        li.append(' ', b);
+      }
       ul.appendChild(li);
     }
     container.appendChild(ul);

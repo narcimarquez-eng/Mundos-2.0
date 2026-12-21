@@ -274,3 +274,29 @@ WorldAPI.patch({ removePois: ['casas'] });                               // quit
 - `coast` con `closed: true` convierte en mar todo lo de fuera; para añadir una isla a un mar que ya existe, `island`.
 - Conjuntos: `farmstead`, `market_square`, `camp`, `pier`, `ruined_sanctuary`, `garden_retreat`, o los tuyos en `sets`. Los modelos de Poly Haven del catálogo (bancos, faroles, barriles, cajas, rocas…) están en `assets/models/cc0/` y se ven sin conexión; cualquier otro `polyHavenId` se descarga.
 - `exact: true` deja un objeto justo en `pos`; sin él se aparta de otros objetos y del agua, y lo avisa en `report.warnings`.
+
+### Relieve desde una imagen
+
+```js
+// Blanco = 60 m, negro = −6 m. Ruta del sitio, data URL, archivo o canvas
+const { zone } = await WorldAPI.loadHeightImage('assets/mi-relieve.png', { min: -6, max: 60 });
+WorldAPI.loadBlueprint({ size: 512, water: { active: true, level: 4 }, terrain: { preset: 'plains', zones: [zone] } });
+await WorldAPI.loadHeightImage(archivo, { min: 0, max: 40, pos: [80, 0], size: 120, apply: true }); // solo una parte del mapa actual
+```
+
+`cells` (8–257) da el detalle, `smooth` las pasadas de suavizado e `invert` cambia blanco por negro. Lo transparente no toca el terreno. Las alturas quedan dentro del Blueprint: no hace falta guardar la imagen. En el editor está en la pestaña **Escenario → Relieve desde una imagen**.
+
+### Revisar y arreglar
+
+```js
+for (const w of WorldAPI.getSceneReport().warnings) console.log(w.code, w.at, w.message, w.fix);
+const aviso = WorldAPI.getSceneReport().warnings.find(w => w.fix);
+if (aviso) WorldAPI.patch(aviso.fix);
+```
+
+| Aviso | Qué pasa |
+|---|---|
+| `PATH_STEEP`, `PATH_IN_WATER`, `RIVER_UPHILL` | camino demasiado empinado, cortado por el agua o río cuesta arriba |
+| `POI_ON_PATH`, `POI_OVERLAP`, `UNEVEN_BASE`, `EXTREME_SLOPE`, `UNDERWATER_POI` | objeto en el paso, encima de otro, con la base en el aire, en una pared o bajo el agua |
+| `BRIDGE_OVER_NOTHING`, `BRIDGE_SHORT`, `WATERFALL_NO_WALL` | puente que no cruza nada o no llega, cascada sin pared |
+| `SPAWN_BLOCKED`, `CAMERA_BURIED` | salida o cámara mal puestas |

@@ -193,8 +193,8 @@
       "id": "puente_rio",
       "type": "structure",
       "pos": {
-        "x": 12,
-        "z": 30
+        "x": 1.6,
+        "z": 32
       },
       "scale": 1,
       "rotation": 0,
@@ -206,7 +206,8 @@
         "curva": 0,
         "acabado": "procedural",
         "semilla": 471
-      }
+      },
+      "exact": true
     },
     {
       "kind": "arcada_ruina",
@@ -499,8 +500,24 @@
       "name": "puente_rio → poza_cascada",
       "style": "grava",
       "width": 3.2,
-      "from": "puente_rio",
-      "to": "poza_cascada"
+      "points": [
+        {
+          "x": 9.2,
+          "z": 32
+        },
+        {
+          "x": 16,
+          "z": 20
+        },
+        {
+          "x": 25,
+          "z": 4
+        },
+        {
+          "x": 29,
+          "z": -10
+        }
+      ]
     },
     {
       "id": "c_33",
@@ -523,16 +540,60 @@
       "name": "puente_rio → cenador",
       "style": "grava",
       "width": 3,
-      "from": "puente_rio",
-      "to": "cenador"
+      "points": [
+        {
+          "x": 9.2,
+          "z": 32
+        },
+        {
+          "x": 30,
+          "z": 31
+        },
+        {
+          "x": 58,
+          "z": 27
+        }
+      ]
     },
     {
       "id": "c_36",
       "name": "cenador → atalaya",
       "style": "tierra",
       "width": 3,
-      "from": "cenador",
-      "to": "atalaya"
+      "points": [
+        {
+          "x": 70,
+          "z": 27
+        },
+        {
+          "x": 84,
+          "z": 31
+        },
+        {
+          "x": 98,
+          "z": 38
+        },
+        {
+          "x": 114,
+          "z": 35
+        },
+        {
+          "x": 110,
+          "z": 20
+        },
+        {
+          "x": 114,
+          "z": 8
+        },
+        {
+          "x": 105,
+          "z": -6
+        },
+        {
+          "x": 104,
+          "z": -24
+        }
+      ]
     },
     {
       "id": "c_37",
@@ -561,6 +622,28 @@
           "z": 85
         }
       ]
+    }
+  ],
+  "terrainZones": [
+    {
+      "mode": "flatten",
+      "pos": {
+        "x": 106,
+        "z": -34
+      },
+      "radius": 11.2,
+      "targetHeight": 26.2,
+      "afterPaths": true
+    },
+    {
+      "mode": "flatten",
+      "pos": {
+        "x": -72,
+        "z": 62
+      },
+      "radius": 8.1,
+      "targetHeight": 3,
+      "afterPaths": true
     }
   ]
 }

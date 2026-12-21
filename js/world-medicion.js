@@ -27,7 +27,7 @@ export function punto(v) {
 }
 
 // Agua sin los ríos (mar y lagos) y proyección a cada río con su muestreo guardado: aguaEn para miles de puntos
-function medidorAgua(E, esc) {
+export function medidorAgua(E, esc) {
   const rios = (esc.caminos || []).filter(c => E.esRio(c) && c.puntos.length >= 2).map(c => {
     const mu = E.muestrearCamino(c, 2);
     return { c, mu, niv: E.nivelesRio(esc, c, mu) };
@@ -356,6 +356,14 @@ export function dibujarPlano(E, esc, opts = {}, crearCanvas) {
     g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.fillStyle = '#fff';
     const tx = clamp(X + 5, mar + 2, W - 8 - id.length * 6.5); g.strokeText(id, tx, Z - 5); g.fillText(id, tx, Z - 5);
   }
+  // Avisos de la revisión: número rojo en su sitio
+  const marcas = (opts.avisos || []).filter(w => w.at && Math.abs(w.at[0] - c.x) <= lado / 2 && Math.abs(w.at[1] - c.z) <= lado / 2).slice(0, 40).map((w, k) => ({ n: k + 1, code: w.code, at: w.at, message: w.message }));
+  for (const q of marcas) {
+    const X = px(q.at[0]), Z = pz(q.at[1]);
+    g.beginPath(); g.arc(X, Z, 9, 0, Math.PI * 2); g.fillStyle = '#e02424'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.font = 'bold 11px sans-serif'; g.fillText(String(q.n), X - (q.n > 9 ? 6.5 : 3.2), Z + 4);
+  }
+  g.font = '12px sans-serif';
   g.restore();
   g.fillStyle = '#e8e8ea';
   for (const [eje, v, q] of lineas) { const s = String(Math.round(v)); if (eje === 'x') g.fillText(s, clamp(q - s.length * 3.3, mar, W - s.length * 7), 22); else g.fillText(s, 2, clamp(q + 4, mar + 10, W - 4)); }
@@ -363,7 +371,8 @@ export function dibujarPlano(E, esc, opts = {}, crearCanvas) {
   const format = opts.format === 'image/jpeg' ? 'image/jpeg' : 'image/png';
   return {
     preset: 'map', width: W, height: W, center: { x: c.x, z: c.z }, size: lado, grid, contour: cotas, minHeight: r1(mn), maxHeight: r1(mx),
-    legend: `Plano cenital: norte (z−) arriba, este (x+) a la derecha. Cuadrícula de ${grid} m con las coordenadas en los márgenes; curvas de nivel cada ${cotas} m. Azul: agua. Amarillo: objetos, con una raya hacia donde miran. Verde discontinuo: bosques y plantíos.`,
+    legend: `Plano cenital: norte (z−) arriba, este (x+) a la derecha. Cuadrícula de ${grid} m con las coordenadas en los márgenes; curvas de nivel cada ${cotas} m. Azul: agua. Amarillo: objetos, con una raya hacia donde miran. Verde discontinuo: bosques y plantíos.${marcas.length ? ' Círculos rojos numerados: avisos de getSceneReport(), en marks.' : ''}`,
+    ...(marcas.length ? { marks: marcas } : {}),
     dataUrl: cv.toDataURL(format, 0.88)
   };
 }

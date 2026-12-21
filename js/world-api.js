@@ -4,8 +4,10 @@
 import { assetRegistry } from './asset-registry.js';
 import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, SITE_KINDS } from './world-medicion.js';
 import { modoTrazo, aplicarTrazo, resolverRelacion, expandirColocacion, conjunto, miembrosConjunto, CONJUNTOS } from './world-composicion.js';
+import { revisar } from './world-revision.js';
+import { zonaDeImagen, leerImagen } from './world-imagen.js';
 
-export const WORLD_API_VERSION = '2.3.0';
+export const WORLD_API_VERSION = '2.4.0';
 
 const DEG = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -2070,13 +2072,14 @@ export function getBlueprintSchema(E) {
       'WorldAPI.probe(punto | [puntos] | { from, to, step })': 'Mide altura, pendiente, agua, material y vegetación en puntos exactos, o el perfil entre dos puntos (desnivel, pendiente máxima, si cruza agua).',
       'WorldAPI.findSites({ kind, near, within, count, radius, maxSlope, minHeight, length })': `Busca sitios libres. kind: ${SITE_KINDS.join(' | ')}. flat = explanada de radius m; cliff = pie de una pared de minHeight m con su rotation (realisticWaterfall: true si admite cascada realista); shore = orilla; summit = cima; river = points de un cauce de length m con pendiente suave (admite rápidos realistas).`,
       'WorldAPI.captureMap({ center, size, grid, width })': 'Plano cenital con cuadrícula en metros, curvas de nivel, agua, caminos y objetos con su id: { dataUrl, legend, … }. También vale el preset "map" en captureViews.',
+      'WorldAPI.loadHeightImage(src, { min, max, cells, invert, smooth, pos, size, soft, apply })': 'Async. Convierte una imagen de alturas (blanco = max, negro = min, en metros; ruta del sitio, data URL, archivo o canvas) en una zona heightmap: { zone, … }. Pon zone en terrain.zones de loadBlueprint, o usa apply: true para aplicarla al mundo actual. cells = detalle (8..257, defecto 129). Las partes transparentes no tocan el terreno.',
       'WorldAPI.getCurrentBlueprint()': 'Devuelve una copia del último Blueprint aplicado en memoria.',
       'WorldAPI.getAssetCatalog(filter)': 'Devuelve el catálogo CC0 registrado (Poly Haven curado + modelos locales .glb/.gltf).',
       'WorldAPI.registerAsset(id, config)': 'Registra un modelo local (assets/models/… o URL) o un asset de Poly Haven reutilizable en blueprints.',
       'WorldAPI.searchPolyHaven(type, opts)': 'Async. Consulta en directo la API CC0 de Poly Haven (models | textures | hdris).',
       'WorldAPI.setCamera(presetOrConfig)': 'Posiciona la cámara en "hero", "aerial", "walk_start" o { pos: [x,y,z], lookAt: [x,y,z] }.',
       'WorldAPI.captureViews(presets, options)': 'Async. Oculta UI, fuerza render WebGL/EffectComposer y devuelve [{ preset, dataUrl }].',
-      'WorldAPI.getSceneReport()': 'Devuelve informe compacto con POIs, pendientes, draw calls, triángulos, vegetación, FPS medios y warnings.',
+      'WorldAPI.getSceneReport()': 'Devuelve informe compacto con POIs, pendientes, draw calls, triángulos, vegetación, FPS medios y warnings. Cada warning trae code, message, at [x, z] y, si se puede arreglar solo, fix: un parche listo para WorldAPI.patch(w.fix). captureMap los marca con números rojos. Avisa de caminos empinados o cortados por el agua, objetos en el paso, bases en el aire, puentes que no cruzan nada o quedan cortos, cascadas sin pared, ríos cuesta arriba, salidas bloqueadas y cámaras enterradas.',
       'WorldAPI.registerSkyboxPreset(id, cfg)': 'Registra un preset local adicional de skybox/niebla/horizonte en el registro interno.'
     },
     properties: {
@@ -2163,7 +2166,8 @@ export function getBlueprintSchema(E) {
               strength: '0.1–1 (mode smooth)',
               to: '{ x, z } destino de una rampa (mode ramp, que sale de pos)',
               fromHeight: 'cota de salida de la rampa (opcional)', toHeight: 'cota de llegada de la rampa (opcional)',
-              width: 'anchura de la rampa en m'
+              width: 'anchura de la rampa en m',
+              afterPaths: 'boolean (lo pone el propio Blueprint guardado: la zona se aplica después de los caminos)'
             },
             note: 'Se aplican en orden, una sobre otra. Con patch usa terrainZones.'
           }
@@ -2490,7 +2494,7 @@ export function crearWorldAPI(ctx) {
           rotation: round2(el.rotY || 0)
         });
         if (el.y) base.yOffset = round2(el.y); else delete base.yOffset;
-        if (el.tipo === 'cascada' || el.tipo === 'cueva') base.snapToCliff = false; // ya está en su sitio: no moverla al recargar
+        if (el.tipo === 'cascada' || el.tipo === 'cueva') { base.snapToCliff = false; base.exact = true; } // ya está en su sitio: no moverla al recargar
         if (el.tipo === 'lago') base.carveBasin = false; // el relieve ya está excavado: no volver a hundirlo al recargar
         if ((el.tipo === 'lago' || el.tipo === 'cascada') && el.props && el.props.realista) base.realistic = true; // agua realista (WateryJS)
         if (el.tipo === 'asset_cc0' && el.props) {
@@ -2584,10 +2588,21 @@ export function crearWorldAPI(ctx) {
       return buscarSitios(E, escenarioActivo('findSites'), opts || {});
     },
 
+    // Imagen de alturas → zona heightmap lista para terrain.zones o terrainZones (con apply: true, ya aplicada)
+    async loadHeightImage(src, opts = {}) {
+      const o = opts || {}, px = await leerImagen(src), zone = zonaDeImagen(px, o);
+      const cotas = zone.heights.flat().filter(v => v != null);
+      const out = { ok: true, zone, imageSize: [px.width, px.height], cells: [zone.heights[0].length, zone.heights.length], minHeight: round2(cotas.reduce((a, b) => Math.min(a, b), Infinity)), maxHeight: round2(cotas.reduce((a, b) => Math.max(a, b), -Infinity)) };
+      if (zone.size == null && Math.abs(px.width / px.height - 1) > 0.02) out.note = 'La imagen no es cuadrada y se estira a todo el mapa; usa size: [ancho, largo] en metros para conservar sus proporciones.';
+      if (o.apply) { const r = worldApi.patch({ terrainZones: [zone] }); if (!r.ok) return r; out.report = r.report; }
+      return out;
+    },
+
     captureMap(opts) {
       const esc = escenarioActivo('captureMap');
       if (typeof document === 'undefined') throw new Error('WorldAPI.captureMap: necesita un navegador (canvas).');
-      return dibujarPlano(E, esc, opts || {}, (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+      const avisos = opts && opts.warnings === false ? [] : worldApi.getSceneReport().warnings;
+      return dibujarPlano(E, esc, Object.assign({}, opts, { avisos }), (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
     },
 
     getCurrentBlueprint() {
@@ -2632,7 +2647,7 @@ export function crearWorldAPI(ctx) {
           applyTerrainZones(E, esc, terrainCfg.zones, buildWarnings, nivelBp);
         }
         if (Array.isArray(bp.terrainZones)) {
-          applyTerrainZones(E, esc, bp.terrainZones, buildWarnings, nivelBp);
+          applyTerrainZones(E, esc, bp.terrainZones.filter(q => !(q && q.afterPaths)), buildWarnings, nivelBp);
         }
 
         // 2) Bioma, rocas, skyboxPreset y atmósfera
@@ -2694,6 +2709,9 @@ export function crearWorldAPI(ctx) {
           buildWarnings.push(...c.avisos);
           c.pois.forEach(q => ponerPoi(q, 1000 + nPoi++));
         });
+
+        // Retoques de relieve que se hicieron con los caminos ya puestos
+        if (Array.isArray(bp.terrainZones)) applyTerrainZones(E, esc, bp.terrainZones.filter(q => q && q.afterPaths), buildWarnings, nivelBp);
 
         if (createdPathsCount && typeof E.conectarCaminosPueblo === 'function') {
           for (const el of esc.elementos) {
@@ -2788,7 +2806,7 @@ export function crearWorldAPI(ctx) {
 
         // Alturas antes de tocar el relieve: lo que quede a otra altura se recoloca al final
         const bases = new Map((esc.elementos || []).map(el => [el.id, E.alturaEn(esc, el.x, el.z)]));
-        const zonasConjuntos = [];
+        const zonasConjuntos = [], habiaCaminos = (esc.caminos || []).length > 0, hayCaminosNuevos = [patch.paths, patch.addPaths].some(q => Array.isArray(q) && q.length);
         if (Array.isArray(patch.terrainZones) && patch.terrainZones.length) {
           applyTerrainZones(E, esc, patch.terrainZones, patchWarnings);
           terrainDirty = true;
@@ -3039,7 +3057,10 @@ export function crearWorldAPI(ctx) {
         // Zonas y pintura se acumulan: el Blueprint guardado debe rehacer también las de antes
         const suma = {};
         for (const k of ['terrainZones', 'paint']) {
-          const lista = [...((currentBlueprint && currentBlueprint[k]) || []), ...(Array.isArray(patch[k]) ? patch[k] : []), ...(k === 'terrainZones' ? zonasConjuntos : [])];
+          // afterPaths: al recargar, la zona se aplica en el mismo orden que ahora (detrás de los caminos que ya había)
+          const nuevas = q => (k === 'terrainZones' && habiaCaminos && !hayCaminosNuevos && q && typeof q === 'object' ? Object.assign({}, q, { afterPaths: true }) : q);
+          const antes = q => { if (k === 'terrainZones' && hayCaminosNuevos && q && q.afterPaths) { q = Object.assign({}, q); delete q.afterPaths; } return q; };
+          const lista = [...((currentBlueprint && currentBlueprint[k]) || []).map(antes), ...[...(Array.isArray(patch[k]) ? patch[k] : []), ...(k === 'terrainZones' ? zonasConjuntos : [])].map(nuevas)];
           if (lista.length) suma[k] = lista;
         }
         currentBlueprint = normalizeBlueprintSnapshot(esc, Object.assign({}, currentBlueprint || {}, patch, { terrain: (currentBlueprint && currentBlueprint.terrain) || patch.terrain }, suma), skyPreset);
@@ -3391,6 +3412,23 @@ export function crearWorldAPI(ctx) {
           }
         }
       }
+
+      // Dónde está cada aviso y cómo arreglarlo (js/world-revision.js)
+      const rev = revisar(E, esc);
+      const porAviso = new Set(['EXTREME_SLOPE', 'UNDERWATER_POI', 'POI_OVERLAP', 'OUT_OF_BOUNDS']);
+      let arreglos = 0;
+      for (const w of warnings) {
+        const el = rev.el(String(w.poiId));
+        if (!el) continue;
+        w.at = [round2(el.x), round2(el.z)];
+        if (w.code === 'FLOATING_OBJECT' || w.code === 'BURIED_OBJECT') w.fix = { pois: [{ id: w.poiId, yOffset: 0 }] };
+        else if (porAviso.has(w.code) && arreglos++ < 12) { // en un solape se mueve el más pequeño
+          const otro = w.otherPoiId != null ? rev.el(String(w.otherPoiId)) : null;
+          const fix = rev.mover(otro && E.radioElemento(otro) < E.radioElemento(el) ? otro : el);
+          if (fix) w.fix = fix;
+        }
+      }
+      warnings.push(...rev.avisos);
 
       // Verificación de luz solar directa sobre el centro del mapa
       const sunCheck = checkDirectSunlightOnCenter(E, esc, escena);
