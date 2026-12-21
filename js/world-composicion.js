@@ -330,9 +330,9 @@ export const CONJUNTOS = {
     ]
   },
   camp: {
-    n: 'Campamento: hoguera, bancos, mesa, provisiones y cofre', radius: 11, members: [
+    n: 'Campamento: hoguera con troncos, banco, mesa, provisiones y cofre', radius: 11, members: [
       { type: 'campfire' },
-      banco(0, -3.6, 0), banco(3.6, 0.4, 270), { type: 'asset', assetId: 'wooden_picnic_table', left: -6, front: 2, rotation: 75 },
+      banco(-0.5, -5.6, 0), { type: 'asset', assetId: 'wooden_picnic_table', left: -6, front: 2, rotation: 75 },
       caja(5.6, -4.4, 25), caja(6.6, -3.5, 5), barril(4.6, -5.4), { type: 'asset', assetId: 'wooden_lantern_01', left: -4, front: -3 },
       { type: 'chest', left: -5.5, front: -5, rotation: 45 }
     ]
