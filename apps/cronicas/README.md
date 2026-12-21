@@ -84,6 +84,9 @@ con `crearMundo({ calidad })`: el juego guarda la partida y se recarga.
 El mismo menú muestra los FPS, lo que ha tardado la carga por etapas (programa, mundo, gráficos y personajes) y el botón
 «Mostrar/Ocultar FPS» del contador en pantalla (oculto por defecto en móviles; la elección se guarda).
 
+Los niveles fijan también cuántas luces puntuales hay a la vez (`maxLuces`), y los enemigos no se dibujan a partir de cierta
+distancia (`RECORTE` en `js/enemigos.js`), siempre mayor que los 90 m a los que despiertan.
+
 ### Móvil y tableta (`js/tactil.js`)
 
 Los mandos táctiles aparecen solos en pantallas táctiles, o al primer toque. Para probarlos con ratón en el

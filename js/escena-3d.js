@@ -44,6 +44,7 @@ import { ClimaAllWeather, cieloVolumetricoDisponible } from './clima-allweather.
 import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
 import { LagosWatery, lagoEsRealista } from './lago-wateryjs.js';
 import { unirPiezas, TIPOS_UNIBLES } from './unir-piezas.js';
+import { RecorteLejano } from './recorte-lejano.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -2847,7 +2848,9 @@ export class Escena3D {
       this._lucesDinamicasSucias = false;
       this._tScanLuces = ahora;
     }
-    const MAX_PT = 10;
+    // Cada luz se calcula en todos los píxeles, alcance o no. Una app puede pedir un tope menor con `o.maxLuces`
+    // (cambiarlo en marcha obliga a recompilar los materiales: mejor fijarlo al cargar).
+    const MAX_PT = Number.isFinite(this.o.maxLuces) ? Math.max(0, this.o.maxLuces) : 10;
     const MAX_SP = 2;
     const pts = this._lucesPuntuales;
     const spots = this._lucesSpot;
@@ -2901,6 +2904,16 @@ export class Escena3D {
       });
       this.post.actualizarAtmosfera(this._dia, this._ocaso, this._calidezTarde, this._mediodia);
     }
+    if (this.o.recorteLejano && !this.o.editor) {
+      if (!this.recorte) this.recorte = new RecorteLejano(this.scene, this.gElementos);
+      this.recorte.actualizar(camara, this.fotorrealismo.perfil, performance.now() / 1000);
+    }
+    // Las sombras se calculan una sola vez por fotograma, aunque la escena se dibuje varias (SSAO, agua realista):
+    // el primer dibujo gasta needsUpdate y los demás reutilizan los mapas.
+    const sm = this.renderer.shadowMap, dividido = this.comparador && this.comparador.activo;
+    const sombrasAuto = sm.autoUpdate;
+    if (!dividido && sombrasAuto) { sm.autoUpdate = false; sm.needsUpdate = true; }
+    if (this.csm) this.csm.turnoSombras(camara, this.o.editor || dividido || !sombrasAuto);
     // lagos con agua realista: WateryJS dibuja la escena y compone el agua encima (si no toca, devuelve false)
     this.post.dibujarEscena = this.lagosWatery ? (cam, destino) => this.lagosWatery.dibujar(this.scene, cam, destino) : null;
     if (this.comparador && this.comparador.activo) {
@@ -2913,6 +2926,7 @@ export class Escena3D {
     } else {
       this.post.render(camara);
     }
+    sm.autoUpdate = sombrasAuto;
   }
 
   // --- Construcción completa ---
@@ -4709,6 +4723,7 @@ export class Escena3D {
     this.gElementos.add(g);
     this.objetos.set(el.id, g);
     this._lucesDinamicasSucias = true;
+    if (this.recorte) this.recorte.invalidar();
     if (el.tipo === 'pueblo') this._tPueblos = 0.5;
     // Contorno de las áreas
     const def = E.TIPOS[el.tipo];
@@ -4964,6 +4979,7 @@ export class Escena3D {
     this.objetos.delete(id);
     this._zonasVientoCache = null;
     this._lucesDinamicasSucias = true;
+    if (this.recorte) this.recorte.invalidar();
     this._sincronizarCuevasTerreno();
   }
   _aro(x, z, r, color) {

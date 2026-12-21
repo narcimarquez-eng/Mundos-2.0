@@ -50,9 +50,12 @@ export class ClimaAllWeather {
       onLightning: ev => this._alRayo(ev)
     });
     // Destello de los rayos sobre la escena (el canal visible lo dibuja createLightning)
-    this.luzRayo = new THREE.DirectionalLight('#dbe8ff', 0);
-    this.luzRayo.name = 'Rayo AllWeatherJS';
-    escena.scene.add(this.luzRayo, this.luzRayo.target);
+    // Comparte la luz de relámpago del clima clásico: una luz más obligaría a recompilar todos los materiales justo
+    // al empezar la tormenta.
+    this._luzPropia = !(escena.clima && escena.clima.luzRayo);
+    this.luzRayo = this._luzPropia ? new THREE.DirectionalLight('#dbe8ff', 0) : escena.clima.luzRayo;
+    if (this._luzPropia) { this.luzRayo.name = 'Rayo AllWeatherJS'; escena.scene.add(this.luzRayo); }
+    escena.scene.add(this.luzRayo.target);
   }
 
   // Ajusta el tiempo a los controles del editor. opts: { tipo, intensidad, viento, nubes, niebla, precipitacion, inmediato }
@@ -202,7 +205,7 @@ export class ClimaAllWeather {
     }
     // Destello: luz direccional desde el punto del rayo
     const carga = this.precipitacion && this.tipo === 'tormenta' ? (s.charge || 0) : 0;
-    this.luzRayo.intensity = carga * 6;
+    if (this._luzPropia || this.precipitacion) this.luzRayo.intensity = carga * 6; // si no, manda el clima clásico
     if (carga > 0.001) {
       const f = s.flash;
       this.luzRayo.position.set(f.x, Math.max(f.y || 0, 300), f.z);
@@ -217,6 +220,8 @@ export class ClimaAllWeather {
     this.desactivarCielo();
     if (this.gotas) { this.gotas.dispose(); this.gotas = null; }
     if (this.rayos) { this.rayos.dispose(); this.rayos = null; }
-    this.escena.scene.remove(this.luzRayo, this.luzRayo.target);
+    if (this._luzPropia) this.escena.scene.remove(this.luzRayo);
+    else { this.luzRayo.intensity = 0; this.luzRayo.target.position.set(0, 0, 0); this.luzRayo.target.updateMatrixWorld(); }
+    this.escena.scene.remove(this.luzRayo.target);
   }
 }

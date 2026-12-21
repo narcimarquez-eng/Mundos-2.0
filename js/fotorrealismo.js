@@ -243,6 +243,8 @@ const _csmCentro = new THREE.Vector3();
 const _csmRight = new THREE.Vector3();
 const _csmUp = new THREE.Vector3();
 const _csmWorldUp = new THREE.Vector3(0, 1, 0);
+const _csmPos = new THREE.Vector3();
+const _csmDir = new THREE.Vector3();
 
 export class SistemaSombrasCascada {
   constructor(scene, solPrincipal, opts) {
@@ -288,13 +290,36 @@ export class SistemaSombrasCascada {
       const l = this.luces[i];
       const cast = i === 0 ? this._sombrasPermitidas : usarCsm;
       l.castShadow = cast;
+      if (i > 0) l.visible = cast; // sin cascadas estas luces valen 0: que no se calculen en cada píxel
       const sm = resList[i];
       if (l.shadow && (l.shadow.mapSize.width !== sm || l.shadow.mapSize.height !== sm)) {
         l.shadow.mapSize.set(sm, sm);
         if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; }
       }
     }
+    this._turnoForzado = true;
     this.aplicarLuz(this._color, this._intensidadTotal);
+  }
+
+  // Reparte el trabajo de las cascadas entre fotogramas: la cercana se dibuja siempre; la media, 1 de cada 3, y la
+  // lejana, 1 de cada 9 (nunca coinciden). Se fuerzan todas si la cámara da un salto o cambia el sol. Cada mapa
+  // conserva la matriz con la que se dibujó, así que las sombras no se desplazan mientras esperan turno.
+  turnoSombras(camara, todas) {
+    const n = this._nTurno = ((this._nTurno || 0) + 1) % 9;
+    const p = _csmPos.setFromMatrixPosition(camara.matrixWorld);
+    const dir = _csmDir.copy(this.sol0.position).sub(this.sol0.target.position).normalize();
+    if (!this._camTurno) { this._camTurno = p.clone(); this._dirTurno = dir.clone(); this._turnoForzado = true; }
+    // cámara: salto entre dos fotogramas seguidos (teletransporte, otra vista), no el movimiento normal
+    const todo = todas || this._turnoForzado || p.distanceToSquared(this._camTurno) > 64 || dir.dot(this._dirTurno) < 0.99999;
+    this._camTurno.copy(p);
+    if (todo) this._dirTurno.copy(dir);
+    this._turnoForzado = false;
+    const toca = [true, todo || n % 3 === 1, todo || n === 0];
+    for (let i = 0; i < 3; i++) {
+      const s = this.luces[i].shadow;
+      s.autoUpdate = false;
+      if (toca[i] || !s.map) s.needsUpdate = true;
+    }
   }
 
   aplicarLuz(color, intensidadTotal) {

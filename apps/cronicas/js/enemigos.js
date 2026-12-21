@@ -161,6 +161,13 @@ const TIPOS = {
   guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
+// A partir de estos metros no se dibujan (js/recorte-lejano.js): ocupan unos pocos píxeles. Siempre más lejos que los
+// 90 m a los que despierta su IA, así que nunca aparecen de golpe peleando. El jefe, que mide diez metros, aguanta más.
+const RECORTE = {
+  normal: { radio: 2.2, alto: 1, distancia: { movil: 115, equilibrado: 130, cinematografico: 160 } },
+  guardian: { radio: 9, alto: 5, distancia: { movil: 260, equilibrado: 340, cinematografico: 420 } }
+};
+
 export class Enemigo {
   constructor(tipo, x, z, opts) {
     const def = TIPOS[tipo];
@@ -218,6 +225,7 @@ export class GestorEnemigos {
     const e = new Enemigo(tipo, x, z, opts);
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
+    e.modelo.userData.recorte = RECORTE[tipo] || RECORTE.normal;
     this.grupo.add(e.modelo);
     this.lista.push(e);
     if (tipo === 'guardian') this.jefe = e;

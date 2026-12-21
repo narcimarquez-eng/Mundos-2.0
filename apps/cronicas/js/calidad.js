@@ -2,6 +2,7 @@
 // Cada nivel combina:
 //  · base: la calidad con la que el motor crea el mundo (crearMundo({ calidad })): sombras, texturas del suelo y
 //    adornos de detalle. Cambiarla exige recargar la página (la partida se guarda antes).
+//  · maxLuces: luces puntuales a la vez, las más cercanas a la cámara (cada una cuesta en todos los píxeles).
 //  · el resto se aplica al momento con escena.setFotorrealismo(): perfil de rendimiento (cascadas de sombra,
 //    tamaño del mapa de sombras), resolución de render, bloom, SSAO, la hierba de pradera y el agua realista de los
 //    lagos (WateryJS; el lago clásico en Baja).
@@ -12,15 +13,15 @@ export const CLAVE_CALIDAD = 'cronicas-umbral-roto.calidad';
 export const NIVELES = {
   baja: {
     nombre: 'Baja', desc: 'Móviles y equipos modestos: sin sombras ni hierba, resolución reducida y sin bloom.',
-    base: 'baja', perfil: 'movil', pixelRatio: 0.85, bloom: false, ssao: false, hierba: false, aguaRealista: false
+    base: 'baja', perfil: 'movil', pixelRatio: 0.85, bloom: false, ssao: false, hierba: false, aguaRealista: false, maxLuces: 3
   },
   media: {
     nombre: 'Media', desc: 'Equilibrada: sombras en cascada, hierba y bloom a resolución estándar.',
-    base: 'media', perfil: 'equilibrado', pixelRatio: 1.25, bloom: true, ssao: false, hierba: true, aguaRealista: true
+    base: 'media', perfil: 'equilibrado', pixelRatio: 1.25, bloom: true, ssao: false, hierba: true, aguaRealista: true, maxLuces: 4
   },
   alta: {
     nombre: 'Alta', desc: 'Máxima: resolución nativa (hasta 2×), oclusión ambiental (SSAO) y todos los efectos.',
-    base: 'media', perfil: 'cinematografico', pixelRatio: 2, bloom: true, ssao: true, hierba: true, aguaRealista: true
+    base: 'media', perfil: 'cinematografico', pixelRatio: 2, bloom: true, ssao: true, hierba: true, aguaRealista: true, maxLuces: 4
   }
 };
 
@@ -52,6 +53,7 @@ export function requiereRecarga(desde, hasta) {
 export function aplicarCalidad(escena, nivel) {
   const n = NIVELES[nivel] || NIVELES.media;
   if (!escena) return n;
+  escena.o.maxLuces = n.maxLuces;
   escena.o.pradera = n.hierba; // el motor respeta esta preferencia al reconstruir la pradera
   if (escena.setFotorrealismo) {
     escena.setFotorrealismo({ perfil: n.perfil, pixelRatio: n.pixelRatio, bloom: n.bloom, ssao: n.ssao, autoFps: false }, { sinReconstruir: true });
