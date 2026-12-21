@@ -4,7 +4,8 @@
 export const PERSONAJES = {
   caballero: { nombre: 'Caballero Rúnico', desc: 'Armadura de placas con runas que arden en la Sobrecarga y capa al viento.' },
   soldado: { nombre: 'Soldado de la Guardia', desc: 'Coraza labrada, faldón carmesí y espada larga. Su armadura brilla como brasas en la Sobrecarga.' },
-  elfo: { nombre: 'Mago Elfo', desc: 'Túnica blanca y azul con bordados de oro y bastón de cristal. En la Sobrecarga le envuelve un resplandor arcano.' }
+  elfo: { nombre: 'Mago Elfo', desc: 'Túnica blanca y azul con bordados de oro y bastón de cristal. En la Sobrecarga le envuelve un resplandor arcano.' },
+  leon: { nombre: 'Guerrero León', desc: 'Armadura negra y dorada con gemas turquesa, corona y la espada larga del Soldado. En la Sobrecarga arde con un fulgor de oro.' }
 };
 
 export const PERSONAJE_DEFECTO = 'caballero';

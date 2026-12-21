@@ -531,6 +531,7 @@ export function crearPortalMagicoReal(el, ctx) {
     const radO = rxVano + gr * 0.85;
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18 + (i % 2) * 0.06, 0), i % 2 === 0 ? matRuna : matPiedraOsc);
     m.scale.set(0.7, 1.5, 0.7);
+    m.userData.movil = true; // orbita (js/unir-piezas.js)
     anilloFlotante.add(m);
     piedrasOrb.push({ m, a, radO, yOff: (rnd() - 0.5) * 0.8 });
   }
@@ -768,6 +769,7 @@ export function crearCofreTesoroReal(el, ctx) {
     bis.position.set(sx * w, 0, 0);
     pivTapa.add(bis);
   }
+  pivTapa.userData.movil = true; // se abre (js/unir-piezas.js)
   g.add(pivTapa);
 
   // 4) Haz dorado y chispas mágicas que brotan al abrir el cofre

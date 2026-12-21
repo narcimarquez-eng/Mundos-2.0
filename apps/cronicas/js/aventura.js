@@ -496,6 +496,11 @@ export class ModoAventura {
     const saltar = this._saltoPendiente; this._saltoPendiente = false;
     const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
     if (r.pisada) this.audio.paso(this.jugador.superficie);
+    // agua realista (WateryJS): ondas al caminar, correr o esquivar por el lago
+    const sup = this.jugador.superficie, lw = this.escena && this.escena.lagosWatery;
+    if (lw && sup && sup.enAgua && (r.pisada || (this.jugador.dash > 0 && Math.random() < dt * 20))) {
+      lw.vadear(this.jugador.pos.x, this.jugador.pos.z, this.jugador.dash > 0 ? 1.4 : r.corriendo ? 1.1 : 0.7);
+    }
     actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
     if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);
     if (this.j.sobrecarga > 0 && Math.random() < dt * 30) {
@@ -722,6 +727,13 @@ export class ModoAventura {
         const re = this.mundo.golpearEnlace(p, 2.2);
         if (re) { this._resultadoEnlace(re); fin = true; break; }
         if (this.mundo.impactoLanza(p, this.partida)) { ganarEsencia(this.j, 'cristal'); fin = true; break; }
+        const agua = this.E.aguaEn(this.esc, p.x, p.z);
+        if (agua > -1e8 && p.y < agua && agua > this.E.alturaEn(this.esc, p.x, p.z)) {
+          // la lanza cae al agua: salpicadura y onda en el lago
+          this.vfx.chispas(p, '#d8f4ff', 14);
+          if (this.escena && this.escena.lagosWatery) this.escena.lagosWatery.salpicar(p.x, p.z, 2.2, 0.6);
+          fin = true; break;
+        }
         if (p.y < this.E.alturaEn(this.esc, p.x, p.z)) { this.vfx.chispas(p, '#9fe8ff', 10); fin = true; }
       }
       if (Math.random() < 0.8) this.vfx.emitir(l.m.position.x, l.m.position.y, l.m.position.z, { color: '#8fe8ff', vel: 0.3, vida: 0.35, tam: 0.22 });

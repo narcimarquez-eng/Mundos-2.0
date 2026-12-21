@@ -738,6 +738,7 @@ export function crearPuertaMonumentalReal(el, ctx) {
   if (esVerja) {
     // Verja levadiza de hierro forjado PBR con placas remachadas y cadenas de eslabones reales
     grupoReja = new THREE.Group();
+    grupoReja.userData.movil = true; // sube y baja (js/unir-piezas.js)
     const nBarV = Math.max(5, Math.round(ancho / 0.52));
     const rBar = clamp(ancho * 0.012, 0.048, 0.095);
     const geoBarV = prepararGeoPuerta(new THREE.CylinderGeometry(rBar, rBar, alturaLibreHoja, 8), 1.2, 0.92, alturaLibreHoja * 0.5, alto, semilla + 80);
@@ -1029,6 +1030,7 @@ export function crearPuertaMonumentalReal(el, ctx) {
 
     pivotIzq = construirHoja(-1);
     pivotDer = construirHoja(1);
+    pivotIzq.userData.movil = pivotDer.userData.movil = true; // giran al abrir (js/unir-piezas.js)
     g.add(pivotIzq, pivotDer);
   }
 

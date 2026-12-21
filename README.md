@@ -118,6 +118,7 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | `js/accidentes-geo.js` | Constructores 3D de cuevas, puertas PBR, puentes colgantes, cascadas, ríos con rápidos, lava/fumarolas, arcos, ruinas, fauna, portales, cofres, monolitos y molinos. |
 | `js/arboles-ez.js` | Motor procedural EZ-Tree (8 especies con texturas fotográficas PBR 1K en `assets/arboles/` + floración, 4 variantes de ramificación por especie y doble LOD). |
 | `js/vegetacion.js` | Instanciación GPU, LOD 3 niveles, impostores de 8 ángulos y viento para árboles `.glb` y `EZ-Tree`. |
+| `js/unir-piezas.js` | Une las piezas quietas de cada objeto (puertas, cuevas, molinos…) que comparten material: menos órdenes de dibujo sin cambiar la imagen. |
 | `js/pradera.js` + `js/pradera-atlas.js` | Pradera orgánica con selección de especies automáticas (`praderaAuto`), flores en racimos, juncos y sotobosque. |
 | `js/matorral-desierto.js` + `js/saguaro.js` | Cactus y matorral del desierto con el atlas de fotos de `assets/desierto/`, y saguaro 3D con piel texturizada. |
 | `js/fotorrealismo.js` + `js/postprocesado.js` | 5 pilares de fotorrealismo, Poly Haven 2K, CSM, Bloom, SSAO y comparador dividido. |

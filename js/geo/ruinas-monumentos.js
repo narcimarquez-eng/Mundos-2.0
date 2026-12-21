@@ -522,6 +522,7 @@ export function crearMonolitoReal(el, ctx) {
     cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.46 * tam, 0), matRuna);
     cristalTop.scale.set(0.72, 1.55, 0.72);
     cristalTop.position.y = 1.0 * tam + hOb + 1.65 * tam;
+    cristalTop.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(cristalTop);
 
     if (p.luz !== false) {
@@ -574,6 +575,7 @@ export function crearMonolitoReal(el, ctx) {
     addPart(new THREE.CylinderGeometry(0.06 * tam, 0.06 * tam, 0.52 * tam, 8), 0, y0 + 2.62, 0.74, 0, 0, 0, matPiedraOsc);
     cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * tam, 0), matRuna);
     cristalTop.position.set(0, (y0 + 2.92) * tam, 0.74 * tam);
+    cristalTop.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(cristalTop);
     if (musgo > 0.1) {
       const geoM = _geosVegetacionRuina().musgo;
@@ -691,6 +693,7 @@ export function crearMonolitoReal(el, ctx) {
     g.add(remateBronce);
     cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.22 * tam, 0), matRuna);
     cristalTop.position.y = yBase + 4.44 * tam;
+    cristalTop.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(cristalTop);
 
     // Shader realista de espejo de agua y chorros animados
@@ -1201,6 +1204,7 @@ export function crearMolinoReal(el, ctx) {
       aspa.add(telaGrp);
       pivAspas.add(aspa);
     }
+    pivAspas.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(pivAspas);
 
     g.userData.animar = (t) => {
@@ -1336,6 +1340,7 @@ export function crearMolinoReal(el, ctx) {
       pala.castShadow = true;
       pivRueda.add(pala);
     }
+    pivRueda.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(pivRueda);
 
     // Gotas y espuma cayendo de las palas ascendentes de la noria

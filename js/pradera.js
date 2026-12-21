@@ -3,6 +3,11 @@
 // El suelo se reparte en teselas de 16 m; cada tesela se calcula una vez (cerca: matas cada ~0,9 m con la
 // geometría de 3 planos; lejos: matas grandes cada ~2,2 m con la de 2 planos) y se guarda. Al moverse la cámara
 // solo se juntan las teselas que tocan. Los bordes se funden con la distancia en el propio shader.
+//
+// Para dibujar poco: las teselas se juntan en lotes fijos en el mundo (32 m cerca, 64 m lejos), cada uno con su esfera
+// envolvente, así que la cámara y cada cascada de sombra descartan los que no ven. Cada mata cercana se parte en dos
+// mallas que comparten sus instancias: la base (la mitad de las briznas, hasta el final del anillo cercano) y el
+// detalle (la otra mitad, que se encoge y desaparece a DETALLE metros). La sombra la da solo la base, hasta SOMBRA metros.
 import * as THREE from 'three';
 import { MatorralDesierto } from './matorral-desierto.js';
 import { MatorralLadera } from './matorral-ladera.js';
@@ -20,6 +25,16 @@ export const RADIOS_PRADERA = {
   media: { cerca: 48, lejos: 148, paso: 0.86, pasoLejos: 2.40 },
   alta: { cerca: 68, lejos: 215, paso: 0.78, pasoLejos: 2.28 }
 };
+const DETALLE = { baja: 16, media: 24, alta: 36 };
+const SOMBRA = { baja: 0, media: 21, alta: 32 };
+// En la cascada de sombra lejana un píxel mide casi 1 m: ahí una brizna no se ve y no se dibuja
+const SEMIANCHO_SOMBRA_MAX = 220;
+function antesSombra(_r, o, _c, camSombra) {
+  o.userData.nReal = o.count;
+  if (camSombra.isOrthographicCamera && (camSombra.right - camSombra.left) / 2 > SEMIANCHO_SOMBRA_MAX) o.count = 0;
+}
+function trasSombra(_r, o) { o.count = o.userData.nReal; }
+const LOTE_CERCA = 2, LOTE_LEJOS = 4; // teselas por lado de cada lote
 // Color según el suelo donde crece (hierba ligeramente desaturada hacia oliva natural, hierba seca más dorada…)
 const TINTE_SUELO = { 1: [1.06, 0.94, 0.77], 2: [1.18, 1.01, 0.60], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
 
@@ -27,6 +42,26 @@ function hash(ix, iz, k) {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(k + 1, 2246822519);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Parte una mata de briznas 3D en dos geometrías que comparten vértices: [base, detalle]. Las briznas (y las flores
+// enteras, con su tallo) se reconocen por su fase (aBlade.y) y se reparten alternas, para que la base quede uniforme.
+export function partirMata(geo) {
+  const fase = geo.attributes.aBlade, idx = geo.index;
+  if (!fase || !idx) return null;
+  const turno = new Map(), listas = [[], []];
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i), f = fase.getY(a);
+    if (!turno.has(f)) turno.set(f, turno.size % 2);
+    listas[turno.get(f)].push(a, idx.getX(i + 1), idx.getX(i + 2));
+  }
+  if (!listas[1].length) return null;
+  return listas.map(l => {
+    const g = new THREE.BufferGeometry();
+    for (const k in geo.attributes) if (k !== 'aCell') g.setAttribute(k, geo.attributes[k]);
+    g.setIndex(l);
+    return g;
+  });
 }
 
 export class Pradera {
@@ -37,7 +72,7 @@ export class Pradera {
     this.sombras = opts.sombras != null ? !!opts.sombras : (opts.calidad !== 'baja');
     this.grupo = new THREE.Group(); this.grupo.name = 'pradera';
     this.u = { uTime: { value: 0 }, uHeroXZ: { value: new THREE.Vector2() } };
-    this.cache = new Map();     // 'tx,tz,nivel' → { tipo: { m: Float32Array, c: Float32Array, col: Float32Array, n } }
+    this.cache = new Map();     // 'tx,tz,nivel' → { ver, datos: { tipo: { m, c, col: Float32Array, n } } }
     this.capas = null;
     this.centro = null;
     this.visible = true;
@@ -48,26 +83,118 @@ export class Pradera {
     this.ladera = new MatorralLadera({ calidad: opts.calidad, libre: (x, z, esJ, y) => !this._areas || this._libre(x, z, esJ, y) });
     this.grupo.add(this.ladera.grupo);
   }
+  // Un molde por tipo y nivel (geometría y materiales); los lotes se crean a partir de él
   _crearCapas() {
     if (!L) { console.warn('Falta PraderaAtlasLib (js/pradera-atlas.js)'); return; }
-    const r = this.r, rend = this.o.renderer;
-    // Capacidad holgada para soportar grupos orgánicos de 2–3 matas unidas en corros tupidos y márgenes de caminos
-    const capCerca = Math.ceil(Math.PI * (r.cerca + TESELA * 1.5) ** 2 / (r.paso * r.paso) * 2.18);
-    const capLejos = Math.ceil(Math.PI * (r.lejos + TESELA * 1.5) ** 2 / (r.pasoLejos * r.pasoLejos));
+    const r = this.r, rend = this.o.renderer, cal = RADIOS_PRADERA[this.o.calidad] ? this.o.calidad : 'media';
+    this.dDetalle = DETALLE[cal]; this.dSombra = SOMBRA[cal];
+    this.lotes = new Map();     // 'nivel,lx,lz' → { firma, mallas: { tipo: malla }, x, z, lado, nivel }
+    this.libres = {};           // mallas sin usar, por molde
     this.capas = {};
+    const sombra = { castShadow: true, sombraFadeStart: this.dSombra - 7, sombraFadeEnd: this.dSombra };
     for (const tipo of TIPOS) {
-      const cerca = L.crearCapaPradera(THREE, tipo, capCerca, this.u, rend, { fadeStart: r.cerca - 9, fadeEnd: r.cerca, castShadow: this.sombras });
-      const lejos = L.crearCapaPradera(THREE, tipo, capLejos, this.u, rend, { esLejana: true, castShadow: false, texCompartida: cerca.userData.atlasTex, fadeInStart: r.cerca - 9, fadeInEnd: r.cerca - 1, fadeStart: r.lejos - 30, fadeEnd: r.lejos });
-      for (const m of [cerca, lejos]) { m.visible = true; m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.grupo.add(m); }
-      this.capas[tipo] = { cerca, lejos };
+      const cerca = L.crearCapaPradera(THREE, tipo, 1, this.u, rend, Object.assign({ fadeStart: r.cerca - 9, fadeEnd: r.cerca }, sombra));
+      const lejos = L.crearCapaPradera(THREE, tipo, 1, this.u, rend, { esLejana: true, castShadow: false, texCompartida: cerca.userData.atlasTex, fadeInStart: r.cerca - 9, fadeInEnd: r.cerca - 1, fadeStart: r.lejos - 30, fadeEnd: r.lejos });
+      this.capas[tipo] = { cerca: { malla: cerca }, lejos: { malla: lejos } };
+      const partes = cerca.userData.esGeo3D ? partirMata(cerca.geometry) : null;
+      if (partes) {
+        const detalle = L.crearCapaPradera(THREE, tipo, 1, this.u, rend, Object.assign({ fadeStart: this.dDetalle - 8, fadeEnd: this.dDetalle }, sombra));
+        cerca.geometry = partes[0]; detalle.geometry = partes[1];
+        detalle.name = cerca.name + '_detalle';
+        this.capas[tipo].cerca.detalle = detalle;
+      }
+      for (const c of Object.values(this.capas[tipo])) {
+        c.malla.geometry.computeBoundingSphere();
+        c.margen = (c.malla.geometry.boundingSphere.center.length() + c.malla.geometry.boundingSphere.radius) * 1.6 + 0.6;
+      }
     }
   }
   setSombras(v) {
     this.sombras = !!v;
-    if (!this.capas) return;
-    for (const tipo of TIPOS) {
-      const c = this.capas[tipo] && this.capas[tipo].cerca;
-      if (c) c.castShadow = this.sombras;
+    if (this.lotes) this._ajustarLotes();
+  }
+
+  _copiaMalla(molde, cap, compartir) {
+    let geo = molde.geometry;
+    if (!molde.userData.esGeo3D) {
+      // las matas de atlas llevan su dibujo por instancia (aCell): geometría propia, para poder liberarla
+      geo = molde.geometry.clone();
+      geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    }
+    const m = new THREE.InstancedMesh(geo, molde.material, compartir ? 1 : cap);
+    if (compartir) { m.instanceMatrix = compartir.instanceMatrix; m.instanceColor = compartir.instanceColor; }
+    else {
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    }
+    m.name = molde.name; m.receiveShadow = molde.receiveShadow; m.castShadow = false;
+    if (molde.customDepthMaterial) m.customDepthMaterial = molde.customDepthMaterial;
+    m.onBeforeShadow = antesSombra; m.onAfterShadow = trasSombra;
+    m.userData = Object.assign({}, molde.userData);
+    m.matrixAutoUpdate = false;
+    m.boundingSphere = new THREE.Sphere();
+    return m;
+  }
+  _tomarMalla(tipo, k, n) {
+    const clave = tipo + k, pila = this.libres[clave] || (this.libres[clave] = []);
+    // la más justa de las que caben
+    let mejor = -1;
+    for (let i = 0; i < pila.length; i++) if (pila[i].cap >= n && (mejor < 0 || pila[i].cap < pila[mejor].cap)) mejor = i;
+    if (mejor >= 0) return pila.splice(mejor, 1)[0];
+    const cap = Math.ceil(n * 1.2 / 64) * 64, c = this.capas[tipo][k];
+    const malla = this._copiaMalla(c.malla, cap);
+    const detalle = c.detalle ? this._copiaMalla(c.detalle, cap, malla) : null;
+    if (detalle) { detalle.boundingSphere = malla.boundingSphere; malla.userData.detalle = detalle; }
+    return { clave, cap, malla, detalle };
+  }
+  _soltarMalla(p) {
+    this.grupo.remove(p.malla); if (p.detalle) this.grupo.remove(p.detalle);
+    const pila = this.libres[p.clave];
+    if (pila.length < 6) { pila.push(p); return; }
+    if (!p.malla.userData.esGeo3D) p.malla.geometry.dispose();
+    p.malla.dispose(); if (p.detalle) p.detalle.dispose();
+  }
+  _soltarLote(l) { for (const p of Object.values(l.mallas)) this._soltarMalla(p); l.mallas = {}; }
+
+  // Rellena un lote con sus teselas: [tesela, …]. Solo se llama si alguna ha cambiado.
+  _rellenarLote(l, teselas) {
+    const total = {};
+    for (const t of teselas) for (const tipo in t.datos) total[tipo] = (total[tipo] || 0) + t.datos[tipo].n;
+    for (const tipo of Object.keys(l.mallas)) if (!total[tipo] || l.mallas[tipo].cap < total[tipo]) { this._soltarMalla(l.mallas[tipo]); delete l.mallas[tipo]; }
+    for (const tipo in total) {
+      const n = total[tipo];
+      let p = l.mallas[tipo];
+      if (!p) { p = l.mallas[tipo] = this._tomarMalla(tipo, l.k, n); this.grupo.add(p.malla); if (p.detalle) this.grupo.add(p.detalle); }
+      const m = p.malla, celda = m.userData.esGeo3D ? null : m.geometry.attributes.aCell;
+      let i0 = 0, yMin = Infinity, yMax = -Infinity;
+      for (const t of teselas) {
+        const d = t.datos[tipo]; if (!d) continue;
+        m.instanceMatrix.array.set(d.m, i0 * 16); m.instanceColor.array.set(d.col, i0 * 3);
+        if (celda) celda.array.set(d.c, i0 * 2);
+        for (let i = 13; i < d.m.length; i += 16) { const y = d.m[i]; if (y < yMin) yMin = y; if (y > yMax) yMax = y; }
+        i0 += d.n;
+      }
+      m.count = n; if (p.detalle) p.detalle.count = n;
+      // solo se sube a la GPU la parte usada de cada búfer
+      for (const [a, ancho] of [[m.instanceMatrix, 16], [m.instanceColor, 3], [celda, 2]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * ancho); a.needsUpdate = true; }
+      const medio = l.lado / 2;
+      m.boundingSphere.center.set(l.x + medio, (yMin + yMax) / 2, l.z + medio);
+      m.boundingSphere.radius = Math.hypot(medio, medio, (yMax - yMin) / 2) + this.capas[tipo][l.k].margen + TESELA * 0.1;
+    }
+  }
+  // Según la distancia a la cámara: ¿se dibuja el detalle del lote?, ¿da sombra?
+  _ajustarLotes() {
+    if (!this.centroCam) return;
+    const { x: cx, z: cz } = this.centroCam;
+    for (const l of this.lotes.values()) {
+      if (l.k !== 'cerca') continue;
+      const d = Math.hypot(Math.max(l.x - cx, 0, cx - l.x - l.lado), Math.max(l.z - cz, 0, cz - l.z - l.lado)) - 2;
+      const sombra = this.sombras && d < this.dSombra;
+      for (const tipo in l.mallas) {
+        const { malla, detalle } = l.mallas[tipo];
+        malla.castShadow = sombra;
+        if (detalle) detalle.visible = d < this.dDetalle;
+      }
     }
   }
 
@@ -423,8 +550,8 @@ export class Pradera {
         }
       }
     }
-    t = {};
-    for (const [tipo, l] of Object.entries(listas)) t[tipo] = { m: new Float32Array(l.m), c: new Float32Array(l.c), col: new Float32Array(l.col), n: l.c.length / 2 };
+    t = { ver: (this._verTesela = (this._verTesela || 0) + 1), datos: {} };
+    for (const [tipo, l] of Object.entries(listas)) t.datos[tipo] = { m: new Float32Array(l.m), c: new Float32Array(l.c), col: new Float32Array(l.col), n: l.c.length / 2 };
     this.cache.set(clave, t);
     if (this.cache.size > 1500) { const k = this.cache.keys().next().value; this.cache.delete(k); }
     return t;
@@ -482,6 +609,7 @@ export class Pradera {
       .concat(this._lagos.map(l => ({ x: l.x, z: l.z, r: l.r * 0.85, esLago: true })));
     const cuenta = {};
     for (const tipo of TIPOS) cuenta[tipo] = { cerca: 0, lejos: 0 };
+    const nuevos = new Map(); // lotes de esta vuelta: clave → [{ ver, datos }]
     const r = this.r, tMax = Math.ceil(r.lejos / TESELA) + 1;
     const tcx = Math.floor(cx / TESELA), tcz = Math.floor(cz / TESELA);
     const m = this.esc.terreno.tam / 2;
@@ -505,25 +633,22 @@ export class Pradera {
       for (const lejos of niveles) {
         const t = this._tesela(tx, tz, lejos);
         if (!t) continue;
-        for (const [tipo, d] of Object.entries(t)) {
-          const capa = this.capas[tipo][lejos ? 'lejos' : 'cerca'], k = lejos ? 'lejos' : 'cerca';
-          const i0 = cuenta[tipo][k], libre = capa.instanceMatrix.count - i0;
-          const nn = Math.min(d.n, libre);
-          if (nn <= 0) continue;
-          capa.instanceMatrix.array.set(nn === d.n ? d.m : d.m.subarray(0, nn * 16), i0 * 16);
-          capa.instanceColor.array.set(nn === d.n ? d.col : d.col.subarray(0, nn * 3), i0 * 3);
-          capa.geometry.attributes.aCell.array.set(nn === d.n ? d.c : d.c.subarray(0, nn * 2), i0 * 2);
-          cuenta[tipo][k] += nn;
-        }
+        const k = lejos ? 'lejos' : 'cerca', lote = lejos ? LOTE_LEJOS : LOTE_CERCA;
+        for (const tipo in t.datos) cuenta[tipo][k] += t.datos[tipo].n;
+        const cl = k + ',' + Math.floor(tx / lote) + ',' + Math.floor(tz / lote);
+        let lista = nuevos.get(cl); if (!lista) nuevos.set(cl, lista = []);
+        lista.push(t);
       }
     }
-    for (const tipo of TIPOS) for (const k of ['cerca', 'lejos']) {
-      const capa = this.capas[tipo][k];
-      const n = capa.count = cuenta[tipo][k];
-      // solo se sube a la GPU la parte usada de cada búfer
-      for (const [a, ancho] of [[capa.instanceMatrix, 16], [capa.instanceColor, 3], [capa.geometry.attributes.aCell, 2]]) {
-        a.clearUpdateRanges(); if (n) a.addUpdateRange(0, n * ancho); a.needsUpdate = n > 0;
+    for (const [cl, l] of this.lotes) if (!nuevos.has(cl)) { this._soltarLote(l); this.lotes.delete(cl); }
+    for (const [cl, lista] of nuevos) {
+      const firmaL = lista.map(t => t.ver).sort((p, q) => p - q).join();
+      let l = this.lotes.get(cl);
+      if (!l) {
+        const [k, lx, lz] = cl.split(','), lado = (k === 'lejos' ? LOTE_LEJOS : LOTE_CERCA) * TESELA;
+        this.lotes.set(cl, l = { k, lado, x: lx * lado, z: lz * lado, firma: null, mallas: {} });
       }
+      if (l.firma !== firmaL) { l.firma = firmaL; this._rellenarLote(l, lista); }
     }
     this.cuenta = cuenta;
   }
@@ -542,6 +667,8 @@ export class Pradera {
       this.centro = { x: cx, z: cz };
       this._juntar(cx, cz);
     }
+    this.centroCam = { x: cx, z: cz };
+    if (this.lotes) this._ajustarLotes();
     this.desierto.actualizar(camara, dt);
     this.ladera.actualizar(camara, dt);
   }

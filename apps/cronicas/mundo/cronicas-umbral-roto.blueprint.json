@@ -260,7 +260,8 @@
       },
       "scale": 1,
       "rotation": 0,
-      "carveBasin": false
+      "carveBasin": false,
+      "realistic": true
     },
     {
       "style": "tall",
