@@ -924,6 +924,11 @@ function panelCaminos() {
         boton(E.esRio(c) ? '⛏ Excavar cauce' : '⛏ Ajustar terreno', () => { puntoDeshacer(); const reg = E.ajustarTerrenoACamino(esc, c); if (reg) { escena.actualizarTerreno(); tocarZona(reg); } programarGuardado(); aviso('Terreno allanado bajo el camino'); }, '', 'Allana el terreno a lo ancho del camino y suaviza los taludes'),
         boton('🖌 Pintar suelo', () => { puntoDeshacer(); const reg = E.ajustarTerrenoACamino(esc, c, { pintar: true, margen: 0.01 }); if (reg) { escena.actualizarTerreno(); tocarZona(reg); } programarGuardado(); }, '', 'Pinta el material del camino en el suelo')),
       botones(
+        E.esRio(c) || c.cerrado ? null : boton('🥾 Ruta suave', () => {
+          const id = c.id, r = window.WorldAPI.patch({ updatePaths: [{ id, route: 'gentle' }] });
+          caminoActivo = id; dibujarAsas(); renderPanel();
+          aviso(!r.ok ? r.error : (r.warnings || []).length ? r.warnings[0] : 'Camino rehecho por donde el terreno es suave');
+        }, '', 'Busca otra ruta entre el primer punto y el último, sin cuestas y rodeando agua y objetos'),
         boton('🌉 Puentes en los cruces', () => { puntoDeshacer(); const n = E.ponerPuentes(esc, { modelos: [nuevaBarrera.puente || 'romano'] }); n.forEach(p => escena.actualizarElemento(p)); escena.construirCaminos(); programarGuardado(); aviso(n.length ? n.length + ' puente(s) puestos donde los caminos cruzan riachuelos' : 'No hay cruces sin puente'); }, '', 'Pone un puente en cada cruce de camino y riachuelo que no tenga'),
         boton('↩ Quitar último', () => { puntoDeshacer(); c.puntos.pop(); terminarEdicionCamino(); }),
         boton('⇄ Invertir', () => { puntoDeshacer(); c.puntos.reverse(); terminarEdicionCamino(); }),

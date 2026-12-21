@@ -231,6 +231,8 @@ Coordenadas en metros con el origen en el centro: `x` al este, `z` al sur.
 ```js
 WorldAPI.surveyTerrain({ cells: 20 });                          // mapa de alturas en texto
 WorldAPI.probe({ from: [0, -60], to: [0, 140], step: 5 });      // perfil: desnivel, pendiente máxima, agua
+WorldAPI.findRoute({ from: 'plaza', to: [80, -40], maxSlope: 18 }); // { points, length, maxSlope, ok, bridges } sin tocar el mundo
+WorldAPI.patch({ updatePaths: [{ id: 'c_8', route: 'gentle' }] });  // rehace ese camino por la ruta suave
 WorldAPI.findSites({ kind: 'cliff', minHeight: 15, count: 3 }); // flat | cliff | shore | summit | river
 WorldAPI.captureMap({ center: [0, 0], size: 120, grid: 10 });   // { dataUrl, legend, … }
 WorldAPI.patch({
@@ -260,6 +262,7 @@ WorldAPI.loadBlueprint({
     { id: 'plaza', type: 'set', kind: 'market_square', pos: [0, -5] },                    // conjunto prefabricado
     { id: 'cofre', type: 'chest', relativeTo: 'plaza', front: 20, left: 4, faceTo: 'plaza' }
   ],
+  // Con route: 'gentle' el camino busca solo por dónde subir sin cuestas
   paths: [{ name: 'Calle Mayor', style: 'cobblestone', points: [[128, 34], [30, 1]] }],
   place: [                                                                               // repetir por relaciones
     { id: 'casas', poi: { type: 'house' }, along: 'Calle Mayor', every: 21, side: 'both', offset: 9 },

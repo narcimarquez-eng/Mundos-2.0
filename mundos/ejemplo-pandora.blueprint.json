@@ -45,7 +45,7 @@
     {
       "id": "santuario_este",
       "type": "shrine",
-      "zone": "east_hill",
+      "pos": { "x": 82, "z": 42 },
       "scale": 1.0
     },
     {
@@ -74,6 +74,7 @@
     {
       "from": "fuente_central",
       "to": "santuario_este",
+      "route": "gentle",
       "style": "cobblestone",
       "width": 3.8
     }

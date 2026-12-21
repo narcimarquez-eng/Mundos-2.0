@@ -2,6 +2,7 @@
 // en medio del paso, bases en el aire, puentes sin agua o cortos, cascadas sin pared, cámaras enterradas y salidas
 // bloqueadas. Cada aviso dice dónde (`at`) y, si tiene arreglo automático, cómo: `fix` se pasa tal cual a patch().
 import { medidorAgua, buscarSitios } from './world-medicion.js';
+import { pendienteCamino, rodeo } from './world-rutas.js';
 
 const RAD = Math.PI / 180, GR = 180 / Math.PI;
 const r1 = v => Math.round(v * 10) / 10;
@@ -10,7 +11,7 @@ const grupoDe = el => (el.props && el.props._bpCfg && el.props._bpCfg.group) || 
 const NO_ESTORBA = new Set(['bosque', 'plantio', 'lago', 'agua', 'fauna', 'camara', 'viento', 'inicio', 'meta', 'checkpoint', 'plataforma', 'trampolin', 'anillo', 'pueblo', 'puente', 'puente_colgante', 'arco_roca', 'puerta_monumental', 'cascada', 'cueva', 'rampa']);
 const EDIFICIOS = new Set(['casa_pueblo', 'ruina', 'molino', 'puerta_monumental', 'portal_magico', 'monolito']);
 
-export function revisar(E, esc) {
+export function revisar(E, esc, bases) {
   const out = [], els = esc.elementos || [], agua = medidorAgua(E, esc), y = (x, z) => E.alturaEn(esc, x, z), mitad = esc.terreno.tam / 2;
   const hondo = (x, z) => { const w = agua(x, z); return Number.isFinite(w) ? w - y(x, z) : -Infinity; };
   const pend = (x, z, e = 1.5) => Math.atan(Math.hypot(y(x + e, z) - y(x - e, z), y(x, z + e) - y(x, z - e)) / (2 * e)) * GR;
@@ -58,15 +59,11 @@ export function revisar(E, esc) {
       if (sube > 2) aviso('RIVER_UPHILL', 'warning', `El río «${nom}» va cuesta arriba (${r1(sube)} m más alto al final). El agua corre del primer punto al último: invierte el orden de points.`, S[n - 1].x, S[n - 1].z, { path: c.id, value: r1(sube) });
       continue;
     }
-    let peor = 0, en = 0, largo = 0;
-    for (let i = 3; i < S.length; i++) {
-      const a = S[i - 3], b = S[i], g = Math.atan(Math.abs(y(b.x, b.z) - y(a.x, a.z)) / Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z))) * GR;
-      if (g > 20 && !enPuente(b.x, b.z)) largo += 2;
-      if (g > peor && !enPuente(b.x, b.z)) { peor = g; en = i - 1; }
-    }
+    const { peor, en, largo } = pendienteCamino(E, esc, S, enPuente);
     if (peor > 24) {
-      const fix = rampa(c, S, en);
-      aviso('PATH_STEEP', peor > 38 ? 'error' : 'warning', `El camino «${nom}» tiene un tramo de ${Math.round(peor)}° (${largo} m por encima de 20°). ${fix ? 'El arreglo lo convierte en una rampa suave.' : 'No cabe una rampa: dale un rodeo más largo con points.'}`, S[en].x, S[en].z, { path: c.id, value: r1(peor), fix });
+      const cuesta = rampa(c, S, en), rutaNueva = !cuesta && !c.cerrado && rodeo(E, esc, c, S, en, { bases });
+      const fix = cuesta || (rutaNueva ? { updatePaths: [{ id: c.id, points: rutaNueva }] } : null);
+      aviso('PATH_STEEP', peor > 38 ? 'error' : 'warning', `El camino «${nom}» tiene un tramo de ${Math.round(peor)}° (${largo} m por encima de 20°). ${cuesta ? 'El arreglo lo convierte en una rampa suave.' : fix ? 'El arreglo da un rodeo por donde el terreno es suave.' : 'No hay rampa ni rodeo suave posible: cambia sus extremos o allana la ladera.'}`, S[en].x, S[en].z, { path: c.id, value: r1(peor), fix });
     }
     // Tramos bajo el agua sin puente
     for (let i = 0; i < S.length; i++) {
