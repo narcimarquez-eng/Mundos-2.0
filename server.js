@@ -304,6 +304,7 @@ app.post('/api/ai/generate-blueprint', async (req, res) => {
       '- El motor tiene opciones realistas; úsalas cuando encajen con la descripción, siguiendo las condiciones del esquema: water.ocean (mar con oleaje), realistic: true en lake, en waterfall (pared casi vertical) y en paths de style river (pendiente suave), atmosphere.realisticWeather (lluvia, nieve o tormenta) y skyboxPreset volumetric_clouds.',
       '- Para enriquecer el paisaje usa también garden, flower_meadow, outcrop y structure (vallas, muros, puentes, jardín; elige kind del esquema).',
       '- Para precisión usa pos en metros (origen en el centro, x al este, z al sur) también en terrain.zones, y paint para claros, playas y flores.',
+      '- Dibuja el relieve con zonas de points: ridge (cresta), valley y coast (con sea y water). Coloca con relativeTo/front/left/faceTo, repite con place (faroles, casas o vallas along un path, corros around, grid) y usa type "set" (farmstead, market_square, camp, pier, ruined_sanctuary, garden_retreat) para rincones completos.',
       '- Evita dejar el centro sin luz solar salvo que el usuario pida explícitamente noche.'
     ].join('\n');
 

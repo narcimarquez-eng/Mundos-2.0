@@ -335,6 +335,7 @@ export function dibujarPlano(E, esc, opts = {}, crearCanvas) {
   }
   // Objetos: círculo de su huella y nombre (los bosques, solo el contorno)
   const items = [];
+  const gruposVistos = new Set();
   for (const el of esc.elementos || []) {
     if (Math.abs(el.x - c.x) > lado / 2 + 20 || Math.abs(el.z - c.z) > lado / 2 + 20) continue;
     const id = String((el.props && el.props._bpId) || el.id), R = Math.max(3, Math.min(400, (E.radioElemento(el) || 3)) / lado * S), X = px(el.x), Z = pz(el.z);
@@ -345,6 +346,10 @@ export function dibujarPlano(E, esc, opts = {}, crearCanvas) {
       const a = (el.rotY || 0) * Math.PI / 180; // hacia dónde mira su frente (+z local)
       g.beginPath(); g.moveTo(X, Z); g.lineTo(X + Math.sin(a) * (R + 6), Z + Math.cos(a) * (R + 6)); g.stroke();
     }
+    // De un conjunto o una hilera, solo el nombre del primero: los demás se taparían entre sí
+    const grupo = el.props && el.props._bpCfg && el.props._bpCfg.group;
+    if (grupo && gruposVistos.has(grupo)) continue;
+    if (grupo) gruposVistos.add(grupo);
     items.push([id, X, Z]);
   }
   if (opts.labels !== false) for (const [id, X, Z] of items.slice(0, 120)) {
