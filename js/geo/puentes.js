@@ -385,6 +385,7 @@ export function crearPuenteColganteReal(el, ctx) {
   // Animación orgánica: balanceo suave por viento en puentes colgantes + antorchas de acceso
   const balancear = !esPiedra && p.balanceo !== false;
   const faseB = (semilla % 97) * 0.37;
+  grupoTablero.userData.movil = true; // se balancea (js/unir-piezas.js)
   g.userData.animar = (t) => {
     if (balancear) {
       grupoTablero.rotation.z = Math.sin(t * 1.15 + faseB) * 0.014 + Math.sin(t * 2.35 + faseB * 1.7) * 0.005;

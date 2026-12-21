@@ -423,6 +423,7 @@ export function materialRoca(piedra, metrosPorFoto, tinte) {
   });
   if (tinte) m.color.copy(tinte);
   const esc = { value: 1 / (metrosPorFoto || 2.2) }, gan = { value: GANANCIA[piedra] || 1.25 }, nieve = { value: piedra === 'nevada' ? 1.0 : 0.0 };
+  m.userData.unible = true; // el shader solo usa la posición del mundo (js/unir-piezas.js)
   m.onBeforeCompile = sh => {
     sh.uniforms.uEscalaRoca = esc;
     sh.uniforms.uGananciaRoca = gan;

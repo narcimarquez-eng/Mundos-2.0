@@ -43,6 +43,7 @@ import { SistemaClima, AudioEntorno } from './clima-audio.js';
 import { ClimaAllWeather, cieloVolumetricoDisponible } from './clima-allweather.js';
 import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
 import { LagosWatery, lagoEsRealista } from './lago-wateryjs.js';
+import { unirPiezas, TIPOS_UNIBLES } from './unir-piezas.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -4688,7 +4689,7 @@ export class Escena3D {
     const fn = DIBUJOS[el.tipo];
     const g = new THREE.Group();
     g.userData.elId = el.id;
-    if (fn) { try { g.add(fn(el, this._ctx(el))); } catch (e) { console.error('Error dibujando', el, e); g.add(marcadorFalta('Error: ' + el.tipo)); } }
+    if (fn) { try { g.add(fn(el, this._ctx(el))); if (TIPOS_UNIBLES.has(el.tipo) && this.o.unirPiezas !== false) unirPiezas(g); } catch (e) { console.error('Error dibujando', el, e); g.add(marcadorFalta('Error: ' + el.tipo)); } }
     else g.add(marcadorFalta('Tipo sin dibujo: ' + el.tipo));
     this.colocar(el, g);
     this.gElementos.add(g);

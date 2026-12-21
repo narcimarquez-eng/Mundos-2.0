@@ -610,6 +610,7 @@ export function crearHogueraReal(el, ctx) {
     const mF = new THREE.Mesh(geoF, matF);
     mF.position.set(cL.x * escLlama, 0.20 * tam, cL.z * escLlama);
     g.add(mF);
+    mF.userData.movil = true; // baila (js/unir-piezas.js)
     llamas.push({ mesh: mF, baseH: 1, fase: i * 1.7 + semilla * 0.4, vel: cL.f });
   }
 

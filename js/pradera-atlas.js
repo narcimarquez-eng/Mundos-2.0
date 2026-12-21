@@ -2151,6 +2151,9 @@
     const uFadeInEnd = { value: sinFadeDistancia ? -9.0 : (opts.fadeInEnd != null ? opts.fadeInEnd : -1.0) };
     const uFadeStart = { value: sinFadeDistancia ? 99990.0 : (opts.fadeStart != null ? opts.fadeStart : (esLejana ? 72.0 : 25.5)) };
     const uFadeEnd = { value: sinFadeDistancia ? 99999.0 : (opts.fadeEnd != null ? opts.fadeEnd : (esLejana ? 92.0 : 36.0)) };
+    // Las sombras de las briznas pueden acabar antes que la hierba (js/pradera.js)
+    const uFadeStartSombra = { value: opts.sombraFadeStart != null ? opts.sombraFadeStart : uFadeStart.value };
+    const uFadeEndSombra = { value: opts.sombraFadeEnd != null ? opts.sombraFadeEnd : uFadeEnd.value };
     const uNubesSombra = terrainU.uNubesSombra || { value: 0 };
     const uEstiloZelda = terrainU.uEstiloZelda || { value: 0 };
     const esCueva = meta.id === 'hierbaCueva';
@@ -2317,8 +2320,8 @@
         shader.uniforms.uAltoBase = uAltoBase;
         shader.uniforms.uFadeInStart = uFadeInStart;
         shader.uniforms.uFadeInEnd = uFadeInEnd;
-        shader.uniforms.uFadeStart = uFadeStart;
-        shader.uniforms.uFadeEnd = uFadeEnd;
+        shader.uniforms.uFadeStart = uFadeStartSombra;
+        shader.uniforms.uFadeEnd = uFadeEndSombra;
 
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', [
