@@ -81,6 +81,9 @@ En el título y en la pausa, «Calidad gráfica» ofrece cuatro opciones. La ele
 Entre Media y Alta el cambio es instantáneo (`escena.setFotorrealismo`). Pasar a Baja o salir de ella recrea el mundo
 con `crearMundo({ calidad })`: el juego guarda la partida y se recarga.
 
+El mismo menú muestra los FPS, lo que ha tardado la carga por etapas (programa, mundo, gráficos y personajes) y el botón
+«Mostrar/Ocultar FPS» del contador en pantalla (oculto por defecto en móviles; la elección se guarda).
+
 ### Móvil y tableta (`js/tactil.js`)
 
 Los mandos táctiles aparecen solos en pantallas táctiles, o al primer toque. Para probarlos con ratón en el

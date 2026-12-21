@@ -9,6 +9,7 @@ const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
 const aviso = document.getElementById('arranque');
 
 async function iniciar() {
+  const tiempos = { codigo: performance.now() }; // para «Calidad gráfica»: cuánto tarda en cargar
   // Calidad gráfica elegida en el menú (o automática: Baja en pantallas táctiles, Media en el resto)
   const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
   const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base });
@@ -18,6 +19,7 @@ async function iniciar() {
     abrir: null,                       // la app no reabre escenarios del editor
     redimensionar: mundo.redimensionar,
     urlEditor: URL_EDITOR,             // enlace opcional «Editor de mundos» en el título
+    tiempos,
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)
     recargar: () => location.reload(), // cambiar la calidad base exige recrear el mundo
     alSalir: () => location.reload()   // volver al título = recargar la app (la partida ya está guardada)

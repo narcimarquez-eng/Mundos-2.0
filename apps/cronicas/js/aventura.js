@@ -14,7 +14,7 @@ import { cargarModelos, cargarModelo, liberarModelos } from './modelos.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
 import { GestorEnemigos } from './enemigos.js';
 import { HUD } from './hud.js';
-import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad } from './calidad.js';
+import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
 
@@ -137,6 +137,8 @@ export class ModoAventura {
         reliquia: r => this.obtenerReliquia(r)
       }
     });
+    const tiempos = this.ctx.tiempos || {};
+    tiempos.mundo = performance.now();
     this.hud.cargando('Despertando a las criaturas del Umbral…');
     this.personaje = leerPersonaje();
     const modelos = await cargarModelos(null, this.personaje);
@@ -155,6 +157,8 @@ export class ModoAventura {
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
     this.estado = 'titulo';
+    tiempos.titulo = performance.now();
+    this._verFps(leerVerFps(this.tactil.activo));
     this._tPanorama = 0;
     this.hud.cargando('');
     this.menuTitulo();
@@ -319,8 +323,10 @@ export class ModoAventura {
       const desc = op === 'auto' ? 'Baja en móviles y tabletas, Media en ordenadores.' : n.desc;
       return `<li data-op="${op}"${op === pref ? ' class="av-sel"' : ''}><b>${op === pref ? '✓ ' : ''}${titulo}</b><br><span>${desc}</span></li>`;
     }).join('');
-    const html = `<ul class="av-calidad">${filas}</ul><p style="text-align:center;font-size:13px;opacity:.85">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>` +
-      (this.fpsMedio ? ` · ${this.fpsMedio} FPS` : '') + '. Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).</p>';
+    // Los datos y el botón de FPS van arriba: en un móvil en horizontal el final del panel queda fuera de la vista
+    const html = `<p class="av-datos">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>${this.fpsMedio ? ` · ${this.fpsMedio} FPS` : ''}` +
+      `<button class="av-mini av-b-fps">${this.fpsVisible ? 'Ocultar FPS' : 'Mostrar FPS'}</button><br><small>${textoCarga(this.ctx.tiempos)}</small></p>` +
+      `<ul class="av-calidad">${filas}</ul><p class="av-datos">Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).</p>`;
     const elegir = op => {
       guardarPreferencia(op);
       const nuevo = resolverCalidad(op, tactil);
@@ -335,6 +341,7 @@ export class ModoAventura {
       this.mostrarCalidad();
     };
     this.hud.panel('Calidad gráfica', html, [{ texto: 'Volver', accion: volver }]);
+    this.hud.$.caja.querySelector('.av-b-fps').addEventListener('click', ev => { ev.stopPropagation(); this._verFps(!this.fpsVisible); guardarVerFps(this.fpsVisible); this.mostrarCalidad(); });
     for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => { ev.stopPropagation(); elegir(li.dataset.op); });
   }
 
@@ -535,7 +542,12 @@ export class ModoAventura {
 
   _medirFps(dt) {
     const f = this._fps; f.n++; f.t += dt;
-    if (f.t >= 1) { f.txt = Math.round(f.n / f.t) + ' FPS'; f.n = 0; f.t = 0; this.hud.fps(f.txt); this.fpsMedio = parseInt(f.txt, 10); }
+    if (f.t >= 1) { f.txt = Math.round(f.n / f.t) + ' FPS'; f.n = 0; f.t = 0; this.hud.fps(f.txt + ' · ' + NIVELES[this.nivelCalidad].nombre); this.fpsMedio = parseInt(f.txt, 10); }
+  }
+
+  _verFps(ver) {
+    this.fpsVisible = !!ver;
+    document.body.classList.toggle('av-ver-fps', this.fpsVisible);
   }
 
   _panorama(dt) {

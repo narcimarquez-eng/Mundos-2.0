@@ -116,13 +116,16 @@ body.av-en-cine #av-hud .av-objetivo, body.av-en-cine #av-hud .av-reticula, body
   border: 1px solid rgba(224,180,90,0.6); box-shadow: 0 20px 60px rgba(0,0,0,0.75), inset 0 0 40px rgba(0,0,0,0.5); border-radius: 4px; }
 .av-caja h3 { margin: 0 0 14px; font-size: 24px; letter-spacing: 0.14em; color: #ffdca0; text-align: center; }
 .av-caja p, .av-caja li { font-family: Georgia, serif; font-size: 15px; line-height: 1.55; color: #ecdcbc; }
+.av-caja .av-datos { text-align: center; font-size: 13px; opacity: 0.9; }
+.av-datos .av-b-fps { margin-left: 12px; }
 .av-caja .av-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
 .av-controles { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-family: system-ui, sans-serif; font-size: 14px; color: #ecdcbc; }
 .av-controles .av-tecla { font-size: 12px; justify-self: end; }
 
 .av-esquina { position: absolute; top: 14px; right: 16px; display: flex; gap: 8px; }
 .av-mini { background: rgba(10,8,6,0.6); border: 1px solid rgba(224,180,90,0.45); color: #f3e2b8; padding: 6px 10px; border-radius: 3px; font-size: 13px; }
-.av-fps { position: absolute; top: 16px; left: 16px; font-family: system-ui, sans-serif; font-size: 11px; color: rgba(255,240,210,0.6); }
+.av-fps { position: absolute; top: 16px; left: 16px; font-family: system-ui, sans-serif; font-size: 15px; font-weight: 600; color: #ffe9b8; text-shadow: 0 1px 3px #000, 0 0 6px #000; display: none; }
+body.av-ver-fps .av-fps { display: block; }
 
 @media (max-width: 720px) {
   .av-estado { left: 12px; bottom: 14px; }
@@ -174,7 +177,7 @@ body.av-tactil .av-objetivo { font-size: 12px; top: 52px; max-width: 40vw; overf
 body.av-tactil .av-jefe { bottom: auto; top: 96px; width: min(560px, 50vw); }
 body.av-tactil .av-prompt { top: 58%; }
 body.av-tactil .av-mini { padding: 8px 12px; font-size: 14px; }
-body.av-tactil .av-fps { display: none; }
+body.av-tactil .av-fps { left: max(14px, env(safe-area-inset-left)); }
 body.av-tactil #av-hud .av-prompt { pointer-events: auto; }
 body.av-tactil .av-prompt .av-tecla { font-size: 0; border: 0; background: none; padding: 0; min-width: 0; }
 body.av-tactil .av-prompt .av-tecla::after { content: '✋'; font-size: 16px; }
