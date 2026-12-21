@@ -3050,6 +3050,12 @@ export function crearWorldAPI(ctx) {
             escena.actualizar(0.016, cam);
             escena.actualizar(0.016, cam);
           }
+          // El agua realista de esta vista (cascada, rápidos o lagos) se prepara al acercar la cámara: esperarla
+          const lw = escena.lagosWatery, tAgua = Date.now();
+          while (lw && (lw._preparando || lw.estado === 'cargando') && Date.now() - tAgua < Math.max(6000, opts.maxWaitMs)) {
+            await sleep(50);
+            if (typeof escena.actualizar === 'function') escena.actualizar(0.016, cam);
+          }
           if (typeof cam.updateMatrixWorld === 'function') cam.updateMatrixWorld(true);
           await nextFrame();
 
