@@ -2,8 +2,9 @@
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
 import { assetRegistry } from './asset-registry.js';
+import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, SITE_KINDS } from './world-medicion.js';
 
-export const WORLD_API_VERSION = '2.1.0';
+export const WORLD_API_VERSION = '2.2.0';
 
 const DEG = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -1987,10 +1988,21 @@ export function getBlueprintSchema(E) {
   return {
     version: WORLD_API_VERSION,
     description: 'Esquema semántico compacto de window.WorldAPI para generar, parchear, fotografiar y auditar escenarios 3D editables (.escenario.json).',
+    coordinates: 'Metros con el origen en el centro del mapa: x crece al este, z crece al sur (norte = z negativa), de -size/2 a size/2. rotation en grados: 0 mira al sur (+z), 90 al este (+x), 180 al norte, 270 al oeste.',
+    preciseWorkflow: [
+      '1. Relieve: loadBlueprint con size, res, terrain (zones con pos en metros) y water, sin pois.',
+      '2. Medir: surveyTerrain() y captureMap(); findSites() y probe() para elegir coordenadas reales.',
+      '3. Por fases con patch: water y lagos, luego paths, luego lugares principales con pos exacta, luego detalle pequeño y paint.',
+      '4. Revisar cada fase: getSceneReport() y captureViews(["map", "hero", "walk_start"]); corregir por id.'
+    ],
     methods: {
       'WorldAPI.getBlueprintSchema()': 'Devuelve este esquema autodescriptivo y un blueprint de ejemplo mínimo.',
       'WorldAPI.loadBlueprint(blueprintJson)': 'Valida y genera un mundo completo editable. Devuelve { ok, report } o { ok: false, error }.',
-      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, POIs (incluyendo remove: true y type: "asset") o reemplaza caminos sin regenerar el terreno. Devuelve { ok, report }.',
+      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, water y POIs (por id; remove: true los quita) sin regenerar el mundo. paths sustituye TODOS los caminos; addPaths añade. terrainZones retoca el relieve ya hecho (mismas zonas que terrain.zones; objetos y caminos se recolocan). paint pinta suelo y vegetación. Devuelve { ok, report }.',
+      'WorldAPI.surveyTerrain({ cells, center, size })': 'Mapa de alturas en texto con agua, laderas y paredes (cells 4..64, defecto 16; center y size amplían una zona). Úsalo antes de colocar nada.',
+      'WorldAPI.probe(punto | [puntos] | { from, to, step })': 'Mide altura, pendiente, agua, material y vegetación en puntos exactos, o el perfil entre dos puntos (desnivel, pendiente máxima, si cruza agua).',
+      'WorldAPI.findSites({ kind, near, within, count, radius, maxSlope, minHeight, length })': `Busca sitios libres. kind: ${SITE_KINDS.join(' | ')}. flat = explanada de radius m; cliff = pie de una pared de minHeight m con su rotation (realisticWaterfall: true si admite cascada realista); shore = orilla; summit = cima; river = points de un cauce de length m con pendiente suave (admite rápidos realistas).`,
+      'WorldAPI.captureMap({ center, size, grid, width })': 'Plano cenital con cuadrícula en metros, curvas de nivel, agua, caminos y objetos con su id: { dataUrl, legend, … }. También vale el preset "map" en captureViews.',
       'WorldAPI.getCurrentBlueprint()': 'Devuelve una copia del último Blueprint aplicado en memoria.',
       'WorldAPI.getAssetCatalog(filter)': 'Devuelve el catálogo CC0 registrado (Poly Haven curado + modelos locales .glb/.gltf).',
       'WorldAPI.registerAsset(id, config)': 'Registra un modelo local (assets/models/… o URL) o un asset de Poly Haven reutilizable en blueprints.',
@@ -2003,7 +2015,7 @@ export function getBlueprintSchema(E) {
     properties: {
       name: { type: 'string', default: 'Mundo Blueprint' },
       size: { type: 'number', range: [128, 2048], default: 320, description: 'Tamaño del mapa en metros.' },
-      res: { type: 'number', range: [65, 513], default: 193, description: 'Resolución de la rejilla de alturas.' },
+      res: { type: 'enum', values: [65, 129, 257, 513], default: 257, description: 'Puntos por lado de la rejilla de alturas y pintura. Detalle = size / (res − 1): 320 m con 257 → 1,25 m; con 513 → 0,6 m (más preciso y más pesado).' },
       biome: {
         type: 'enum',
         nativeValues: nativeBiomes,
@@ -2059,11 +2071,28 @@ export function getBlueprintSchema(E) {
         fields: {
           preset: { type: 'enum', values: ['valley_cliff', 'highlands', 'cove', 'island', 'plains', 'archipelago'], nativeValues: ((E && E.TIPOS_TERRENO) || []).map(t => t[0]), default: 'valley_cliff', description: 'También admite los nativeValues (relieve en bruto, sin zona central allanada). Con paredes casi verticales, buenas para waterfall realistic: tepuis, mesas, canones, desfiladero.' },
           seed: { type: 'integer', default: 42 },
+          height: { type: 'number (4..160 m, opcional)', description: 'Altura del relieve generado. Sin él sale del tamaño del mapa y reliefScale.' },
+          scale: { type: 'number (m, opcional)', description: 'Tamaño de las formas del relieve: más grande, más suave.' },
           reliefScale: { type: 'number', range: [0.3, 2.0], default: 1.0 },
           snowLine: { type: 'number (m, opcional)', description: 'Cota de nieve. Por defecto solo el bioma nevado tiene nieve en cumbres.' },
           zones: {
             type: 'array (opcional)',
-            itemShape: { zone: 'north_cliff | central_plain | south_bay | ...', mode: 'raise | lower | flatten | cliff | plateau | canyon | ramp', talud: '0.05–0.6 (anchura del talud natural, fracción del radio)', to: '{x,z} destino de una rampa (mode ramp)', width: 'anchura de rampa en m', height: 'metros', radius: 'fracción <=1.2 o metros' }
+            itemShape: {
+              pos: '{ x, z } en metros (exacto; tiene prioridad sobre zone)',
+              zone: 'north_cliff | central_plain | south_bay | ... (si no das pos)',
+              mode: 'raise | lower | flatten | cliff | plateau | canyon | terrace | smooth | ramp',
+              radius: 'metros (> 1.2; mínimo 8) o fracción de medio mapa (<= 1.2)',
+              height: 'metros que sube o baja (raise, lower, cliff, plateau, canyon)',
+              targetHeight: 'cota final exacta en metros (mode flatten)',
+              talud: '0.05–0.6 (anchura del talud, fracción del radio; 0.05 = pared casi vertical en cliff y plateau)',
+              irregular: '0–0.25 (borde irregular, defecto 0.1)',
+              step: 'altura de cada escalón en m (mode terrace)',
+              strength: '0.1–1 (mode smooth)',
+              to: '{ x, z } destino de una rampa (mode ramp, que sale de pos)',
+              fromHeight: 'cota de salida de la rampa (opcional)', toHeight: 'cota de llegada de la rampa (opcional)',
+              width: 'anchura de la rampa en m'
+            },
+            note: 'Se aplican en orden, una sobre otra. Con patch usa terrainZones.'
           }
         }
       },
@@ -2077,14 +2106,19 @@ export function getBlueprintSchema(E) {
             'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'spawn'
           ],
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
-          pos: '{ x, z } o [x, z] (opcional si usas zone)',
+          pos: '{ x, z } o [x, z] en metros (recomendado para precisión; opcional si usas zone)',
+          yOffset: 'number opcional (m por encima del terreno; negativo lo hunde)',
+          snapToCliff: 'boolean (waterfall y cave: true por defecto, se mueven al pie de la pared más cercana; false = pos exacta)',
+          levelGround: 'boolean (allanar el terreno bajo el objeto; por defecto en edificios y monumentos)',
+          levelRadius: 'number opcional (m que se allanan)',
+          distance: 'number (m, con zone near:<id>)', angle: 'number (grados, con near: 0 este, 90 sur)',
           scale: 'number (0.25..4, defecto 1)',
           rotation: 'number (grados Y)',
           remove: 'boolean opcional en patch(): si es true, elimina completamente el POI (malla, colisionadores y referencia)',
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
           species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
-          waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
+          waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m; a menos de 60 m del salto manda la cascada); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
@@ -2094,6 +2128,18 @@ export function getBlueprintSchema(E) {
           targetHeight: 'number opcional en metros para type: "asset" (normaliza y apoya la base en y = 0)',
           resolution: 'string opcional para type: "asset" ("1k" por defecto o "2k")',
           props: 'object opcional con propiedades avanzadas del constructor'
+        }
+      },
+      grassDensity: { type: 'number (0..1)', default: 0.72, description: 'Hierba automática en todo el mapa.' },
+      paint: {
+        type: 'array (opcional; en loadBlueprint y patch)',
+        description: 'Pinta suelo y vegetación con formas exactas, en orden. Una forma por entrada: círculo (pos + radius), franja (points + width) o polígono (area).',
+        itemShape: {
+          material: Object.keys(PAINT_MATERIALS).join(' | '),
+          vegetation: Object.keys(PAINT_VEGETATION).join(' | ') + ' (none = claro sin hierba)',
+          density: '0..1 de la vegetación (defecto 0.7)',
+          pos: '{ x, z }', radius: 'metros', points: '[[x, z], …]', width: 'metros', area: '[[x, z], …] (3 o más)',
+          soft: 'm de borde difuminado (defecto 1.5; 0 = borde nítido)'
         }
       },
       paths: {
@@ -2112,7 +2158,7 @@ export function getBlueprintSchema(E) {
         }
       }
     },
-    cameraPresets: ['hero', 'aerial', 'walk_start', '{ pos: [x, y, z], lookAt: [x, y, z] }'],
+    cameraPresets: ['hero', 'aerial', 'walk_start', 'map', '{ pos: [x, y, z], lookAt: [x, y, z] }'],
     exampleBlueprint: {
       name: 'Valle del Arco y la Fuente',
       biome: 'templado',
@@ -2321,19 +2367,20 @@ export function crearWorldAPI(ctx) {
         preset: terrainIn.preset || terrainIn.type || 'valley_cliff',
         seed: (t.gen && t.gen.semilla) || 42,
         reliefScale: clamp(Number(terrainIn.reliefScale ?? 1.0) || 1.0, 0.3, 2.0),
+        ...Object.fromEntries(['height', 'amplitude', 'scale'].filter(k => Number.isFinite(Number(terrainIn[k] ?? NaN))).map(k => [k, Number(terrainIn[k])])),
         ...(Number.isFinite(Number(terrainIn.snowLine)) ? { snowLine: Number(terrainIn.snowLine) } : {}),
         ...(Array.isArray(terrainIn.zones) ? { zones: deepClone(terrainIn.zones) } : {})
       },
-      ...(t.agua && t.agua.oceano ? {
+      ...(t.agua && (t.agua.oceano || t.agua.activa || bp.water) ? {
         water: {
           active: !!t.agua.activa, level: round2(t.agua.nivel || 0),
           ...(t.agua.color ? { color: t.agua.color } : {}),
-          ocean: t.agua.oceano === true ? true : {
+          ...(!t.agua.oceano ? {} : { ocean: t.agua.oceano === true ? true : {
             ...(t.agua.oceano.viento != null ? { windSpeed: t.agua.oceano.viento } : {}),
             ...(t.agua.oceano.direccion != null ? { windDirection: t.agua.oceano.direccion } : {}),
             ...(t.agua.oceano.picado != null ? { choppiness: t.agua.oceano.picado } : {}),
             ...(t.agua.oceano.marDeFondo != null ? { swell: t.agua.oceano.marDeFondo } : {})
-          }
+          } })
         }
       } : {}),
       pois: (esc.elementos || []).map(el => {
@@ -2344,6 +2391,8 @@ export function crearWorldAPI(ctx) {
           scale: round2(el.escala || 1),
           rotation: round2(el.rotY || 0)
         });
+        if (el.y) base.yOffset = round2(el.y); else delete base.yOffset;
+        if (el.tipo === 'cascada' || el.tipo === 'cueva') base.snapToCliff = false; // ya está en su sitio: no moverla al recargar
         if (el.tipo === 'lago') base.carveBasin = false; // el relieve ya está excavado: no volver a hundirlo al recargar
         if ((el.tipo === 'lago' || el.tipo === 'cascada') && el.props && el.props.realista) base.realistic = true; // agua realista (WateryJS)
         if (el.tipo === 'asset_cc0' && el.props) {
@@ -2360,15 +2409,24 @@ export function crearWorldAPI(ctx) {
         return base;
       }),
       ...(Array.isArray(bp.terrainZones) ? { terrainZones: deepClone(bp.terrainZones) } : {}),
+      ...(Array.isArray(bp.paint) && bp.paint.length ? { paint: deepClone(bp.paint) } : {}),
+      ...(t.hierbaAuto != null ? { grassDensity: round2(t.hierbaAuto) } : {}),
       ...(esc._bpCameras && Object.keys(esc._bpCameras).length ? { cameras: deepClone(esc._bpCameras) } : {}),
       paths: (esc.caminos || []).map(c => {
         const out = { id: c.id, name: c.nombre, style: c.tipo, width: c.ancho };
         if (c.realista) out.realistic = true;
+        if (c.cerrado) out.closed = true;
         if (c._bpFrom && c._bpTo) { out.from = c._bpFrom; out.to = c._bpTo; }
         else out.points = (c.puntos || []).map(p => ({ x: round2(p.x), z: round2(p.z) }));
         return out;
       })
     };
+  }
+
+  function escenarioActivo(metodo) {
+    const esc = getEsc();
+    if (!esc) throw new Error(`WorldAPI.${metodo}: no hay ningún escenario activo.`);
+    return esc;
   }
 
   const worldApi = {
@@ -2415,6 +2473,24 @@ export function crearWorldAPI(ctx) {
       return Object.assign({}, SKYBOX_PRESETS[key]);
     },
 
+    probe(cfg) {
+      return sondear(E, escenarioActivo('probe'), cfg);
+    },
+
+    surveyTerrain(opts) {
+      return reconocer(E, escenarioActivo('surveyTerrain'), opts || {});
+    },
+
+    findSites(opts) {
+      return buscarSitios(E, escenarioActivo('findSites'), opts || {});
+    },
+
+    captureMap(opts) {
+      const esc = escenarioActivo('captureMap');
+      if (typeof document === 'undefined') throw new Error('WorldAPI.captureMap: necesita un navegador (canvas).');
+      return dibujarPlano(E, esc, opts || {}, (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+    },
+
     getCurrentBlueprint() {
       return currentBlueprint ? deepClone(currentBlueprint) : null;
     },
@@ -2428,7 +2504,7 @@ export function crearWorldAPI(ctx) {
           ? Math.max(1, Math.floor(Number(terrainCfg.seed ?? bp.seed)))
           : 42;
         const tam = clamp(Number(bp.size) || 320, 128, 2048);
-        const res = clamp(Number(bp.res) || 193, 65, 513);
+        const res = clamp(Number(bp.res) || 257, 65, 513);
         const biome = resolveBiome(bp.biome) || 'templado';
 
         const esc = E.crearVacio({
@@ -2472,6 +2548,8 @@ export function crearWorldAPI(ctx) {
         const placedById = new Map();
         const placedSolids = [];
         const buildWarnings = [];
+        // Antes de los POIs y caminos: así cada uno despeja su sitio encima de lo pintado
+        if (Array.isArray(bp.paint)) buildWarnings.push(...pintarCapas(E, esc, bp.paint));
 
         if (Array.isArray(bp.pois)) {
           bp.pois.forEach((rawPoi, idx) => {
@@ -2582,10 +2660,26 @@ export function crearWorldAPI(ctx) {
           if (escena && escena.pradera) escena.pradera.invalidar();
         }
 
-        if (Array.isArray(patch.terrainZones) && patch.terrainZones.length) {
+        // Alturas antes de tocar el relieve: lo que quede a otra altura se recoloca al final
+        const bases = Array.isArray(patch.terrainZones) && patch.terrainZones.length
+          ? new Map((esc.elementos || []).map(el => [el.id, E.alturaEn(esc, el.x, el.z)])) : null;
+        if (bases) {
           applyTerrainZones(E, esc, patch.terrainZones);
           terrainDirty = true;
           blocksDirty = true;
+          sdkDirty = true;
+          roadsDirty = true;
+        }
+        if (Array.isArray(patch.paint) && patch.paint.length) {
+          patchWarnings.push(...pintarCapas(E, esc, patch.paint));
+          // Lo pintado no debe tapar los caminos ni el suelo de los edificios
+          if (patch.paint.some(p => p && p.vegetation != null)) {
+            for (const c of esc.caminos || []) clearVegetationAlongPath(E, esc, c);
+            for (const el of esc.elementos || []) {
+              if (LEVEL_TYPES_NATIVE.has(el.tipo)) E.pintarVegetacion(esc, { x: el.x, z: el.z, radio: Math.max(3, E.radioElemento(el) * 0.72), tipo: 'nada' });
+            }
+          }
+          terrainDirty = true;
           sdkDirty = true;
         }
 
@@ -2753,6 +2847,11 @@ export function crearWorldAPI(ctx) {
           if (waterDirty && typeof escena.construirAgua === 'function') {
             escena.construirAgua();
           }
+          if (bases && typeof escena.actualizarElemento === 'function') {
+            for (const el of esc.elementos) {
+              if (bases.has(el.id) && Math.abs(E.alturaEn(esc, el.x, el.z) - bases.get(el.id)) > 0.02) escena.actualizarElemento(el);
+            }
+          }
           if (roadsDirty && typeof escena.construirCaminos === 'function') {
             escena.construirCaminos();
           }
@@ -2774,7 +2873,13 @@ export function crearWorldAPI(ctx) {
         if (typeof ctx.renderPanel === 'function') ctx.renderPanel();
         if (typeof ctx.programarGuardado === 'function') ctx.programarGuardado();
 
-        currentBlueprint = normalizeBlueprintSnapshot(esc, Object.assign({}, currentBlueprint || {}, patch), skyPreset);
+        // Zonas y pintura se acumulan: el Blueprint guardado debe rehacer también las de antes
+        const suma = {};
+        for (const k of ['terrainZones', 'paint']) {
+          const lista = [...((currentBlueprint && currentBlueprint[k]) || []), ...(Array.isArray(patch[k]) ? patch[k] : [])];
+          if (lista.length) suma[k] = lista;
+        }
+        currentBlueprint = normalizeBlueprintSnapshot(esc, Object.assign({}, currentBlueprint || {}, patch, { terrain: (currentBlueprint && currentBlueprint.terrain) || patch.terrain }, suma), skyPreset);
         const report = worldApi.getSceneReport();
         if (patchWarnings.length) {
           for (const w of patchWarnings) {
@@ -2934,6 +3039,10 @@ export function crearWorldAPI(ctx) {
         }
 
         for (const preset of list) {
+          if (preset === 'map' || (preset && preset.preset === 'map')) {
+            results.push(worldApi.captureMap(Object.assign({ width: Math.max(width, height) }, typeof preset === 'object' ? preset : {})));
+            continue;
+          }
           const camInfo = worldApi.setCamera(preset);
 
           escena._tCsm = 99;

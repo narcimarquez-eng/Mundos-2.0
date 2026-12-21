@@ -1,0 +1,453 @@
+{
+  "name": "La Garganta de los Rápidos",
+  "size": 320,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_day",
+  "rockStyle": "granite",
+  "atmosphere": {
+    "timeOfDay": 14.5,
+    "sunAzimuth": 20,
+    "exposure": 1,
+    "sunIntensity": 1,
+    "ambientLight": 1,
+    "fogDensity": 0.15,
+    "clouds": 0.35,
+    "weather": "despejado"
+  },
+  "terrain": {
+    "preset": "plains",
+    "seed": 31,
+    "reliefScale": 1,
+    "zones": [
+      {
+        "mode": "ramp",
+        "pos": {
+          "x": 0,
+          "z": -70
+        },
+        "to": {
+          "x": 0,
+          "z": 159
+        },
+        "width": 60,
+        "fromHeight": 18,
+        "toHeight": 7
+      },
+      {
+        "mode": "cliff",
+        "pos": {
+          "x": 0,
+          "z": -128
+        },
+        "radius": 62,
+        "height": 30,
+        "talud": 0.05,
+        "irregular": 0.06
+      },
+      {
+        "mode": "cliff",
+        "pos": {
+          "x": -105,
+          "z": -85
+        },
+        "radius": 45,
+        "height": 20,
+        "talud": 0.1,
+        "irregular": 0.15
+      },
+      {
+        "mode": "cliff",
+        "pos": {
+          "x": 108,
+          "z": -90
+        },
+        "radius": 46,
+        "height": 22,
+        "talud": 0.1,
+        "irregular": 0.15
+      }
+    ]
+  },
+  "pois": [
+    {
+      "height": 24,
+      "width": 9,
+      "realistic": true,
+      "id": "salto",
+      "type": "waterfall",
+      "pos": {
+        "x": 0,
+        "z": -63.5
+      },
+      "scale": 1,
+      "rotation": 0,
+      "snapToCliff": false
+    },
+    {
+      "id": "mirador",
+      "type": "watchtower",
+      "pos": {
+        "x": -44,
+        "z": 8
+      },
+      "scale": 1,
+      "rotation": 90
+    },
+    {
+      "kind": "puente_piedra",
+      "length": 20,
+      "width": 4,
+      "id": "puente",
+      "type": "structure",
+      "pos": {
+        "x": -2,
+        "z": 42
+      },
+      "scale": 1,
+      "rotation": 0,
+      "props": {
+        "estructura": "puente_piedra",
+        "largo": 20,
+        "ancho": 4,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 175
+      }
+    },
+    {
+      "id": "casa_molinero",
+      "type": "house",
+      "pos": {
+        "x": 46,
+        "z": 52
+      },
+      "scale": 1,
+      "rotation": 270
+    },
+    {
+      "style": "vegetable",
+      "props": {
+        "radio": 9,
+        "estilo": "huerto",
+        "densidad": 1,
+        "tamano": 1,
+        "viento": 0.6,
+        "borde": 0.35,
+        "orientacion": 0,
+        "holgura": 0,
+        "semilla": 249
+      },
+      "id": "huerto",
+      "type": "garden",
+      "pos": {
+        "x": 66,
+        "z": 74
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "kind": "cenador",
+      "id": "cenador",
+      "type": "structure",
+      "pos": {
+        "x": -40,
+        "z": 84
+      },
+      "scale": 1,
+      "rotation": 90,
+      "props": {
+        "estructura": "cenador",
+        "largo": 0,
+        "ancho": 0,
+        "alto": 0,
+        "curva": 0,
+        "acabado": "fotos",
+        "semilla": 286
+      }
+    },
+    {
+      "id": "campamento",
+      "type": "campfire",
+      "pos": {
+        "x": 26,
+        "z": -28
+      },
+      "scale": 1,
+      "rotation": -42.88
+    },
+    {
+      "radius": 46,
+      "density": 0.5,
+      "id": "bosque_oeste",
+      "type": "forest",
+      "pos": {
+        "x": -98,
+        "z": 55
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "radius": 34,
+      "density": 0.45,
+      "id": "bosque_este",
+      "type": "forest",
+      "pos": {
+        "x": 112,
+        "z": 30
+      },
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "style": "granite",
+      "id": "laja",
+      "type": "outcrop",
+      "pos": {
+        "x": 46,
+        "z": 4
+      },
+      "scale": 1,
+      "rotation": 270,
+      "props": {
+        "roca": "granito",
+        "forma": "pared",
+        "piedra": "auto",
+        "tam": 2,
+        "derrubio": 0.5,
+        "hundir": 0.25,
+        "semilla": 434
+      }
+    },
+    {
+      "id": "inicio",
+      "type": "spawn",
+      "pos": {
+        "x": 20,
+        "z": 112
+      },
+      "scale": 1,
+      "rotation": 180
+    }
+  ],
+  "paint": [
+    {
+      "material": "gravel",
+      "points": [
+        [
+          0,
+          -62
+        ],
+        [
+          -3,
+          -25
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          -2,
+          42
+        ],
+        [
+          4,
+          78
+        ],
+        [
+          0,
+          115
+        ],
+        [
+          2,
+          157
+        ]
+      ],
+      "width": 14,
+      "soft": 3
+    },
+    {
+      "vegetation": "flowers",
+      "density": 0.8,
+      "area": [
+        [
+          14,
+          60
+        ],
+        [
+          24,
+          62
+        ],
+        [
+          24,
+          100
+        ],
+        [
+          12,
+          100
+        ]
+      ],
+      "soft": 4
+    },
+    {
+      "vegetation": "flowers",
+      "density": 0.8,
+      "pos": {
+        "x": -24,
+        "z": 70
+      },
+      "radius": 14,
+      "soft": 5
+    },
+    {
+      "vegetation": "tall_grass",
+      "density": 0.7,
+      "points": [
+        [
+          -13,
+          -30
+        ],
+        [
+          -10,
+          5
+        ],
+        [
+          -15,
+          30
+        ]
+      ],
+      "width": 5,
+      "soft": 3
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": 26,
+        "z": -28
+      },
+      "radius": 7
+    }
+  ],
+  "grassDensity": 0.72,
+  "cameras": {
+    "hero": {
+      "pos": [
+        24,
+        24,
+        84
+      ],
+      "lookAt": [
+        -2,
+        17,
+        0
+      ]
+    }
+  },
+  "paths": [
+    {
+      "id": "c_12",
+      "name": "Río del Salto",
+      "style": "riachuelo",
+      "width": 8,
+      "realistic": true,
+      "points": [
+        {
+          "x": 0,
+          "z": -60
+        },
+        {
+          "x": -3,
+          "z": -25
+        },
+        {
+          "x": 3,
+          "z": 5
+        },
+        {
+          "x": -2,
+          "z": 42
+        },
+        {
+          "x": 4,
+          "z": 78
+        },
+        {
+          "x": 0,
+          "z": 115
+        },
+        {
+          "x": 2,
+          "z": 154
+        }
+      ]
+    },
+    {
+      "id": "c_13",
+      "name": "Camino del mirador",
+      "style": "tierra",
+      "width": 3,
+      "points": [
+        {
+          "x": 20,
+          "z": 112
+        },
+        {
+          "x": 30,
+          "z": 78
+        },
+        {
+          "x": 28,
+          "z": 46
+        },
+        {
+          "x": 14,
+          "z": 42
+        },
+        {
+          "x": -14,
+          "z": 42
+        },
+        {
+          "x": -30,
+          "z": 28
+        },
+        {
+          "x": -38,
+          "z": 14
+        }
+      ]
+    },
+    {
+      "id": "c_14",
+      "name": "Senda del salto",
+      "style": "tierra",
+      "width": 2.5,
+      "points": [
+        {
+          "x": 28,
+          "z": 46
+        },
+        {
+          "x": 22,
+          "z": 20
+        },
+        {
+          "x": 24,
+          "z": -10
+        },
+        {
+          "x": 20,
+          "z": -32
+        },
+        {
+          "x": 14,
+          "z": -46
+        }
+      ]
+    }
+  ]
+}

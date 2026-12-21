@@ -2,6 +2,7 @@
 // desde scripts, consolas, integraciones de juegos o herramientas externas.
 import { PRESETS_EZ_TREE, crearArbolEzGroup } from './arboles-ez.js';
 import { PRESETS_PROC_TREE, crearArbolProcGroup, listarCatalogoProcThreeTree } from './arboles-procthree.js';
+import { materialXZ } from './world-medicion.js';
 import { crearWorldAPI } from './world-api.js';
 
 export const API_VERSION = '2.0.0';
@@ -105,7 +106,7 @@ export function crearMundoAPI(ctx) {
     terreno: {
       alturaEn: (x, z) => E.alturaEn(getEsc(), x, z),
       pendienteEn: (x, z) => E.pendienteEn(getEsc(), x, z),
-      materialEn: (x, z) => E.materialEn(getEsc(), x, z),
+      materialEn: (x, z) => materialXZ(E, getEsc(), x, z),
       vegetacionEn: (x, z) => E.vegetacionEn(getEsc(), x, z),
       esculpir(opts) {
         const esc = getEsc();
