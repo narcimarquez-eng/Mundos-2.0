@@ -523,12 +523,13 @@
       ancho: 5, alto: 10, salto: 2.2, color: '#2c6c7a', estiloAgua: 'cristalina', aguaPolyHaven: '',
       rocas: true, rocaModo: 'montana', piedra: 'auto', rocaPolyHaven: '',
       cantidadRocas: 16, tamMinRocas: 0.75, tamMaxRocas: 2.6, distribucionRocas: 'natural', dispersionRocas: 1.0,
-      bruma: 0.85, poza: true, lava: false, semilla: 1
+      bruma: 0.85, poza: true, lava: false, realista: false, semilla: 1
     },
     campos: [
       NUM('ancho', 'Ancho', 0.5, 60, 0.1),
       NUM('alto', 'Alto', 0.5, 200, 0.1),
       NUM('salto', 'Salto hacia delante (m)', 0.4, 20, 0.1),
+      { k: 'realista', n: 'Agua realista (WateryJS: chorro libre de un salto y poza con espuma)', t: 'bool' },
       { k: 'estiloAgua', n: 'Textura / estilo de agua', t: 'sel', op: [
         ['cristalina', 'Cristalina (destellos y velos)'],
         ['espumosa', 'Espumosa (rápidos blancos)'],
@@ -1898,6 +1899,7 @@
       tramos: (opts.tramos || []).map(t => Object.assign({}, t)),     // superficie distinta por tramos: [{ desde, hasta, tipo }]
       barreras: (opts.barreras || []).map(b => Object.assign({}, b))  // vallas y barreras: [{ tipo, lado, desde, hasta, separacion }]
     };
+    if (opts.realista) c.realista = true; // río con rápidos realistas (WateryJS, js/lago-wateryjs.js)
     esc.caminos.push(c);
     return c;
   }

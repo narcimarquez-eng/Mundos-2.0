@@ -4073,6 +4073,8 @@ export class Escena3D {
     }
     const mAgua = new THREE.Mesh(g, matRio);
     mAgua.receiveShadow = true; mAgua.userData.caminoId = c.id; mAgua.renderOrder = 2;
+    mAgua.userData.aguaRio = true; // los rápidos realistas (js/lago-wateryjs.js) ocultan aquí su tramo
+    grp.userData.rocasRio = rocasRio;
     grp.add(mAgua);
 
     // Instanciar rocas del río + estelas/remolinos animados + salpicaduras de choque
@@ -4128,6 +4130,7 @@ export class Escena3D {
       geoEst.setAttribute('aFuerza', new THREE.Float32BufferAttribute(eFuerza, 1));
       geoEst.setIndex(eIdx);
       const mEstelas = new THREE.Mesh(geoEst, this._matEstelaRio);
+      mEstelas.userData.estelaRio = true;
       mEstelas.renderOrder = 3;
       grp.add(mEstelas);
 
