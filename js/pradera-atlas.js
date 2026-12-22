@@ -1644,6 +1644,15 @@
   // GEOMETRÍA 3D VOLUMÉTRICA EN GRUPOS DE MATAS (briznas curvas reales, sin cartas planas ni alphaTest)
   // Cada instancia une 3–5 sub-matas agrupadas orgánicamente con briznas 3D arqueadas, hojas de helecho o flores 3D.
   // ---------------------------------------------------------------------------
+  // Colores (lineales) de las briznas, de la raíz a la punta. Van con el césped del suelo (js/suelos.js), que ronda
+  // [0.11, 0.15, 0.04]: más claros que esto, la luz del cielo los lava y la hierba sale verde menta.
+  const COLOR_BRIZNA = {
+    normal: [[0.044, 0.084, 0.024], [0.106, 0.188, 0.048], [0.228, 0.345, 0.092]],
+    tierna: [[0.050, 0.100, 0.026], [0.130, 0.243, 0.056], [0.278, 0.425, 0.108]],
+    seca: [[0.085, 0.075, 0.030], [0.260, 0.215, 0.085], [0.460, 0.385, 0.170]]
+  };
+  const tonoBrizna = (tipo, bri, tinte) => COLOR_BRIZNA[tipo].map(c => c.map((v, k) => v * bri * (tinte ? tinte[k] : 1)));
+
   function _empujarBrizna3D(P, N, U, C, B, I, cfg) {
     const {
       bx, bz, ang, largo, ancho, curva, giroLat,
@@ -1705,6 +1714,7 @@
         U.push(lado < 0 ? 0 : 1, t);
         C.push(col[0], col[1], col[2]);
         B.push(t, fase);
+        (B.lat || (B.lat = [])).push(P.length / 3 - 1, px * lado * halfW, pz * lado * halfW);
       }
     }
 
@@ -1737,6 +1747,10 @@
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     geo.setAttribute('aBlade', new THREE.Float32BufferAttribute(B, 2));
+    // Hacia dónde se ensancha cada vértice: de cerca la brizna es fina y a lo lejos se engorda para que no parpadee
+    const lat = new Float32Array(P.length / 3 * 2), l = B.lat || [];
+    for (let i = 0; i < l.length; i += 3) { lat[l[i] * 2] = l[i + 1]; lat[l[i] * 2 + 1] = l[i + 2]; }
+    geo.setAttribute('aLat', new THREE.BufferAttribute(lat, 2));
     geo.setIndex(I);
     geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(maxInstancias * 2), 2));
     geo.computeBoundingSphere();
@@ -1766,11 +1780,11 @@
             { cx: -ancho * 0.24, cz: -ancho * 0.16, r: ancho * 0.12, hMul: 0.72, n: 4 }
           ]
         : [
-            { cx: 0.00, cz: 0.00, r: ancho * 0.13, hMul: 1.08, n: esAlta ? 9 : 8 },
-            { cx: ancho * 0.30, cz: ancho * 0.14, r: ancho * 0.11, hMul: 0.92, n: esAlta ? 7 : 6 },
-            { cx: -ancho * 0.27, cz: ancho * 0.20, r: ancho * 0.11, hMul: 0.86, n: esAlta ? 6 : 6 },
-            { cx: -ancho * 0.14, cz: -ancho * 0.29, r: ancho * 0.11, hMul: 0.96, n: esAlta ? 6 : 5 },
-            { cx: ancho * 0.21, cz: -ancho * 0.24, r: ancho * 0.10, hMul: 0.74, n: 4 }
+            { cx: 0.00, cz: 0.00, r: ancho * 0.20, hMul: 1.08, n: esAlta ? 11 : 10 },
+            { cx: ancho * 0.30, cz: ancho * 0.14, r: ancho * 0.18, hMul: 0.88, n: esAlta ? 8 : 7 },
+            { cx: -ancho * 0.27, cz: ancho * 0.20, r: ancho * 0.18, hMul: 0.78, n: esAlta ? 7 : 6 },
+            { cx: -ancho * 0.14, cz: -ancho * 0.29, r: ancho * 0.18, hMul: 0.94, n: esAlta ? 7 : 6 },
+            { cx: ancho * 0.21, cz: -ancho * 0.24, r: ancho * 0.17, hMul: 0.64, n: 5 }
           ];
 
     const segsMain = esLejana ? 2 : (esAlta ? 3 : 3);
@@ -1783,34 +1797,21 @@
         const bx = sm.cx + Math.cos(angBase) * distR;
         const bz = sm.cz + Math.sin(angBase) * distR;
         const esBroteBajo = !esLejana && i >= sm.n - 2 && rng() < 0.65;
-        const esSeca = rng() < (esAlta ? 0.16 : 0.11);
+        const esSeca = rng() < (esAlta ? 0.22 : 0.14);
         const esTierna = !esSeca && rng() < 0.28;
 
-        const hVar = esBroteBajo ? (0.42 + rng() * 0.28) : (0.68 + rng() * 0.44);
+        const hVar = esBroteBajo ? (0.42 + rng() * 0.28) : (0.56 + rng() * 0.58);
         const largo = alto * sm.hMul * hVar;
-        const anchoB = (esLejana ? 0.115 : (esAlta ? 0.064 : 0.056)) * (0.76 + rng() * 0.52) * (esBroteBajo ? 1.15 : 1.0);
+        const anchoB = (esLejana ? 0.100 : (esAlta ? 0.036 : 0.031)) * (0.76 + rng() * 0.52) * (esBroteBajo ? 1.15 : 1.0);
         const curva = (esAlta ? 0.34 : 0.30) + rng() * (esAlta ? 0.44 : 0.36);
         const giroLat = (rng() - 0.5) * 0.22;
-        const bri = 0.84 + rng() * 0.28;
+        const bri = 0.78 + rng() * 0.40;
 
-        let colBase, colMed, colPunta;
-        if (esSeca) {
-          colBase = [0.19 * bri, 0.18 * bri, 0.08 * bri];
-          colMed = [0.49 * bri, 0.44 * bri, 0.20 * bri];
-          colPunta = [0.78 * bri, 0.71 * bri, 0.36 * bri];
-        } else if (esTierna) {
-          colBase = [0.14 * bri, 0.24 * bri, 0.08 * bri];
-          colMed = [0.35 * bri, 0.54 * bri, 0.18 * bri];
-          colPunta = [0.66 * bri, 0.79 * bri, 0.31 * bri];
-        } else {
-          colBase = [0.11 * bri, 0.20 * bri, 0.07 * bri];
-          colMed = [0.28 * bri, 0.46 * bri, 0.16 * bri];
-          colPunta = [0.56 * bri, 0.70 * bri, 0.26 * bri];
-        }
+        const [colBase, colMed, colPunta] = tonoBrizna(esSeca ? 'seca' : esTierna ? 'tierna' : 'normal', bri);
 
         _empujarBrizna3D(P, N, U, C, B, I, {
           bx, bz, ang: angBase, largo, ancho: anchoB, curva, giroLat,
-          segs: esBroteBajo ? 2 : segsMain,
+          segs: esBroteBajo || (!esLejana && i % 3) ? 2 : segsMain, // un tercio de las briznas con tres tramos: basta para ver el arco
           colBase, colMed, colPunta,
           fase: rng() * Math.PI * 2
         });
@@ -1834,9 +1835,9 @@
           { cx: -ancho * 0.26, cz: -ancho * 0.18, r: ancho * 0.14, hMul: 0.74, n: 3 }
         ]
       : [
-          { cx: 0.00, cz: 0.00, r: ancho * 0.14, hMul: 0.80, n: 7 },
-          { cx: ancho * 0.28, cz: ancho * 0.16, r: ancho * 0.12, hMul: 0.72, n: 5 },
-          { cx: -ancho * 0.26, cz: -ancho * 0.14, r: ancho * 0.12, hMul: 0.70, n: 5 }
+          { cx: 0.00, cz: 0.00, r: ancho * 0.14, hMul: 0.80, n: 8 },
+          { cx: ancho * 0.28, cz: ancho * 0.16, r: ancho * 0.12, hMul: 0.72, n: 6 },
+          { cx: -ancho * 0.26, cz: -ancho * 0.14, r: ancho * 0.12, hMul: 0.66, n: 5 }
         ];
 
     for (let m = 0; m < subMatas.length; m++) {
@@ -1844,19 +1845,17 @@
       for (let i = 0; i < sm.n; i++) {
         const ang = (i / sm.n) * Math.PI * 2 + (rng() - 0.5) * 0.6 + m * 1.4;
         const r = sm.r * Math.pow(rng(), 0.6);
-        const bri = 0.85 + rng() * 0.22;
+        const tono = tonoBrizna(rng() < 0.12 ? 'seca' : 'normal', 0.80 + rng() * 0.36, [1.06, 0.94, 0.77]); // el tinte del prado: estas matas no lo llevan por instancia
         _empujarBrizna3D(P, N, U, C, B, I, {
           bx: sm.cx + Math.cos(ang) * r,
           bz: sm.cz + Math.sin(ang) * r,
           ang,
           largo: alto * sm.hMul * (0.64 + rng() * 0.36),
-          ancho: (esLejana ? 0.095 : 0.052) * (0.82 + rng() * 0.4),
+          ancho: (esLejana ? 0.095 : 0.031) * (0.82 + rng() * 0.4),
           curva: 0.26 + rng() * 0.34,
           giroLat: (rng() - 0.5) * 0.18,
           segs: 2,
-          colBase: [0.13 * bri, 0.27 * bri, 0.09 * bri],
-          colMed: [0.27 * bri, 0.52 * bri, 0.16 * bri],
-          colPunta: [0.50 * bri, 0.72 * bri, 0.23 * bri],
+          colBase: tono[0], colMed: tono[1], colPunta: tono[2],
           fase: rng() * Math.PI * 2
         });
       }
@@ -1864,11 +1863,11 @@
 
     // 2) Ramillete de flores silvestres 3D con paleta natural de bajo contraste (armónicas con la pradera dorada)
     const paletasFlor = [
-      { pet: [0.80, 0.77, 0.69], cen: [0.76, 0.60, 0.22] }, // margarita crema suave
-      { pet: [0.82, 0.70, 0.30], cen: [0.58, 0.38, 0.14] }, // botón de oro cálido
-      { pet: [0.72, 0.34, 0.30], cen: [0.24, 0.16, 0.12] }, // amapola silvestre apagada
-      { pet: [0.62, 0.56, 0.74], cen: [0.76, 0.68, 0.38] }, // lavanda suave
-      { pet: [0.80, 0.63, 0.68], cen: [0.76, 0.65, 0.30] }  // flor silvestre rosada empolvada
+      { pet: [0.58, 0.55, 0.50], cen: [0.76, 0.60, 0.22] }, // margarita crema suave
+      { pet: [0.59, 0.50, 0.22], cen: [0.58, 0.38, 0.14] }, // botón de oro cálido
+      { pet: [0.52, 0.24, 0.22], cen: [0.24, 0.16, 0.12] }, // amapola silvestre apagada
+      { pet: [0.45, 0.40, 0.53], cen: [0.76, 0.68, 0.38] }, // lavanda suave
+      { pet: [0.58, 0.45, 0.49], cen: [0.76, 0.65, 0.30] }  // flor silvestre rosada empolvada
     ];
     const nFlores = esLejana ? 4 : 7;
     for (let f = 0; f < nFlores; f++) {
@@ -1884,7 +1883,7 @@
       _empujarBrizna3D(P, N, U, C, B, I, {
         bx: fx0, bz: fz0, ang: angPos, largo: hFlor, ancho: esLejana ? 0.040 : 0.026,
         curva: lean, giroLat: (rng() - 0.5) * 0.08, segs: 2,
-        colBase: [0.12, 0.24, 0.09], colMed: [0.24, 0.43, 0.16], colPunta: [0.35, 0.54, 0.21],
+        colBase: [0.05, 0.08, 0.02], colMed: [0.12, 0.18, 0.04], colPunta: [0.18, 0.25, 0.06],
         fase: faseF
       });
 
@@ -1893,7 +1892,7 @@
       const cz = fz0 + Math.sin(angPos) * (hFlor * lean);
       const cy = hFlor * (1 - lean * 0.22) + 0.008;
       const pal = paletasFlor[(f + (rng() < 0.3 ? 1 : 0)) % paletasFlor.length];
-      const rPet = (esLejana ? 0.096 : 0.054) * (0.82 + rng() * 0.44);
+      const rPet = (esLejana ? 0.080 : 0.049) * (0.82 + rng() * 0.44);
       const nPet = esLejana ? 4 : 5;
       const baseCen = P.length / 3;
 
@@ -2170,7 +2169,10 @@
       'float dHeroG = length(wPosG.xz - uHeroXZ);',
       sinFadeDistancia
         ? 'float edgeF = 1.0;'
-        : 'float inF = smoothstep(uFadeInStart, uFadeInEnd, dHeroG);\nfloat edgeF = inF * (1.0 - smoothstep(uFadeStart, uFadeEnd, dHeroG));',
+        : 'float inF = smoothstep(uFadeInStart, uFadeInEnd, dHeroG);\nfloat edgeF = inF * (1.0 - smoothstep(uFadeStart, uFadeEnd, dHeroG'
+          // a lo lejos cada mata acaba a una distancia distinta: la pradera se va aclarando en vez de cortarse
+          + (esLejana ? ' + (uFadeEnd - 50.0) * 0.55 * fract(sin(dot(wPosG.xz, vec2(41.31, 17.77))) * 9137.31)' : '') + '));',
+      esGeo3D ? `transformed.xz += aLat * (${esLejana ? '0.5' : '1.5'} * smoothstep(5.0, ${esLejana ? '110.0' : '42.0'}, dHeroG));` : '',
       'transformed.y *= edgeF;',
       'transformed.xz *= (0.48 + 0.52 * edgeF);',
       esGeo3D
@@ -2226,7 +2228,7 @@
     mat.userData = Object.assign(mat.userData || {}, {
       fadeUniforms: { uFadeInStart, uFadeInEnd, uFadeStart, uFadeEnd }
     });
-    mat.customProgramCacheKey = () => (esGeo3D ? 'pradera-3d-v6-' : 'pradera-atlas-v5-') + meta.id + (esLejana ? '-far' : '-near') + (sinFadeDistancia ? '-nofade' : '') + (uPisada ? '-pisada' : '');
+    mat.customProgramCacheKey = () => (esGeo3D ? 'pradera-3d-v7-' : 'pradera-atlas-v6-') + meta.id + (esLejana ? '-far' : '-near') + (sinFadeDistancia ? '-nofade' : '') + (uPisada ? '-pisada' : '');
     mat.onBeforeCompile = shader => {
       shader.uniforms.uTime = uTime;
       shader.uniforms.uHeroXZ = uHeroXZ;
@@ -2254,7 +2256,7 @@
           'uniform float uFadeStart;',
           'uniform float uFadeEnd;',
           'uniform float uNubesSombra;',
-          esGeo3D ? 'attribute vec2 aBlade;' : 'attribute vec2 aCell;',
+          esGeo3D ? 'attribute vec2 aBlade;\nattribute vec2 aLat;' : 'attribute vec2 aCell;',
           'varying float vNubeSombra;',
           'varying float vAlturaNorm;',
           'varying float vOlaViento;',
@@ -2288,7 +2290,7 @@
           '#include <color_fragment>',
           // Gradiente vertical realista: oclusión profunda en contacto con el suelo y puntas claras respondiendo al sol
           esGeo3D
-            ? 'float aoVert = mix(0.40, 1.18, smoothstep(0.0, 0.64, vAlturaNorm));\ndiffuseColor.rgb *= aoVert;'
+            ? 'float aoVert = mix(0.62, 1.18, smoothstep(0.0, 0.64, vAlturaNorm));\ndiffuseColor.rgb *= aoVert;'
             : 'float aoVert = mix(0.42, 1.14, smoothstep(0.0, 0.60, vAlturaNorm));\ndiffuseColor.rgb *= aoVert;',
           meta.id === 'flores'
             ? [
@@ -2334,7 +2336,7 @@
             alphaTest: Math.max(0.24, alphaTest - 0.04),
             side: THREE.DoubleSide
           });
-      depthMat.customProgramCacheKey = () => (esGeo3D ? 'pradera-depth3d-v3-' : 'pradera-depth-v2-') + meta.id + (sinFadeDistancia ? '-nofade' : '') + (uPisada ? '-pisada' : '');
+      depthMat.customProgramCacheKey = () => (esGeo3D ? 'pradera-depth3d-v4-' : 'pradera-depth-v3-') + meta.id + (sinFadeDistancia ? '-nofade' : '') + (uPisada ? '-pisada' : '');
       depthMat.onBeforeCompile = shader => {
         shader.uniforms.uTime = uTime;
         shader.uniforms.uHeroXZ = uHeroXZ;
@@ -2359,7 +2361,7 @@
             'uniform float uFadeInEnd;',
             'uniform float uFadeStart;',
             'uniform float uFadeEnd;',
-            esGeo3D ? 'attribute vec2 aBlade;' : 'attribute vec2 aCell;'
+            esGeo3D ? 'attribute vec2 aBlade;\nattribute vec2 aLat;' : 'attribute vec2 aCell;'
           ].join('\n'))
           .replace('#include <uv_vertex>', esGeo3D ? '#include <uv_vertex>' : [
             '#include <uv_vertex>',

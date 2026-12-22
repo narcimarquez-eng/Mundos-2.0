@@ -15,10 +15,10 @@ import { HierbaPisada } from './hierba-pisada.js';
 
 const E = window.Escenario;
 const L = window.PraderaAtlasLib;
-const TIPOS = ['hierba', 'trigo', 'flores', 'hierbaAlta', 'bambu', 'juncos'];
+const TIPOS = ['hierba', 'trigo', 'flores', 'hierbaAlta', 'bambu', 'juncos', 'camino']; // camino: mata corta y ligera, rellena los claros
 const TESELA = 16;
 // Cuánto se inclina cada tipo (1 = lo normal)
-const INCLINACION = { hierba: 1, flores: 0.8, hierbaAlta: 1.25, trigo: 0.3, bambu: 0.25, juncos: 0.42 };
+const INCLINACION = { hierba: 1, flores: 0.8, hierbaAlta: 1.25, trigo: 0.3, bambu: 0.25, juncos: 0.42, camino: 1 };
 
 // Radios (m): cerca = matas detalladas, lejos = fin de la pradera
 export const RADIOS_PRADERA = {
@@ -27,6 +27,7 @@ export const RADIOS_PRADERA = {
   alta: { cerca: 68, lejos: 215, paso: 0.78, pasoLejos: 2.28 }
 };
 const DETALLE = { baja: 16, media: 24, alta: 36 };
+const RELLENO = { baja: 0, media: 30, alta: 42 }; // hasta dónde se rellenan los claros con hierba corta
 const SOMBRA = { baja: 0, media: 21, alta: 32 };
 // En la cascada de sombra lejana un píxel mide casi 1 m: ahí una brizna no se ve y no se dibuja
 const SEMIANCHO_SOMBRA_MAX = 220;
@@ -37,7 +38,7 @@ function antesSombra(_r, o, _c, camSombra) {
 function trasSombra(_r, o) { o.count = o.userData.nReal; }
 const LOTE_CERCA = 2, LOTE_LEJOS = 4; // teselas por lado de cada lote
 // Color según el suelo donde crece (hierba ligeramente desaturada hacia oliva natural, hierba seca más dorada…)
-const TINTE_SUELO = { 1: [1.06, 0.94, 0.77], 2: [1.18, 1.01, 0.60], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
+const TINTE_SUELO = { 1: [1.06, 0.94, 0.77], 2: [2.15, 1.30, 0.95], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
 
 function hash(ix, iz, k) {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(k + 1, 2246822519);
@@ -90,13 +91,13 @@ export class Pradera {
   _crearCapas() {
     if (!L) { console.warn('Falta PraderaAtlasLib (js/pradera-atlas.js)'); return; }
     const r = this.r, rend = this.o.renderer, cal = RADIOS_PRADERA[this.o.calidad] ? this.o.calidad : 'media';
-    this.dDetalle = DETALLE[cal]; this.dSombra = SOMBRA[cal];
+    this.dDetalle = DETALLE[cal]; this.dRelleno = RELLENO[cal]; this.dSombra = SOMBRA[cal];
     this.lotes = new Map();     // 'nivel,lx,lz' → { firma, mallas: { tipo: malla }, x, z, lado, nivel }
     this.libres = {};           // mallas sin usar, por molde
     this.capas = {};
     const sombra = { castShadow: true, sombraFadeStart: this.dSombra - 7, sombraFadeEnd: this.dSombra };
     for (const tipo of TIPOS) {
-      const cerca = L.crearCapaPradera(THREE, tipo, 1, this.u, rend, Object.assign({ fadeStart: r.cerca - 9, fadeEnd: r.cerca }, sombra));
+      const cerca = L.crearCapaPradera(THREE, tipo, 1, this.u, rend, tipo === 'camino' ? { fadeStart: this.dRelleno * 0.6, fadeEnd: this.dRelleno, castShadow: false } : Object.assign({ fadeStart: r.cerca - 9, fadeEnd: r.cerca }, sombra));
       const lejos = L.crearCapaPradera(THREE, tipo, 1, this.u, rend, { esLejana: true, castShadow: false, texCompartida: cerca.userData.atlasTex, fadeInStart: r.cerca - 9, fadeInEnd: r.cerca - 1, fadeStart: r.lejos - 30, fadeEnd: r.lejos });
       this.capas[tipo] = { cerca: { malla: cerca }, lejos: { malla: lejos } };
       const partes = cerca.userData.esGeo3D ? partirMata(cerca.geometry) : null;
@@ -195,6 +196,7 @@ export class Pradera {
       const sombra = this.sombras && d < this.dSombra;
       for (const tipo in l.mallas) {
         const { malla, detalle } = l.mallas[tipo];
+        if (tipo === 'camino') { malla.visible = d < this.dRelleno; if (detalle) detalle.visible = malla.visible && d < this.dDetalle; continue; }
         malla.castShadow = sombra;
         if (detalle) detalle.visible = d < this.dDetalle;
       }
@@ -473,7 +475,12 @@ export class Pradera {
       const corro = N ? N.fbm(x / 6.2 + 11.3, z / 6.2 - 7.1, 2) * 0.5 + 0.5 : 0.5;
       let umbralCorro = esJuncos ? (0.58 + corro * 0.88) : (veg.pintado ? (0.42 + corro * 1.05) : (0.24 + corro * 1.24));
       if (!esJuncos && pesoBorde > 0.01) umbralCorro *= (1.0 + pesoBorde * 0.72);
-      if (r2 > veg.d * umbralCorro) continue;
+      // Los claros de la pradera llevan hierba corta (solo cerca): se ve un manto, no matas sueltas
+      let relleno = false;
+      if (r2 > veg.d * umbralCorro) {
+        relleno = !lejos && this.dRelleno > 0 && auto.hierba && !veg.pintado && (veg.tipo === 'hierba' || veg.tipo === 'flores' || veg.tipo === 'hierbaAlta') && r4 < veg.d * 1.25;
+        if (!relleno) continue;
+      }
       if (!this._libre(x, z, esJuncos, yTerreno)) continue;
       // Corros naturales de flores silvestres y mechones de hierba alta dentro de la pradera
       const zona = N ? N.fbm(x / 18, z / 18, 2) : 0;
@@ -494,6 +501,7 @@ export class Pradera {
       } else if (tipo === 'flores' && r3 < 0.10) {
         tipo = 'hierba';
       }
+      if (relleno) tipo = 'camino';
       const y = yTerreno - (esJuncos && veg.enAgua ? 0.07 : 0.03);
       // Tamaño por zonas (corros de hierba alta y claros de hierba corta) + variación orgánica por mata
       let tam = Math.max(0.46, 0.98 + zona * 0.58) * (0.76 + r4 * 0.46);
@@ -508,6 +516,7 @@ export class Pradera {
       if (tipo === 'hierbaAlta' && veg.tipo === 'hierba') tam *= 0.74 + r4 * 0.28;
       if (sombra > 0 && tipo === 'hierba') tam *= 1 + sombra * 0.16;
       let alto = tam * (esJuncos ? (0.86 + r2 * 0.34) : (0.80 + r2 * 0.44) * (tipo === 'trigo' ? 1 : 1 + zona * 0.14));
+      if (relleno) { tam = 1.45 + r1 * 0.55; alto = 0.55 + r3 * 0.5; }
       // Altura elegida para el mapa o pintada en la zona (los juncos y el bambú no se siegan)
       if (tipo !== 'juncos' && tipo !== 'bambu') {
         const kAlto = E.altoHierbaEn(esc, x, z);
@@ -515,10 +524,10 @@ export class Pradera {
       }
       const hx = E.alturaEn(esc, x + 0.8, z) - E.alturaEn(esc, x - 0.8, z), hz = E.alturaEn(esc, x, z + 0.8) - E.alturaEn(esc, x, z - 0.8);
       const celda = Math.floor(hash(ix, iz, 6) * 4);
-      const ti = (tipo === 'hierba' || tipo === 'hierbaAlta')
+      const ti = (tipo === 'hierba' || tipo === 'hierbaAlta' || relleno)
         ? (TINTE_SUELO[veg.suelo] || TINTE_SUELO[1])
-        : (esJuncos ? (veg.enAgua ? [0.88, 0.96, 0.90] : [0.98, 0.98, 0.88]) : [1, 1, 1]);
-      const calidez = (tipo === 'hierba' || tipo === 'hierbaAlta') ? (zona * 0.11 + (r4 - 0.5) * 0.10 - hum * 0.07) : 0;
+        : (esJuncos ? (veg.enAgua ? [0.88, 0.96, 0.90] : [0.98, 0.98, 0.88]) : (tipo === 'flores' && veg.suelo === 2 ? [1.75, 1.22, 1.05] : [1, 1, 1])); // sobre hierba seca, también las matas con flores
+      const calidez = (tipo === 'hierba' || tipo === 'hierbaAlta' || relleno) ? (zona * 0.11 + (r4 - 0.5) * 0.10 - hum * 0.07) : 0;
       const bri = (0.86 + r1 * 0.26) * (1 - sombra * 0.26) * (1 + zona * 0.06);
       const colR = ti[0] * bri * (1 + calidez * 0.85);
       const colG = ti[1] * bri * (1 + calidez * 0.15 + hum * 0.05);
