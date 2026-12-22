@@ -183,12 +183,13 @@ export class VFX {
   }
 
   // Estela de espada: arco de anillo parcial orientado según el golpe
-  estela(origen, yaw, paso, sobrecarga) {
+  // contra: contraataque, del tamaño normal pero blanca
+  estela(origen, yaw, paso, sobrecarga, contra) {
     const radioInt = sobrecarga ? 0.6 : 0.9, radioExt = sobrecarga ? 4.0 : 2.7;
     const arco = paso === 2 ? Math.PI * 0.55 : Math.PI * 1.05;
     const geo = new THREE.RingGeometry(radioInt, radioExt, 36, 1, -arco / 2, arco);
     const mat = new THREE.MeshBasicMaterial({
-      color: sobrecarga ? new THREE.Color(2.4, 1.6, 0.5) : new THREE.Color(0.9, 1.6, 2.2),
+      color: sobrecarga ? new THREE.Color(2.4, 1.6, 0.5) : contra ? new THREE.Color(1.7, 1.7, 1.5) : new THREE.Color(0.9, 1.6, 2.2),
       transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       depthWrite: false, toneMapped: false, alphaMap: this._texGrad
     });

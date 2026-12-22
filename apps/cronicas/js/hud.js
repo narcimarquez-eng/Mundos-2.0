@@ -10,7 +10,7 @@ function el(tag, clase, html) {
 }
 
 export const CONTROLES = [
-  ['W A S D', 'Moverse'], ['Shift', 'Correr'], ['Espacio', 'Saltar'], ['Alt / Ctrl', 'Esquiva (invulnerable)'],
+  ['W A S D', 'Moverse'], ['Shift', 'Correr'], ['Espacio', 'Saltar'], ['Alt / Ctrl', 'Esquiva; justo a tiempo, contraataque'],
   ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
   ['E', 'Interactuar · hogueras · cofres'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
@@ -29,6 +29,7 @@ export class HUD {
       <div class="av-objetivo av-oculto"></div>
       <div class="av-reticula av-oculto"></div>
       <div class="av-fijo av-oculto"></div>
+      <div class="av-numeros"></div>
       <div class="av-region"><h2></h2><p></p></div>
       <div class="av-aviso"></div>
       <div class="av-prompt av-oculto"></div>
@@ -38,6 +39,7 @@ export class HUD {
         <div class="av-barra av-est"><i></i></div>
         <div class="av-barra av-esencia"><i></i></div>
         <div class="av-fila"><span><span class="av-ico">⚗️</span><span class="av-viales">3/3</span><span class="av-tecla">R</span></span>
+          <span class="av-ecos" title="Ecos: mejoras en las hogueras"><span class="av-ico">❖</span><span class="av-n">0</span></span>
           <span class="av-sc"><span class="av-ico">✴️</span><span class="av-tecla">Q</span></span></div>
       </div>
       <div class="av-sellos av-oculto">
@@ -70,7 +72,7 @@ export class HUD {
       brujula: q('.av-brujula'), cinta: q('.av-cinta'), objetivo: q('.av-objetivo'),
       reticula: q('.av-reticula'), fijo: q('.av-fijo'), region: q('.av-region'),
       aviso: q('.av-aviso'), prompt: q('.av-prompt'), jefe: q('.av-jefe'),
-      estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), sc: q('.av-sc'),
+      estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'),
       sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'),
       panel: q('.av-panel'), caja: q('.av-caja'), fps: q('.av-fps'), mute: q('.av-b-mute')
     };
@@ -117,7 +119,7 @@ export class HUD {
     const vi = this.$.vida;
     vi.querySelector('i').style.width = pct(j.vida, j.vidaMax);
     vi.querySelector('b').style.width = pct(j.vida, j.vidaMax);
-    vi.style.width = (60 + 40 * j.vidaMax / 150) + '%';
+    vi.style.width = Math.min(100, 60 + 40 * j.vidaMax / 200) + '%';
     this.$.est.querySelector('i').style.width = pct(j.estamina, j.estaminaMax);
     const es = this.$.esencia;
     es.querySelector('i').style.width = j.sobrecarga > 0 ? pct(j.sobrecarga, 9) : pct(j.esencia, j.esenciaMax);
@@ -126,7 +128,10 @@ export class HUD {
     this.$.sc.style.opacity = j.esencia >= j.esenciaMax ? 1 : 0.35;
     const tv = j.viales + '/' + j.vialesMax;
     if (this.$.viales.textContent !== tv) this.$.viales.textContent = tv;
+    es.classList.toggle('av-contra', j.contra > 0);
     if (partida) {
+      const te = String(partida.ecos);
+      if (this.$.nEcos.textContent !== te) this.$.nEcos.textContent = te;
       for (const s of this.$.sellos.querySelectorAll('.av-sello')) s.classList.toggle('av-on', !!partida.sellos[s.dataset.s]);
       const tc = nSellos + '/3';
       if (this.$.cont.textContent !== tc) this.$.cont.textContent = tc;
@@ -189,6 +194,22 @@ export class HUD {
     const w = Math.max(0, Math.min(100, k * 100)).toFixed(1) + '%';
     j.querySelector('i').style.width = w; j.querySelector('b').style.width = w;
   }
+
+  // Número de daño que sube y se desvanece en (x, y) de la pantalla. Se reutilizan doce elementos.
+  numero(x, y, txt, clase) {
+    const n = this._numeros || (this._numeros = { l: [], i: 0 });
+    let d = n.l[n.i % 12];
+    if (!d) { d = el('div'); this.$.numeros.appendChild(d); n.l.push(d); }
+    n.i++;
+    d.className = '';
+    void d.offsetWidth; // reinicia la animación
+    d.textContent = txt;
+    d.style.left = x + 'px'; d.style.top = y + 'px';
+    d.className = 'av-num' + (clase ? ' ' + clase : '');
+  }
+
+  // Marca los ecos (brillan) cuando alcanzan para una mejora
+  ecosListos(v) { this.$.ecos.classList.toggle('av-listos', !!v); }
 
   danio() { this.$.danio.classList.add('av-ver'); this._tDanio = 0.12; }
   velo(v) { this.$.velo.classList.toggle('av-ver', !!v); }

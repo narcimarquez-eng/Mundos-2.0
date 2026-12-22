@@ -168,15 +168,32 @@ const RECORTE = {
   guardian: { radio: 9, alto: 5, distancia: { movil: 260, equilibrado: 340, cinematografico: 420 } }
 };
 
+// Campeones: un enemigo con nombre por región. Más grandes y duros, solo los aturden los golpes fuertes y encadenan un
+// segundo tajo más rápido si sigues delante. Al caer no vuelven (partida.campeones).
+export const CAMPEONES = {
+  vharek: { nombre: 'Vharek, el Juramento Roto', vida: 300, escala: 1.35, dano: 24, color: '#ffb04a' },
+  colmillo: { nombre: 'Colmillo Gris, Terror del Bosque', vida: 240, escala: 1.4, dano: 20, color: '#b8ff7a' },
+  grom: { nombre: 'Grom, Señor de la Orilla', vida: 280, escala: 1.35, dano: 23, color: '#7fe8ff' }
+};
+const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
+
 export class Enemigo {
   constructor(tipo, x, z, opts) {
-    const def = TIPOS[tipo];
+    let def = TIPOS[tipo];
+    const c = opts && CAMPEONES[opts.campeon];
+    this.campeon = c ? opts.campeon : null;
+    if (c) {
+      const k = c.escala;
+      def = Object.assign({}, def, { vida: c.vida, dano: c.dano, radio: def.radio * k, rango: def.rango * k, radioTajo: (def.radioTajo || 3.6) * k });
+      this.nombre = c.nombre; this.color = c.color;
+    }
     this.tipo = tipo;
     this.def = def;
     this.vidaMax = (opts && opts.vida) || def.vida;
     this.vida = this.vidaMax;
     this.modelo = opts && opts.datosModelo ? crearAnimado(opts.datosModelo) : def.crear();
     this.animado = !!this.modelo.userData.anim;
+    if (c) { this.modelo.scale.multiplyScalar(c.escala); this.modelo.userData.altura *= c.escala; }
     this.pos = new THREE.Vector3(x, 0, z);
     this.home = new THREE.Vector3(x, 0, z);
     this.yaw = Math.random() * Math.PI * 2;
@@ -218,6 +235,7 @@ export class GestorEnemigos {
   alturaEn(x, z) { return this.E.alturaEn(this.esc, x, z); }
 
   // opts.modelo: clave de MODELOS (p. ej. 'orco') para cambiar el aspecto de un enemigo concreto
+  // opts.campeon: clave de CAMPEONES
   crear(tipo, x, z, opts) {
     opts = Object.assign({}, opts);
     const clave = opts.modelo || MODELO_POR_TIPO[tipo];
@@ -235,7 +253,7 @@ export class GestorEnemigos {
 
   _crearBarra(e) {
     const g = new THREE.Group();
-    const ancho = e.tipo === 'guardian' ? 0 : 1.4; // el jefe usa la barra grande del HUD
+    const ancho = e.tipo === 'guardian' || e.campeon ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
     if (!ancho) { this._barras.set(e, null); return; }
     const fondo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.12), new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: 0.75, depthTest: false, toneMapped: false }));
     const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));
@@ -284,7 +302,7 @@ export class GestorEnemigos {
   }
 
   // Daño al enemigo. fuente: 'espada' | 'lanza' | 'onda'
-  golpear(e, dano, fuente, desde) {
+  golpear(e, dano, fuente, desde, critico) {
     if (e.muerto) return false;
     if (e.invulnerable) {
       this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.6, e.pos.z), '#9fe6ff', 10);
@@ -292,6 +310,7 @@ export class GestorEnemigos {
       return false;
     }
     e.vida -= dano;
+    if (this.al.golpe) this.al.golpe(e, dano, !!critico);
     e.flash = 0.12;
     const alto = e.modelo.userData.altura;
     this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + alto * 0.55, e.pos.z), fuente === 'lanza' ? '#8fe8ff' : '#ffd27a', fuente === 'onda' ? 30 : 18);
@@ -299,7 +318,7 @@ export class GestorEnemigos {
     // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
     if (e.tipo === 'acolito' && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
       this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0;
-    } else if ((e.tipo === 'centinela' || e.tipo === 'bestia') && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= 16) {
+    } else if ((e.tipo === 'centinela' || e.tipo === 'bestia') && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= (e.campeon ? AGUANTE_CAMPEON : 16)) {
       e.estado = 'aturdido'; e.tEstado = 0;
     }
     // empuje
@@ -309,7 +328,7 @@ export class GestorEnemigos {
     }
     if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
-    if (an && e.vida > 0 && e.estado !== 'prepara' && e.estado !== 'ataca') {
+    if (an && e.vida > 0 && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
@@ -395,6 +414,7 @@ export class GestorEnemigos {
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
       else this._iaGuardian(e, dt, jugador, dist, dx, dz);
       this._barra(e, cam, dist);
+      if (e.campeon && dist < 60 && Math.random() < dt * 14) this.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.5, e.pos.z, { color: e.color, vel: 0.5, subida: 1.3, vida: 1, tam: 0.2, dispersion: 1.1 });
     }
     this._actualizarOrbes(dt, jugador);
     // separación sencilla entre enemigos
@@ -509,7 +529,8 @@ export class GestorEnemigos {
           e.estado = 'prepara'; e.tEstado = 0;
           const dur = def.carga || 0.95;
           e.ataqueActual = { tipo: 'tajo', dur };
-          e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: def.radioTajo || 3.6, arco: Math.PI * 0.62, yaw: e.yaw, dur, color: e.tipo === 'bestia' ? '#ff6a3a' : '#ffae2e' });
+          this._telegrafoTajo(e, dur);
+          e.encadenado = false;
         }
         break;
       }
@@ -522,9 +543,7 @@ export class GestorEnemigos {
           e.estado = 'ataca'; e.tEstado = 0;
           this.vfx.quitar(e.telegrafo); e.telegrafo = null;
           // impacto: sector delante del centinela
-          const ang = Math.atan2(jugador.pos.x - e.pos.x, jugador.pos.z - e.pos.z);
-          let dif = Math.abs(((ang - e.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
-          if (dist < (def.radioTajo || 3.6) + 0.2 && dif < Math.PI * 0.33) this.al.danarJugador(def.dano || 18, e.pos, 'tajo');
+          this._golpeZona(e, jugador, e.pos.x, e.pos.z, (def.radioTajo || 3.6) + 0.2, Math.PI * 0.33, def.dano || 18, 'tajo');
           this.vfx.chispas(this._tmp.set(e.pos.x + Math.sin(e.yaw) * 2.2, e.pos.y + 0.3, e.pos.z + Math.cos(e.yaw) * 2.2), '#ffb347', 14);
           if (this.audio) { if (e.tipo === 'bestia') this.audio.grunido(); else this.audio.impactoMetal(true); }
         }
@@ -532,7 +551,15 @@ export class GestorEnemigos {
       }
       case 'ataca': {
         ud.brazo.rotation.x += (0.6 - ud.brazo.rotation.x) * Math.min(1, dt * 25);
-        if (e.tEstado > 0.25) { e.estado = 'recupera'; e.tEstado = 0; }
+        if (e.tEstado > 0.25) {
+          e.tEstado = 0;
+          if (e.campeon && !e.encadenado && dist < def.rango * 1.4) {
+            // segundo tajo del campeón: más rápido y de cara al jugador
+            e.encadenado = true; e.estado = 'prepara'; e.yaw = Math.atan2(dx, dz);
+            e.ataqueActual = { tipo: 'tajo', dur: 0.62 };
+            this._telegrafoTajo(e, 0.62);
+          } else e.estado = 'recupera';
+        }
         break;
       }
       case 'recupera': { // ventana de castigo
@@ -549,6 +576,23 @@ export class GestorEnemigos {
     }
     if (e.estado !== 'prepara' && e.estado !== 'ataca' && e.estado !== 'recupera') ud.brazo.rotation.x += (-0.2 - ud.brazo.rotation.x) * Math.min(1, dt * 5);
     this._posar(e, dt, velMov);
+  }
+
+  // Golpe en sector (arco = semiángulo, null = círculo) alrededor de (x, z). Si el jugador ya no está dentro pero lo
+  // estaba al empezar la esquiva en curso (jugador.esquiva), la esquiva ha sido perfecta.
+  _golpeZona(e, jugador, x, z, radio, arco, dano, tipo) {
+    const dentro = p => {
+      if (Math.hypot(p.x - x, p.z - z) >= radio) return false;
+      if (arco == null) return true;
+      const d = Math.atan2(p.x - x, p.z - z) - e.yaw;
+      return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < arco;
+    };
+    if (dentro(jugador.pos)) this.al.danarJugador(dano, e.pos, tipo);
+    else if (jugador.esquiva && this.al.esquivado && dentro(jugador.esquiva)) this.al.esquivado();
+  }
+
+  _telegrafoTajo(e, dur) {
+    e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: e.def.radioTajo || 3.6, arco: Math.PI * 0.62, yaw: e.yaw, dur, color: e.tipo === 'bestia' ? '#ff6a3a' : '#ffae2e' });
   }
 
   // --- Acólito ---
@@ -687,22 +731,18 @@ export class GestorEnemigos {
     this._cancelarTelegrafo(e);
     e.ataqueActual = a;
     e.estado = 'ataca'; e.tEstado = 0;
-    const jp = jugador.pos;
     if (a.tipo === 'barrido') {
-      const d = Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z);
-      const ang = Math.atan2(jp.x - e.pos.x, jp.z - e.pos.z);
-      const dif = Math.abs(((ang - e.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
-      if (d < 8.8 && dif < Math.PI * 0.56) this.al.danarJugador(26, e.pos, 'barrido');
+      this._golpeZona(e, jugador, e.pos.x, e.pos.z, 8.8, Math.PI * 0.56, 26, 'barrido');
       this.vfx.onda(e.pos.x, e.pos.z, { radio: 8.5, dur: 0.35, color: '#ffb04a' });
     } else if (a.tipo === 'sismo') {
-      if (Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z) < 4.5) this.al.danarJugador(30, e.pos, 'sismo');
+      this._golpeZona(e, jugador, e.pos.x, e.pos.z, 4.5, null, 30, 'sismo');
       a.cx = e.pos.x; a.cz = e.pos.z;
       a.onda = this.vfx.onda(e.pos.x, e.pos.z, { radio: 24, dur: 1.6, color: '#ff7a2a' });
       a.dano = false;
       this.vfx.emitir(e.pos.x, e.pos.y + 0.5, e.pos.z, { n: 80, color: '#c9a27a', vel: 10, vida: 1.0, tam: 0.5, gravedad: 9, dispersion: 4 });
     } else {
       e.pos.x += (a.x - e.pos.x) * 0.25; e.pos.z += (a.z - e.pos.z) * 0.25;
-      if (Math.hypot(jp.x - a.x, jp.z - a.z) < 3.8) this.al.danarJugador(32, e.pos, 'aplastar');
+      this._golpeZona(e, jugador, a.x, a.z, 3.8, null, 32, 'aplastar');
       this.vfx.onda(a.x, a.z, { radio: 5, dur: 0.4, color: '#ff5a2a' });
       this.vfx.emitir(a.x, this.alturaEn(a.x, a.z) + 0.5, a.z, { n: 60, color: '#d8b07a', vel: 9, vida: 0.9, tam: 0.45, gravedad: 10, dispersion: 2 });
     }
