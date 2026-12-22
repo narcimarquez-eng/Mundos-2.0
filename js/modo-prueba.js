@@ -845,6 +845,7 @@ export class ModoPrueba {
     }
 
     this.personaje.position.copy(this.pos);
+    this.escena.pisarHierba(this, this.pos, { radio: 0.4 });
     this.personaje.rotation.set(0, this.yaw, 0);
   }
 
@@ -917,6 +918,10 @@ export class ModoPrueba {
     const rollTerreno = Math.asin(THREE.MathUtils.clamp(col.suelo.normal.x * nrx + col.suelo.normal.z * nrz, -0.6, 0.6));
     const kTilt = 1 - Math.exp(-9 * dt);
     this.vehiculo.position.copy(this.pos);
+    // Dos rodadas: una por cada lado del coche
+    const lx = Math.cos(this.yaw) * 0.85, lz = -Math.sin(this.yaw) * 0.85;
+    this.escena.pisarHierba('rueda_izq', { x: this.pos.x + lx, y: this.pos.y, z: this.pos.z + lz }, { radio: 0.45 });
+    this.escena.pisarHierba('rueda_der', { x: this.pos.x - lx, y: this.pos.y, z: this.pos.z - lz }, { radio: 0.45 });
     this.vehiculo.rotation.order = 'YXZ';
     this.vehiculo.rotation.y = this.yaw;
     this.vehiculo.rotation.x += (pitchTerreno - this.vehiculo.rotation.x) * kTilt;

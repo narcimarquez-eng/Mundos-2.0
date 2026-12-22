@@ -232,7 +232,10 @@ const GLSL_CAPA = /* glsl */`
   float fbmSuelo(vec2 p) {
     return ruidoSuelo(p) * 0.62 + ruidoSuelo(p * 2.13 + vec2(7.3, 13.1)) * 0.38;
   }
+  // Las fotos de hierba y musgo abarcan cerca de 1,5 m de suelo real: a la escala general saldrían briznas gigantes
+  float escalaCapa(float capa) { return capa < 1.5 ? 2.6 : (abs(capa - 9.0) < 0.5 ? 2.0 : 1.0); }
   vec4 muestraCapaH(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
+    float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
     vec4 a = textureGrad(uCapas, vec3(uv, capa), dx, dy);
     if (ruptura < 0.5) return vec4(aLineal(a.rgb), a.a);
     mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);
@@ -494,6 +497,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       ${GLSL_CAPA}
       #ifdef DETALLE_ROCA
       vec4 muestraPBR(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
+        float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
         vec4 a = textureGrad(uCapasNorm, vec3(uv, capa), dx, dy);
         if (ruptura < 0.5) return a;
         mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);
@@ -705,11 +709,11 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         tRoughPbr = totW > 0.0 ? clamp(accRough / totW, 0.25, 0.98) : 0.94;
         float aoTex = totW > 0.0 ? clamp(accAO / totW, 0.60, 1.0) : 1.0;
 
-        // Paleta natural del césped: desaturar ligeramente el verde hacia un tono oliva/soleado
+        // Césped: la foto es muy oscura (los huecos entre briznas mandan). Se aclara hacia el verde de las matas de
+        // js/pradera.js, para que los claros y la pradera lejana, donde ya no se dibujan matas, no parezcan tierra
         float wHierba = clamp(pesos[0] + pesos[9] * 0.65, 0.0, 1.0);
         if (wHierba > 0.01 && uPbrActivo > 0.5) {
-          float lumH = dot(texBase, vec3(0.2126, 0.7152, 0.0722));
-          vec3 oliva = mix(texBase, vec3(lumH), 0.22) * vec3(1.08, 0.96, 0.78);
+          vec3 oliva = mix(texBase, vec3(0.058, 0.070, 0.028), 0.30) * vec3(1.98, 2.14, 1.38);
           texBase = mix(texBase, oliva, wHierba);
         }
 
@@ -851,7 +855,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         }
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-18' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-19' + (baja ? 'b' : '');
   return m;
 }
 
@@ -914,6 +918,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
       float tRoughPbr;
       ${GLSL_CAPA}
       vec4 muestraPBR(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
+        float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
         vec4 a = textureGrad(uCapasNorm, vec3(uv, capa), dx, dy);
         if (ruptura < 0.5) return a;
         mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);

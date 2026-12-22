@@ -1864,6 +1864,27 @@
     return { tipo, d: tipo === 'hierbaAlta' ? d * 0.75 : d, suelo };
   }
   // op: { x, z, radio, tipo: 'hierba'|'trigo'|'flores'|'hierbaAlta'|'bambu'|'auto'|'nada', densidad (0–1) }
+  // Altura de la hierba: terreno.hierbaAlto (todo el mapa, 1 = normal) y terreno.alturaHierba (pintada: 0 = la del mapa, v = v/64)
+  const ALTO_HIERBA = [0.2, 3];
+  const codAltoHierba = k => Math.round(clamp(k, ALTO_HIERBA[0], ALTO_HIERBA[1]) * 64);
+  function altoHierbaEn(esc, x, z) {
+    const t = esc.terreno;
+    if (t.alturaHierba && dentro(esc, x, z)) {
+      const g = aRejilla(esc, x, z), v = t.alturaHierba[Math.round(g.gj) * t.res + Math.round(g.gi)];
+      if (v) return v / 64;
+    }
+    return t.hierbaAlto > 0 ? t.hierbaAlto : 1;
+  }
+  // Pincel de altura. op: { x, z, radio, alto } (alto null: vuelve a la del mapa)
+  function pintarAltoHierba(esc, op) {
+    const t = esc.terreno, r = t.res, p = paso(esc);
+    if (!t.alturaHierba) t.alturaHierba = new Uint8Array(r * r);
+    const reg = regionPincel(esc, op.x, op.z, op.radio), v = op.alto == null ? 0 : codAltoHierba(op.alto);
+    for (let j = reg.j0; j <= reg.j1; j++) for (let i = reg.i0; i <= reg.i1; i++) {
+      if (Math.hypot(-t.tam / 2 + i * p - op.x, -t.tam / 2 + j * p - op.z) <= op.radio) t.alturaHierba[j * r + i] = v;
+    }
+    return reg;
+  }
   function pintarVegetacion(esc, op) {
     const t = esc.terreno, r = t.res, p = paso(esc);
     if (!t.vegetacion) t.vegetacion = new Uint8Array(r * r);
@@ -6496,7 +6517,8 @@
     opts = opts || {};
     const o = Object.assign({}, esc);
     o.terreno = Object.assign({}, esc.terreno, { alturas: f32ABase64(esc.terreno.alturas), materiales: bytesABase64(esc.terreno.materiales),
-      vegetacion: esc.terreno.vegetacion ? bytesABase64(esc.terreno.vegetacion) : undefined });
+      vegetacion: esc.terreno.vegetacion ? bytesABase64(esc.terreno.vegetacion) : undefined,
+      alturaHierba: esc.terreno.alturaHierba && esc.terreno.alturaHierba.some(v => v) ? bytesABase64(esc.terreno.alturaHierba) : undefined });
     o.caminos = copiaProfunda(esc.caminos);
     o.elementos = copiaProfunda(esc.elementos);
     const assetsCC0 = [];
@@ -6536,11 +6558,13 @@
     const esc = crearVacio({ tam: o.terreno.tam, res: o.terreno.res, id: o.id });
     Object.assign(esc, copiaProfunda(Object.assign({}, o, { terreno: undefined, glbs: undefined })));
     const t = o.terreno;
-    Object.assign(esc.terreno, copiaProfunda(Object.assign({}, t, { alturas: undefined, materiales: undefined, vegetacion: undefined })));
+    Object.assign(esc.terreno, copiaProfunda(Object.assign({}, t, { alturas: undefined, materiales: undefined, vegetacion: undefined, alturaHierba: undefined })));
     const n = t.res * t.res;
     esc.terreno.alturas = typeof t.alturas === 'string' ? base64AF32(t.alturas) : new Float32Array(t.alturas || n);
     esc.terreno.materiales = typeof t.materiales === 'string' ? base64ABytes(t.materiales) : new Uint8Array(t.materiales || n);
     esc.terreno.vegetacion = typeof t.vegetacion === 'string' ? base64ABytes(t.vegetacion) : new Uint8Array(n);
+    if (typeof t.alturaHierba === 'string') { const a = base64ABytes(t.alturaHierba); if (a.length === n) esc.terreno.alturaHierba = a; }
+    if (!esc.terreno.alturaHierba) delete esc.terreno.alturaHierba;
     if (esc.terreno.alturas.length !== n || esc.terreno.materiales.length !== n || esc.terreno.vegetacion.length !== n) throw new Error('El terreno no tiene el tamaño esperado');
     esc.terreno.agua = Object.assign({ activa: false, nivel: 0, color: null }, t.agua || {});
     esc.terreno.acantilado = normalizarAcantilado(t.acantilado);
@@ -6588,7 +6612,7 @@
     tam = tam || t.tam; res = res || t.res;
     const viejo = { terreno: { tam: t.tam, res: t.res, alturas: t.alturas, materiales: t.materiales } };
     const nh = new Float32Array(res * res), nm = new Uint8Array(res * res), nv = new Uint8Array(res * res);
-    const vv = t.vegetacion || new Uint8Array(t.res * t.res);
+    const vv = t.vegetacion || new Uint8Array(t.res * t.res), va = t.alturaHierba, na = va ? new Uint8Array(res * res) : null;
     for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
       const x = -tam / 2 + i * tam / (res - 1), z = -tam / 2 + j * tam / (res - 1);
       if (dentro(viejo, x, z)) {
@@ -6596,9 +6620,10 @@
         const g = aRejilla(viejo, x, z);
         nm[j * res + i] = t.materiales[Math.round(g.gj) * t.res + Math.round(g.gi)];
         nv[j * res + i] = vv[Math.round(g.gj) * t.res + Math.round(g.gi)];
+        if (na) na[j * res + i] = va[Math.round(g.gj) * t.res + Math.round(g.gi)];
       } else nh[j * res + i] = alturaEn(viejo, x, z);
     }
-    t.tam = tam; t.res = res; t.alturas = nh; t.materiales = nm; t.vegetacion = nv;
+    t.tam = tam; t.res = res; t.alturas = nh; t.materiales = nm; t.vegetacion = nv; if (na) t.alturaHierba = na;
     return esc;
   }
 
@@ -6618,7 +6643,7 @@
     registrarTipo, registrarPlantilla, leerRuta, escribirRuta, cfgPuebloPorDefecto, radioPueblo,
     crearVacio, crear, generarTerreno, paso, idx, xDe, aRejilla, dentro, alturaEn, sueloEn, pendienteIdx, pendienteEn, MAX_PENDIENTE_ARBOL, rangoAlturas, rangoCache, olvidarRango,
     materialAuto, materialEn, esculpir, pintar, allanarArea, adaptarTerrenoPueblo, caida,
-    PRADERA, VEG_NADA, codVegetacion, decodVegetacion, vegetacionEn, pintarVegetacion,
+    PRADERA, VEG_NADA, codVegetacion, decodVegetacion, vegetacionEn, pintarVegetacion, altoHierbaEn, pintarAltoHierba, codAltoHierba,
     TIPOS_BARRERA, LADOS, largoCamino, enTramo, superficieEn, proyectarEnCamino, caminoEn,
     crearCamino, muestrearCamino, rasante, ajustarTerrenoACamino, materialCamino, distanciaACamino,
     dentroTerrenoPueblo, atravesarPueblo,

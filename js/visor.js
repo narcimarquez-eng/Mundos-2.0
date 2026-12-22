@@ -242,6 +242,7 @@ function actualizarVuelo(dt) {
       camara.position.y += (objetivo - camara.position.y) * Math.min(1, dt * 12);
     } else camara.position.y = Math.max(camara.position.y, suelo + 1);
   }
+  if (paseo && escena) escena.pisarHierba('paseo', { x: camara.position.x, y: camara.position.y - 1.7, z: camara.position.z });
   camara.rotation.set(0, 0, 0, 'YXZ');
   camara.rotation.order = 'YXZ'; camara.rotation.y = mirada.yaw; camara.rotation.x = mirada.pitch;
 }

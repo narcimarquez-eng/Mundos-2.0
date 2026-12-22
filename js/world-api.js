@@ -2,13 +2,13 @@
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
 import { assetRegistry } from './asset-registry.js';
-import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, SITE_KINDS } from './world-medicion.js';
+import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, PAINT_HEIGHT, SITE_KINDS } from './world-medicion.js';
 import { modoTrazo, aplicarTrazo, resolverRelacion, expandirColocacion, conjunto, miembrosConjunto, CONJUNTOS } from './world-composicion.js';
 import { revisar } from './world-revision.js';
 import { buscarRuta, basesLlanas } from './world-rutas.js';
 import { zonaDeImagen, leerImagen } from './world-imagen.js';
 
-export const WORLD_API_VERSION = '2.5.0';
+export const WORLD_API_VERSION = '2.6.0';
 
 const DEG = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -1642,6 +1642,10 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
   if (Number.isFinite(Number(atm.wind))) amb.viento = clamp(Number(atm.wind), 0, 1);
   if (atm.realisticWeather != null) amb.climaRealista = !!atm.realisticWeather;
 
+  if (cfg.grassHeight != null) {
+    const k = (typeof cfg.grassHeight === 'string' ? PAINT_HEIGHT[normalizeKey(cfg.grassHeight)] : null) || Number(cfg.grassHeight);
+    if (k === 1) delete t.hierbaAlto; else if (k > 0) t.hierbaAlto = clamp(k, 0.2, 3);
+  }
   if (cfg.grassDensity != null && Number.isFinite(Number(cfg.grassDensity))) {
     t.hierbaAuto = clamp(Number(cfg.grassDensity), 0, 1);
   }
@@ -2243,12 +2247,14 @@ export function getBlueprintSchema(E) {
       },
       sets: { type: 'object (opcional)', description: 'Conjuntos propios: { nombre: { radius: m que se allanan, members: [{ type, … }, { type, left, front, rotation, … }] } }. El primer miembro va en el centro. Se usan con type "set" y kind nombre.' },
       grassDensity: { type: 'number (0..1)', default: 0.72, description: 'Hierba automática en todo el mapa.' },
+      grassHeight: { type: 'number (0.2..3) | short | medium | tall', default: 1, description: 'Altura de la hierba en todo el mapa: short = césped (0.35), medium = 1, tall = pradera salvaje (1.8). Por zonas: paint con height.' },
       paint: {
         type: 'array (opcional; en loadBlueprint y patch)',
         description: 'Pinta suelo y vegetación con formas exactas, en orden. Una forma por entrada: círculo (pos + radius), franja (points + width) o polígono (area).',
         itemShape: {
           material: Object.keys(PAINT_MATERIALS).join(' | '),
           vegetation: Object.keys(PAINT_VEGETATION).join(' | ') + ' (none = claro sin hierba)',
+          height: 'short | medium | tall | default | número: altura de la hierba en la zona (sola, no cambia qué crece). Césped corto junto a casas y plazas, alta en claros y ribazos',
           density: '0..1 de la vegetación (defecto 0.7)',
           pos: '{ x, z }', radius: 'metros', points: '[[x, z], …]', width: 'metros', area: '[[x, z], …] (3 o más)',
           soft: 'm de borde difuminado (defecto 1.5; 0 = borde nítido)'
@@ -2534,6 +2540,7 @@ export function crearWorldAPI(ctx) {
       ...(Array.isArray(bp.terrainZones) ? { terrainZones: deepClone(bp.terrainZones) } : {}),
       ...(Array.isArray(bp.paint) && bp.paint.length ? { paint: deepClone(bp.paint) } : {}),
       ...(t.hierbaAuto != null ? { grassDensity: round2(t.hierbaAuto) } : {}),
+      ...(t.hierbaAlto ? { grassHeight: round2(t.hierbaAlto) } : {}),
       ...(esc._bpCameras && Object.keys(esc._bpCameras).length ? { cameras: deepClone(esc._bpCameras) } : {}),
       paths: (esc.caminos || []).map(c => {
         const out = { id: c.id, name: c.nombre, style: c.tipo, width: c.ancho };
@@ -2802,7 +2809,7 @@ export function crearWorldAPI(ctx) {
         const prevWaterLevel = esc.terreno.agua && esc.terreno.agua.nivel;
         const prevWaterColor = esc.terreno.agua && esc.terreno.agua.color;
         const prevOcean = JSON.stringify((esc.terreno.agua && esc.terreno.agua.oceano) || null);
-        const prevGrass = esc.terreno.hierbaAuto;
+        const prevGrass = esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto;
 
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
         if (patch.cameras) setBlueprintCameras(esc, patch.cameras, true);
@@ -2828,7 +2835,7 @@ export function crearWorldAPI(ctx) {
           waterDirty = true;
           blocksDirty = true;
         }
-        if (esc.terreno.hierbaAuto !== prevGrass) {
+        if (esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto !== prevGrass) {
           if (escena && escena.pradera) escena.pradera.invalidar();
         }
 

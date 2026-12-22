@@ -16,6 +16,8 @@ const ALIAS_MATERIAL = {
   automatico: 0, hierba: 1, hierba_seca: 2, tierra: 3, earth: 3, roca: 4, arena: 5, nieve: 6, asfalto: 7, barro: 8, grava: 9,
   musgo: 10, ceniza: 11, hielo: 12, baldosa: 13, paving: 13, granito: 14, caliza: 15, estratos: 17, arenisca: 18, pizarra: 19
 };
+// Altura de la hierba, en proporción a la normal (default: la de todo el mapa, grassHeight)
+export const PAINT_HEIGHT = { short: 0.35, medium: 1, tall: 1.8, default: 0 };
 export const PAINT_VEGETATION = { auto: 'auto', none: 'nada', grass: 'hierba', wheat: 'trigo', flowers: 'flores', tall_grass: 'hierbaAlta', bamboo: 'bambu', reeds: 'juncos' };
 const ALIAS_VEGETACION = { nada: 'nada', clear: 'nada', hierba: 'hierba', trigo: 'trigo', flores: 'flores', hierbaalta: 'hierbaAlta', hierba_alta: 'hierbaAlta', bambu: 'bambu', juncos: 'juncos' };
 
@@ -242,7 +244,13 @@ export function pintarCapas(E, esc, capas) {
       veg = PAINT_VEGETATION[k] ?? ALIAS_VEGETACION[k] ?? null;
       if (veg == null) avisos.push(`${nom}: vegetation "${c.vegetation}" desconocida (${Object.keys(PAINT_VEGETATION).join(', ')}).`);
     }
-    if (mat == null && veg == null) { if (c.material == null && c.vegetation == null) avisos.push(`${nom} omitido: falta material o vegetation.`); return; }
+    let alto = null;
+    if (c.height != null) {
+      const k = PAINT_HEIGHT[clave(c.height)] ?? Number(c.height);
+      if (k === 0 || k > 0) alto = k === 0 ? 0 : E.codAltoHierba(k);
+      else avisos.push(`${nom}: height "${c.height}" desconocida (${Object.keys(PAINT_HEIGHT).join(', ')} o un número).`);
+    }
+    if (mat == null && veg == null && alto == null) { if (c.material == null && c.vegetation == null && c.height == null) avisos.push(`${nom} omitido: falta material, vegetation o height.`); return; }
     // distancia con signo al borde de la forma: < 0 dentro
     const cen = punto(c.pos), area = Array.isArray(c.area) ? c.area.map(punto).filter(Boolean) : null, lin = Array.isArray(c.points) ? c.points.map(punto).filter(Boolean) : null;
     let dist, pts, ext;
@@ -271,6 +279,7 @@ export function pintarCapas(E, esc, capas) {
     const lim = (v, f) => clamp(f((v + m) / p), 0, r - 1);
     const i0 = lim(Math.min(...pts.map(q => q.x)) - ext - soft, Math.floor), i1 = lim(Math.max(...pts.map(q => q.x)) + ext + soft, Math.ceil);
     const j0 = lim(Math.min(...pts.map(q => q.z)) - ext - soft, Math.floor), j1 = lim(Math.max(...pts.map(q => q.z)) + ext + soft, Math.ceil);
+    if (alto != null && !t.alturaHierba) t.alturaHierba = new Uint8Array(r * r);
     if (veg != null && !t.vegetacion) t.vegetacion = new Uint8Array(r * r);
     let tocados = 0;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -279,6 +288,7 @@ export function pintarCapas(E, esc, capas) {
       if (soft > 0 ? d > soft / 2 || (d > -soft / 2 && rnd() > 0.5 - d / soft) : d > 0) continue;
       const k = j * r + i; tocados++;
       if (mat != null) t.materiales[k] = mat;
+      if (alto != null) t.alturaHierba[k] = alto;
       if (veg != null) t.vegetacion[k] = cod != null ? cod : E.codVegetacion(veg, dens);
     }
     if (!tocados) avisos.push(`${nom} no toca ningún punto del terreno: está fuera del mapa o es menor que la rejilla (${Math.round(p * 100) / 100} m; sube res).`);

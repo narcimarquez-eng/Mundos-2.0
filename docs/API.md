@@ -240,10 +240,15 @@ WorldAPI.patch({
   paint: [
     { material: 'sand', pos: { x: 30, z: 60 }, radius: 12 },
     { material: 'gravel', points: [[0, 0], [20, 30]], width: 5 },
-    { vegetation: 'flowers', density: 0.8, area: [[14, 60], [24, 62], [24, 100], [12, 100]] }
+    { vegetation: 'flowers', density: 0.8, area: [[14, 60], [24, 62], [24, 100], [12, 100]] },
+    { height: 'short', pos: { x: 0, z: 0 }, radius: 18 }   // altura de la hierba: short | medium | tall | default | número
   ]
 });
 ```
+
+**Altura de la hierba.** `grassHeight` (Blueprint y `patch`) la fija en todo el mapa: `'short'` (césped, 0,35), `'medium'` (1), `'tall'` (pradera salvaje, 1,8) o un número de 0,2 a 3. `paint` con `height` la cambia por zonas sin tocar qué crece.
+
+**Hierba pisada (para juegos).** Llama cada fotograma a `escena.pisarHierba(quien, { x, y, z }, { radio })` con los pies de cada personaje, animal o rueda: la hierba se tumba a su paso y se levanta sola en unos 9 segundos. `quien` es cualquier clave que lo distinga. No pisa si está a más de 0,7 m del suelo. No frena ni choca: es solo visual. Cubre 64 × 64 m alrededor de la cámara y cuesta lo mismo con uno que con muchos. `escena.pradera.pisada.en(x, z).tumbada` (0–1) dice si alguien ha pasado por ahí. En calidad «baja» está apagada.
 
 ---
 

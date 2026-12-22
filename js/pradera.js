@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { MatorralDesierto } from './matorral-desierto.js';
 import { MatorralLadera } from './matorral-ladera.js';
+import { HierbaPisada } from './hierba-pisada.js';
 
 const E = window.Escenario;
 const L = window.PraderaAtlasLib;
@@ -72,6 +73,8 @@ export class Pradera {
     this.sombras = opts.sombras != null ? !!opts.sombras : (opts.calidad !== 'baja');
     this.grupo = new THREE.Group(); this.grupo.name = 'pradera';
     this.u = { uTime: { value: 0 }, uHeroXZ: { value: new THREE.Vector2() } };
+    this.pisada = new HierbaPisada();
+    if (opts.calidad !== 'baja') { this.u.uPisada = { value: this.pisada.tex }; this.u.uPisadaViva = { value: 0 }; }
     this.cache = new Map();     // 'tx,tz,nivel' → { ver, datos: { tipo: { m, c, col: Float32Array, n } } }
     this.capas = null;
     this.centro = null;
@@ -199,7 +202,7 @@ export class Pradera {
   }
 
   // Escenario y escena (para la altura, los caminos y las áreas que no llevan hierba)
-  usar(esc, escena) { this.esc = esc; this.escena = escena; this.invalidar(); this.desierto.usar(esc); this.ladera.usar(esc); }
+  usar(esc, escena) { this.esc = esc; this.escena = escena; this.pisada.limpiar(); this.invalidar(); this.desierto.usar(esc); this.ladera.usar(esc); }
   // Vuelve a calcular todo, o solo las teselas de una región de la rejilla del terreno
   invalidar(reg) {
     this.desierto.invalidar();
@@ -504,7 +507,12 @@ export class Pradera {
       if (tipo === 'flores') tam *= r1 > 0.84 ? 1.48 : 0.86 + r4 * 0.54;
       if (tipo === 'hierbaAlta' && veg.tipo === 'hierba') tam *= 0.74 + r4 * 0.28;
       if (sombra > 0 && tipo === 'hierba') tam *= 1 + sombra * 0.16;
-      const alto = tam * (esJuncos ? (0.86 + r2 * 0.34) : (0.80 + r2 * 0.44) * (tipo === 'trigo' ? 1 : 1 + zona * 0.14));
+      let alto = tam * (esJuncos ? (0.86 + r2 * 0.34) : (0.80 + r2 * 0.44) * (tipo === 'trigo' ? 1 : 1 + zona * 0.14));
+      // Altura elegida para el mapa o pintada en la zona (los juncos y el bambú no se siegan)
+      if (tipo !== 'juncos' && tipo !== 'bambu') {
+        const kAlto = E.altoHierbaEn(esc, x, z);
+        if (kAlto !== 1) { alto *= kAlto; tam *= kAlto < 1 ? 0.6 + 0.4 * kAlto : 1 + (kAlto - 1) * 0.25; }
+      }
       const hx = E.alturaEn(esc, x + 0.8, z) - E.alturaEn(esc, x - 0.8, z), hz = E.alturaEn(esc, x, z + 0.8) - E.alturaEn(esc, x, z - 0.8);
       const celda = Math.floor(hash(ix, iz, 6) * 4);
       const ti = (tipo === 'hierba' || tipo === 'hierbaAlta')
@@ -658,6 +666,7 @@ export class Pradera {
     if (!this.esc || !this.visible) return;
     const cx = camara.position.x, cz = camara.position.z;
     this.u.uHeroXZ.value.set(cx, cz);
+    if (this.u.uPisada) { this.pisada.actualizar(cx, cz, dt); this.u.uPisadaViva.value = this.pisada.vivas ? 1 : 0; }
     // Muy alta sobre el suelo, la hierba no se distingue: no se dibuja
     const alto = camara.position.y - E.sueloEn(this.esc, cx, cz);
     const lejos = alto > this.r.lejos * 0.9;

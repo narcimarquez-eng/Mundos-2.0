@@ -225,12 +225,13 @@ async function guardarYa() {
 function instantanea() {
   const t = esc.terreno;
   const resto = Object.assign({}, esc, { terreno: Object.assign({}, t, { alturas: null, materiales: null }) });
-  resto.terreno.vegetacion = null;
-  return { json: JSON.stringify(resto), alturas: t.alturas.slice(), materiales: t.materiales.slice(), vegetacion: t.vegetacion.slice() };
+  resto.terreno.vegetacion = null; delete resto.terreno.alturaHierba;
+  return { json: JSON.stringify(resto), alturas: t.alturas.slice(), materiales: t.materiales.slice(), vegetacion: t.vegetacion.slice(), alturaHierba: t.alturaHierba ? t.alturaHierba.slice() : null };
 }
 function restaurar(s) {
   const o = JSON.parse(s.json);
   o.terreno.alturas = s.alturas.slice(); o.terreno.materiales = s.materiales.slice(); o.terreno.vegetacion = s.vegetacion.slice();
+  if (s.alturaHierba) o.terreno.alturaHierba = s.alturaHierba.slice();
   esc = o;
   tc.detach();
   if (sel && !E.buscarElemento(esc, sel) && !E.buscarCamino(esc, sel)) sel = null;
@@ -484,6 +485,9 @@ function aplicarPincel(dt) {
     const escalaF = pincel.modo === 'subir' || pincel.modo === 'bajar' || pincel.modo === 'ruido' ? pincel.fuerza * Math.max(4, pincel.radio * 0.35) * dt * 2.5 : Math.min(1, pincel.fuerza * dt * 6);
     reg = E.esculpir(esc, { modo: pincel.modo, x: p.x, z: p.z, radio: pincel.radio, fuerza: escalaF, objetivo: trazo.objetivo, semilla: 7, alto: pincel.alto, repisas: pincel.repisas, escalon: pincel.escalon });
     escena.actualizarTerreno(reg);
+  } else if (pincel.capa === 'vegetacion' && pincel.veg === 'altura') {
+    reg = E.pintarAltoHierba(esc, { x: p.x, z: p.z, radio: pincel.radio, alto: pincel.altoHierba });
+    escena.actualizarTerreno(reg, true);
   } else if (pincel.capa === 'vegetacion') {
     reg = E.pintarVegetacion(esc, { x: p.x, z: p.z, radio: pincel.radio, tipo: pincel.veg, densidad: pincel.densidad });
     escena.actualizarTerreno(reg, true);
@@ -879,7 +883,9 @@ function panelPintarVegetacion() {
     h('div', { class: 'mat' }, ops.map(([id, n]) => h('button', { class: id === pincel.veg ? 'activa' : '', on: { click: () => { pincel.veg = id; renderPanel(); } } },
       h('i', { style: 'background:' + COLOR_VEG_UI[id] }), n))),
     deslizador('Radio', pincel.radio, 1, Math.max(60, Math.round(esc.terreno.tam / 6)), 1, v => { pincel.radio = v; }, v => v + ' m'));
-  if (!['auto', 'nada'].includes(pincel.veg)) cuerpo.append(deslizador('Densidad del pincel', pincel.densidad, 0.05, 1, 0.05, v => { pincel.densidad = v; }, v => Math.round(v * 100) + '%'));
+  cuerpo.append(botones(boton('📏 Pintar altura de la hierba', () => { pincel.veg = 'altura'; if (pincel.altoHierba === undefined) pincel.altoHierba = 0.35; renderPanel(); }, pincel.veg === 'altura' ? 'primario' : '', 'Césped corto o pradera alta por zonas, sin cambiar qué crece')));
+  if (pincel.veg === 'altura') cuerpo.append(segmentado([[0.35, 'Corta'], [1, 'Media'], [1.8, 'Alta'], [null, 'La del mapa']], pincel.altoHierba, v => { pincel.altoHierba = v; renderPanel(); }));
+  else if (!['auto', 'nada'].includes(pincel.veg)) cuerpo.append(deslizador('Densidad del pincel', pincel.densidad, 0.05, 1, 0.05, v => { pincel.densidad = v; }, v => Math.round(v * 100) + '%'));
   cuerpo.append(
     titulo('🌿 Vegetación automática del terreno'),
     ayuda('Elige exactamente qué especies crecen solas en el escenario o desactívalas todas para pintar únicamente a mano.'),
@@ -896,7 +902,8 @@ function panelPintarVegetacion() {
     casilla('Campos de trigo', !!pa.trigo, v => { puntoDeshacer(); pa.trigo = v; if (v && !esc.terreno.hierbaAuto) esc.terreno.hierbaAuto = 0.7; refrescarPradera(); renderPanel(); }),
     casilla('Bambú', !!pa.bambu, v => { puntoDeshacer(); pa.bambu = v; if (v && !esc.terreno.hierbaAuto) esc.terreno.hierbaAuto = 0.7; refrescarPradera(); renderPanel(); }),
     deslizador('Densidad automática global', esc.terreno.hierbaAuto || 0, 0, 1, 0.05, (v, fin) => { esc.terreno.hierbaAuto = v; if (fin) refrescarPradera(); }, v => v ? Math.round(v * 100) + '%' : 'desactivada'),
-    botones(boton('Borrar lo pintado a mano', () => { if (!confirm('¿Quitar toda la vegetación pintada a mano?')) return; puntoDeshacer(); esc.terreno.vegetacion.fill(0); refrescarPradera(); })));
+    deslizador('Altura de la hierba', esc.terreno.hierbaAlto || 1, 0.25, 2.5, 0.05, (v, fin) => { if (fin) { puntoDeshacer(); if (v === 1) delete esc.terreno.hierbaAlto; else esc.terreno.hierbaAlto = v; refrescarPradera(); } }, v => v <= 0.45 ? 'césped (' + v + ')' : v >= 1.5 ? 'salvaje (' + v + ')' : '×' + v),
+    botones(boton('Borrar lo pintado a mano', () => { if (!confirm('¿Quitar toda la vegetación pintada a mano?')) return; puntoDeshacer(); esc.terreno.vegetacion.fill(0); delete esc.terreno.alturaHierba; refrescarPradera(); })));
 }
 function verVegetacion() {
   if (!esc) return;
