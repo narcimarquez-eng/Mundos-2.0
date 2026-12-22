@@ -711,6 +711,14 @@
       "relativeToGround": true
     }
   },
+  "paint": [
+    { "material": "dirt", "vegetation": "none", "pos": { "x": -150, "z": 190 }, "radius": 5, "soft": 2.5 },
+    { "material": "dirt", "vegetation": "none", "pos": { "x": -228, "z": -88 }, "radius": 8.5, "soft": 2.5 },
+    { "material": "dirt", "vegetation": "none", "pos": { "x": 226, "z": 24 }, "radius": 5, "soft": 2.5 },
+    { "material": "dirt", "vegetation": "none", "pos": { "x": 106, "z": -178 }, "radius": 5, "soft": 2.5 },
+    { "material": "dirt", "vegetation": "none", "pos": { "x": -100, "z": -226 }, "radius": 5, "soft": 2.5 },
+    { "material": "dirt", "vegetation": "none", "pos": { "x": -40, "z": -208 }, "radius": 5, "soft": 2.5 }
+  ],
   "paths": [
     {
       "id": "c_37",

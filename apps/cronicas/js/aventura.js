@@ -22,6 +22,8 @@ import { MapaReino, marcadoresMapa } from './mapa.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { ESCENAS, PLAZA, duracion } from './escenas.js';
+import { DICHOS, TOTAL_HOGUERAS, APAGADAS, estadoDoce, aceptarDoce, acabarDoce, apagadas, diarioDoce } from './doce.js';
+import { Apagadas } from './apagadas.js';
 import { Guia } from './guia.js';
 import { DIFICULTADES, leerDificultad, guardarDificultad } from './dificultad.js';
 import { Pastoreo } from './pastoreo.js';
@@ -164,6 +166,10 @@ export class ModoAventura {
         reliquia: r => this.obtenerReliquia(r)
       }
     });
+    this.apagadas = new Apagadas({
+      mundo: this.mundo, scene: this.scene, vfx: this.vfx, audio: this.audio,
+      al: { aviso: (t, d) => this.hud.aviso(t, d), crear: (...a) => this.enemigos.crear(...a), retirar: f => { if (this.fijado && f(this.fijado)) this.fijado = null; this.enemigos.retirar(f); }, encendida: h => this._hogueraEncendida(h) }
+    });
     const tiempos = this.ctx.tiempos || {};
     tiempos.mundo = performance.now();
     this.hud.cargando('Despertando a las criaturas del Umbral…');
@@ -238,6 +244,7 @@ export class ModoAventura {
     this.hud.cerrarPanel();
     this.partida = nueva || !this.guardado ? crearPartida() : this.guardado;
     this.j = crearEstadoJugador(this.partida, this.personaje);
+    this.apagadas.sincronizar(this.partida);
     // partidas anteriores al mapa: lo ya descubierto se deduce de sus hogueras
     for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) this._pisarRegion(regionEn(h.x, h.z));
     this._avisoEcos = false; this.tLento = 0; this.tEsquiva = 0;
@@ -275,6 +282,7 @@ export class ModoAventura {
   }
 
   _poblarEnemigos() {
+    this.apagadas.cancelar();
     this.enemigos.quitarTodos();
     this.fijado = null;
     for (const [tipo, x, z, modelo, campeon] of SPAWNS) if (tipo !== 'dragon' || (this.enemigos.modelos.dragon && !this.partida.campeones.includes(campeon))) this.enemigos.crear(tipo, x, z, { modelo, campeon: this.partida.campeones.includes(campeon) ? null : campeon });
@@ -343,6 +351,7 @@ export class ModoAventura {
     if (this.guia) this.guia.destruir();
     if (this.pastoreo) this.pastoreo.destruir();
     if (this.poni) this.poni.destruir();
+    if (this.apagadas) this.apagadas.destruir();
     if (this.mundo) this.mundo.destruir();
     if (this.jugador) this.jugador.destruir();
     if (this.vfx) this.vfx.destruir();
@@ -532,7 +541,7 @@ export class ModoAventura {
     const ayuda = hoguera ? 'Toca una hoguera 🕯️ para viajar.' : 'Toca el mapa para poner una marca 📍 en la brújula; tócala para quitarla.';
     const fila = (ico, txt, tipo) => { const l = marcadores.filter(m => m.tipo === tipo); return l.length ? `<li><span>${ico}</span> ${txt} <b>${l.filter(m => m.hecho).length}/${l.length}</b></li>` : ''; };
     this.hud.panel('Mapa del reino', `<div class="av-m"><div class="av-m-caja"></div><div class="av-m-lado"><p class="av-m-info">${ayuda}</p>
-      <ul>${fila('🔥', 'Sellos', 'sello')}${fila('☠', 'Campeones vistos', 'campeon')}${fila('🎩', 'Encargos', 'vecino')}${fila('◈', 'Cofres vistos', 'cofre')}<li><span>🕯️</span> Hogueras <b>${p.hogueras.length}/${this.mundo.hogueras.length}</b></li></ul></div></div>`, [
+      <ul>${fila('🔥', 'Sellos', 'sello')}${fila('☠', 'Campeones vistos', 'campeon')}${fila('🎩', 'Encargos', 'vecino')}${fila('◈', 'Cofres vistos', 'cofre')}<li><span>🕯️</span> Hogueras <b>${p.hogueras.length}/${this.partida.doce ? TOTAL_HOGUERAS : this.mundo.hogueras.length}</b></li></ul></div></div>`, [
       { texto: 'Cerrar', accion: volver },
       { texto: this.mapa.cerca ? 'Alejar' : 'Acercar', secundario: true, accion: () => { boton.textContent = this.mapa.acercar(caja, yo) ? 'Alejar' : 'Acercar'; } }
     ], 'av-p-mapa');
@@ -545,6 +554,7 @@ export class ModoAventura {
       alMarcador: m => {
         const destino = hoguera && m.tipo === 'hoguera' && m.id !== hoguera.id && this.mundo.hogueras.find(h => h.id === m.id);
         if (destino) { this._viajar(destino); return; }
+        if (m.tipo === 'apagada') this.apagadas.elegir(m.id);
         info.textContent = m.nombre + (m.hecho ? { sello: ': reactivado', campeon: ': derrotado', cofre: ': abierto', jefe: ': sellado', vecino: ': encargo cumplido' }[m.tipo] || '' : hoguera && m.tipo === 'hoguera' ? ': estás aquí' : '');
         if (!hoguera && !m.hecho) marcar({ x: Math.round(m.x), z: Math.round(m.z) });
       }
@@ -557,8 +567,9 @@ export class ModoAventura {
     this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
     const p = this.partida, clase = { hecho: '', actual: ' class="av-actual"', oculto: ' class="av-ocultado"' };
     const caps = diario(p).map(c => `<section${clase[c.estado]}><h4>Capítulo ${c.num} · ${c.nombre}${c.estado === 'hecho' ? ' ✓' : ''}</h4>${c.intro ? `<p>${c.intro}</p>` : ''}<ul>${c.pasos.map(x => `<li${x.actual ? ' class="av-ahora"' : x.hecho ? '' : ' class="av-falta"'}>${x.texto}</li>`).join('')}</ul></section>`).join('');
+    const doce = diarioDoce(p), pie = doce.length ? `<section${estadoDoce(p) === 'hecho' ? '' : ' class="av-actual"'}><h4>Epílogo · Las doce hogueras${estadoDoce(p) === 'hecho' ? ' ✓' : ''}</h4><p>Seis hogueras se apagaron con sus Guardianes. Cada una pide algo antes de volver a arder.</p><ul>${doce.map(x => `<li${x.hecho ? '' : ' class="av-falta"'}>${x.texto}</li>`).join('')}</ul></section>` : '';
     const aparte = encargosAparte(p), extra = opcionales(p, Object.keys(CAMPEONES).length);
-    this.hud.panel('Diario', `<div class="av-d">${caps}<section><h4>Por tu cuenta</h4><ul>${textoEncargos(p, aparte).split('\n').filter(Boolean).map(t => `<li class="av-falta">${t}</li>`).join('')}${extra.map(o => `<li${o.hecho ? '' : ' class="av-falta"'}>${o.icono} ${o.texto}</li>`).join('')}</ul></section></div>`, [
+    this.hud.panel('Diario', `<div class="av-d">${caps}${pie}<section><h4>Por tu cuenta</h4><ul>${textoEncargos(p, aparte).split('\n').filter(Boolean).map(t => `<li class="av-falta">${t}</li>`).join('')}${extra.map(o => `<li${o.hecho ? '' : ' class="av-falta"'}>${o.icono} ${o.texto}</li>`).join('')}</ul></section></div>`, [
       { texto: 'Cerrar', accion: volver },
       { texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(volver) }
     ], 'av-p-diario');
@@ -568,11 +579,13 @@ export class ModoAventura {
   // Sitio al que lleva el paso actual de la historia: { x, z, icono }, o null si no hay uno concreto
   _destino() {
     const p = this.partida, a = pasoActual(p), J = this.jugador.pos;
-    if (!a || this.fase) return null;
+    if (this.fase) return null;
+    const con0 = id => { const v = this.vecinos.lista.find(q => q.id === id); return { x: v.x, z: v.z, icono: VECINOS[id].icono }; }; // donde esté ahora
+    if (!a) return ['pedir', 'volver'].includes(estadoDoce(p)) ? con0('ermitano') : this.apagadas.destino(J);
     const { tipo, id } = a.paso.destino, M = this.mundo;
     const cercano = l => l.reduce((m, q) => { const d = Math.hypot(q.x - J.x, q.z - J.z); return !m || d < m.d ? { d, x: q.x, z: q.z } : m; }, null);
     const con = (q, icono) => (q ? { x: q.x, z: q.z, icono } : null);
-    if (tipo === 'vecino') return con(VECINOS[id], VECINOS[id].icono);
+    if (tipo === 'vecino') return con0(id);
     if (tipo === 'forja') return con(cercano(M.hogueras.filter(h => p.hogueras.includes(h.id))) || M.hogueras.find(h => h.id === 'hoguera_aldea'), '🔥');
     if (tipo === 'encargo') {
       if (id === 'curro') return con(cercano(sacosPendientes(p)), '🌾');
@@ -594,7 +607,7 @@ export class ModoAventura {
     if (this.estado === 'juego') {
       const abiertos = this.mundo.sincronizarVelos(p);
       if (abiertos.length) { this._despertarPrueba(abiertos[0]); return; }
-      const cap = a ? a.n : 4, paso = a ? a.n + '-' + a.cap.pasos.indexOf(a.paso) : 'fin';
+      const cap = a ? a.n : 4, paso = a ? a.n + '-' + a.cap.pasos.indexOf(a.paso) : 'fin' + estadoDoce(p) + apagadas(p).length;
       if (paso !== this._pasoVisto) { if (this._pasoVisto !== undefined) { this.hud.destelloObjetivo(); if (cap === this._capVisto) this.audio.ui(); } this._pasoVisto = paso; this._tDestino = 0; }
       if (cap !== this._capVisto && !this.fase && (this._tCapitulo -= dt) <= 0 && !(this._escenaCap && this._tPelea > 0)) {
         const titulo = () => { if (!a) return; this.hud.region('Capítulo ' + a.cap.num, a.cap.nombre); this.hud.destelloObjetivo(); this.audio.cristal(0); };
@@ -769,6 +782,7 @@ export class ModoAventura {
     if (r.pisada) this.audio.paso(this.jugador.superficie);
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
     this.vecinos.apartar(this.jugador.pos);
+    this.apagadas.apartar(this.jugador.pos);
     // en una escena los vecinos que salen miran a la cámara; en la plaza, al héroe
     this.vecinos.actualizar(dtJ, this.partida, this.foco && !this.vecinos.reunidos ? this.camara.position : this.jugador.pos, this.vfx);
     this.escena.espantarAnimales(this.jugador, this.jugador.pos, { fuerza: this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1 }); // los animales los lleva el motor
@@ -797,6 +811,7 @@ export class ModoAventura {
     this.escena.pisarHierba(this.jugador, this.jugador.pos, { radio: this.jugador.montado ? 0.8 : 0.4 });
     for (const e of this.enemigos.lista) if (!e.muerto && e.tipo !== 'acolito' && !(e.vuelo > 1)) this.escena.pisarHierba(e, e.pos, { radio: Math.min(1.6, e.def.radio * 0.6) });
     this.mundo.actualizar(dtJ, this.partida);
+    this.apagadas.actualizar(dtJ, this.partida, this.jugador, this.enemigos.lista, this.ciclo.esNoche, this._faros);
     this._comprobarJefe();
     this._actualizarFijado();
 
@@ -980,7 +995,7 @@ export class ModoAventura {
       objetivo = this.camara.position.clone().addScaledVector(dir, 90);
       // ayuda de puntería: el objetivo de puzle o enemigo más alineado con la mira
       let mejor = null, mejorAng = 0.07;
-      const cands = this.mundo.objetivosLanza(this.partida).slice();
+      const cands = this.mundo.objetivosLanza(this.partida).concat(this.apagadas.objetivosLanza());
       for (const e of this.enemigos.lista) if (!e.muerto) cands.push(new THREE.Vector3(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.55, e.pos.z));
       for (const c of cands) {
         const v = this._v3.copy(c).sub(this.camara.position);
@@ -1027,7 +1042,7 @@ export class ModoAventura {
         if (fin) break;
         const re = this.mundo.golpearEnlace(p, 2.2);
         if (re) { this._resultadoEnlace(re); fin = true; break; }
-        if (this.mundo.impactoLanza(p, this.partida)) { ganarEsencia(this.j, 'cristal'); fin = true; break; }
+        if (this.mundo.impactoLanza(p, this.partida) || this.apagadas.impactoLanza(p)) { ganarEsencia(this.j, 'cristal'); fin = true; break; }
         const agua = this.E.aguaEn(this.esc, p.x, p.z);
         if (agua > -1e8 && p.y < agua && agua > this.E.alturaEn(this.esc, p.x, p.z)) {
           // la lanza cae al agua: salpicadura y onda en el lago
@@ -1076,7 +1091,7 @@ export class ModoAventura {
       if (this.tEsquiva > 0) this._esquivaPerfecta();
       return;
     }
-    this.hud.danio();
+    this.hud.danio(); this.apagadas.golpe();
     this.audio.impactoCarne();
     this.camAv.sacudir(tipo === 'sismo' || tipo === 'aplastar' ? 0.9 : 0.4);
     if (desde) {
@@ -1164,6 +1179,7 @@ export class ModoAventura {
       recalcularJugador(this.j, this.partida, this.personaje);
       setTimeout(() => { if (this.activo) this.hud.aviso(`${RELIQUIAS.escama.nombre}: ${RELIQUIAS.escama.desc.toLowerCase()}`, 4); }, 3500);
     }
+    if (this.apagadas.alMorir(e)) { this.hitStop = 0.16; return; }
     if (e.campeon) {
       this.partida.campeones.push(e.campeon);
       this.audio.sello();
@@ -1280,6 +1296,22 @@ export class ModoAventura {
       ]);
     });
   }
+  // Una hoguera apagada vuelve a arder: es una más, y se despierta en ella
+  _hogueraEncendida(h) {
+    const n = APAGADAS.length - apagadas(this.partida).length;
+    descansar(this.j); this._ganarEcos(h.ecos); this.audio.sello(); this.hitStop = 0.12;
+    this.hud.region(h.nombre, `Arde otra vez · ${n}/${APAGADAS.length}`);
+    setTimeout(() => { if (this.activo && this.estado === 'juego') this.hud.aviso(`«${h.piedra}»`, 5); }, 4200);
+    this.guardar();
+  }
+  // Las doce, de noche, junto al Ermitaño
+  _nocheDeLasDoce() {
+    this.hud.cerrarPanel(); this.vecinos.reunir(null); acabarDoce(this.partida);
+    this.jugador.colocar(105.5, 123.5, 2.4); this.camAv.yaw = 2.6; this.camAv.pitch = 0.2;
+    this.ciclo.ponerHora(21.2); this._nocheAntes = true; this._faros = true;
+    this._escena(ESCENAS.doce, () => { this._faros = false; this.obtenerReliquia('llama'); });
+  }
+
   // Fuegos de fiesta sobre las casas
   _actualizarFiesta(dt) {
     if (this._fiesta == null || (this._fiesta -= dt) > 0) return;
@@ -1362,6 +1394,7 @@ export class ModoAventura {
       if (av) this._avisoEncargo(av);
       return;
     }
+    if (obj.tipo === 'apagada') { this.apagadas.usar(obj, this.jugador.pos); return; }
     if (obj.tipo === 'hoguera') this._hoguera(obj.h);
     else this.mundo.usar(obj, this.partida, this.j);
   }
@@ -1374,6 +1407,8 @@ export class ModoAventura {
     const o = this.pastoreo.cerca(p);
     if (o) return { tipo: 'oveja', o, texto: E + 'Llamar a la oveja' };
     if (m) return m;
+    const a = this.apagadas.interactuable(p);
+    if (a) return a;
     if (this.poni && !this.jugador.montado && this.poni.distancia(p) < PONI.cerca) return { tipo: 'poni', texto: E + 'Montar' };
     return null;
   }
@@ -1397,7 +1432,13 @@ export class ModoAventura {
       if (pagina + 1 < v.historia.length) botones.push({ texto: 'Sigue…', accion: () => this._hablar(id, pagina + 1) });
       botones.push({ texto: 'Volver', secundario: pagina + 1 < v.historia.length, accion: () => this._hablar(id) });
     } else {
-      if (encargoListo(p, q)) {
+      const doce = id === 'ermitano' && est === 'cobrado' ? estadoDoce(p) : 'cerrado';
+      if (doce !== 'cerrado') {
+        txt = txt || DICHOS[doce];
+        if (doce === 'pedir') { pie = '<div class="av-encargo"><b>🔥 Las doce hogueras</b><br>Enciende las seis que se apagaron</div>'; botones.push({ texto: 'Las encenderé', accion: () => { aceptarDoce(p); this.audio.sello(); this.guardar(); this._hablar(id); } }); }
+        if (doce === 'buscar') botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(() => this.reanudar()) });
+        if (doce === 'volver') botones.push({ texto: 'Sentarse junto a él', accion: () => this._nocheDeLasDoce() });
+      } else if (encargoListo(p, q)) {
         txt = txt || d.hecho;
         botones.push({ texto: `Recibir ${d.ecos} ❖${paga}`, accion: () => { const n = cobrarEncargo(p, q); if (!n) return; this._ganarEcos(n); this.audio.sello(); this.guardar(); this._hablar(id, null, d.despues); } });
       } else if (est === 'disponible' && !encargoAbierto(p, q)) txt = txt || (p.jefeDerrotado ? d.final : v.aun);
@@ -1476,10 +1517,12 @@ export class ModoAventura {
     this.estado = 'pausa';
     this._soltarPuntero();
     const destinos = this.mundo.hogueras.filter(q => q.id !== h.id && this.partida.hogueras.includes(q.id));
-    const botones = destinos.map(q => ({ texto: 'Viajar: ' + q.nombre.replace('Hoguera de la ', '').replace('Hoguera del ', ''), secundario: true, accion: () => this._viajar(q) }));
+    // con muchas, se viaja desde el mapa
+    const botones = destinos.length > 5 ? [] : destinos.map(q => ({ texto: 'Viajar: ' + q.nombre.replace(/^Hoguera (del|de las|de la|de) /, ''), secundario: true, accion: () => this._viajar(q) }));
+    if (this.apagadas.puedeRelevo(h.id)) botones.unshift({ texto: '🔥 Llevar la llama a la Cañada', accion: () => { this.reanudar(); this.apagadas.llevarLlama(); } });
     const sube = hayMejoraDisponible(this.partida);
     botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() }, { texto: `Forja rúnica · ${this.partida.ecos} ❖`, secundario: !sube, accion: () => this._forja(h) },
-      { texto: 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this._panelHoguera(h), h) });
+      { texto: destinos.length > 5 ? 'Mapa y viajar' : 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this._panelHoguera(h), h) });
     if (!this.fase) botones.push(this.ciclo.esNoche ? { texto: '☀️ Dormir hasta el alba', secundario: true, accion: () => this._dormir(h, 6.6) } : { texto: '🌙 Esperar a la noche', secundario: true, accion: () => this._dormir(h, 19.4) });
     this.hud.panel(h.nombre, '<p style="text-align:center">Descansas junto al fuego. Vida, estamina y viales restaurados; la partida se ha guardado.<br><small>Los enemigos del reino han vuelto a alzarse.</small></p>', botones);
   }
@@ -1506,6 +1549,7 @@ export class ModoAventura {
   }
 
   _viajar(q) {
+    this.apagadas.cancelar();
     this.hud.cerrarPanel();
     this.hud.velo(true);
     this.estado = 'muerto';
@@ -1544,7 +1588,7 @@ export class ModoAventura {
 
   // Pista de la región para lo que no es el paso actual: la prueba del viento
   _pista() {
-    const p = this.partida;
+    const p = this.partida, reto = this.apagadas.texto(); if (reto) return reto;
     if (!this.regionActual || this.regionActual.id !== 'agujas') return '';
     if (!p.agujas.resuelto) return p.agujas.activo
       ? `🌀 Antorchas del Viento (${p.agujas.encendidas.filter(Boolean).length}/4) · ${Math.ceil(p.agujas.tiempo)} s`
@@ -1572,6 +1616,7 @@ export class ModoAventura {
     for (const s of SELLOS) if (!this.partida.sellos[s] && selloAbierto(this.partida, s) && !(dg && dg.icono === ICONO_SELLO[s])) { const b = this.mundo.altarSellos[s]; add('s-' + s, ICONO_SELLO[s], b.x, b.z, true); }
     if (this.partida.marca) add('marca', '📍', this.partida.marca.x, this.partida.marca.z);
     if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
+    if (estadoDoce(this.partida) === 'buscar' && !this.apagadas.reto) for (const h of apagadas(this.partida)) if (Math.hypot(h.x - p.x, h.z - p.z) < 130) add('ap-' + h.id, '🌑', h.x, h.z, true);
     for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) add('h-' + h.id, '🕯️', h.x, h.z, true);
     for (const c of this.mundo.cofres) if (!c.abierto && Math.hypot(c.x - p.x, c.z - p.z) < 70) add('c-' + c.id, '◈', c.x, c.z);
     for (const e of this.enemigos.lista) if (e.campeon && !e.muerto && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 110) add('cp-' + e.campeon, '☠', e.pos.x, e.pos.z);

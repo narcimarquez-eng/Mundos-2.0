@@ -19,7 +19,7 @@ test('una partida entera sigue la historia sin atascarse y en orden', async () =
   assert.deepStrictEqual(dicho, ['I:vecino-curro', 'I:encargo-curro', 'I:vecino-curro', 'I:forja', 'I:sello-bosque',
     'II:vecino-rosario', 'II:encargo-rosario', 'II:vecino-rosario', 'II:vecino-rosario', 'II:encargo-ovejas', 'II:vecino-rosario', 'II:sello-cascada',
     'III:vecino-ermitano', 'III:encargo-ermitano', 'III:vecino-ermitano', 'III:sello-bastion', 'IV:cumbre', 'IV:jefe']);
-  assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).texto, /sellado/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+  assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
 });
 
 test('cada prueba duerme hasta que su vecino entrega lo que la despierta', async () => {

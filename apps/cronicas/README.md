@@ -198,6 +198,27 @@ Los encargos de los vecinos y la misión principal son una sola historia, en cua
   en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
 - Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
 
+## Las doce hogueras (`js/doce.js`, `js/apagadas.js`)
+
+Después de vencer al Guardián, el Ermitaño pide encender las seis hogueras que se apagaron. Las cenizas están en el mapa desde el
+principio, cada una con una losa que recuerda a su Guardián. Se hacen en el orden que se quiera, y la guía lleva a la más cercana
+o a la que se toque en el mapa.
+
+| Hoguera | Dónde | Prueba |
+|---|---|---|
+| De la Linde | Suroeste | Reunir tres haces de leña |
+| De las Piedras | Oeste | Repetir el canto de cuatro piedras: tres rondas de 3, 4 y 5 notas |
+| De Levante | Este del lago | Dar a cinco fuegos fatuos con la Lanza en 40 s |
+| De la Cañada | Norte | Llevar la llama desde la Hoguera del Arco en 28 s; cada golpe quita 4 s |
+| De la Brecha | Norte | Solo de noche: resistir tres oleadas |
+| Del Primer Guardián | Cumbre | Duelo contra su sombra |
+
+- Cada hoguera encendida es una más: se descansa y se viaja a ella. Con más de cinco destinos, se viaja desde el mapa.
+- Morir, descansar o alejarse cancela la prueba en curso, sin más pérdida.
+- Al volver con el Ermitaño hay una escena nocturna y se recibe la **Llama de los Doce** (+25 % de daño). Desde entonces, cada
+  noche se ven doce columnas de luz.
+- Se guarda en `partida.doce` y en `partida.hogueras`. Tiempos, oleadas y leña están en `RETO`.
+
 ## Vecinos y encargos (`js/encargos.js`, `js/vecinos.js`)
 
 Tres vecinos cuentan qué pasó en el reino y hacen sus encargos cuando la historia llega a ellos. Un «!» sobre la cabeza indica que tienen algo que pedir.
@@ -258,7 +279,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
   - Lo custodian una bestia, un orco y un chamán.
   - Al lograrlo se abre el cofre del abrigo de roca del fondo, con la Pluma del Halcón.
 - 4 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina), Filo del Alba (+20 % de daño) y Pluma del Halcón (+1 vial de curación).
-- Hay seis hogueras. El Ermitaño te cede la suya al aceptar su encargo: si caes ante la dragona, vuelves allí.
+- Hay seis hogueras, y otras seis apagadas que se encienden después del final. El Ermitaño te cede la suya al aceptar su encargo: si caes ante la dragona, vuelves allí.
 - Autoguardado en `localStorage` (`cronicas-umbral-roto.v1`) cada 25 s, en hogueras, sellos y cofres.
 
 ## Arquitectura (`js/`)
@@ -275,6 +296,8 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
+| `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |
+| `apagadas.js` | Lo que se ve y se toca de esas seis: losas, leña, piedras, fuegos fatuos, oleadas y columnas de luz |
 | `escenas.js` | Planos y textos de las escenas de cada capítulo y del final (`test/escenas.test.js`) |
 | `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
