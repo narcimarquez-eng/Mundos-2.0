@@ -21,6 +21,7 @@ import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaComple
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { VECINOS, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos } from './encargos.js';
 import { Vecinos } from './vecinos.js';
+import { Fauna } from './fauna.js';
 import { Montura, PONI } from './montura.js';
 import { CicloDia } from '../../../js/ciclo-dia.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
@@ -42,12 +43,13 @@ const SPAWNS = [
   ['centinela', -7, -56], ['centinela', 7, -56],
   ['arquero', -17, -56], ['arquero', -142, -156], ['arquero', -168, -14, 'orcoArquero'], ['arquero', 186, -14, 'orcoArquero'], ['arquero', 170, 108, 'orcoArquero'],
   ['bestia', 146, 111], ['centinela', 186, 112, 'orco'], ['acolito', 200, 104], // Desfiladero de las Agujas
+  ['jabali', -150, 76], ['jabali', -110, -20], ['jabali', 112, 34], ['jabali', 208, 40], ['oso', -210, 90, null, 'zarpa'],
   ['dragon', 178, 188, null, 'brasa']
 ];
 // Manadas de lobos: [x, z]. Las de noche salen al anochecer y se van al alba.
 const MANADAS = [[76, 134], [-70, 96], [70, -30]];
 const MANADAS_NOCHE = [[-60, 0], [-40, 122]];
-const NOCHE = [['acolito', 36, 30], ['acolito', -84, 150], ['centinela', 96, 60]];
+const NOCHE = [['acolito', 36, 30], ['acolito', -84, 150], ['centinela', 96, 60], ['ciervo', -112, 112], ['ciervo', 150, 62]];
 
 const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.85, timeOfDay: 17.3, fogDensity: 0.3, clouds: 0.95, exposure: 1.08, sunIntensity: 0.85, ambientLight: 1.15, wind: 0.9, realisticWeather: true } };
 const ATM_ALBA = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 7.1, sunAzimuth: 105, fogDensity: 0.13, clouds: 0.22, exposure: 1.18, sunIntensity: 1.5, ambientLight: 1.2, wind: 0.2, realisticWeather: false } };
@@ -166,6 +168,7 @@ export class ModoAventura {
     if (!this.activo) return;
     this.vecinos = new Vecinos({ scene: this.scene, modelos, alturaEn });
     if (modelos.poni) this.poni = new Montura({ scene: this.scene, datos: modelos.poni, alturaEn });
+    this.fauna = new Fauna({ scene: this.scene, modelos, E: this.E, esc: this.esc, sdk: this.sdk });
     this.ciclo = new CicloDia(this.escena, { hora: 14, luna: 1.8 });
     this.enemigos = new GestorEnemigos({ sdk: this.sdk,
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
@@ -182,7 +185,12 @@ export class ModoAventura {
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
+    // uno de cada criatura, solo mientras se preparan los materiales: así no hay tirón al empezar
+    const muestra = new THREE.Group();
+    for (const d of Object.values(modelos)) { const o = d.scene.clone(); o.position.set(0, -500, 0); muestra.add(o); }
+    this.scene.add(muestra);
     await preparar(); // ahora, los personajes
+    this.scene.remove(muestra);
     if (!this.activo) return;
     if (this.ctx.dibujar) {
       this.ctx.dibujar(true);
@@ -314,6 +322,7 @@ export class ModoAventura {
     if (this.enemigos) this.enemigos.destruir();
     liberarModelos();
     if (this.vecinos) this.vecinos.destruir();
+    if (this.fauna) this.fauna.destruir();
     if (this.poni) this.poni.destruir();
     if (this.mundo) this.mundo.destruir();
     if (this.jugador) this.jugador.destruir();
@@ -625,6 +634,7 @@ export class ModoAventura {
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
     this.vecinos.apartar(this.jugador.pos);
     this.vecinos.actualizar(dtJ, this.partida, this.jugador.pos, this.vfx);
+    this.fauna.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1);
     this._actualizarHora(dtJ);
     // agua realista (WateryJS): ondas al caminar, correr o esquivar por el lago
     const sup = this.jugador.superficie, lw = this.escena && this.escena.lagosWatery;

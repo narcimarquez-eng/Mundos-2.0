@@ -11,11 +11,13 @@
 //    Cualquier golpe corta el salto.
 //  · Brasa (dragona, jefe opcional): muerde y escupe fuego en el suelo; luego vuela en círculos lanzando bolas de fuego
 //    (allí solo llega la Lanza) y cae en picado, tras lo que queda expuesta. Si te alejas, vuelve a su cubil y se cura.
+//  · Fieras corrompidas (js/fieras.js): jabalí, Oso del Umbral y Ciervo Espectral.
 //  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
 // Los enemigos comunes usan modelos animados de Salón 3D (modelos.js) cuando están cargados; si no, su versión
 // procedural de este archivo.
 import * as THREE from 'three';
 import { ModeloAnimado } from './modelos.js';
+import { FIERAS, iaFiera, golpeFiera } from './fieras.js';
 
 const mats = {};
 function mat(clave, fn) { return mats[clave] || (mats[clave] = fn()); }
@@ -129,7 +131,7 @@ function crearGuardian() {
 }
 
 // Modelo animado por defecto de cada tipo (clave de MODELOS en modelos.js)
-const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon' };
+const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon', jabali: 'jabali', oso: 'oso', ciervo: 'ciervoEspectral' };
 
 function crearAnimado(datos) {
   const anim = new ModeloAnimado(datos);
@@ -169,6 +171,7 @@ const TIPOS = {
   arquero: { vida: 48, radio: 0.6, vel: 2.0, velPersigue: 3.6, aggro: 32, rango: 26, crear: crearCentinela },
   lobo: { vida: 26, radio: 0.55, vel: 2.2, velPersigue: 7.4, aggro: 19, rango: 6.5, dano: 9, crear: crearCentinela },
   dragon: { vida: 900, radio: 2.1, vel: 3, velPersigue: 4.4, aggro: 21, rango: 15, crear: crearCentinela },
+  ...Object.fromEntries(Object.entries(FIERAS).map(([k, f]) => [k, Object.assign({ fiera: true, crear: crearCentinela }, f)])),
   guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
@@ -176,6 +179,7 @@ const TIPOS = {
 // 90 m a los que despierta su IA, así que nunca aparecen de golpe peleando. El jefe, que mide diez metros, aguanta más.
 const RECORTE = {
   normal: { radio: 2.2, alto: 1, distancia: { movil: 115, equilibrado: 130, cinematografico: 160 } },
+  oso: { radio: 4, alto: 2, distancia: { movil: 130, equilibrado: 150, cinematografico: 180 } },
   dragon: { radio: 6, alto: 3, distancia: { movil: 170, equilibrado: 210, cinematografico: 260 } },
   guardian: { radio: 9, alto: 5, distancia: { movil: 260, equilibrado: 340, cinematografico: 420 } }
 };
@@ -186,6 +190,7 @@ export const CAMPEONES = {
   vharek: { nombre: 'Vharek, el Juramento Roto', vida: 300, escala: 1.35, dano: 24, color: '#ffb04a' },
   colmillo: { nombre: 'Colmillo Gris, Terror del Bosque', vida: 240, escala: 1.4, dano: 20, color: '#b8ff7a' },
   grom: { nombre: 'Grom, Señor de la Orilla', vida: 280, escala: 1.35, dano: 23, color: '#7fe8ff' },
+  zarpa: { nombre: 'Zarpa Negra, el Oso del Umbral', vida: 480, escala: 1.25, dano: 25, color: '#a47aff' },
   brasa: { nombre: 'Brasa, la última dragona', vida: 900, escala: 1, dano: 24, color: '#ff7a2a' }
 };
 const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
@@ -375,15 +380,16 @@ export class GestorEnemigos {
       e.estado = 'aturdido'; e.tEstado = 0;
     }
     if (e.tipo === 'lobo' && !e.saltando) { this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0; }
+    if (e.def.fiera) golpeFiera(this, e, dano, fuente);
     if (e.tipo === 'dragon' && e.estado === 'dormido') e.tDormido = 99; // una lanzada la despierta
     // empuje
-    if (desde && e.tipo !== 'guardian' && e.tipo !== 'dragon') {
+    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && e.estado !== 'embiste') {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
     if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
-    if (an && e.vida > 0 && e.tipo !== 'dragon' && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
+    if (an && e.vida > 0 && e.tipo !== 'dragon' && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
@@ -602,6 +608,7 @@ export class GestorEnemigos {
       else if (e.tipo === 'arquero') this._iaArquero(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'lobo') this._iaLobo(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'dragon') this._iaDragon(e, dt, jugador, dist, dx, dz);
+      else if (e.def.fiera) iaFiera(this, e, dt, jugador, dist, dx, dz);
       else this._iaGuardian(e, dt, jugador, dist, dx, dz);
       this._barra(e, cam, dist);
       if (e.campeon && dist < 60 && Math.random() < dt * 14) this.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.5, e.pos.z, { color: e.color, vel: 0.5, subida: 1.3, vida: 1, tam: 0.2, dispersion: 1.1 });
@@ -672,7 +679,7 @@ export class GestorEnemigos {
     if (e._px != null && dt > 0) { const v = Math.hypot(e.pos.x - e._px, e.pos.z - e._pz) / dt; e._vel = (e._vel || 0) + (Math.min(v, 12) - (e._vel || 0)) * Math.min(1, dt * 8); }
     e._px = e.pos.x; e._pz = e.pos.z;
     if (lejos) return; // fuera de la vista: sin coste de esqueleto
-    if (e.tipo === 'dragon') { an.actualizar(dt); return; } // sus clips los elige _iaDragon
+    if (e.tipo === 'dragon' || e.def.fiera) { an.actualizar(dt); return; } // sus clips los elige su IA
     if (e._animBloqueo > 0) e._animBloqueo -= dt;
     const def = an.def;
     const nuevo = e._animEstado !== e.estado;

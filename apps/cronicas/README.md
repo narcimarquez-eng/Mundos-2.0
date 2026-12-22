@@ -130,15 +130,23 @@ etiquetas `apple-mobile-web-app-*`.
 
 - **Esquiva perfecta**: si el golpe cae mientras esquivas (o estabas en su zona al empezar a esquivar), los enemigos van
   0,8 s a cámara lenta, ganas esencia y el siguiente tajo, durante 2,6 s, es un **contraataque**.
-- **Ecos (❖)**: los sueltan los lobos (7), los demás enemigos (12–16), los campeones (90), la dragona (220), los cofres (40) y los sellos (60). Los vecinos los pagan por sus encargos. De noche, los enemigos dan un 50 % más. No se pierden al morir.
+- **Ecos (❖)**: los sueltan los lobos (7), los demás enemigos (12–18), el Ciervo Espectral (45), los campeones (90), la dragona (220), los cofres (40) y los sellos (60). Los vecinos los pagan por sus encargos. De noche, los enemigos dan un 50 % más. No se pierden al morir.
 - **Forja rúnica**: en cualquier hoguera, los ecos compran Vigor (vida), Aliento, Filo rúnico (espada) y Saber arcano
   (Lanza), con 5 niveles cada una (`MEJORAS` en `js/estado.js`).
-- **Campeones** (`CAMPEONES` en `js/enemigos.js`): Vharek (Bastión), Colmillo Gris (Bosque) y Grom (Cascada). Son más
+- **Campeones** (`CAMPEONES` en `js/enemigos.js`): Vharek (Bastión), Colmillo Gris y Zarpa Negra (Bosque) y Grom (Cascada). Son más
   grandes, tienen barra propia, encadenan dos tajos y solo los aturden los golpes fuertes. Al caer no vuelven; en su lugar
   sale un enemigo normal. La brújula los marca con ☠ a menos de 110 m.
 
 - **Lobos del Umbral**: manadas de tres (`MANADAS` en `js/aventura.js`). Rodean al jugador y salta uno cada vez, al sitio que
   marca el círculo. Cualquier golpe corta el salto (`LOBO` en `js/enemigos.js`).
+- **Fieras corrompidas** (`js/fieras.js`; `FIERAS` tiene sus números):
+  - *Jabalí Corrompido*: escarba, marca una franja en el suelo y embiste en línea recta sin poder girar. Si choca con una
+    roca, un árbol o un muro queda aturdido 2,7 s. La Lanza o un golpe de 28 o más le cortan la carga.
+  - *Zarpa Negra, el Oso del Umbral* (campeón, prado al sur del Bosque de los Monolitos): dos dentelladas y luego se alza y
+    aplasta el suelo; ahí queda expuesto 1,7 s. A media vida ruge y encadena dos aplastamientos.
+  - *Ciervo Espectral* (`NOCHE`, solo de noche): brama y lanza tres orbes en abanico, que la espada devuelve, y embiste.
+- **Animales pacíficos** (`js/fauna.js`): ciervas en grupo, zorros y conejos. Pastan, pasean y huyen de quien se acerca, antes
+  si corre o va a caballo; no vuelven a su sitio mientras sigas cerca. No se les puede herir. Los grupos, en `GRUPOS`.
 - **Brasa, la última dragona** (opcional, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
   fuego de lejos; cada tres ataques despega, vuela en círculos lanzando bolas de fuego (allí solo llega la Lanza) y cae en
   picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
@@ -258,6 +266,8 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/lobo.glb` | Lobo del Umbral | Lobo de Salón 3D: una malla, 8.000 triángulos, 0,3 MB. Ver [`herramientas/fauna/`](herramientas/fauna/preparar.mjs) |
 | `modelos/dragon.glb` | Brasa, la última dragona | Dragón de Salón 3D, igual: 8.200 triángulos, 0,5 MB |
 | `modelos/poni.glb` | Poni | Poni de Salón 3D con el esqueleto recolocado (`preparar.mjs --poni`): 5.300 triángulos, 0,3 MB |
+| `modelos/jabali.glb`, `oso.glb`, `ciervoEspectral.glb` | Fieras corrompidas | Jabalí, oso pardo y ciervo rojo de [animaJS](https://github.com/maxliebscher/animaJS) (MIT, © 2026 maxliebscher; `modelos/LICENCIA-animaJS.txt`), mutados y horneados con [`herramientas/animales/`](herramientas/animales/hornear.mjs): 8.000 triángulos, 0,3 MB cada uno |
+| `modelos/cierva.glb`, `zorro.glb`, `conejo.glb` | Animales pacíficos | Igual, sin mutar: 2.200–3.400 triángulos, 0,1–0,2 MB |
 | `modelos/{curro,rosario,ermitano}.glb` | Vecinos | Aldeanos de Salón 3D unidos en 4 piezas (cuerpo, cabeza y brazos), 36 KB cada uno. Ver [`herramientas/aldeanos/`](herramientas/aldeanos/unir.mjs) |
 | `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
@@ -271,3 +281,10 @@ Para cambiar un enemigo basta con sustituir su `.glb` por otro con los mismos no
 entrada en `MODELOS` (`js/modelos.js`) y usarla en `SPAWNS` (`js/aventura.js`). Propuestas de mejora:
 [`docs/PROPUESTA-MEJORAS.md`](docs/PROPUESTA-MEJORAS.md).
 
+### Hornear otro animal
+
+`herramientas/animales/hornear.mjs` convierte cualquiera de los 315 animales de animaJS en un `.glb` ligero: añade una entrada
+a `ANIMALES` (paquete, clave, triángulos, velocidades y clips) y, si es un enemigo, `mutar` (pelo, corpulencia, púas, color
+de las vetas, resplandor). Los clips se muestrean de las acciones del animal (`walk`, `run`, `rest`…) o se componen con
+`Taller` (cabezazo, dolor, mareo, muerte). El juego no carga animaJS. En `js/modelos.js`, `paso` y `carrera` son los m/s a
+los que no patinan las patas.

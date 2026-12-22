@@ -24,6 +24,13 @@ export const MODELOS = {
   lobo: { url: base + 'lobo.glb', altura: 1.15, ataque: 'Pounce', golpe: 0.62, cuadrupedo: true, nombre: 'Lobo del Umbral' },
   dragon: { url: base + 'dragon.glb', altura: 4.6, ataque: 'Bite', golpe: 0.5, cuadrupedo: true, nombre: 'Brasa' },
   poni: { url: base + 'poni.glb', altura: 1.95, cuadrupedo: true, nombre: 'Poni' },
+  // Animales de animaJS (herramientas/animales/hornear.mjs). paso y carrera: m/s a los que sus patas no patinan
+  jabali: { url: base + 'jabali.glb', altura: 1.4, cuadrupedo: true, paso: 1.1, carrera: 6.6, nombre: 'Jabalí Corrompido' },
+  oso: { url: base + 'oso.glb', altura: 2.3, cuadrupedo: true, paso: 1.5, carrera: 6.8, nombre: 'Oso del Umbral' },
+  ciervoEspectral: { url: base + 'ciervoEspectral.glb', altura: 2.9, cuadrupedo: true, paso: 1.4, carrera: 9, nombre: 'Ciervo Espectral' },
+  cierva: { url: base + 'cierva.glb', altura: 1.6, cuadrupedo: true, paso: 1.2, carrera: 8.4, nombre: 'Cierva' },
+  zorro: { url: base + 'zorro.glb', altura: 0.66, cuadrupedo: true, paso: 0.95, carrera: 6.4, nombre: 'Zorro' },
+  conejo: { url: base + 'conejo.glb', altura: 0.37, cuadrupedo: true, paso: 0.7, carrera: 6, nombre: 'Conejo' },
   // Vecinos: sin esqueleto, cuatro piezas que mueve js/vecinos.js (herramientas/aldeanos/unir.mjs)
   curro: { url: base + 'curro.glb', altura: 1.9, nombre: 'Curro' },
   rosario: { url: base + 'rosario.glb', altura: 1.7, nombre: 'Rosario' },
