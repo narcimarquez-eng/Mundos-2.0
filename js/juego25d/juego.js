@@ -1125,6 +1125,7 @@ function bucle(ahora) {
       ataque: J.tAtaque > 0, invulnerable: J.tInv > 0 && J.estado === 'jugando', reiniciar: J.reiniciarAtaque, t: J.t
     }, zc());
     J.reiniciarAtaque = false;
+    escena.pisarHierba('robot', { x: c.x, y: c.y, z: zc() }, { radio: 0.6 });
     efectos.actualizar(dt);
     actualizarSueltas(dt);
     actualizarBloques(dt);

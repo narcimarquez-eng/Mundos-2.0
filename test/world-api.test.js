@@ -565,3 +565,24 @@ test('caminos: route gentle rodea la pared, updatePaths cambia uno solo y las ba
   const cruza = api.findRoute({ from: [-60, 0], to: [60, 0] });
   assert.ok(cruza && cruza.bridges === 1, JSON.stringify(cruza));
 });
+
+test('altura de la hierba: en todo el mapa, por zonas, guardada y remuestreada', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const bp = { size: 128, res: 65, terrain: { preset: 'plains', seed: 2 }, grassHeight: 'tall', paint: [{ height: 'short', pos: [0, 0], radius: 12, soft: 0 }] };
+  assert.ok(api.loadBlueprint(bp).ok);
+  const alto = (x, z) => E.altoHierbaEn(ctx.esc, x, z);
+  assert.strictEqual(alto(40, 40), 1.8);
+  assert.ok(Math.abs(alto(0, 0) - 0.35) < 0.01);
+  // Blueprint y .escenario.json de ida y vuelta
+  const foto = api.getCurrentBlueprint(); assert.strictEqual(foto.grassHeight, 1.8);
+  const vuelta = E.deserializar(JSON.parse(JSON.stringify(E.serializar(ctx.esc)))), esc2 = vuelta.escenario || vuelta;
+  assert.deepStrictEqual([...esc2.terreno.alturaHierba], [...ctx.esc.terreno.alturaHierba]);
+  E.remuestrear(esc2, 129); assert.ok(Math.abs(E.altoHierbaEn(esc2, 0, 0) - 0.35) < 0.01);
+  assert.ok(api.loadBlueprint(foto).ok); assert.ok(Math.abs(alto(0, 0) - 0.35) < 0.01);
+  // Volver a lo normal
+  assert.ok(api.patch({ grassHeight: 1, paint: [{ height: 'default', pos: [0, 0], radius: 14, soft: 0 }] }).ok);
+  assert.strictEqual(alto(0, 0), 1); assert.strictEqual(alto(40, 40), 1);
+  // Un mapa que no la usa no guarda nada nuevo
+  assert.ok(api.loadBlueprint({ size: 128, res: 65, terrain: { preset: 'plains' } }).ok);
+  assert.ok(!('hierbaAlto' in ctx.esc.terreno) && E.serializar(ctx.esc).terreno.alturaHierba === undefined);
+});

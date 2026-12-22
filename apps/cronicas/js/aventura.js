@@ -521,6 +521,9 @@ export class ModoAventura {
     this._actualizarLanzas(dtJ);
     if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
     this.enemigos.actualizar(dtJ, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo }, this.camara);
+    // La hierba se tumba al paso del jugador y de los enemigos cercanos
+    this.escena.pisarHierba(this.jugador, this.jugador.pos, { radio: 0.4 });
+    for (const e of this.enemigos.lista) if (!e.muerto && e.tipo !== 'acolito') this.escena.pisarHierba(e, e.pos, { radio: Math.min(1.6, e.def.radio * 0.6) });
     this.mundo.actualizar(dtJ, this.partida);
     this._comprobarJefe();
     this._actualizarFijado();

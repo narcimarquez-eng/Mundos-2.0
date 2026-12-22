@@ -5057,6 +5057,15 @@ export class Escena3D {
     mx.raiz = obj;
     this.mezcladores.push(mx);
   }
+  // Tumba la hierba bajo quien pasa (js/hierba-pisada.js). Llámalo cada fotograma con sus pies:
+  //   escena.pisarHierba(personaje, { x, y, z }, { radio: 0.4 })
+  // `quien` lo distingue de los demás (deja rastro entre un fotograma y el siguiente); en el aire no pisa.
+  pisarHierba(quien, pos, opts) {
+    const p = this.pradera;
+    if (!p || !p.visible || !p.u.uPisada || !this.esc) return;
+    const alto = pos.y == null ? 0 : pos.y - E.alturaEn(this.esc, pos.x, pos.z);
+    p.pisada.pisar(quien, pos.x, pos.z, (opts && opts.radio) || 0.4, alto);
+  }
   actualizar(dt, camara) {
     this.reloj += dt;
     if (camara) {
