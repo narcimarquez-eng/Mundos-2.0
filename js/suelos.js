@@ -462,6 +462,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
     cloudStrength: { value: 0 },
     uPbrActivo: { value: 1 },
     uRuptura: { value: 1 },
+    // Matas pintadas a lo lejos: tantas como hierba automática tenga el mapa (se lee en marcha: el editor la cambia)
+    uMatas: { get value() { return Math.min(1, (esc.terreno.hierbaAuto || 0) * 1.3); } },
     uReboteActivo: { value: 1 },
     uDirSol: { value: new THREE.Vector3(0.3, 0.8, 0.3) },
     uRebote: { value: new THREE.Color('#6e5846') },
@@ -486,7 +488,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       uniform highp sampler2DArray uMezcla;
       uniform highp sampler2DArray uCapasNorm;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
-      uniform float uNubesAW;
+      uniform float uNubesAW, uMatas;
       ${GLSL_SOMBRA_NUBES_AW}
       uniform float uNeblinaCalida, uBaseAltura, uHumidoLadera;
       uniform highp float uNumCuevas;
@@ -790,6 +792,55 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           vec3 tCalVar = mix(vec3(1.08, 1.03, 0.94), vec3(1.04, 1.03, 0.98), uHumidoLadera * ladera * 0.65);
           diffuseColor.rgb *= mix(tFrioVar, tCalVar, mg);
         }
+        // Praderas y colinas, sobre todo a lo lejos, donde ya no hay matas (js/pradera.js): manchas de pasto seco y frondoso,
+        // y matojos con su lado de luz y su lado de sombra. Cada escala se apaga cuando ya no cabe en un píxel
+        {
+          vec2 pP = vPosMundo.xz;
+          vec2 dxP = dFdx(pP), dyP = dFdy(pP);
+          float huellaP = max(length(dxP), length(dyP)), distP = max(0.01, length(cameraPosition - vPosMundo));
+          float wPrado = clamp(pesos[0] + pesos[1] + pesos[9], 0.0, 1.0);
+          if (wPrado > 0.02) {
+            float lejosP = smoothstep(18.0, 110.0, distP);
+            vec2 pW = pP + (vec2(ruidoSuelo(pP * 0.021 + 3.7), ruidoSuelo(pP * 0.021 - 8.3)) - 0.5) * 26.0;
+            float nA = fbmSuelo(pW * 0.027 + 1.9), nB = fbmSuelo(pW * 0.061 - 4.4) + (ruidoSuelo(pP * 0.31 + 5.3) - 0.5) * 0.30 + (ruidoSuelo(pP * 0.83 - 2.1) - 0.5) * 0.16; // borde deshilachado
+            float seca = smoothstep(0.50, 0.74, nA * 0.62 + nB * 0.38 + (1.0 - abs(nTri.y)) * 0.9); // las cuestas escurren y se secan antes
+            float frondosa = smoothstep(0.52, 0.76, nB * 0.65 + (1.0 - nA) * 0.35);
+            vec3 tonoP = mix(vec3(1.0), vec3(1.62, 1.26, 0.98), seca * 0.8);
+            tonoP = mix(tonoP, vec3(0.62, 0.74, 0.66), frondosa * 0.75);
+            #ifdef DETALLE_ROCA
+            vec2 solP = normalize(uDirSol.xz + vec2(0.0001));
+            float fA = 1.0 - smoothstep(0.35, 1.0, huellaP * 0.42), fB = 1.0 - smoothstep(0.35, 1.0, huellaP * 0.13);
+            float rA = ruidoSuelo(pP * 0.42), rB = ruidoSuelo(pP * 0.13 + 7.7);
+            float luzP = (rA - ruidoSuelo(pP * 0.42 + solP * 0.35)) * fA + (rB - ruidoSuelo(pP * 0.13 + 7.7 + solP * 0.35)) * fB;
+            float mataP = smoothstep(0.56, 0.80, rA * 0.6 + rB * 0.4) * fA;
+            tonoP *= (1.0 + luzP * 0.6) * (1.0 - mataP * 0.30);
+            // Matas dibujadas en el suelo, donde acaban las de verdad: cada una se estira hacia el fondo según lo rasante
+            // que se mira, así que parece de pie. Base oscura, punta clara
+            vec3 haciaP = (vPosMundo - cameraPosition) / distP;
+            float cenitP = abs(dot(haciaP, nTri)); // vistas desde arriba serían puntitos: ahí no se pintan
+            float matasP = uMatas * smoothstep(70.0, 135.0, distP) * (1.0 - smoothstep(0.30, 0.52, cenitP));
+            if (matasP > 0.01) {
+              vec2 fondoP = normalize(haciaP.xz + vec2(0.0001)), ladoP = vec2(-fondoP.y, fondoP.x);
+              float rasP = max(cenitP, 0.22);
+              float finoP = 1.0 - smoothstep(0.35, 1.1, sqrt(length(dxP) * length(dyP)));
+              float luzMata = 0.0, hayMata = 0.0;
+              for (int k = 0; k < 2; k++) {
+                float tamC = k == 0 ? 2.1 : 3.4;
+                vec2 cP = pP / tamC + float(k) * vec2(17.3, 9.1), iP = floor(cP);
+                vec3 aP = fract(sin(vec3(dot(iP, vec2(127.1, 311.7)), dot(iP, vec2(269.5, 183.3)), dot(iP, vec2(419.2, 371.9)))) * 43758.5453);
+                vec2 dP = (fract(cP) - 0.22 - aP.xy * 0.56) * tamC;
+                float altoM = (0.34 + 0.42 * aP.z) * (k == 0 ? 1.0 : 1.5), uM = dot(dP, fondoP) * rasP / altoM; // 0 raíz … 1 punta
+                float anchoM = altoM * 0.75 * (1.0 - 0.45 * uM);
+                float m = smoothstep(-0.12, 0.04, uM) * (1.0 - smoothstep(0.75, 1.05, uM)) * (1.0 - smoothstep(anchoM * 0.55, anchoM, abs(dot(dP, ladoP))));
+                m *= step(aP.x * 0.6 + aP.z * 0.4, 0.22 + 0.62 * nB);
+                luzMata = mix(luzMata, uM, m); hayMata = max(hayMata, m);
+              }
+              tonoP *= mix(vec3(1.0), mix(vec3(0.58, 0.60, 0.60), vec3(2.15, 2.25, 1.55), smoothstep(0.05, 0.7, luzMata)), hayMata * matasP * finoP * 0.9);
+            }
+            #endif
+            diffuseColor.rgb *= mix(vec3(1.0), tonoP, wPrado * mix(0.35, 1.0, lejosP));
+          }
+        }
         // Sombras de las nubes en movimiento
         if (uSombraNubes > 0.01) {
           vec2 qn = q * 0.0035 + uTiempo * vec2(0.012, 0.005);
@@ -860,7 +911,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         }
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-20' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-21' + (baja ? 'b' : '');
   return m;
 }
 
