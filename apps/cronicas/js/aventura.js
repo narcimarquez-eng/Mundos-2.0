@@ -19,6 +19,7 @@ import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
+import { Navegacion } from '../../../js/navegacion.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { ESCENAS, PLAZA, duracion } from './escenas.js';
@@ -178,6 +179,10 @@ export class ModoAventura {
     const preparar = () => (this.ctx.preparar ? this.ctx.preparar().catch(e => console.warn('[Crónicas] preparar', e)) : null);
     const [modelos] = await Promise.all([cargaModelos, preparar()]);
     if (!this.activo) return;
+    // por dónde se puede andar: se calcula en segundo plano; hasta que esté, los enemigos van en línea recta
+    this.nav = new Navegacion(this.sdk);
+    const ini = this.esc.elementos.find(e => e.tipo === 'inicio');
+    const navLista = this.nav.construir({ centro: ini }).then(n => n, e => { console.warn('[Crónicas] navegación', e); return null; });
     this.guia = new Guia(this.scene);
     this.vecinos = new Vecinos({ scene: this.scene, modelos, alturaEn });
     if (modelos.poni) this.poni = new Montura({ scene: this.scene, datos: modelos.poni, alturaEn });
@@ -199,6 +204,7 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
+    navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; });
     this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
     this.jugador.setVisible(false);
@@ -346,6 +352,7 @@ export class ModoAventura {
     for (const l of this.lanzas) this._quitarLanza(l);
     this.lanzas.length = 0;
     if (this.enemigos) this.enemigos.destruir();
+    if (this.nav) this.nav.destruir();
     liberarModelos();
     if (this.vecinos) this.vecinos.destruir();
     if (this.guia) this.guia.destruir();

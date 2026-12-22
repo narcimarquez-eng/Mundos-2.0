@@ -266,6 +266,9 @@ export class Enemigo {
   }
 }
 
+// El Guardián no sale de su arena y la dragona vuela: se mueven a su manera
+const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon';
+
 export class GestorEnemigos {
   constructor(opts) {
     this.scene = opts.scene;
@@ -291,6 +294,7 @@ export class GestorEnemigos {
     this.jefe = null;
     this._barras = new Map();
     this.modelos = opts.modelos || {}; // modelos animados cargados (modelos.js)
+    this.nav = null; // js/navegacion.js del motor, cuando termina de prepararse: rodean casas y muros
   }
 
   alturaEn(x, z) { return this.E.alturaEn(this.esc, x, z); }
@@ -515,6 +519,17 @@ export class GestorEnemigos {
     return r ? r.distancia : Infinity;
   }
 
+  // ¿Hay una pared entre el enemigo y el jugador? Se mira 4 veces por segundo: no golpean a través de un muro, lo rodean
+  _tapado(e, jp) {
+    if (!this.nav) return false;
+    if (!(this._reloj < e._tTapado)) {
+      const dx = jp.x - e.pos.x, dz = jp.z - e.pos.z, l = Math.hypot(dx, dz);
+      e._tTapado = this._reloj + 0.25;
+      e._tapado = l > 0.8 && this._obstaculo({ x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z }, { x: dx / l, y: (jp.y - e.pos.y) / l, z: dz / l }, l - 0.4) < l - 0.4;
+    }
+    return e._tapado;
+  }
+
   // Línea de tiro sin una loma, una roca ni un muro de por medio
   _tiroLibre(e, jp) {
     const y0 = e.pos.y + 1.6, y1 = jp.y + 1.1;
@@ -648,6 +663,7 @@ export class GestorEnemigos {
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.radio + b.radio + 0.3;
       if (d < min && d > 1e-3) { const p = (min - d) * 0.5; a.pos.x -= dx / d * p; a.pos.z -= dz / d * p; b.pos.x += dx / d * p; b.pos.z += dz / d * p; }
     }
+    for (const e of this.lista) if (!e.muerto) this._sujetar(e);
   }
 
   _barra(e, cam, dist) {
@@ -662,13 +678,35 @@ export class GestorEnemigos {
   }
 
   _mover(e, dt, objX, objZ, vel) {
-    const dx = objX - e.pos.x, dz = objZ - e.pos.z, d = Math.hypot(dx, dz);
+    const total = Math.hypot(objX - e.pos.x, objZ - e.pos.z), p = this.nav && !sinNav(e) && total > 0.05 ? this.nav.guiar(e, e.pos, { x: objX, z: objZ }) : { x: objX, z: objZ };
+    const dx = p.x - e.pos.x, dz = p.z - e.pos.z, d = Math.hypot(dx, dz);
     if (d > 0.05) {
       const s = Math.min(d, vel * dt);
       e.pos.x += dx / d * s; e.pos.z += dz / d * s;
       this._girarHacia(e, Math.atan2(dx, dz), dt, 6);
     }
-    return d;
+    return d > 0.05 ? total : 0;
+  }
+
+  // Tras moverlos (persecuciones, retrocesos, saltos, embestidas y empujones): nadie atraviesa casas ni muros
+  _sujetar(e) {
+    const a = e._antes || (e._antes = { x: e.pos.x, y: 0, z: e.pos.z });
+    if (this.nav && !sinNav(e)) {
+      if (Math.hypot(e.pos.x - a.x, e.pos.z - a.z) > 3) e._yNav = null; // lo han recolocado
+      else if (e.pos.x !== a.x || e.pos.z !== a.z || e._yNav === undefined) {
+        a.y = e._yNav ?? this.alturaEn(a.x, a.z);
+        const x = e.pos.x, z = e.pos.z;
+        e._yNav = this.nav.sujetar(e.pos, a);
+        if (x !== e.pos.x || z !== e.pos.z) { e.modelo.position.x = e.pos.x; e.modelo.position.z = e.pos.z; }
+      }
+    }
+    a.x = e.pos.x; a.z = e.pos.z;
+  }
+
+  // Suelo bajo un enemigo: el relieve, salvo que la malla diga que está en un puente, una escalera o una cueva
+  _suelo(e) {
+    const h = this.alturaEn(e.pos.x, e.pos.z), y = e._yNav;
+    return this.nav && y != null && Math.abs(y - h) > 0.35 ? this.sdk.alturaSueloBajo(e.pos.x, y + 0.3, e.pos.z).altura : h;
   }
 
   _girarHacia(e, yawObj, dt, k) {
@@ -678,7 +716,7 @@ export class GestorEnemigos {
 
   _posar(e, dt, velMov, lejos) {
     const flot = e.tipo === 'acolito' && !e.animado ? 1.2 + Math.sin(e.t * 2) * 0.25 : (e.vuelo || 0);
-    e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + flot;
+    e.pos.y = this._suelo(e) + flot;
     e.modelo.position.copy(e.pos);
     e.modelo.rotation.y = e.yaw;
     const ud = e.modelo.userData;
@@ -755,7 +793,7 @@ export class GestorEnemigos {
         if (d > 0.4) this._mover(e, dt, ox, oz, d > 4 ? def.velPersigue : Math.min(def.velPersigue, 2 + d * 1.6));
         if (d < 2.5) this._girarHacia(e, Math.atan2(dx, dz), dt, 9);
         const ocupado = manada.some(q => q !== e && q.estado === 'prepara');
-        if (!ocupado && dist < def.rango + 1 && e.tEstado > (e.espera || 1)) {
+        if (!ocupado && dist < def.rango + 1 && e.tEstado > (e.espera || 1) && !this._tapado(e, jp)) {
           e.estado = 'prepara'; e.tEstado = 0;
           e.ataqueActual = { tipo: 'salto', dur: LOBO.carga + LOBO.salto, x: jp.x, z: jp.z, x0: e.pos.x, z0: e.pos.z };
           e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: LOBO.radio, dur: LOBO.carga + LOBO.salto, color: '#ff4a3a' });
@@ -972,9 +1010,10 @@ export class GestorEnemigos {
       }
       case 'persigue': {
         if (dist > def.aggro * 2.2 || Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 45) { e.estado = 'patrulla'; e.tEstado = 0; break; }
-        if (dist > def.rango * 0.85) { this._mover(e, dt, jugador.pos.x, jugador.pos.z, def.velPersigue); velMov = def.velPersigue; }
+        const tapado = dist < def.rango * 1.5 && this._tapado(e, jugador.pos);
+        if (dist > def.rango * 0.85 || tapado) { this._mover(e, dt, jugador.pos.x, jugador.pos.z, def.velPersigue); velMov = def.velPersigue; }
         else this._girarHacia(e, Math.atan2(dx, dz), dt, 8);
-        if (dist < def.rango && e.tEstado > 0.35) {
+        if (dist < def.rango && !tapado && e.tEstado > 0.35) {
           e.estado = 'prepara'; e.tEstado = 0;
           const dur = def.carga || 0.95;
           e.ataqueActual = { tipo: 'tajo', dur };

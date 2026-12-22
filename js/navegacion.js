@@ -8,6 +8,10 @@
 //   const a = nav.agente({ x, z, velocidad: 3 });          // un personaje del grupo
 //   a.irA(x, z);  a.parar();  a.quitar();
 //   nav.actualizar(dt);                                    // cada fotograma; luego: a.pos, a.vel, a.llego
+//
+// Si el juego ya mueve a sus personajes, no hacen falta agentes:
+//   const p = nav.guiar(enemigo, enemigo.pos, jugador.pos); // punto al que ir AHORA (o el propio destino, si está despejado)
+//   nav.sujetar(enemigo.pos, antes);                        // tras moverlo: no lo deja meterse en muros ni en el agua
 //   nav.rehacer();                                         // tras abrir una puerta o quitar un obstáculo
 import { MundoSDK } from './mundo-sdk.js';
 import { medidorAgua } from './world-medicion.js';
@@ -87,6 +91,7 @@ export class Navegacion {
     this.sdk = sdk; this.opciones = opciones || {};
     this.malla = null; this.grupo = null; this.agentes = new Set();
     this.lista = false; this._tanda = 0; this._pendientes = new Map(); this._worker = null;
+    this._guias = new WeakMap(); this._ultimaRuta = -1; this.reloj = () => performance.now();
   }
 
   // Calcula la malla del mundo, empezando por lo más cercano a `centro`. alProgreso(0…1)
@@ -198,6 +203,46 @@ export class Navegacion {
     let largo = 0;
     for (let i = 1; i < puntos.length; i++) largo += Math.hypot(puntos[i].x - puntos[i - 1].x, puntos[i].z - puntos[i - 1].z);
     return { completa: !!(r.flags & N.FindPathResultFlags.COMPLETE_PATH) && !(r.flags & N.FindPathResultFlags.PARTIAL_PATH), puntos, largo };
+  }
+
+  // Para juegos que mueven ellos a sus personajes: hacia dónde debe ir ahora `quien` (cualquier objeto; recuerda su ruta)
+  // para llegar a destino { x, z }. Si va despejado devuelve el propio destino; si ya no puede acercarse más, su posición.
+  // Las rutas se reparten: como mucho una cada 6 ms entre todos
+  guiar(quien, pos, destino) {
+    if (!this.lista) return destino;
+    const a = this._poli(pos.x, pos.y, pos.z);
+    if (!a) return destino;
+    const desde = a.position, fuera = Math.hypot(desde[0] - pos.x, desde[2] - pos.z) > 0.6;
+    const libre = p => N.raycast(this.malla, a.nodeRef, desde, [p.x, desde[1], p.z], FILTRO).t >= 1;
+    if (fuera) return { x: desde[0], z: desde[2] };
+    if (libre(destino)) { this._guias.delete(quien); return destino; }
+    const t = this.reloj();
+    let g = this._guias.get(quien);
+    const lejos = Math.hypot(destino.x - pos.x, destino.z - pos.z);
+    if (!g || t > g.hasta || Math.hypot(destino.x - g.x, destino.z - g.z) > Math.max(1.5, lejos * 0.15)) {
+      if (t - this._ultimaRuta >= 6 || t < this._ultimaRuta) {
+        this._ultimaRuta = t;
+        const r = this.ruta({ x: desde[0], y: desde[1], z: desde[2] }, { x: destino.x, z: destino.z });
+        g = { puntos: r ? r.puntos : [], i: 1, x: destino.x, z: destino.z, hasta: t + 1500 + Math.random() * 500 };
+        this._guias.set(quien, g);
+      } else if (!g) return { x: pos.x, z: pos.z };
+    }
+    const l = g.puntos;
+    while (g.i < l.length - 1 && (Math.hypot(l[g.i].x - pos.x, l[g.i].z - pos.z) < 0.06 || libre(l[g.i + 1]))) g.i++; // no antes: el borde frenaría el giro
+    const p = l[g.i];
+    return p && (g.i < l.length - 1 || Math.hypot(p.x - pos.x, p.z - pos.z) > 0.4) ? { x: p.x, z: p.z } : { x: pos.x, z: pos.z };
+  }
+
+  // Corrige `pos` si al moverse desde `antes` se ha salido de lo pisable: resbala por el borde en vez de atravesarlo.
+  // No sujeta a quien ya estaba fuera (así puede volver). Devuelve la altura del suelo ahí (puentes y cuevas incluidos), o null
+  sujetar(pos, antes) {
+    if (!this.lista) return null;
+    const a = N.findNearestPoly(N.createFindNearestPolyResult(), this.malla, [antes.x, antes.y, antes.z], [0.3, 2.5, 0.3], FILTRO);
+    if (!a.success) return null;
+    const m = N.moveAlongSurface(this.malla, a.nodeRef, a.position, [pos.x, pos.y, pos.z], FILTRO);
+    if (!m.success) return null;
+    if (Math.hypot(m.position[0] - pos.x, m.position[2] - pos.z) > 0.02) { pos.x = m.position[0]; pos.z = m.position[2]; }
+    return m.position[1];
   }
 
   // Personaje que anda por la malla con los demás. null si no hay sitio pisable cerca

@@ -9859,6 +9859,7 @@ export {
   findPath,
   findRandomPointAroundCircle,
   getNodeByRef,
+  moveAlongSurface,
   polyMeshDetailToTileDetailMesh,
   polyMeshToTilePolys,
   raycast,

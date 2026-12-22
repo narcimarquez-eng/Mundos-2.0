@@ -63,9 +63,10 @@ export function iaFiera(G, e, dt, jugador, dist, dx, dz) {
       if (dist > def.aggro * 2.1 || casa > 50) { pasar(e, 'patrulla'); e.objPatrulla = null; e.furia = false; break; }
       if (e.tipo === 'oso') {
         if (furia && !e.furia) { e.furia = true; pasar(e, 'ruge'); break; }
-        if (dist > def.rango * 0.8) G._mover(e, dt, jp.x, jp.z, furia ? def.velPersigue * 1.15 : def.velPersigue); else G._girarHacia(e, cara, dt, 6);
+        const tapado = dist < def.rango * 1.5 && G._tapado(e, jp);
+        if (dist > def.rango * 0.8 || tapado) G._mover(e, dt, jp.x, jp.z, furia ? def.velPersigue * 1.15 : def.velPersigue); else G._girarHacia(e, cara, dt, 6);
         andar(e);
-        if (dist < def.rango && e.tEstado > 0.4) { e.turno = (e.turno || 0) + 1; if (e.turno % 3 === 0) aplastar(G, e, cara, 1.25, k); else morder(G, e, cara, furia ? 0.55 : 0.7); }
+        if (dist < def.rango && !tapado && e.tEstado > 0.4) { e.turno = (e.turno || 0) + 1; if (e.turno % 3 === 0) aplastar(G, e, cara, 1.25, k); else morder(G, e, cara, furia ? 0.55 : 0.7); }
         break;
       }
       // jabalí y ciervo: se colocan entre 7 y `rango` metros, de cara, y cargan

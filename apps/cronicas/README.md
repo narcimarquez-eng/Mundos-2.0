@@ -137,7 +137,10 @@ etiquetas `apple-mobile-web-app-*`.
 - **Campeones** (`CAMPEONES` en `js/enemigos.js`): Vharek (Bastión), Colmillo Gris y Zarpa Negra (Bosque) y Grom (Cascada). Son más
   grandes, tienen barra propia, encadenan dos tajos y solo los aturden los golpes fuertes. Al caer no vuelven; en su lugar
   sale un enemigo normal. La brújula los marca con ☠ a menos de 110 m.
-
+- **Rodean casas y muros**: los enemigos buscan camino con `js/navegacion.js` del motor (`GestorEnemigos.nav`; `_mover` y
+  `_sujetar`). Se calcula en segundo plano al cargar; hasta que está, van en línea recta. No cruzan paredes ni al saltar o
+  embestir, no golpean a través de ellas (`_tapado`) y, si no pueden llegar, esperan lo más cerca posible. La dragona y el
+  Guardián se mueven a su manera (`sinNav`).
 - **Lobos del Umbral**: manadas de tres (`MANADAS` en `js/aventura.js`). Rodean al jugador y salta uno cada vez, al sitio que
   marca el círculo. Cualquier golpe corta el salto (`LOBO` en `js/enemigos.js`).
   - **Cazan** (`CACERIA`): cada 30–70 s, si no andas cerca, una manada acecha y persigue a la cierva, el corzo, el conejo o la
