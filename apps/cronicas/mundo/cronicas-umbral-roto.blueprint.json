@@ -435,6 +435,16 @@
       "rotation": -28.81
     },
     {
+      "id": "hoguera_ermitano",
+      "type": "campfire",
+      "pos": {
+        "x": 101,
+        "z": 127
+      },
+      "scale": 1,
+      "rotation": 90
+    },
+    {
       "id": "portal_ancestral",
       "type": "portal",
       "pos": {

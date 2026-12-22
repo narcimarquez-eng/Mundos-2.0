@@ -20,7 +20,8 @@ export const REGIONES = [
 
 const HOGUERAS = [
   ['hoguera_aldea', 'Hoguera de la Ciudadela'], ['hoguera_bosque', 'Hoguera del Bosque'],
-  ['hoguera_cascada', 'Hoguera de la Cascada'], ['hoguera_bastion', 'Hoguera del Bastión'], ['hoguera_cumbre', 'Hoguera del Arco']
+  ['hoguera_cascada', 'Hoguera de la Cascada'], ['hoguera_bastion', 'Hoguera del Bastión'], ['hoguera_cumbre', 'Hoguera del Arco'],
+  ['hoguera_ermitano', 'Hoguera del Ermitaño']
 ];
 
 const RELIQUIAS = {

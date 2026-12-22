@@ -47,16 +47,16 @@ export const VECINOS = {
     nombre: 'El Ermitaño', icono: '📿', x: 108, z: 120, saludo: 'Dos Sellos despiertos… Así que eras tú. Pasa, pero no levantes la voz: ella duerme cerca.',
     aun: 'Aún no es tu hora. Cuando el bosque brille y la cascada vuelva a cantar, sabré que puedo hablarte del tercer Sello.',
     historia: [
-      'Yo fui Guardián, hace mucho. Éramos doce y cada uno cuidaba una hoguera. Hoy quedan cinco encendidas y un viejo.',
+      'Yo fui Guardián, hace mucho. Éramos doce y cada uno cuidaba una hoguera. Hoy quedan seis encendidas, contando la mía, y un viejo.',
       'El Guardián Colosal no es malo. Lo hicimos para cerrar el paso y la grieta lo volvió loco. Darle descanso es un favor.',
       'De noche el Umbral respira más fuerte: salen más criaturas y sus ecos pesan más. Si te pesa el sueño, duerme junto a una hoguera.'
     ],
     encargo: {
       titulo: 'La última dragona', suceso: 'dragon', total: 1, ecos: 150, icono: '🐉', trasSello: 'cascada', premio: { icono: '🔥', nombre: 'el Ascua del Juramento', sello: 'bastion' },
-      pedir: 'Los braseros del Bastión solo prenden con fuego de dragón, y el último lo guarda Brasa, al sur del desfiladero. La grieta la envenenó: si despierta del todo, arderá el valle. Dale descanso y trae su ascua. Las antorchas del desfiladero guardan un regalo que te vendrá bien antes.',
+      pedir: 'Los braseros del Bastión solo prenden con fuego de dragón, y el último lo guarda Brasa, al sur del desfiladero. La grieta la envenenó: si despierta del todo, arderá el valle. Dale descanso y trae su ascua. Descansa antes en mi hoguera, y busca las antorchas del desfiladero: guardan un regalo.',
       falta: 'Su cubil 🐉 está al sur de las Agujas. En el aire solo la alcanza tu Lanza; cuando se posa, acércate.', hecho: 'Se acabó su fiebre. Descansa, Brasa. Toma su ascua: es el único fuego que reconocen los braseros del Juramento. Vharek te estará esperando.',
       despues: 'El Bastión está al noroeste. Vharek fue mi amigo; acaba con su pena, si puedes.',
-      final: 'Doce hogueras, doce Guardianes. Hoy he vuelto a encender la mía… y la que queda libre es la tuya.', hacer: 'Enfréntate a Brasa, la última dragona'
+      final: 'Doce hogueras, doce Guardianes. Las encenderemos otra vez, una a una… y la que está junto al Arco será la tuya.', hacer: 'Enfréntate a Brasa, la última dragona'
     }
   }
 };

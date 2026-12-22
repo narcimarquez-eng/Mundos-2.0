@@ -22,6 +22,7 @@ import { MapaReino, marcadoresMapa } from './mapa.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { Guia } from './guia.js';
+import { DIFICULTADES, leerDificultad, guardarDificultad } from './dificultad.js';
 import { Pastoreo } from './pastoreo.js';
 import { Vecinos } from './vecinos.js';
 import { Montura, PONI } from './montura.js';
@@ -190,6 +191,7 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
+    this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
@@ -217,7 +219,7 @@ export class ModoAventura {
   menuTitulo() {
     const botones = [];
     if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
-    botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.comenzar(true) });
+    botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.mostrarDificultad(() => this.comenzar(true)) });
     botones.push({ texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() });
     botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
     botones.push({ texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() });
@@ -487,12 +489,26 @@ export class ModoAventura {
       { texto: 'Diario', secundario: true, accion: () => this.mostrarDiario(() => this.pausa()) },
       { texto: 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this.pausa()) },
       { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
+      { texto: 'Dificultad: ' + DIFICULTADES[this.dificultad].nombre, secundario: true, accion: () => this.mostrarDificultad() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
+  }
+
+  // Dificultad. Con alElegir (partida nueva), elegir una empieza; sin él (pausa), se cambia al momento.
+  mostrarDificultad(alElegir) {
+    const volver = alElegir ? () => this.hud.cerrarPanel() : () => this.pausa();
+    const filas = Object.entries(DIFICULTADES).map(([k, d]) => `<li data-op="${k}"${k === this.dificultad ? ' class="av-sel"' : ''}><b>${k === this.dificultad && !alElegir ? '✓ ' : ''}${d.nombre}</b><br><span>${d.desc}</span></li>`).join('');
+    const nota = alElegir ? `${this.guardado ? 'La partida nueva sustituye a la guardada. ' : ''}Puedes cambiarla cuando quieras desde la pausa.` : 'El cambio es inmediato.';
+    this.hud.panel(alElegir ? '¿Cómo quieres vivirla?' : 'Dificultad', `<ul class="av-calidad">${filas}</ul><p class="av-datos">${nota}</p>`, [{ texto: 'Volver', secundario: !!alElegir, accion: volver }]);
+    for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => {
+      ev.stopPropagation(); this.dificultad = li.dataset.op; guardarDificultad(this.dificultad); this.audio.ui();
+      this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
+      if (alElegir) alElegir(); else this.mostrarDificultad();
+    });
   }
 
   // Mapa del reino. volver: qué hacer al cerrarlo. hoguera: si se abre descansando en ella, tocar otra hoguera viaja allí.
@@ -1023,7 +1039,7 @@ export class ModoAventura {
 
   danarJugador(d, desde, tipo) {
     if (this.estado !== 'juego' || this.j.muerto) return;
-    const ef = recibirDano(this.j, d);
+    const ef = recibirDano(this.j, d * DIFICULTADES[this.dificultad].dano);
     if (ef <= 0) {
       if (this.tEsquiva > 0) this._esquivaPerfecta();
       return;
@@ -1107,7 +1123,7 @@ export class ModoAventura {
     if (this.fijado === e) this.fijado = null;
     if (e.tipo === 'guardian') { this._victoria(); return; }
     ganarEsencia(this.j, 'muerte');
-    const n = this._ganarEcos(e.campeon && e.tipo !== 'dragon' ? 'campeon' : e.tipo, this.ciclo.esNoche ? AJUSTES.ecosNoche : 1);
+    const n = this._ganarEcos(e.campeon && e.tipo !== 'dragon' ? 'campeon' : e.tipo, (this.ciclo.esNoche ? AJUSTES.ecosNoche : 1) * DIFICULTADES[this.dificultad].ecos);
     this._numero(e, `+${n} ❖`, 'av-eco');
     const av = avanzarEncargo(this.partida, e.tipo);
     if (av) this._avisoEncargo(av);
@@ -1160,6 +1176,7 @@ export class ModoAventura {
   }
 
   faseJefe(n) {
+    if (n === 3) { this.audio.rugido(); this.camAv.sacudir(1.2); this.hud.aviso('¡El Guardián se resquebraja! Caen rocas de la grieta y sus ondas vienen de dos en dos', 4); return; }
     if (n !== 2 || !this.jefe) return;
     this.fase = 'jefe2';
     this.jefe.invulnerable = true;
@@ -1339,7 +1356,7 @@ export class ModoAventura {
       else if (est === 'disponible') {
         txt = `${txt || (d.tras ? ENCARGOS[d.tras].despues : v.saludo)} ${d.pedir}`; // si acaba de cobrar otro, lo enlaza
         pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b><br>${d.hacer}${d.total > 1 ? ` (${d.total})` : ''} · Recompensa: <b>${d.ecos} ❖${paga}</b></div>`;
-        botones.push({ texto: 'Acepto', accion: () => { aceptarEncargo(p, q); if (q === 'ermitano' && !this.enemigos.modelos.dragon) p.encargos[q].n = 1; /* sin su modelo no hay dragona que vencer */ this.pastoreo.sincronizar(p, this.jugador.pos); this.guardar(); this._hablar(id, null, encargoListo(p, q) ? null : d.falta); } });
+        botones.push({ texto: 'Acepto', accion: () => { aceptarEncargo(p, q); if (q === 'ermitano' && !this.enemigos.modelos.dragon) p.encargos[q].n = 1; /* sin su modelo no hay dragona que vencer */ if (q === 'ermitano') this._cederHoguera('hoguera_ermitano'); this.pastoreo.sincronizar(p, this.jugador.pos); this.guardar(); this._hablar(id, null, encargoListo(p, q) ? null : d.falta); } });
       } else if (est === 'activo') { txt = txt || d.falta; pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b>: ${p.encargos[q].n}/${d.total}</div>`; }
       else txt = txt || (p.jefeDerrotado && (d.final || v.encargo.final)) || d.despues;
       if (id === 'rosario' && p.perro) botones.push({ texto: p.perro === 'contigo' ? 'Que Trufa se quede aquí' : 'Vente, Trufa', secundario: true, accion: () => { p.perro = p.perro === 'contigo' ? 'molino' : 'contigo'; this.audio.ladrido(1); this.guardar(); this._hablar(id, null, p.perro === 'contigo' ? '¡Mírala, qué contenta! Cuidaos mucho.' : 'Aquí la tienes cuando quieras. Las ovejas lo agradecen.'); } });
@@ -1398,6 +1415,13 @@ export class ModoAventura {
     if (!this.fase) this._revivirEnemigos();
     this.guardar();
     this._panelHoguera(h);
+  }
+
+  // Un vecino te deja su hoguera: desde ahora se vuelve a ella si caes
+  _cederHoguera(id) {
+    if (!this.mundo.hogueras.some(h => h.id === id)) return;
+    if (!this.partida.hogueras.includes(id)) this.partida.hogueras.push(id);
+    this.partida.ultimaHoguera = id;
   }
 
   _panelHoguera(h) {

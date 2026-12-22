@@ -152,10 +152,21 @@ etiquetas `apple-mobile-web-app-*`.
 - **Animales pacíficos**: ciervas, corzos, zorros, conejos, liebres, ardillas, nutrias, rebecos y las ovejas del molino. Son
   POIs `wildlife` del Blueprint (`mundo/cronicas-umbral-roto.blueprint.json`) y los mueve el motor (`js/animales.js` de la raíz):
   para poner más basta con otro POI. Huyen de quien se acerca, antes si corre o va a caballo; las ovejas no. No se les puede herir.
-- **Brasa, la última dragona** (opcional, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
+- **Brasa, la última dragona** (capítulo III, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
   fuego de lejos; cada tres ataques despega, vuela en círculos lanzando bolas de fuego (allí solo llega la Lanza) y cae en
   picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
   cura. No reaparece, y deja la **Escama de Brasa** (−10 % de daño recibido).
+  Con menos de media vida añade la **pasada rasante**: avisa con una franja en el suelo y la cruza dejándola en llamas.
+
+### Dificultad (`js/dificultad.js`)
+
+Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. Es una preferencia del navegador, no de la partida.
+
+| Nivel | Daño que recibes | Vida de los enemigos | Ecos |
+|---|---|---|---|
+| Historia | ×0,55 | ×0,75 | ×1 |
+| Aventura | ×1 | ×1 | ×1 |
+| Leyenda | ×1,4 | ×1,3 | ×1,25 |
 
 ## La historia (`js/historia.js`, `js/guia.js`)
 
@@ -232,11 +243,13 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
   Apagados echan humo y brasas tenues, y la brújula marca con 🔥 los que faltan. Dos agujas de arenisca (GeoloJS) rodean la meseta.
 - Cada sello lanza una cinemática con un pilar de luz que forma un arco hacia el Portal Norte. Con los tres se disuelven las barreras del Arco de los Titanes y de la cumbre.
 - **Guardián Colosal del Umbral** (cumbre): barrido, golpe sísmico (salta o esquiva la onda) y aplastamiento. Al 50 % de vida, `WorldAPI.patch()` desata una tormenta con clima realista (AllWeatherJS: lluvia que choca con el suelo y rayos con trueno; en calidad Baja, la lluvia clásica). El jefe se protege con un escudo y hay que destruir 3 Cristales de Enlace. La victoria aplica otro `patch()` con un amanecer dorado.
+  Al 25 %, las ondas sísmicas vienen de dos en dos y llueven rocas de la grieta (círculos en el suelo). Las ondas viajan hasta 24 m aunque el Guardián ya esté en otra cosa.
 - **Prueba del Viento** (opcional, sureste): en el **Desfiladero de las Agujas**, un pasillo entre paredes y agujas de arenisca (GeoloJS) con una arcada en ruinas a la entrada (KonstruktJS).
   - Enciende a mano (E) las 4 Antorchas del Viento, de llama azul, antes de que pasen 30 s desde la primera. Si no, el viento las apaga.
   - Lo custodian una bestia, un orco y un chamán.
   - Al lograrlo se abre el cofre del abrigo de roca del fondo, con la Pluma del Halcón.
 - 4 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina), Filo del Alba (+20 % de daño) y Pluma del Halcón (+1 vial de curación).
+- Hay seis hogueras. El Ermitaño te cede la suya al aceptar su encargo: si caes ante la dragona, vuelves allí.
 - Autoguardado en `localStorage` (`cronicas-umbral-roto.v1`) cada 25 s, en hogueras, sellos y cofres.
 
 ## Arquitectura (`js/`)
@@ -252,6 +265,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
