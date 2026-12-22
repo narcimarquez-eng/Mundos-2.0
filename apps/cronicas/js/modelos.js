@@ -28,10 +28,11 @@ export const MODELOS = {
   jabali: { url: base + 'jabali.glb', altura: 1.4, cuadrupedo: true, paso: 1.1, carrera: 6.6, nombre: 'Jabalí Corrompido' },
   oso: { url: base + 'oso.glb', altura: 2.3, cuadrupedo: true, paso: 1.5, carrera: 6.8, nombre: 'Oso del Umbral' },
   ciervoEspectral: { url: base + 'ciervoEspectral.glb', altura: 2.9, cuadrupedo: true, paso: 1.4, carrera: 9, nombre: 'Ciervo Espectral' },
-  // Vecinos: sin esqueleto, cuatro piezas que mueve js/vecinos.js (herramientas/aldeanos/unir.mjs)
-  curro: { url: base + 'curro.glb', altura: 1.9, nombre: 'Curro' },
-  rosario: { url: base + 'rosario.glb', altura: 1.7, nombre: 'Rosario' },
-  ermitano: { url: base + 'ermitano.glb', altura: 1.75, nombre: 'Ermitaño' },
+  // Vecinos: del estudio de Armaduras-glb, con ocho huesos que mueve js/vecinos.js (herramientas/aldeanos/). mide: lo que
+  // mide la persona en el archivo, sin contar el bastón
+  curro: { url: base + 'curro.glb', altura: 1.84, mide: 2.05, nombre: 'Curro' },
+  rosario: { url: base + 'rosario.glb', altura: 1.7, mide: 2.03, nombre: 'Rosario' },
+  ermitano: { url: base + 'ermitano.glb', altura: 1.8, mide: 2.08, nombre: 'Ermitaño' },
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
   // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.
@@ -78,7 +79,7 @@ export async function cargarModelos(alProgreso, personaje = 'caballero') {
         const cadera = g.scene.getObjectByName('Hips');
         if (cadera) { const v = cadera.getWorldPosition(new THREE.Vector3()); centro.x = v.x; centro.z = v.z; }
       }
-      cache.set(k, { scene: g.scene, clips, escala: def.altura / alto, def, ySuelo: -caja.min.y, centro });
+      cache.set(k, { scene: g.scene, clips, escala: def.altura / (def.mide || alto), def, ySuelo: -caja.min.y, centro });
     } catch (err) {
       console.warn('[Crónicas] no se pudo cargar el modelo', def.url, err);
     }
