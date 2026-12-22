@@ -18,6 +18,9 @@ const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const suave = u => { u = lim(u, 0, 1); return u * u * (3 - 2 * u); };
 const sube = u => { u = lim(u, 0, 1); return 1 - (1 - u) * (1 - u); }; // empieza ya en cuesta
 
+// Árboles de la ladera (terreno.arbolesBorde, 0–1). Van en grupos y solo donde la ladera es de hierba (en la roca, no)
+export const ARBOLES_LADERA = { porDefecto: 0.6, tope: { baja: 450, media: 1100, alta: 1800 }, por1000: 12, fondo: 130, pendiente: 0.9 };
+
 export const hayMontes = esc => !!(esc && esc.terreno && BORDES_MONTE[esc.terreno.bordes]);
 
 // Relieve del anillo: { altura(x, z), tierra(x, z), ancho, alto }. Solo datos: sirve también en Node
@@ -70,6 +73,25 @@ export function relieveMontes(E, esc) {
     return mar + (Math.max(base, nivel) + sierra - mar) * v;
   };
   return { altura, tierra: (x, z) => lee(seco, sitio(x, z).s), haySeco: seco.some(v => v > 0.02), hayMar: seco.some(v => v < 0.98), ancho, alto: H, nivel };
+}
+
+// Sitios para los árboles: [{ x, y, z, a, b, c }] (a, b, c: azar de 0 a 1). y = altura de la malla en ese punto
+export function sitiosLadera(E, esc, rel, altura, calidad) {
+  const t = esc.terreno, A = ARBOLES_LADERA, k = lim(t.arbolesBorde == null ? A.porDefecto : Number(t.arbolesBorde) || 0, 0, 1);
+  const m = t.tam / 2, D = Math.min(A.fondo, rel.ancho * 0.4), lado = m + D, sem = (t.gen && t.gen.semilla) || 1;
+  const rng = E.mulberry32(sem * 7 + 5), N = E.crearRuido(sem * 3 + 77), out = [];
+  if (k <= 0) return out;
+  const meta = Math.round(Math.min(A.tope[calidad] || A.tope.media, 8 * m * D / 1000 * A.por1000) * k);
+  for (let v = 0; v < meta * 30 && out.length < meta; v++) {
+    const x = (rng() * 2 - 1) * lado, z = (rng() * 2 - 1) * lado, d = Math.max(Math.abs(x), Math.abs(z)) - m, a = rng(), b = rng(), c = rng();
+    if (d < 5 || a < d / D * 0.75) continue;                       // más tupido abajo, claro hacia arriba
+    if (N.fbm(x / 60, z / 60, 2) < 0.12 - (1 - d / D) * 0.1) continue; // bosquetes y claros
+    if (rel.tierra(x, z) < 0.97) continue;
+    const y = altura(x, z), px = (altura(x + 3, z) - altura(x - 3, z)) / 6, pz = (altura(x, z + 3) - altura(x, z - 3)) / 6, s = Math.hypot(px, pz);
+    if (s > A.pendiente || y < rel.nivel + 1.5) continue;
+    out.push({ x, y: y - 0.15 - s * 0.35, z, a: rng(), b, c });
+  }
+  return out;
 }
 
 export class MontesBorde {
@@ -134,6 +156,18 @@ export class MontesBorde {
       const malla = new THREE.Mesh(g, this.material); malla.receiveShadow = true; malla.name = 'monte'; malla.userData.sinRecorte = true;
       this.grupo.add(malla);
     }
+
+    // Altura de la malla (no la del relieve: a lo lejos las filas están separadas y un árbol quedaría en el aire)
+    const alturaMalla = (x, z) => {
+      const e = Math.max(Math.abs(x), Math.abs(z)) / m, d = (e - 1) * m, ex = x / e, ez = z / e;
+      let f = 1; while (f < F - 2 && filas[f + 1] <= d) f++;
+      const u = lim((d - filas[f]) / (filas[f + 1] - filas[f]), 0, 1), g = q / t.tam;
+      const kk = lim(-ez >= m - 1e-4 ? (ex + m) * g : ex >= m - 1e-4 ? q + (ez + m) * g : ez >= m - 1e-4 ? 2 * q + (m - ex) * g : 3 * q + (m - ez) * g, 0, n - 1e-4);
+      const k0 = Math.floor(kk), w = kk - k0, Y = (ff, k) => pos[(ff * (n + 1) + k) * 3 + 1];
+      return (Y(f, k0) * (1 - w) + Y(f, k0 + 1) * w) * (1 - u) + (Y(f + 1, k0) * (1 - w) + Y(f + 1, k0 + 1) * w) * u;
+    };
+    this.sitiosArboles = () => sitiosLadera(E, esc, rel, alturaMalla, o.calidad);
+    this.bruma = T / 2; // escala de la bruma del suelo del anillo (BORDE_MONTES en js/suelos.js), para que los árboles la sigan
 
     // El agua general sigue fuera del mapa hasta la otra orilla (el mar oceánico ya llega solo)
     if (o.agua && !o.agua.userData.marOceanico && rel.hayMar) this._agua(rel, o.agua, T);

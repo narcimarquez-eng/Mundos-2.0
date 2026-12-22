@@ -587,6 +587,8 @@ test('altura de la hierba: en todo el mapa, por zonas, guardada y remuestreada',
   assert.ok(api.patch({ mapEdge: 'hills' }).ok); assert.strictEqual(ctx.esc.terreno.bordes, 'colinas');
   assert.strictEqual(api.getCurrentBlueprint().mapEdge, 'hills');
   assert.strictEqual(E.deserializar(E.serializar(ctx.esc)).escenario.terreno.bordes, 'colinas');
+  assert.ok(api.patch({ edgeTrees: 0.3 }).ok); assert.strictEqual(ctx.esc.terreno.arbolesBorde, 0.3);
+  assert.strictEqual(api.getCurrentBlueprint().edgeTrees, 0.3);
   // Plantas silvestres: se ajustan, se guardan y se quitan
   assert.ok(api.patch({ wildPlants: 0.3 }).ok); assert.strictEqual(ctx.esc.terreno.plantasSilvestres, 0.3);
   assert.strictEqual(api.getCurrentBlueprint().wildPlants, 0.3);

@@ -35,3 +35,13 @@ test('donde el borde está bajo el agua sigue el mar, con la sierra al fondo', a
   let fondo = -Infinity; for (let d = 150; d < R.ancho; d += 5) fondo = Math.max(fondo, R.altura(128 + d, 0));
   assert.ok(fondo > 15, 'otra orilla ' + fondo);
 });
+
+test('los árboles van en la ladera, fuera del mapa, sin pisar agua ni roca, y se pueden quitar', async () => {
+  const { relieveMontes, sitiosLadera, ARBOLES_LADERA } = await cargar(), e = mundo('colinas', x => (x > 40 ? -6 : 8));
+  Object.assign(e.terreno.agua, { activa: true, nivel: 0 });
+  const R = relieveMontes(E, e), a = sitiosLadera(E, e, R, R.altura, 'media');
+  assert.ok(a.length > 40 && a.length <= ARBOLES_LADERA.tope.media, 'árboles: ' + a.length);
+  for (const q of a) { assert.ok(Math.max(Math.abs(q.x), Math.abs(q.z)) > 132); assert.ok(q.y > 0.5); assert.ok(Math.abs(q.y - R.altura(q.x, q.z)) < 0.6); }
+  assert.deepStrictEqual(sitiosLadera(E, e, R, R.altura, 'media'), a);
+  e.terreno.arbolesBorde = 0; assert.strictEqual(sitiosLadera(E, e, R, R.altura, 'media').length, 0);
+});
