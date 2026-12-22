@@ -435,6 +435,16 @@
       "rotation": -28.81
     },
     {
+      "id": "hoguera_ermitano",
+      "type": "campfire",
+      "pos": {
+        "x": 101,
+        "z": 127
+      },
+      "scale": 1,
+      "rotation": 90
+    },
+    {
       "id": "portal_ancestral",
       "type": "portal",
       "pos": {
@@ -673,6 +683,7 @@
     {"id": "ciervas_1", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": -50, "z": 192}, "exact": true},
     {"id": "ciervas_2", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": 70, "z": 70}, "exact": true},
     {"id": "ciervas_3", "type": "wildlife", "species": "deer", "count": 2, "radius": 14, "pos": {"x": -110, "z": -46}, "exact": true},
+    {"id": "ciervas_4", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": -108, "z": 126}, "exact": true},
     {"id": "zorro_1", "type": "wildlife", "species": "fox", "count": 1, "radius": 18, "pos": {"x": 50, "z": 206}, "exact": true},
     {"id": "zorro_2", "type": "wildlife", "species": "fox", "count": 1, "radius": 18, "pos": {"x": -110, "z": 52}, "exact": true},
     {"id": "conejos_1", "type": "wildlife", "species": "rabbit", "count": 3, "radius": 9, "pos": {"x": 26, "z": 212}, "exact": true, "size": 1.35},

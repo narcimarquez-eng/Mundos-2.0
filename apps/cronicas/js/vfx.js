@@ -353,6 +353,12 @@ export class VFX {
     return pil;
   }
 
+  quitarPilar(p) {
+    const i = this.pilares.indexOf(p); if (i < 0) return;
+    this.pilares.splice(i, 1); this.grupo.remove(p.g);
+    p.g.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+  }
+
   _actualizarPilares(dt) {
     for (const p of this.pilares) {
       p.t += dt;
@@ -405,7 +411,8 @@ export class VFX {
     return b;
   }
 
-  disolverBarrera(b) { if (b && b.disolviendo < 0) b.disolviendo = 0; }
+  // espera: segundos antes de empezar (para que dé tiempo a llegar a la cámara)
+  disolverBarrera(b, espera = 0) { if (b && b.disolviendo < 0) { if (espera > 0) b.espera = espera; else b.disolviendo = 0; } }
 
   _actualizarBarreras(dt) {
     for (let i = this.barreras.length - 1; i >= 0; i--) {
@@ -414,6 +421,7 @@ export class VFX {
       b.mat.map.offset.y -= dt * 0.08;
       b.mat.map.offset.x += dt * 0.02;
       let op = 0.4 + 0.15 * Math.sin(b.t * 2.4);
+      if (b.espera > 0 && (b.espera -= dt) <= 0) b.disolviendo = 0;
       if (b.disolviendo >= 0) {
         b.disolviendo += dt;
         op *= Math.max(0, 1 - b.disolviendo / 2.5);

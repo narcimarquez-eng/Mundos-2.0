@@ -77,14 +77,14 @@ test('aventura: resonancia en secuencia, fallo y decaimiento', async () => {
 test('aventura: braseros, objetivos y guardado ida y vuelta', async () => {
   const S = await cargar();
   const partida = S.crearPartida();
-  assert.match(S.objetivoActual(partida), /0\/3/);
   for (let i = 0; i < 3; i++) assert.ok(S.encenderBrasero(partida.braseros, i));
   assert.ok(!S.encenderBrasero(partida.braseros, 1));
   assert.ok(partida.braseros.resuelto);
   partida.sellos.bastion = true; partida.sellos.bosque = true; partida.sellos.cascada = true;
   assert.strictEqual(S.sellosActivos(partida), 3);
-  assert.match(S.objetivoActual(partida), /Portal/);
-  assert.match(S.objetivoActual(partida, 'jefe2'), /Cristales de Enlace/);
+  const { objetivo } = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'historia.js')).href);
+  assert.match(objetivo(partida).texto, /Arco de los Titanes/);
+  assert.match(objetivo(partida, 'jefe2').texto, /Cristales de Enlace/);
   const j = S.crearEstadoJugador(); j.viales = 1; j.esencia = 42.4;
   const txt = S.serializarPartida(partida, j, { x: 12.345, z: -6.78 });
   const back = S.deserializarPartida(txt);

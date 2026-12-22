@@ -32,7 +32,7 @@ export const AJUSTES = {
   multContra: 1.6,          // el primer tajo tras una esquiva perfecta
   tiempoContra: 2.6,        // s para aprovecharlo
   tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
-  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60 },
+  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60 },
   ecosNoche: 1.5            // de noche hay más criaturas y sus ecos valen más
 };
 
@@ -332,6 +332,7 @@ export function crearPartida() {
     campeones: [],       // campeones derrotados: no vuelven
     regiones: [],        // regiones pisadas (mapa)
     encargos: crearEncargos(),
+    perro: null,         // Trufa: null (aún con Rosario), 'contigo' o 'molino'
     hora: 14,            // hora del reino (0–24)
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
@@ -365,6 +366,7 @@ export function deserializarPartida(texto) {
     p.campeones = Array.isArray(o.campeones) ? o.campeones : [];
     p.regiones = Array.isArray(o.regiones) ? o.regiones : [];
     p.encargos = sanearEncargos(o.encargos);
+    p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero
@@ -375,14 +377,4 @@ export function deserializarPartida(texto) {
   } catch (e) {
     return null;
   }
-}
-
-// Objetivo activo para el HUD según el progreso
-export function objetivoActual(partida, fase) {
-  if (partida.jefeDerrotado) return 'El Umbral está sellado. Explora el reino en paz.';
-  const n = sellosActivos(partida);
-  if (fase === 'jefe2') return 'Destruye los Cristales de Enlace para romper el escudo';
-  if (fase === 'jefe') return 'Derrota al Guardián Colosal del Umbral';
-  if (n >= 3) return 'Asciende por el Arco de los Titanes hasta el Portal Ancestral';
-  return `Reactiva los Sellos Antiguos (${n}/3)`;
 }

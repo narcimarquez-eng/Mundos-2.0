@@ -263,6 +263,20 @@ WorldAPI.patch({ pois: [
 
 En un juego, avisa cada fotograma de quién los asusta: `escena.espantarAnimales(jugador, jugador.pos, { fuerza: 1.3 })` (`fuerza`: cuánto más lejos se le oye). Lo demás (cargar, mover, pisar la hierba, dejar de dibujar los lejanos) lo hace el motor.
 
+**Cacerías.** Los lobos, zorros y linces salen de vez en cuando a por una presa cercana (ciervas, conejos…): se acercan, la persiguen y unas escapan y otras no. La que cae vuelve a nacer con su manada al rato, lejos de la vista. `hunt: false` en el POI lo evita.
+
+**Animales de un juego.** `escena.animales` permite soltar animales propios, que no se guardan en el escenario, y manejarlos:
+
+```js
+const A = escena.animales, rebano = A.soltar('oveja', 20, 40, { cantidad: 3, radio: 6 }), perro = A.soltar('perro', 0, 0);
+// los animales existen cuando ha llegado su modelo: rebano.nacida === true
+const q = A.cerca(jugador.pos.x, jugador.pos.z, 5, q => q.especie === 'oveja');
+if (q) A.guiar(q, jugador.pos, { cerca: 2.5, vel: 6 });   // la sigue, rodeando muros y agua; A.guiar(q, null) la suelta
+A.gesto(perro.lista[0], 'Bark', 1.1, enemigo.pos);        // ladra hacia un sitio (Graze: sentarse; Rest: echarse)
+rebano.mudar(60, 10);                                     // cambia su terreno · rebano.quitar()
+A.acosar(q, lobo, lobo.pos); A.abatir(q);                 // perseguir, cada fotograma, y cazar
+```
+
 **Final del mapa.** `mapEdge` (Blueprint y `patch`): `mountains` (por defecto) o `hills` (por defecto en desierto y tropical) levantan una sierra o unas colinas alrededor del mapa, fuera de él, que el jugador no puede cruzar; donde el borde está bajo el agua sigue el mar, con la sierra al fondo. `open` deja agua o niebla hasta el horizonte y `cut` el bloque cortado. No quita sitio ni cambia las alturas. Solo se ve con la cámara dentro del mapa. Desde código: `escena.setBordes('montanas')`.
 
 **Plantas silvestres.** `wildPlants` (Blueprint y `patch`, de 0 a 1; por defecto 0,6) mezcla plantas con la hierba automática según el lugar: helechos, ajo de oso y anémonas en los bosques; lirios, caltas y helecho real en las orillas; margaritas, amapolas, acianos y tréboles en la pradera; llantén, diente de león y achicoria junto a los caminos. `0` o `false` las quita. No salen en el césped corto, en lo pintado a mano (salvo flores) ni donde no hay hierba automática. Para una zona concreta con las especies que elijas, usa un POI `garden` o `flower_meadow`.

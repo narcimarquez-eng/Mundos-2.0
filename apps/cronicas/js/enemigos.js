@@ -8,8 +8,10 @@
 //  · Guardián Colosal del Umbral (jefe, 2 fases): barrido amplio, golpe sísmico con onda que hay que saltar o
 //    esquivar y aplastamiento sobre la posición del jugador; en la fase 2 se protege con un escudo arcano.
 //  · Lobo del Umbral: en manadas de tres que rodean al jugador y saltan de uno en uno; el círculo rojo marca dónde caen.
+//    Entretanto cazan ciervas, corzos, conejos y liebres (CACERIA): van tan pendientes que se les puede sorprender.
 //    Cualquier golpe corta el salto.
-//  · Brasa (dragona, jefe opcional): muerde y escupe fuego en el suelo; luego vuela en círculos lanzando bolas de fuego
+//  · Brasa (dragona): muerde y escupe fuego en el suelo; luego vuela en círculos lanzando bolas de fuego. Por debajo de la
+//    mitad de su vida añade la pasada rasante: una franja en llamas. Alterna con el picado de siempre
 //    (allí solo llega la Lanza) y cae en picado, tras lo que queda expuesta. Si te alejas, vuelve a su cubil y se cura.
 //  · Fieras corrompidas (js/fieras.js): jabalí, Oso del Umbral y Ciervo Espectral.
 //  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
@@ -170,9 +172,9 @@ const TIPOS = {
   acolito: { vida: 42, radio: 0.6, vel: 2.0, velPersigue: 3.4, aggro: 24, rango: 15, crear: crearAcolito },
   arquero: { vida: 48, radio: 0.6, vel: 2.0, velPersigue: 3.6, aggro: 32, rango: 26, crear: crearCentinela },
   lobo: { vida: 26, radio: 0.55, vel: 2.2, velPersigue: 7.4, aggro: 19, rango: 6.5, dano: 9, crear: crearCentinela },
-  dragon: { vida: 900, radio: 2.1, vel: 3, velPersigue: 4.4, aggro: 21, rango: 15, crear: crearCentinela },
+  dragon: { vida: 1400, radio: 2.1, vel: 3, velPersigue: 4.4, aggro: 21, rango: 15, crear: crearCentinela },
   ...Object.fromEntries(Object.entries(FIERAS).map(([k, f]) => [k, Object.assign({ fiera: true, crear: crearCentinela }, f)])),
-  guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
+  guardian: { vida: 1500, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
 // A partir de estos metros no se dibujan (js/recorte-lejano.js): ocupan unos pocos píxeles. Siempre más lejos que los
@@ -191,12 +193,14 @@ export const CAMPEONES = {
   colmillo: { nombre: 'Colmillo Gris, Terror del Bosque', vida: 240, escala: 1.4, dano: 20, color: '#b8ff7a' },
   grom: { nombre: 'Grom, Señor de la Orilla', vida: 280, escala: 1.35, dano: 23, color: '#7fe8ff' },
   zarpa: { nombre: 'Zarpa Negra, el Oso del Umbral', vida: 480, escala: 1.25, dano: 25, color: '#a47aff' },
-  brasa: { nombre: 'Brasa, la última dragona', vida: 900, escala: 1, dano: 24, color: '#ff7a2a' }
+  brasa: { nombre: 'Brasa, la última dragona', vida: 1400, escala: 1, dano: 24, color: '#ff7a2a' }
 };
 const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
 
 // Tiro del arquero: tensa `carga` s; los últimos `fija` s ya no corrige la puntería (aviso para esquivar)
 // Salto del lobo: avisa `carga` s, vuela `salto` s y cae en un círculo de `radio` m
+export const CACERIA = { cada: [30, 70], alcance: 74, acecha: 30, dura: 13, come: 15, vel: 9.6, ven: 12, venComiendo: 8 };
+const LOMO = { C: { largo: 1.4 } };
 export const LOBO = { carga: 0.62, salto: 0.24, radio: 1.5, ronda: 5.2 };
 export const DRAGON = { altura: 8.5, cubil: 24, abandona: 58, bolas: 4 };
 
@@ -269,10 +273,15 @@ export class GestorEnemigos {
     this.sdk = opts.sdk || null; // colisiones del motor: rocas y muros paran las flechas
     this.audio = opts.audio;
     this.al = opts.callbacks; // { danarJugador(d, desde, tipo), muerte(enemigo), golpeJefe(), faseJefe(n) }
+    this.fauna = opts.fauna || null; // animales del motor: las presas de los lobos
+    this.vedado = opts.vedado || (() => false); // (x, z) → true donde no cazan (la ciudadela)
+    this.cazas = new Map(); this._tCaza = new Map(); // por manada: { presa, t, corre, come } y s hasta la próxima
     this.lista = [];
     this.orbes = [];
     this.flechas = [];
-    this.bolas = []; // bolas de fuego de la dragona
+    this.bolas = []; // bolas de fuego de la dragona y rocas del Guardián
+    this.ondas = []; // ondas sísmicas del Guardián que aún viajan
+    this.multVida = 1; // dificultad
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
     this.scene.add(this.grupo);
     this._tmp = new THREE.Vector3();
@@ -290,6 +299,7 @@ export class GestorEnemigos {
     const clave = opts.modelo || MODELO_POR_TIPO[tipo];
     if (clave && this.modelos[clave]) opts.datosModelo = this.modelos[clave];
     const e = new Enemigo(tipo, x, z, opts);
+    e.vida = e.vidaMax = Math.round(e.vidaMax * this.multVida);
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
     e.modelo.userData.recorte = RECORTE[tipo] || RECORTE.normal;
@@ -299,6 +309,12 @@ export class GestorEnemigos {
     if (tipo === 'guardian') this.jefe = e;
     this._crearBarra(e);
     return e;
+  }
+
+  // Cambio de dificultad en plena partida: conserva la proporción de vida de cada uno
+  ponerMultVida(m) {
+    for (const e of this.lista) { const base = e.vidaMax / this.multVida, k = e.vida / e.vidaMax; e.vidaMax = Math.round(base * m); if (!e.muerto) e.vida = Math.max(1, e.vidaMax * k); }
+    this.multVida = m;
   }
 
   _crearBarra(e) {
@@ -316,14 +332,15 @@ export class GestorEnemigos {
   }
 
   quitarTodos() {
+    this.cazas.clear(); this._tCaza.clear();
     for (const e of this.lista) this._quitarModelo(e);
     this.lista.length = 0;
     for (const o of this.orbes) this._quitarOrbe(o);
     this.orbes.length = 0;
     for (const f of this.flechas) this.grupo.remove(f.m);
     this.flechas.length = 0;
-    for (const b of this.bolas) { this.grupo.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.vfx.quitar(b.aviso); }
-    this.bolas.length = 0;
+    for (const b of this.bolas) { this.grupo.remove(b.m); if (!b.roca) { b.m.geometry.dispose(); b.m.material.dispose(); } this.vfx.quitar(b.aviso); }
+    this.bolas.length = 0; this.ondas.length = 0;
     this.jefe = null;
   }
 
@@ -342,6 +359,7 @@ export class GestorEnemigos {
 
   destruir() {
     this.quitarTodos();
+    if (this._geoRoca) { this._geoRoca.dispose(); this._matRoca.dispose(); }
     this.scene.remove(this.grupo);
     for (const k of Object.keys(mats)) { mats[k].dispose(); delete mats[k]; }
     if (_piezasFlecha) { for (const x of Object.values(_piezasFlecha)) x.dispose(); _piezasFlecha = null; }
@@ -387,7 +405,7 @@ export class GestorEnemigos {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
-    if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
+    if (e.estado === 'patrulla' || e.estado === 'caza') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
     if (an && e.vida > 0 && e.tipo !== 'dragon' && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
@@ -403,7 +421,7 @@ export class GestorEnemigos {
       this._cancelarTelegrafo(e);
       e.estado = 'transicion'; e.tEstado = 0;
       if (this.al.faseJefe) this.al.faseJefe(2);
-    }
+    } else if (e.tipo === 'guardian' && e.fase === 2 && e.vida <= e.vidaMax * 0.25) { e.fase = 3; e.siguiente = 'lluvia'; if (this.al.faseJefe) this.al.faseJefe(3); }
     return true;
   }
 
@@ -616,6 +634,7 @@ export class GestorEnemigos {
     this._actualizarOrbes(dt, jugador);
     this._actualizarFlechas(dt, jugador);
     this._actualizarBolas(dt, jugador);
+    this._actualizarOndas(jugador);
     // separación sencilla entre enemigos
     for (let i = 0; i < this.lista.length; i++) for (let j = i + 1; j < this.lista.length; j++) {
       const a = this.lista[i], b = this.lista[j];
@@ -715,12 +734,15 @@ export class GestorEnemigos {
         if (!e.objPatrulla || e.tEstado > 7) { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 5; e.objPatrulla = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; e.tEstado = 0; }
         const lejosCasa = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 12;
         this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, lejosCasa ? 6 : def.vel);
+        this._buscarPresa(e, manada, dt, dist);
         // si uno te ve, va toda la manada
         if (dist < def.aggro) { for (const q of manada) if (q.estado === 'patrulla') { q.estado = 'persigue'; q.tEstado = 0; q.espera = 0.6 + Math.random() * 1.6; } if (this.audio && this.audio.aullido) this.audio.aullido(); }
         break;
       }
+      case 'caza': this._cazar(e, manada, dt, dist); break;
       case 'persigue': {
-        if (dist > def.aggro * 2 || Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 48) { e.estado = 'patrulla'; e.tEstado = 0; e.objPatrulla = null; break; }
+        const c0 = e.centro || e.home; // si estaban cazando, su terreno es donde te vieron
+        if (dist > def.aggro * 2 || Math.hypot(e.pos.x - c0.x, e.pos.z - c0.z) > 48) { e.estado = 'patrulla'; e.tEstado = 0; e.objPatrulla = null; e.centro = null; break; }
         // cada uno ocupa su sitio en un corro que gira alrededor del jugador
         const a = manada.indexOf(e) / manada.length * Math.PI * 2 + this._tCorro(e.manada), ox = jp.x + Math.sin(a) * LOBO.ronda, oz = jp.z + Math.cos(a) * LOBO.ronda;
         const d = Math.hypot(ox - e.pos.x, oz - e.pos.z);
@@ -754,6 +776,48 @@ export class GestorEnemigos {
       case 'aturdido': e.vuelo = 0; if (e.tEstado > 0.55) { e.estado = 'persigue'; e.tEstado = 0; e.espera = 0.9 + Math.random(); } break;
     }
     this._posar(e, dt, velMov);
+  }
+
+  // Cada tanto, si no andas cerca, la manada sale a por el animal más próximo
+  _buscarPresa(e, manada, dt, dist) {
+    if (!this.fauna || manada[0] !== e) return;
+    const t = (this._tCaza.get(e.manada) ?? 8 + Math.random() * 20) - dt, [a, b] = CACERIA.cada; this._tCaza.set(e.manada, t);
+    if (t > 0) return;
+    this._tCaza.set(e.manada, a + Math.random() * (b - a));
+    const presa = dist > 24 && manada.every(q => q.estado === 'patrulla') && this.fauna.presa(e.home.x, e.home.z, ['cierva', 'corzo', 'conejo', 'liebre'], CACERIA.alcance, q => !this.vedado(q.x, q.z));
+    if (!presa) return;
+    this.cazas.set(e.manada, { presa, t: 0, corre: false, come: false });
+    for (const q of manada) { q.estado = 'caza'; q.tEstado = 0; }
+    if (dist < 80 && this.audio && this.audio.aullido) this.audio.aullido();
+  }
+
+  // Persecución: cada lobo abre un poco por su lado. Si te ven, o atacas a uno, sueltan la presa y van a por ti
+  _cazar(e, manada, dt, dist) {
+    const c = this.cazas.get(e.manada), P = c && c.presa, guia = manada.find(q => q.estado === 'caza') === e, i = manada.indexOf(e);
+    const acabar = estado => { this.cazas.delete(e.manada); for (const q of manada) if (q.estado === 'caza') { q.estado = estado; q.tEstado = 0; q.objPatrulla = null; if (estado === 'persigue') { q.espera = 0.8 + Math.random() * 1.6; q.centro = { x: q.pos.x, z: q.pos.z }; } } };
+    if (!c) { acabar('patrulla'); return; }
+    if (dist < (c.come ? CACERIA.venComiendo : CACERIA.ven) || manada.some(q => q.estado !== 'caza')) {
+      const salvada = c.corre && !c.come && c.t > 0.8 && P.estado !== 'caido'; acabar('persigue');
+      if (salvada && this.al.salvada) this.al.salvada(P, e); return;
+    }
+    const L = P.m.C.largo * P.m.tam;
+    if (c.come) {
+      const a = i / manada.length * Math.PI * 2, R = L * 0.35 + 0.95, x = P.x + Math.sin(a) * R, z = P.z + Math.cos(a) * R;
+      if (Math.hypot(x - e.pos.x, z - e.pos.z) > 0.35) this._mover(e, dt, x, z, 2.4); else this._girarHacia(e, Math.atan2(P.x - e.pos.x, P.z - e.pos.z), dt, 6);
+      if (guia && (c.t += dt) > CACERIA.come) acabar('patrulla');
+      return;
+    }
+    const d = Math.hypot(P.x - e.pos.x, P.z - e.pos.z), abre = Math.min(3.5, d * 0.25) * (i - 1), k = Math.atan2(P.x - e.pos.x, P.z - e.pos.z) + Math.PI / 2;
+    if (!c.corre && (d < P.m.C.susto * 0.9 || P.estado === 'huye')) { c.corre = true; c.t = 0; } // se acercan al trote; cuando los ve, a correr
+    if (c.corre) this.fauna.acosar(P, e, e.pos);
+    let x = P.x + Math.sin(k) * abre, z = P.z + Math.cos(k) * abre;
+    if (d > 3) { // rodeando rocas, muros y agua
+      if ((e._tRumbo = (e._tRumbo || 0) - dt) <= 0) { e._tRumbo = 0.2; e._rumbo = this.fauna.rumbo({ x: e.pos.x, z: e.pos.z, m: LOMO }, Math.atan2(x - e.pos.x, z - e.pos.z)); }
+      x = e.pos.x + Math.sin(e._rumbo) * 3; z = e.pos.z + Math.cos(e._rumbo) * 3;
+    }
+    this._mover(e, dt, x, z, c.corre ? this.fauna.velCaza(P, CACERIA.vel) : 5);
+    if (d < 0.9 + L * 0.35 && P.estado !== 'caido') { this.fauna.abatir(P); c.come = true; c.t = 0; e._animEstado = null; if (dist < 60 && this.audio) this.audio.grunido(); return; }
+    if (guia && ((c.t += dt) > (c.corre ? CACERIA.dura : CACERIA.acecha) || (c.corre && d > 48) || this.vedado(P.x, P.z) || P.estado === 'caido')) acabar('patrulla');
   }
 
   // Ángulo del corro de una manada: gira despacio y cambia de sentido
@@ -820,8 +884,28 @@ export class GestorEnemigos {
         e.tBola -= dt;
         if (e.tBola <= 0) {
           if (e.bolas < DRAGON.bolas + (furia ? 2 : 0)) { e.bolas++; e.tBola = furia ? 0.85 : 1.15; this._lanzarBola(e, jp); }
-          else { e.ataqueActual = { tipo: 'picado', dur: 1.35, x: jp.x, z: jp.z, x0: e.pos.x, z0: e.pos.z, y0: e.vuelo }; e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: 5.2, dur: 1.35, color: '#ff3a1e' }); pasar('picado'); clip('Glide', { fundido: 0.2 }); if (this.audio) this.audio.rugido(); }
+          else if (furia && !e.paso) {
+            // pasada rasante: cruza por encima de ti dejando una franja en llamas; después, más bolas y el picado
+            const L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, largo = L + 15;
+            e.paso = true; e.ataqueActual = { tipo: 'pasada', dur: 1.25, x0: e.pos.x, z0: e.pos.z, ux, uz, largo, y0: e.vuelo };
+            e.telegrafo = this.vfx.telegrafoRecto(e.pos.x, e.pos.z, { largo, ancho: 6, yaw: cara, dur: 1.25, color: '#ff5a1e' });
+            pasar('pasada'); clip('Glide', { fundido: 0.3 }); if (this.audio) this.audio.rugido();
+          } else { e.paso = false; e.ataqueActual = { tipo: 'picado', dur: 1.35, x: jp.x, z: jp.z, x0: e.pos.x, z0: e.pos.z, y0: e.vuelo }; e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: 5.2, dur: 1.35, color: '#ff3a1e' }); pasar('picado'); clip('Glide', { fundido: 0.2 }); if (this.audio) this.audio.rugido(); }
         }
+        break;
+      }
+      case 'pasada': {
+        const a = e.ataqueActual, cruza = 1.0, k = (e.tEstado - a.dur) / cruza;
+        this._girarHacia(e, Math.atan2(a.ux, a.uz), dt, 9); e.vuelo = a.y0 + (4 - a.y0) * Math.min(1, e.tEstado / a.dur);
+        if (k < 0) { if (Math.random() < dt * 40) this.vfx.emitir(...this._boca(e), { color: '#ffb04a', vel: 1.5, vida: 0.4, tam: 0.5 }); break; }
+        if (e.telegrafo) { this.vfx.quitar(e.telegrafo); e.telegrafo = null; if (this.audio) this.audio.fuego(); }
+        const s = Math.min(1, k) * a.largo; e.pos.x = a.x0 + a.ux * s; e.pos.z = a.z0 + a.uz * s;
+        const y = this.alturaEn(e.pos.x, e.pos.z);
+        for (let q = 0; q < 5; q++) { const w = (Math.random() - 0.5) * 6; this.vfx.emitir(e.pos.x + a.uz * w, y + 0.4, e.pos.z - a.ux * w, { color: q % 2 ? '#ff7a1e' : '#ffd36a', vel: 0.8, subida: 3, vida: 1.1, tam: 1.1 }); }
+        const px = jp.x - a.x0, pz = jp.z - a.z0, avance = px * a.ux + pz * a.uz, lado = Math.abs(px * a.uz - pz * a.ux);
+        if (!a.dado && lado < 3 && Math.abs(avance - s) < 2.4 && jp.y - y < 5) { a.dado = true; this.al.danarJugador(24, e.pos, 'fuego'); }
+        if (k < 1) break;
+        e.ang = Math.atan2(e.pos.x - e.home.x, e.pos.z - e.home.z); e.bolas = DRAGON.bolas; e.tBola = 0.9; pasar('vuela');
         break;
       }
       case 'picado': {
@@ -854,12 +938,13 @@ export class GestorEnemigos {
     for (let i = this.bolas.length - 1; i >= 0; i--) {
       const b = this.bolas[i], k = Math.min(1, (b.t += dt) / b.dur);
       b.m.position.set(b.x0 + (b.x - b.x0) * k, b.y0 + (b.y - b.y0) * k + Math.sin(k * Math.PI) * 1.5, b.z0 + (b.z - b.z0) * k);
-      this.vfx.emitir(b.m.position.x, b.m.position.y, b.m.position.z, { color: '#ff8a2a', vel: 0.8, vida: 0.4, tam: 0.6 });
+      if (b.roca) { b.m.position.y = b.y0 + (b.y - b.y0) * k * k; b.m.rotation.x += dt * 4; }
+      this.vfx.emitir(b.m.position.x, b.m.position.y, b.m.position.z, { color: b.roca ? '#b8956a' : '#ff8a2a', vel: 0.8, vida: 0.4, tam: 0.6 });
       if (k < 1) continue;
-      this._golpeZona(b.e, jugador, b.x, b.z, 2.6, null, 15, 'fuego');
-      this.vfx.emitir(b.x, b.y + 0.4, b.z, { n: 40, color: '#ff9a3a', vel: 7, subida: 2, vida: 0.8, tam: 0.5, gravedad: 5 });
+      this._golpeZona(b.e, jugador, b.x, b.z, 2.6, null, b.roca ? 20 : 15, b.roca ? 'tajo' : 'fuego');
+      this.vfx.emitir(b.x, b.y + 0.4, b.z, { n: 40, color: b.roca ? '#c9a27a' : '#ff9a3a', vel: 7, subida: 2, vida: 0.8, tam: 0.5, gravedad: 5 });
       if (this.audio) this.audio.impactoCarne();
-      this.vfx.quitar(b.aviso); this.grupo.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.bolas.splice(i, 1);
+      this.vfx.quitar(b.aviso); this.grupo.remove(b.m); if (!b.roca) { b.m.geometry.dispose(); b.m.material.dispose(); } this.bolas.splice(i, 1);
     }
   }
 
@@ -1031,40 +1116,44 @@ export class GestorEnemigos {
       this._posar(e, dt, 0);
       return;
     }
-    const rapido = e.fase === 2 ? 0.78 : 1;
+    const rapido = e.fase >= 2 ? 0.78 : 1;
     let velMov = 0;
     if (e.estado === 'persigue') {
       // no salir de la arena
       const objX = arena ? THREE.MathUtils.clamp(jugador.pos.x, arena.x - arena.r, arena.x + arena.r) : jugador.pos.x;
       const objZ = arena ? THREE.MathUtils.clamp(jugador.pos.z, arena.z - arena.r, arena.z + arena.r) : jugador.pos.z;
-      if (dist > 6) { this._mover(e, dt, objX, objZ, e.def.velPersigue * (e.fase === 2 ? 1.25 : 1)); velMov = 2; }
+      if (dist > 6) { this._mover(e, dt, objX, objZ, e.def.velPersigue * (e.fase >= 2 ? 1.25 : 1)); velMov = 2; }
       else this._girarHacia(e, Math.atan2(dx, dz), dt, 3);
       if (e.tEstado > 1.0 * rapido) {
         const r = Math.random();
         let tipo;
         if (dist < 8.5) tipo = r < 0.55 ? 'barrido' : 'sismo';
         else tipo = r < 0.55 ? 'aplastar' : 'sismo';
+        if (e.fase === 3 && (e.siguiente || Math.random() < 0.34)) { tipo = e.siguiente || 'lluvia'; e.siguiente = null; }
         this._iniciarAtaqueJefe(e, tipo, jugador, rapido);
       }
     } else if (e.estado === 'prepara') {
       const a = e.ataqueActual;
       const k = Math.min(1, e.tEstado / a.dur);
       if (a.tipo === 'barrido') { ud.brazos[1].rotation.x = -k * 1.4; ud.brazos[1].rotation.z = k * 1.2; ud.cuerpo.rotation.y = k * 0.6; }
-      else if (a.tipo === 'sismo') { ud.brazos[0].rotation.x = -k * 2.8; ud.brazos[1].rotation.x = -k * 2.8; }
+      else if (a.tipo === 'sismo' || a.tipo === 'lluvia') { ud.brazos[0].rotation.x = -k * 2.8; ud.brazos[1].rotation.x = -k * 2.8; }
       else { ud.brazos[0].rotation.x = -k * 2.2; this._girarHacia(e, Math.atan2(dx, dz), dt, 2); }
       if (e.tEstado >= a.dur) this._golpeJefe(e, a, jugador);
     } else if (e.estado === 'ataca') {
       const a = e.ataqueActual;
-      if (a && a.onda) {
-        // la onda sísmica viaja: daña si el jugador está en la banda y en el suelo
-        const r = a.onda.radio;
-        const d = Math.hypot(jugador.pos.x - a.cx, jugador.pos.z - a.cz);
-        if (!a.dano && Math.abs(d - r) < 1.0 && !jugador.enAire && r > 2) { a.dano = true; this.al.danarJugador(22, e.pos, 'sismo'); }
-        if (!a.onda.vivo) a.onda = null;
+      if (a && a.tipo === 'sismo' && e.fase === 3 && !a.segunda && e.tEstado > 0.6) { a.segunda = true; this._ondaSismica(e); if (this.audio) this.audio.onda(); if (this.al.golpeJefe) this.al.golpeJefe('sismo'); }
+      if (a && a.tipo === 'lluvia') {
+        // rocas de la grieta: la primera y una de cada tres, donde estás; las demás, alrededor
+        a.tRoca -= dt;
+        if (a.rocas < 7 && a.tRoca <= 0) {
+          const cerca = a.rocas % 3 === 0, an = Math.random() * Math.PI * 2, r = cerca ? 0 : 3 + Math.random() * 6;
+          a.rocas++; a.tRoca = 0.3; this._caeRoca(e, jugador.pos.x + Math.cos(an) * r, jugador.pos.z + Math.sin(an) * r);
+        }
+        if (a.rocas < 7) { this._posar(e, dt, 0); return; }
       }
       for (const b of ud.brazos) { b.rotation.x *= 1 - Math.min(1, dt * 4); b.rotation.z *= 1 - Math.min(1, dt * 4); }
       ud.cuerpo.rotation.y *= 1 - Math.min(1, dt * 4);
-      if (e.tEstado > 0.7) { e.estado = 'recupera'; e.tEstado = 0; }
+      if (e.tEstado > (a && a.tipo === 'lluvia' ? 0 : 0.7)) { e.estado = 'recupera'; e.tEstado = 0; }
     } else if (e.estado === 'recupera') {
       ud.cuerpo.rotation.x = 0.12; // ventana de castigo clara
       if (e.tEstado > 1.5 * rapido) { ud.cuerpo.rotation.x = 0; e.estado = 'persigue'; e.tEstado = 0; }
@@ -1072,9 +1161,26 @@ export class GestorEnemigos {
     this._posar(e, dt, velMov);
   }
 
+  // La onda viaja sola hasta el borde: daña si te alcanza con los pies en el suelo
+  _ondaSismica(e) { this.ondas.push({ e, x: e.pos.x, z: e.pos.z, fx: this.vfx.onda(e.pos.x, e.pos.z, { radio: 24, dur: 1.6, color: '#ff7a2a' }), dano: false }); }
+  _actualizarOndas(jugador) {
+    for (let i = this.ondas.length - 1; i >= 0; i--) {
+      const o = this.ondas[i], r = o.fx.radio;
+      if (!o.fx.vivo || o.e.muerto) { this.ondas.splice(i, 1); continue; }
+      if (!o.dano && r > 2 && !jugador.enAire && Math.abs(Math.hypot(jugador.pos.x - o.x, jugador.pos.z - o.z) - r) < 1) { o.dano = true; this.al.danarJugador(22, { x: o.x, y: 0, z: o.z }, 'sismo'); }
+    }
+  }
+
+  _caeRoca(e, x, z) {
+    if (!this._geoRoca) { this._geoRoca = new THREE.DodecahedronGeometry(1.1, 0); this._matRoca = new THREE.MeshStandardMaterial({ color: '#6d6258', roughness: 0.95, emissive: '#ff5a1e', emissiveIntensity: 0.35 }); }
+    const m = new THREE.Mesh(this._geoRoca, this._matRoca), y = this.alturaEn(x, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); m.position.set(x, y + 28, z); this.grupo.add(m);
+    this.bolas.push({ m, e, roca: true, x0: x, y0: y + 28, z0: z, x, y, z, t: 0, dur: 1.15, aviso: this.vfx.telegrafo(x, z, { radio: 2.6, dur: 1.15, color: '#ff4a1e' }) });
+  }
+
   _iniciarAtaqueJefe(e, tipo, jugador, rapido) {
     e.estado = 'prepara'; e.tEstado = 0;
     const dur = (tipo === 'barrido' ? 1.25 : tipo === 'sismo' ? 1.4 : 1.1) * rapido;
+    if (tipo === 'lluvia') { e.ataqueActual = { tipo, dur: 1.1 }; if (this.audio) this.audio.rugido(); return; }
     e.ataqueActual = { tipo, dur };
     if (tipo === 'barrido') e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 8.5, arco: Math.PI * 1.1, yaw: e.yaw, dur, color: '#ff9a2e' });
     else if (tipo === 'sismo') e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 4.5, dur, color: '#ff6a1e' });
@@ -1089,14 +1195,13 @@ export class GestorEnemigos {
     this._cancelarTelegrafo(e);
     e.ataqueActual = a;
     e.estado = 'ataca'; e.tEstado = 0;
-    if (a.tipo === 'barrido') {
+    if (a.tipo === 'lluvia') { a.rocas = 0; a.tRoca = 0; }
+    else if (a.tipo === 'barrido') {
       this._golpeZona(e, jugador, e.pos.x, e.pos.z, 8.8, Math.PI * 0.56, 26, 'barrido');
       this.vfx.onda(e.pos.x, e.pos.z, { radio: 8.5, dur: 0.35, color: '#ffb04a' });
     } else if (a.tipo === 'sismo') {
       this._golpeZona(e, jugador, e.pos.x, e.pos.z, 4.5, null, 30, 'sismo');
-      a.cx = e.pos.x; a.cz = e.pos.z;
-      a.onda = this.vfx.onda(e.pos.x, e.pos.z, { radio: 24, dur: 1.6, color: '#ff7a2a' });
-      a.dano = false;
+      this._ondaSismica(e);
       this.vfx.emitir(e.pos.x, e.pos.y + 0.5, e.pos.z, { n: 80, color: '#c9a27a', vel: 10, vida: 1.0, tam: 0.5, gravedad: 9, dispersion: 4 });
     } else {
       e.pos.x += (a.x - e.pos.x) * 0.25; e.pos.z += (a.z - e.pos.z) * 0.25;

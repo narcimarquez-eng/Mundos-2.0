@@ -342,6 +342,25 @@ export class AudioAventura {
   }
 
   // Bramido del ciervo espectral
+  // Ladridos seguidos: un golpe de voz grave que sube y cae, con su aire
+  ladrido(n = 2) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    for (let i = 0; i < n; i++) {
+      const t = c.currentTime + i * 0.36 + (i > 1 ? 0.35 : 0) + Math.random() * 0.03, k = 0.94 + Math.random() * 0.12, o = c.createOscillator(), f = c.createBiquadFilter(), g = this._salida(true); o.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 1.1;
+      o.frequency.setValueAtTime(300 * k, t); o.frequency.linearRampToValueAtTime(560 * k, t + 0.045); o.frequency.exponentialRampToValueAtTime(230 * k, t + 0.16); f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1500, t + 0.05); f.frequency.linearRampToValueAtTime(600, t + 0.17);
+      this._env(g, t, 0.012, 0.34, 0.15); o.connect(f); f.connect(g); o.start(t); o.stop(t + 0.2);
+      const s = this._fuenteRuido(false), b = c.createBiquadFilter(), gs = this._salida(true); b.type = 'bandpass'; b.frequency.value = 1300; b.Q.value = 0.8; this._env(gs, t, 0.008, 0.1, 0.09); s.connect(b); b.connect(gs); s.start(t, Math.random(), 0.13);
+    }
+  }
+
+  balido(vol = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, k = 0.9 + Math.random() * 0.25, o = c.createOscillator(), tr = c.createOscillator(), am = c.createGain(), pr = c.createGain(), f = c.createBiquadFilter(), g = this._salida(true); o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 1.4;
+    o.frequency.setValueAtTime(390 * k, t); o.frequency.linearRampToValueAtTime(430 * k, t + 0.12); o.frequency.linearRampToValueAtTime(345 * k, t + 0.75); tr.frequency.value = 9.5; pr.gain.value = 0.45; am.gain.value = 0.6; tr.connect(pr); pr.connect(am.gain);
+    this._env(g, t, 0.05, 0.2 * vol, 0.7); o.connect(f); f.connect(am); am.connect(g); o.start(t); tr.start(t); o.stop(t + 0.82); tr.stop(t + 0.82);
+  }
+
   bramido() {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime, g = this._salida(true), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1500, t + 0.5); lp.frequency.linearRampToValueAtTime(420, t + 1.5);

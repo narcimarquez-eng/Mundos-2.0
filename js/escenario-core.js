@@ -222,16 +222,16 @@
   // a tamaño real y horneados con tools/animales/hornear.mjs.
   //   en: nombres que entienden las IA (WorldAPI species); el primero es el que se enseña y se guarda en los Blueprints
   //   v: m/s al paso y a la carrera; susto: m a los que huye de quien se acerca; largo: m de cuerpo; grupo: manada normal
-  //   manso: no huye; bajo: la hierba lo tapa y abre más claro; sitio: dónde vive (pradera, bosque, montana, orilla); biomas: donde sale solo con `wildlife` automático
+  //   caza: a qué especies persigue; manso: no huye; bajo: la hierba lo tapa y abre más claro; sitio: dónde vive (pradera, bosque, montana, orilla); biomas: donde sale solo con `wildlife` automático
   const TEMPLADOS = ['templado', 'otono'];
   const ANIMALES = {
     ciervo: { n: 'Ciervo', en: ['stag', 'red_deer', 'buck', 'elk_stag'], v: [1.2, 8], susto: 18, largo: 2.2, grupo: 1, sitio: 'bosque', biomas: TEMPLADOS },
     cierva: { n: 'Cierva', en: ['deer', 'doe', 'hind'], v: [1.1, 8], susto: 17, largo: 1.8, grupo: 4, sitio: 'pradera', biomas: TEMPLADOS },
     corzo: { n: 'Corzo', en: ['roe_deer', 'gazelle', 'antelope'], v: [0.9, 6.5], susto: 16, largo: 1.2, grupo: 2, sitio: 'bosque', biomas: ['templado', 'otono', 'tropical'] },
     jabali: { n: 'Jabalí', en: ['boar', 'wild_boar'], v: [1, 6], susto: 12, largo: 1.7, grupo: 3, sitio: 'bosque', biomas: ['templado', 'otono', 'tropical'] },
-    zorro: { n: 'Zorro', en: ['fox', 'red_fox'], v: [0.8, 5.5], susto: 13, largo: 1.1, grupo: 1, sitio: 'bosque', biomas: ['templado', 'otono', 'nevado', 'desierto'] },
-    lobo: { n: 'Lobo', en: ['wolf', 'wolves', 'grey_wolf'], v: [1.1, 7], susto: 14, largo: 1.8, grupo: 4, sitio: 'bosque', biomas: ['nevado', 'otono', 'volcanico'] },
-    lince: { n: 'Lince', en: ['lynx', 'bobcat', 'wildcat'], v: [0.8, 5.5], susto: 16, largo: 1.1, grupo: 1, sitio: 'bosque', biomas: ['nevado', 'tropical', 'desierto'] },
+    zorro: { caza: ['conejo', 'liebre', 'ardilla', 'marmota'], n: 'Zorro', en: ['fox', 'red_fox'], v: [0.8, 5.5], susto: 13, largo: 1.1, grupo: 1, sitio: 'bosque', biomas: ['templado', 'otono', 'nevado', 'desierto'] },
+    lobo: { caza: ['cierva', 'corzo', 'conejo', 'liebre', 'reno', 'rebeco'], n: 'Lobo', en: ['wolf', 'wolves', 'grey_wolf'], v: [1.1, 7], susto: 14, largo: 1.8, grupo: 4, sitio: 'bosque', biomas: ['nevado', 'otono', 'volcanico'] },
+    lince: { caza: ['conejo', 'liebre', 'ardilla', 'marmota', 'corzo'], n: 'Lince', en: ['lynx', 'bobcat', 'wildcat'], v: [0.8, 5.5], susto: 16, largo: 1.1, grupo: 1, sitio: 'bosque', biomas: ['nevado', 'tropical', 'desierto'] },
     oso: { n: 'Oso pardo', en: ['bear', 'brown_bear', 'grizzly'], v: [1, 4.6], susto: 9, largo: 2.2, grupo: 1, sitio: 'bosque', biomas: ['templado', 'nevado', 'otono'] },
     conejo: { n: 'Conejo', en: ['rabbit', 'bunny'], v: [0.5, 4.5], susto: 9, largo: 0.4, grupo: 4, sitio: 'pradera', biomas: ['templado', 'otono', 'tropical', 'desierto'] },
     liebre: { n: 'Liebre', en: ['hare', 'jackrabbit'], v: [0.7, 6.5], susto: 11, largo: 0.6, grupo: 2, sitio: 'pradera', biomas: ['templado', 'desierto', 'nevado', 'volcanico'] },

@@ -57,6 +57,7 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | V | Primera / tercera persona |
 | Rueda | Distancia de la cámara |
 | N | Mapa del reino |
+| J | Diario: capítulos, pasos y lo que hay por tu cuenta (también tocando el objetivo) |
 | M | Silenciar el audio |
 | F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
@@ -139,6 +140,9 @@ etiquetas `apple-mobile-web-app-*`.
 
 - **Lobos del Umbral**: manadas de tres (`MANADAS` en `js/aventura.js`). Rodean al jugador y salta uno cada vez, al sitio que
   marca el círculo. Cualquier golpe corta el salto (`LOBO` en `js/enemigos.js`).
+  - **Cazan** (`CACERIA`): cada 30–70 s, si no andas cerca, una manada acecha y persigue a la cierva, el corzo, el conejo o la
+    liebre más próximos; unas escapan y otras no. No entran en la ciudadela. Van tan pendientes que no te ven hasta 12 m (8 m
+    si comen): se les puede sorprender. Si les cortas la carrera, la presa se salva y ganas 8 ❖.
 - **Fieras corrompidas** (`js/fieras.js`; `FIERAS` tiene sus números):
   - *Jabalí Corrompido*: escarba, marca una franja en el suelo y embiste en línea recta sin poder girar. Si choca con una
     roca, un árbol o un muro queda aturdido 2,7 s. La Lanza o un golpe de 28 o más le cortan la carga.
@@ -148,22 +152,61 @@ etiquetas `apple-mobile-web-app-*`.
 - **Animales pacíficos**: ciervas, corzos, zorros, conejos, liebres, ardillas, nutrias, rebecos y las ovejas del molino. Son
   POIs `wildlife` del Blueprint (`mundo/cronicas-umbral-roto.blueprint.json`) y los mueve el motor (`js/animales.js` de la raíz):
   para poner más basta con otro POI. Huyen de quien se acerca, antes si corre o va a caballo; las ovejas no. No se les puede herir.
-- **Brasa, la última dragona** (opcional, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
+- **Brasa, la última dragona** (capítulo III, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
   fuego de lejos; cada tres ataques despega, vuela en círculos lanzando bolas de fuego (allí solo llega la Lanza) y cae en
   picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
   cura. No reaparece, y deja la **Escama de Brasa** (−10 % de daño recibido).
+  Con menos de media vida añade la **pasada rasante**: avisa con una franja en el suelo y la cruza dejándola en llamas.
+
+### Dificultad (`js/dificultad.js`)
+
+Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. Es una preferencia del navegador, no de la partida.
+
+| Nivel | Daño que recibes | Vida de los enemigos | Ecos |
+|---|---|---|---|
+| Historia | ×0,55 | ×0,75 | ×1 |
+| Aventura | ×1 | ×1 | ×1 |
+| Leyenda | ×1,4 | ×1,3 | ×1,25 |
+
+## La historia (`js/historia.js`, `js/guia.js`)
+
+Los encargos de los vecinos y la misión principal son una sola historia, en cuatro capítulos que van en orden:
+
+| Capítulo | Pasos |
+|---|---|
+| I · El pan del valle | Curro y sus sacos → **Runa de Savia** → primera mejora en la forja → Sello del Bosque |
+| II · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → Sello de la Cascada |
+| III · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → Sello del Bastión |
+| IV · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+
+- La prueba de cada Sello duerme tras una cortina de runas hasta que el vecino entrega lo que la despierta (`selloAbierto`,
+  `premio` en `encargos.js`). Al tocarla antes, dice a quién hay que ver. El resto del mapa se puede explorar sin orden.
+- El paso actual está siempre arriba, con su capítulo; en la brújula, con distancia (si queda a un lado, pegado al borde con
+  una flecha); en el mundo, con una columna de luz dorada, y en el mapa, con una marca que late.
+- El capítulo y el paso **no se guardan**: se deducen de la partida (`pasoActual`). En una partida anterior, un Sello que ya
+  brilla da por hecho su capítulo, y los encargos que quedaran son opcionales.
+- Para añadir un paso: una entrada `{ texto, destino, hecho }` en `CAPITULOS` y, si el `destino` es de un tipo nuevo, su sitio
+  en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
+- Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
 
 ## Vecinos y encargos (`js/encargos.js`, `js/vecinos.js`)
 
-Tres vecinos cuentan qué pasó en el reino y hacen un encargo cada uno. Un «!» sobre la cabeza indica que tienen algo que pedir.
+Tres vecinos cuentan qué pasó en el reino y hacen sus encargos cuando la historia llega a ellos. Un «!» sobre la cabeza indica que tienen algo que pedir.
 
 | Vecino | Dónde | Encargo | Ecos |
 |---|---|---|---|
 | Curro, el alcalde | Junto a la puerta de la ciudadela | Recuperar 4 sacos de grano | 90 |
 | Rosario, la molinera | Al lado del molino | Ahuyentar 6 lobos | 100 |
+| Rosario (después) | Al lado del molino | Llevar 3 ovejas perdidas al corral del molino | 120 |
 | El Ermitaño | En el campo, al este | Vencer a Brasa | 150 |
 
-El encargo en marcha sale bajo el objetivo principal, y la brújula y el mapa marcan los sacos, los lobos o el cubil.
+El encargo del capítulo es el objetivo principal (los demás salen debajo), y la brújula y el mapa marcan los sacos, los lobos, las ovejas o el cubil.
+
+**Ovejas y Trufa** (`js/pastoreo.js`). Acércate a una oveja perdida y llámala (E o el botón de usar): te sigue, y puedes llevar
+varias. Si se le acerca un enemigo que está peleando se asusta y hay que volver a llamarla; si la dejas a más de 42 m, espera
+donde está. Con el encargo, Rosario te presta a **Trufa**, su perra pastora: va contigo (también a caballo), ladra hacia los
+enemigos a menos de 30 m que aún no te han visto —salen 7 s en la brújula con 🐾— y hacia las ovejas que faltan, y el rebaño anda
+más ligero. No pelea ni la atacan. Hablando con Rosario puedes dejarla en el molino o llevártela otra vez.
 
 ## Poni, día y noche, música
 
@@ -200,11 +243,13 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
   Apagados echan humo y brasas tenues, y la brújula marca con 🔥 los que faltan. Dos agujas de arenisca (GeoloJS) rodean la meseta.
 - Cada sello lanza una cinemática con un pilar de luz que forma un arco hacia el Portal Norte. Con los tres se disuelven las barreras del Arco de los Titanes y de la cumbre.
 - **Guardián Colosal del Umbral** (cumbre): barrido, golpe sísmico (salta o esquiva la onda) y aplastamiento. Al 50 % de vida, `WorldAPI.patch()` desata una tormenta con clima realista (AllWeatherJS: lluvia que choca con el suelo y rayos con trueno; en calidad Baja, la lluvia clásica). El jefe se protege con un escudo y hay que destruir 3 Cristales de Enlace. La victoria aplica otro `patch()` con un amanecer dorado.
+  Al 25 %, las ondas sísmicas vienen de dos en dos y llueven rocas de la grieta (círculos en el suelo). Las ondas viajan hasta 24 m aunque el Guardián ya esté en otra cosa.
 - **Prueba del Viento** (opcional, sureste): en el **Desfiladero de las Agujas**, un pasillo entre paredes y agujas de arenisca (GeoloJS) con una arcada en ruinas a la entrada (KonstruktJS).
   - Enciende a mano (E) las 4 Antorchas del Viento, de llama azul, antes de que pasen 30 s desde la primera. Si no, el viento las apaga.
   - Lo custodian una bestia, un orco y un chamán.
   - Al lograrlo se abre el cofre del abrigo de roca del fondo, con la Pluma del Halcón.
 - 4 cofres con reliquias: Corazón de Granito (+25 de vida), Aliento del Viento (+25 de estamina), Filo del Alba (+20 % de daño) y Pluma del Halcón (+1 vial de curación).
+- Hay seis hogueras. El Ermitaño te cede la suya al aceptar su encargo: si caes ante la dragona, vuelves allí.
 - Autoguardado en `localStorage` (`cronicas-umbral-roto.v1`) cada 25 s, en hogueras, sellos y cofres.
 
 ## Arquitectura (`js/`)
@@ -219,8 +264,12 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
+| `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
+| `pastoreo.js` | Las ovejas perdidas y Trufa, la perra pastora, sobre `escena.animales` del motor |
 | `montura.js` | El poni: llamada, animación y postura del jinete |
 | `mapa.js` | Mapa del reino: marcadores según lo explorado (lógica probada en `test/mapa.test.js`) y panel |
 | `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor (incluido el agua realista del lago) |
