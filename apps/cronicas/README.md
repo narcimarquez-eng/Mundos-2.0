@@ -52,7 +52,8 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | Tab / clic central | Fijar objetivo |
 | Q | Sobrecarga Rúnica (con la esencia llena): onda expansiva y daño ×1,85 durante 9 s |
 | R | Vial de Éter (+48 de vida, 3 cargas; se rellenan en las hogueras) |
-| E | Interactuar: hogueras (descansar, guardar, viaje rápido), cofres, tótems, pedestal, braseros |
+| H | Silbar al poni; junto a él, montar; montado, desmontar |
+| E | Interactuar: hablar con los vecinos, montar, hogueras (descansar, guardar, viaje rápido), cofres, tótems, pedestal, braseros |
 | V | Primera / tercera persona |
 | Rueda | Distancia de la cámara |
 | N | Mapa del reino |
@@ -116,6 +117,7 @@ horizontal, en los navegadores que lo permiten.
 | ⚔ | Espada rúnica. Mantenlo pulsado para encadenar el combo |
 | 💨 / ⤒ / ✦ | Esquiva / saltar / Lanza Arcana |
 | ◎ / ✴ / ⚗ / ✋ | Fijar objetivo / Sobrecarga / Vial de Éter / interactuar |
+| 🐴 | Llamar al poni, montar y desmontar. Montado, el joystick al borde es galope |
 | ⛶ y ☰ (arriba) | Pantalla completa y menú de pausa |
 
 ✴ y ✋ brillan cuando están disponibles; el aviso de interacción también se puede tocar.
@@ -128,12 +130,42 @@ etiquetas `apple-mobile-web-app-*`.
 
 - **Esquiva perfecta**: si el golpe cae mientras esquivas (o estabas en su zona al empezar a esquivar), los enemigos van
   0,8 s a cámara lenta, ganas esencia y el siguiente tajo, durante 2,6 s, es un **contraataque**.
-- **Ecos (❖)**: los sueltan los enemigos (12–16), los campeones (90), los cofres (40) y los sellos (60). No se pierden al morir.
+- **Ecos (❖)**: los sueltan los lobos (7), los demás enemigos (12–16), los campeones (90), la dragona (220), los cofres (40) y los sellos (60). Los vecinos los pagan por sus encargos. De noche, los enemigos dan un 50 % más. No se pierden al morir.
 - **Forja rúnica**: en cualquier hoguera, los ecos compran Vigor (vida), Aliento, Filo rúnico (espada) y Saber arcano
   (Lanza), con 5 niveles cada una (`MEJORAS` en `js/estado.js`).
 - **Campeones** (`CAMPEONES` en `js/enemigos.js`): Vharek (Bastión), Colmillo Gris (Bosque) y Grom (Cascada). Son más
   grandes, tienen barra propia, encadenan dos tajos y solo los aturden los golpes fuertes. Al caer no vuelven; en su lugar
   sale un enemigo normal. La brújula los marca con ☠ a menos de 110 m.
+
+- **Lobos del Umbral**: manadas de tres (`MANADAS` en `js/aventura.js`). Rodean al jugador y salta uno cada vez, al sitio que
+  marca el círculo. Cualquier golpe corta el salto (`LOBO` en `js/enemigos.js`).
+- **Brasa, la última dragona** (opcional, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
+  fuego de lejos; cada tres ataques despega, vuela en círculos lanzando bolas de fuego (allí solo llega la Lanza) y cae en
+  picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
+  cura. No reaparece, y deja la **Escama de Brasa** (−10 % de daño recibido).
+
+## Vecinos y encargos (`js/encargos.js`, `js/vecinos.js`)
+
+Tres vecinos cuentan qué pasó en el reino y hacen un encargo cada uno. Un «!» sobre la cabeza indica que tienen algo que pedir.
+
+| Vecino | Dónde | Encargo | Ecos |
+|---|---|---|---|
+| Curro, el alcalde | Junto a la puerta de la ciudadela | Recuperar 4 sacos de grano | 90 |
+| Rosario, la molinera | Al lado del molino | Ahuyentar 6 lobos | 100 |
+| El Ermitaño | En el campo, al este | Vencer a Brasa | 150 |
+
+El encargo en marcha sale bajo el objetivo principal, y la brújula y el mapa marcan los sacos, los lobos o el cubil.
+
+## Poni, día y noche, música
+
+- **Poni** (`js/montura.js`): espera cerca de la puerta de la ciudadela y acude al silbido desde cualquier sitio. Va a
+  7,5 m/s al paso y a 15,5 m/s al galope, sin gastar estamina (a pie son 5,8 y 10,2). Atacar, esquivar, beber, hablar o
+  recibir un golpe desmonta. No entra en la arena del Guardián.
+- **Día y noche** (`js/ciclo-dia.js` del motor): el día dura unos 14 minutos y la noche, 7. De noche salen dos manadas y tres
+  enemigos más (`MANADAS_NOCHE` y `NOCHE`), que se van al alba. En las hogueras se puede dormir hasta el alba o esperar a la
+  noche. La hora se guarda con la partida. En la tormenta del Guardián, el ciclo se detiene.
+- **Música** (`js/musica-generativa.js` del motor): se compone sola, sin archivos, con cuatro climas: calma, noche, combate y
+  jefe. Se quita y se pone en el menú de pausa.
 
 ## Mapa del reino (`js/mapa.js`)
 
@@ -171,13 +203,16 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | Módulo | Responsabilidad |
 |---|---|
 | `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
-| `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
+| `audio.js` | Web Audio procedural: música (`js/musica-generativa.js`), viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
 | `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb` o Guerrero León `modelos/guerrero_leon.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
+| `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
+| `montura.js` | El poni: llamada, animación y postura del jinete |
 | `mapa.js` | Mapa del reino: marcadores según lo explorado (lógica probada en `test/mapa.test.js`) y panel |
 | `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor (incluido el agua realista del lago) |
 | `tactil.js` | Mandos táctiles (joystick analógico, cámara por arrastre, botones de acción con multitáctil) y pantalla completa con giro a horizontal |
@@ -220,6 +255,10 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/esqueleto_arquero.glb` | Arquero Caído (arco de los titanes, Bastión) | `esqueleto_arquero/esqueleto_arquero_animado.glb`: piezas unidas (16 → 3 órdenes de dibujo), de 45.000 a 18.000 triángulos y de 2,8 a 0,6 MB. Ver [`herramientas/arqueros/`](herramientas/arqueros/unir-piezas.mjs) |
 | `modelos/orco_arquero.glb` | Arquero del Umbral (bosque, cascada, agujas) | `orco_arquero/orco_arquero_animado.glb`, igual: 13 → 3 órdenes, 10.000 triángulos, 0,3 MB |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
+| `modelos/lobo.glb` | Lobo del Umbral | Lobo de Salón 3D: una malla, 8.000 triángulos, 0,3 MB. Ver [`herramientas/fauna/`](herramientas/fauna/preparar.mjs) |
+| `modelos/dragon.glb` | Brasa, la última dragona | Dragón de Salón 3D, igual: 8.200 triángulos, 0,5 MB |
+| `modelos/poni.glb` | Poni | Poni de Salón 3D con el esqueleto recolocado (`preparar.mjs --poni`): 5.300 triángulos, 0,3 MB |
+| `modelos/{curro,rosario,ermitano}.glb` | Vecinos | Aldeanos de Salón 3D unidos en 4 piezas (cuerpo, cabeza y brazos), 36 KB cada uno. Ver [`herramientas/aldeanos/`](herramientas/aldeanos/unir.mjs) |
 | `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
 | `modelos/guerrero_leon.glb` | **Jugador** (alternativo): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |

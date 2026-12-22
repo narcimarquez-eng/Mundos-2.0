@@ -1,11 +1,17 @@
 // Audio procedural del Modo Aventura (Web Audio API, sin archivos): viento y eco místico, pasos, tajos metálicos,
 // lanza arcana, cristales, sellos, jefe y UI. Todo se genera con osciladores, ruido y filtros.
 
+import { MusicaGenerativa } from '../../../js/musica-generativa.js';
+
+const CLAVE_MUSICA = 'cronicas-umbral-roto.musica';
+
 export class AudioAventura {
   constructor() {
     this.ctx = null;
     this.master = null;
     this.silencio = false;
+    this.conMusica = true;
+    try { this.conMusica = localStorage.getItem(CLAVE_MUSICA) !== 'no'; } catch (e) { /* sin almacenamiento */ }
     this._ruido = null;
     this._amb = null;
     this._zumbido = null;
@@ -29,7 +35,21 @@ export class AudioAventura {
     this.rev.connect(d1); d1.connect(d2); d2.connect(lp); lp.connect(fb); fb.connect(d1); lp.connect(this.master);
     this._ruido = this._crearBufferRuido(2);
     this._iniciarAmbiente();
+    this.musica = new MusicaGenerativa(this.ctx, this.master, { eco: this.rev, semilla: (Math.random() * 1e9) | 0, volumen: this.conMusica ? 0.55 : 0 });
   }
+
+  // 'calma' | 'noche' | 'combate' | 'jefe' | null
+  ponerMusica(clima) { if (this.musica) { this.musica.poner(this.conMusica ? clima : null); this.musica.actualizar(); } }
+
+  alternarMusica() {
+    this.conMusica = !this.conMusica;
+    try { localStorage.setItem(CLAVE_MUSICA, this.conMusica ? 'si' : 'no'); } catch (e) { /* sin almacenamiento */ }
+    if (this.musica) this.musica.ponerVolumen(this.conMusica ? 0.55 : 0);
+    this._padBase();
+  }
+
+  // El acorde fijo de fondo solo suena sin música: chocaría con sus acordes
+  _padBase() { if (this._amb) this._amb.pad.gain.setTargetAtTime(this.conMusica ? 0 : 0.035, this.ctx.currentTime, 1); }
 
   setSilencio(v) {
     this.silencio = !!v;
@@ -39,7 +59,7 @@ export class AudioAventura {
   detener() {
     if (!this.ctx) return;
     try { this.ctx.close(); } catch (e) { /* nada */ }
-    this.ctx = null; this.master = null; this._amb = null; this._zumbido = null;
+    this.ctx = null; this.master = null; this._amb = null; this._zumbido = null; this.musica = null;
   }
 
   _crearBufferRuido(seg) {
@@ -87,7 +107,7 @@ export class AudioAventura {
 
     // Pad: acorde menor (La) con osciladores ligeramente desafinados y filtro lento
     const pad = c.createGain(); pad.gain.value = 0.0;
-    pad.gain.setTargetAtTime(0.035, t, 3);
+    pad.gain.setTargetAtTime(this.conMusica ? 0 : 0.035, t, 3);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
     const plfo = c.createOscillator(); plfo.frequency.value = 0.05; const plfoG = c.createGain(); plfoG.gain.value = 300;
     plfo.connect(plfoG); plfoG.connect(lp.frequency); plfo.start(t);
@@ -115,7 +135,7 @@ export class AudioAventura {
     if (!this.ctx || !this._amb) return;
     const t = this.ctx.currentTime;
     if (opts.viento != null) this._amb.viento.gain.setTargetAtTime(0.02 + opts.viento * 0.09, t, 0.8);
-    if (opts.tension != null) this._amb.pad.gain.setTargetAtTime(0.03 + opts.tension * 0.05, t, 1.5);
+    if (opts.tension != null && !this.conMusica) this._amb.pad.gain.setTargetAtTime(0.03 + opts.tension * 0.05, t, 1.5);
     if (opts.cristal != null && this._zumbido) this._zumbido.gain.setTargetAtTime(Math.min(0.05, opts.cristal * 0.05), t, 0.3);
   }
 
@@ -311,6 +331,27 @@ export class AudioAventura {
     o.connect(lp); lp.connect(g); o.start(t); o.stop(t + 0.6);
     const s = this._fuenteRuido(false); const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 1.2;
     const gs = this._salida(true); this._env(gs, t, 0.02, 0.18, 0.4); s.connect(bp); bp.connect(gs); s.start(t, Math.random(), 0.5);
+  }
+
+  // Aullido lejano de la manada
+  aullido() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = this._salida(true); o.type = 'triangle';
+    o.frequency.setValueAtTime(290, t); o.frequency.linearRampToValueAtTime(520, t + 0.45); o.frequency.setValueAtTime(520, t + 0.9); o.frequency.linearRampToValueAtTime(330, t + 1.7);
+    this._env(g, t, 0.25, 0.13, 1.4); o.connect(g); o.start(t); o.stop(t + 1.75);
+  }
+
+  silbido() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    for (const [d, a, b] of [[0, 1500, 2300], [0.2, 1900, 1500]]) { const o = c.createOscillator(), g = this._salida(true); o.frequency.setValueAtTime(a, t + d); o.frequency.exponentialRampToValueAtTime(b, t + d + 0.16); this._env(g, t + d, 0.02, 0.12, 0.2); o.connect(g); o.start(t + d); o.stop(t + d + 0.3); }
+  }
+
+  relincho() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), tr = c.createOscillator(), k = c.createGain(), g = this._salida(true), lp = c.createBiquadFilter(); o.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 1800;
+    o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(980, t + 0.15); o.frequency.exponentialRampToValueAtTime(330, t + 0.8); tr.frequency.value = 17; k.gain.value = 70; tr.connect(k); k.connect(o.frequency);
+    this._env(g, t, 0.05, 0.09, 0.75); o.connect(lp); lp.connect(g); o.start(t); tr.start(t); o.stop(t + 0.85); tr.stop(t + 0.85);
   }
 
   carga() {

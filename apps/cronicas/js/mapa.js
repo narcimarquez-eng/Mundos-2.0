@@ -6,7 +6,8 @@ const SELLO = { bosque: ['🌿', 'Sello del Bosque'], cascada: ['💧', 'Sello d
 
 // Marcadores: [{ id, tipo, icono, x, z, nombre, hecho }]. Los sellos se ven siempre (son el objetivo); las hogueras,
 // al descubrirlas; los campeones y los cofres, al pisar su región. campeones: [{ id, nombre, x, z }]
-export function marcadoresMapa(partida, mundo, campeones, regionEn) {
+// otros: marcadores ya hechos (vecinos, sacos, el poni)
+export function marcadoresMapa(partida, mundo, campeones, regionEn, otros = []) {
   const l = [], visto = (x, z) => { const r = regionEn(x, z); return !!r && partida.regiones.includes(r.id); };
   for (const [s, [icono, nombre]] of Object.entries(SELLO)) {
     const a = mundo.altarSellos[s];
@@ -17,11 +18,11 @@ export function marcadoresMapa(partida, mundo, campeones, regionEn) {
   for (const h of mundo.hogueras) if (partida.hogueras.includes(h.id)) l.push({ id: h.id, tipo: 'hoguera', icono: '🕯️', x: h.x, z: h.z, nombre: h.nombre, hecho: false });
   for (const c of mundo.cofres) if (partida.cofres.includes(c.id) || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'cofre', icono: '◈', x: c.x, z: c.z, nombre: 'Cofre', hecho: partida.cofres.includes(c.id) });
   for (const c of campeones) { const hecho = partida.campeones.includes(c.id); if (hecho || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'campeon', icono: '☠', x: c.x, z: c.z, nombre: c.nombre, hecho }); }
-  return l;
+  return l.concat(otros);
 }
 
 // dónde va el nombre de cada región: un hueco libre de caminos, casas y marcadores
-const ROTULO = { cumbre: [0, -166], bastion: [-150, -116], cascada: [168, 34], bosque: [-180, 76], agujas: [170, 148], valle: [74, 126] };
+const ROTULO = { cumbre: [0, -166], bastion: [-150, -116], cascada: [168, 34], bosque: [-180, 76], agujas: [170, 148], valle: [74, 126], cubil: [178, 200] };
 
 const el = (clase, txt) => { const e = document.createElement('div'); e.className = clase; if (txt != null) e.textContent = txt; return e; };
 

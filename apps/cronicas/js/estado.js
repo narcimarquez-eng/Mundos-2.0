@@ -1,6 +1,8 @@
 // Crónicas del Umbral Roto — lógica pura del juego (sin Three.js ni DOM): estadísticas del jugador, combate,
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
+import { crearEncargos, sanearEncargos } from './encargos.js';
+
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
 
 export const SELLOS = ['bosque', 'cascada', 'bastion'];
@@ -30,7 +32,8 @@ export const AJUSTES = {
   multContra: 1.6,          // el primer tajo tras una esquiva perfecta
   tiempoContra: 2.6,        // s para aprovecharlo
   tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
-  ecos: { centinela: 12, acolito: 14, bestia: 16, campeon: 90, cofre: 40, sello: 60 }
+  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, dragon: 220, campeon: 90, cofre: 40, sello: 60 },
+  ecosNoche: 1.5            // de noche hay más criaturas y sus ecos valen más
 };
 
 // Estilo de cada héroe (claves de personajes.js): solo lo que cambia respecto a la base. «texto» se ve en el menú.
@@ -91,7 +94,7 @@ export function crearEstadoJugador(guardado, heroe) {
     danoExtra: rel.filter(r => r === 'filo').length * 0.2,
     multEspada: (est.espada || 1) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo')),
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
-    armadura: est.armadura || 1,       // multiplica el daño recibido
+    armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido
     costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
     costeLanza: est.costeLanza || 1,
     multContra: est.multContra || AJUSTES.multContra,
@@ -328,6 +331,8 @@ export function crearPartida() {
     mejoras: sinMejoras(),
     campeones: [],       // campeones derrotados: no vuelven
     regiones: [],        // regiones pisadas (mapa)
+    encargos: crearEncargos(),
+    hora: 14,            // hora del reino (0–24)
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
     notas: [],
@@ -359,6 +364,8 @@ export function deserializarPartida(texto) {
     p.mejoras = Object.fromEntries(Object.keys(MEJORAS).map(k => [k, nivelDe(o, k)]));
     p.campeones = Array.isArray(o.campeones) ? o.campeones : [];
     p.regiones = Array.isArray(o.regiones) ? o.regiones : [];
+    p.encargos = sanearEncargos(o.encargos);
+    p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero
     const ag = crearPuzleAgujas();

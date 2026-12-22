@@ -19,6 +19,10 @@ import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
+import { VECINOS, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos } from './encargos.js';
+import { Vecinos } from './vecinos.js';
+import { Montura, PONI } from './montura.js';
+import { CicloDia } from '../../../js/ciclo-dia.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
 
 // rutas propias de la app resueltas desde este módulo (no dependen de la página ni de <base>); ctx.rutaMundo la cambia
@@ -37,8 +41,13 @@ const SPAWNS = [
   ['acolito', 196, -36], ['acolito', 130, -54], ['centinela', 146, 6, 'orco', 'grom'], ['bestia', 128, -62], ['bestia', 196, -12],
   ['centinela', -7, -56], ['centinela', 7, -56],
   ['arquero', -17, -56], ['arquero', -142, -156], ['arquero', -168, -14, 'orcoArquero'], ['arquero', 186, -14, 'orcoArquero'], ['arquero', 170, 108, 'orcoArquero'],
-  ['bestia', 146, 111], ['centinela', 186, 112, 'orco'], ['acolito', 200, 104] // Desfiladero de las Agujas
+  ['bestia', 146, 111], ['centinela', 186, 112, 'orco'], ['acolito', 200, 104], // Desfiladero de las Agujas
+  ['dragon', 178, 188, null, 'brasa']
 ];
+// Manadas de lobos: [x, z]. Las de noche salen al anochecer y se van al alba.
+const MANADAS = [[76, 134], [-70, 96], [70, -30]];
+const MANADAS_NOCHE = [[-60, 0], [-40, 122]];
+const NOCHE = [['acolito', 36, 30], ['acolito', -84, 150], ['centinela', 96, 60]];
 
 const ATM_TORMENTA = { skyboxPreset: 'dynamic_mist', atmosphere: { weather: 'storm', weatherIntensity: 0.85, timeOfDay: 17.3, fogDensity: 0.3, clouds: 0.95, exposure: 1.08, sunIntensity: 0.85, ambientLight: 1.15, wind: 0.9, realisticWeather: true } };
 const ATM_ALBA = { skyboxPreset: 'dynamic_golden', atmosphere: { weather: 'clear', weatherIntensity: 0, timeOfDay: 7.1, sunAzimuth: 105, fogDensity: 0.13, clouds: 0.22, exposure: 1.18, sunIntensity: 1.5, ambientLight: 1.2, wind: 0.2, realisticWeather: false } };
@@ -155,6 +164,9 @@ export class ModoAventura {
     const preparar = () => (this.ctx.preparar ? this.ctx.preparar().catch(e => console.warn('[Crónicas] preparar', e)) : null);
     const [modelos] = await Promise.all([cargaModelos, preparar()]);
     if (!this.activo) return;
+    this.vecinos = new Vecinos({ scene: this.scene, modelos, alturaEn });
+    if (modelos.poni) this.poni = new Montura({ scene: this.scene, datos: modelos.poni, alturaEn });
+    this.ciclo = new CicloDia(this.escena, { hora: 14, luna: 1.8 });
     this.enemigos = new GestorEnemigos({ sdk: this.sdk,
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
       callbacks: {
@@ -211,6 +223,9 @@ export class ModoAventura {
     this.mundo.sincronizar(this.partida);
     for (const s of SELLOS) if (this.partida.sellos[s] && !this.pilares[s]) this._crearPilar(s);
     if (sellosActivos(this.partida) >= 3) this.mundo.abrirUmbral();
+    this._desmontar();
+    if (this.poni) this.poni.colocar(PONI.x, PONI.z);
+    this.ciclo.activo = true; this.ciclo.hora = this.partida.hora; this._nocheAntes = this.ciclo.esNoche;
     this._poblarEnemigos();
     // posición inicial
     let x = this.mundo.spawn.x, z = this.mundo.spawn.z;
@@ -221,6 +236,7 @@ export class ModoAventura {
     this.jugador.setVisible(true);
     this.camAv.yaw = Math.PI; this.camAv.pitch = 0.28; this.camAv._inicializada = false;
     if (this.partida.jefeDerrotado) this._patch(ATM_ALBA);
+    this.ciclo.ponerHora(this.partida.hora);
     this.estado = 'juego';
     this.fase = null;
     this.regionActual = null;
@@ -235,9 +251,36 @@ export class ModoAventura {
   _poblarEnemigos() {
     this.enemigos.quitarTodos();
     this.fijado = null;
-    for (const [tipo, x, z, modelo, campeon] of SPAWNS) this.enemigos.crear(tipo, x, z, { modelo, campeon: this.partida.campeones.includes(campeon) ? null : campeon });
+    for (const [tipo, x, z, modelo, campeon] of SPAWNS) if (tipo !== 'dragon' || (this.enemigos.modelos.dragon && !this.partida.campeones.includes(campeon))) this.enemigos.crear(tipo, x, z, { modelo, campeon: this.partida.campeones.includes(campeon) ? null : campeon });
+    MANADAS.forEach(([x, z], i) => this._crearManada(x, z, i + 1));
+    if (this.ciclo.esNoche) this._poblarNoche();
     this.jefe = null;
     if (sellosActivos(this.partida) >= 3 && !this.partida.jefeDerrotado) this._crearJefe();
+  }
+
+  _crearManada(x, z, manada, noche) {
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2, e = this.enemigos.crear('lobo', x + Math.cos(a) * 2.4, z + Math.sin(a) * 2.4, { manada }); e.home.set(x, 0, z); e.deNoche = !!noche; }
+  }
+
+  // Criaturas que solo salen de noche; no aparecen delante de tus narices
+  _poblarNoche() {
+    const p = this.jugador.pos, lejos = (x, z) => this.estado !== 'juego' || Math.hypot(x - p.x, z - p.z) > 45;
+    MANADAS_NOCHE.forEach(([x, z], i) => { if (lejos(x, z)) this._crearManada(x, z, 10 + i, true); });
+    for (const [t, x, z] of NOCHE) if (lejos(x, z)) this.enemigos.crear(t, x, z, {}).deNoche = true;
+  }
+
+  // Avance de la hora; al anochecer y al alba cambia el reino
+  _actualizarHora(dt) {
+    const c = this.ciclo; c.activo = this.fase !== 'jefe2';
+    c.actualizar(dt); this.partida.hora = Math.round(c.hora * 100) / 100;
+    if (c.esNoche === this._nocheAntes || this.fase) return;
+    this._nocheAntes = c.esNoche;
+    if (c.esNoche) { this._poblarNoche(); this.hud.aviso('Cae la noche: salen más criaturas y sus ecos valen más', 3.5); if (this.audio.aullido) this.audio.aullido(); }
+    else {
+      const p = this.jugador.pos;
+      this.enemigos.retirar(e => e.deNoche && (e.muerto || e.estado === 'patrulla' || Math.hypot(e.pos.x - p.x, e.pos.z - p.z) > 45));
+      this.hud.aviso('Amanece en el reino', 2.5);
+    }
   }
 
   _crearJefe() {
@@ -270,6 +313,8 @@ export class ModoAventura {
     this.lanzas.length = 0;
     if (this.enemigos) this.enemigos.destruir();
     liberarModelos();
+    if (this.vecinos) this.vecinos.destruir();
+    if (this.poni) this.poni.destruir();
     if (this.mundo) this.mundo.destruir();
     if (this.jugador) this.jugador.destruir();
     if (this.vfx) this.vfx.destruir();
@@ -420,6 +465,7 @@ export class ModoAventura {
       { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
+      { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
@@ -432,11 +478,14 @@ export class ModoAventura {
     if (!this.mapa) this.mapa = new MapaReino(this.E, this.esc, REGIONES);
     const p = this.partida, ju = this.jugador, yo = { x: ju.pos.x, z: ju.pos.z, yaw: ju.yaw };
     const campeones = SPAWNS.filter(s => s[4]).map(s => ({ id: s[4], nombre: CAMPEONES[s[4]].nombre, x: s[1], z: s[2] }));
-    const marcadores = marcadoresMapa(p, this.mundo, campeones, regionEn);
+    const otros = Object.entries(VECINOS).map(([id, v]) => ({ id, tipo: 'vecino', icono: v.icono, x: v.x, z: v.z, nombre: v.nombre, hecho: p.encargos[id].estado === 'cobrado' }));
+    for (const q of sacosPendientes(p)) otros.push({ id: 'saco-' + q.i, tipo: 'saco', icono: '🌾', x: q.x, z: q.z, nombre: 'Saco de grano', hecho: false });
+    if (this.poni && !ju.montado) otros.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni', hecho: false });
+    const marcadores = marcadoresMapa(p, this.mundo, campeones, regionEn, otros);
     const ayuda = hoguera ? 'Toca una hoguera 🕯️ para viajar.' : 'Toca el mapa para poner una marca 📍 en la brújula; tócala para quitarla.';
     const fila = (ico, txt, tipo) => { const l = marcadores.filter(m => m.tipo === tipo); return l.length ? `<li><span>${ico}</span> ${txt} <b>${l.filter(m => m.hecho).length}/${l.length}</b></li>` : ''; };
     this.hud.panel('Mapa del reino', `<div class="av-m"><div class="av-m-caja"></div><div class="av-m-lado"><p class="av-m-info">${ayuda}</p>
-      <ul>${fila('🔥', 'Sellos', 'sello')}${fila('☠', 'Campeones vistos', 'campeon')}${fila('◈', 'Cofres vistos', 'cofre')}<li><span>🕯️</span> Hogueras <b>${p.hogueras.length}/${this.mundo.hogueras.length}</b></li></ul></div></div>`, [
+      <ul>${fila('🔥', 'Sellos', 'sello')}${fila('☠', 'Campeones vistos', 'campeon')}${fila('🎩', 'Encargos', 'vecino')}${fila('◈', 'Cofres vistos', 'cofre')}<li><span>🕯️</span> Hogueras <b>${p.hogueras.length}/${this.mundo.hogueras.length}</b></li></ul></div></div>`, [
       { texto: 'Cerrar', accion: volver },
       { texto: this.mapa.cerca ? 'Alejar' : 'Acercar', secundario: true, accion: () => { boton.textContent = this.mapa.acercar(caja, yo) ? 'Alejar' : 'Acercar'; } }
     ], 'av-p-mapa');
@@ -449,7 +498,7 @@ export class ModoAventura {
       alMarcador: m => {
         const destino = hoguera && m.tipo === 'hoguera' && m.id !== hoguera.id && this.mundo.hogueras.find(h => h.id === m.id);
         if (destino) { this._viajar(destino); return; }
-        info.textContent = m.nombre + (m.hecho ? { sello: ': reactivado', campeon: ': derrotado', cofre: ': abierto', jefe: ': sellado' }[m.tipo] || '' : hoguera && m.tipo === 'hoguera' ? ': estás aquí' : '');
+        info.textContent = m.nombre + (m.hecho ? { sello: ': reactivado', campeon: ': derrotado', cofre: ': abierto', jefe: ': sellado', vecino: ': encargo cumplido' }[m.tipo] || '' : hoguera && m.tipo === 'hoguera' ? ': estás aquí' : '');
         if (!hoguera && !m.hecho) marcar({ x: Math.round(m.x), z: Math.round(m.z) });
       }
     });
@@ -478,7 +527,7 @@ export class ModoAventura {
 
   _escucharEntrada() {
     const c = this.renderer.domElement;
-    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'KeyN', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'KeyN', 'KeyF', 'KeyH', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     this._on(window, 'keydown', e => {
       if (!this.activo) return;
       if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
@@ -494,7 +543,7 @@ export class ModoAventura {
       if (e.repeat) { this.teclas.add(e.code); return; }
       this.teclas.add(e.code);
       if (this.estado !== 'juego') return;
-      const acc = { Space: 'saltar', AltLeft: 'esquiva', AltRight: 'esquiva', ControlLeft: 'esquiva', ControlRight: 'esquiva', Tab: 'fijar', KeyQ: 'sobrecarga', KeyR: 'vial', KeyE: 'usar', KeyV: 'vista' }[e.code];
+      const acc = { Space: 'saltar', AltLeft: 'esquiva', AltRight: 'esquiva', ControlLeft: 'esquiva', ControlRight: 'esquiva', Tab: 'fijar', KeyQ: 'sobrecarga', KeyR: 'vial', KeyE: 'usar', KeyV: 'vista', KeyH: 'montar' }[e.code];
       if (acc) this.cola.push(acc);
     });
     this._on(window, 'keyup', e => { this.teclas.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
@@ -537,7 +586,8 @@ export class ModoAventura {
       if (this.estado === 'juego') this.tactil.tick(dt);
     }
     if (this.estado === 'cargando') return;
-    if (this.estado === 'titulo') { this._panorama(dt); this.vfx.actualizar(dt); return; }
+    if (this.estado !== 'titulo') this._actualizarMusica(dt);
+    if (this.estado === 'titulo') { this.audio.ponerMusica(null); this._panorama(dt); this.vfx.actualizar(dt); return; }
     if (this.estado === 'pausa') { this.hud.prompt(null); return; }
 
     const dtJ = this.hitStop > 0 ? dt * 0.06 : dt;
@@ -572,6 +622,10 @@ export class ModoAventura {
     const saltar = this._saltoPendiente; this._saltoPendiente = false;
     const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
     if (r.pisada) this.audio.paso(this.jugador.superficie);
+    if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
+    this.vecinos.apartar(this.jugador.pos);
+    this.vecinos.actualizar(dtJ, this.partida, this.jugador.pos, this.vfx);
+    this._actualizarHora(dtJ);
     // agua realista (WateryJS): ondas al caminar, correr o esquivar por el lago
     const sup = this.jugador.superficie, lw = this.escena && this.escena.lagosWatery;
     if (lw && sup && sup.enAgua && (r.pisada || (this.jugador.dash > 0 && Math.random() < dt * 20))) {
@@ -591,8 +645,8 @@ export class ModoAventura {
     if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
     this.enemigos.actualizar(dtM, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo, esquiva: this.tEsquiva > 0 ? this.posEsquiva : null }, this.camara);
     // La hierba se tumba al paso del jugador y de los enemigos cercanos
-    this.escena.pisarHierba(this.jugador, this.jugador.pos, { radio: 0.4 });
-    for (const e of this.enemigos.lista) if (!e.muerto && e.tipo !== 'acolito') this.escena.pisarHierba(e, e.pos, { radio: Math.min(1.6, e.def.radio * 0.6) });
+    this.escena.pisarHierba(this.jugador, this.jugador.pos, { radio: this.jugador.montado ? 0.8 : 0.4 });
+    for (const e of this.enemigos.lista) if (!e.muerto && e.tipo !== 'acolito' && !(e.vuelo > 1)) this.escena.pisarHierba(e, e.pos, { radio: Math.min(1.6, e.def.radio * 0.6) });
     this.mundo.actualizar(dtJ, this.partida);
     this._comprobarJefe();
     this._actualizarFijado();
@@ -652,6 +706,8 @@ export class ModoAventura {
     const j = this.j, ju = this.jugador;
     while (this.cola.length) {
       const a = this.cola.shift();
+      if (a === 'montar') { this._montar(); continue; }
+      if (ju.montado && !['saltar', 'fijar', 'vista'].includes(a)) this._desmontar(); // para pelear, beber o tocar algo, pie a tierra
       if (a === 'saltar') this._saltoPendiente = true;
       else if (a === 'golpe') {
         if (ju.bebiendo > 0 || ju.aturdido > 0) continue;
@@ -878,7 +934,8 @@ export class ModoAventura {
       this.jugador.vel.x += dx / l * k; this.jugador.vel.z += dz / l * k;
       if (k > 6) this.jugador.vel.y = 4;
     }
-    if (tipo !== 'orbe' && tipo !== 'flecha') { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
+    if (this.jugador.montado) { this._desmontar(); this.hud.aviso('¡El poni se encabrita!', 1.4); this.audio.relincho(); }
+    if (!['orbe', 'flecha', 'mordisco', 'fuego'].includes(tipo)) { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
     this.j.iframes = Math.max(this.j.iframes, 0.25);
     if (this.j.muerto) this._muerte();
   }
@@ -904,8 +961,8 @@ export class ModoAventura {
     this.hud.numero(r.left + (v.x * 0.5 + 0.5) * r.width + (Math.random() - 0.5) * 34, r.top + (0.5 - v.y * 0.5) * r.height, txt, clase);
   }
 
-  _ganarEcos(motivo) {
-    const n = ganarEcos(this.partida, motivo);
+  _ganarEcos(motivo, mult = 1) {
+    const n = ganarEcos(this.partida, typeof motivo === 'number' ? motivo : Math.round((AJUSTES.ecos[motivo] || 0) * mult));
     const listos = hayMejoraDisponible(this.partida);
     this.hud.ecosListos(listos);
     if (listos && !this._avisoEcos) { this._avisoEcos = true; this.hud.aviso('Tienes ecos para una mejora: descansa en una hoguera', 3.5); }
@@ -915,6 +972,7 @@ export class ModoAventura {
   _muerte() {
     this.estado = 'muerto';
     this.fijado = null;
+    this._desmontar();
     this.jugador.morir();
     this.hud.aviso('Has caído…', 3);
     this.hud.velo(true);
@@ -946,8 +1004,15 @@ export class ModoAventura {
     if (this.fijado === e) this.fijado = null;
     if (e.tipo === 'guardian') { this._victoria(); return; }
     ganarEsencia(this.j, 'muerte');
-    const n = this._ganarEcos(e.campeon ? 'campeon' : e.tipo);
+    const n = this._ganarEcos(e.campeon && e.tipo !== 'dragon' ? 'campeon' : e.tipo, this.ciclo.esNoche ? AJUSTES.ecosNoche : 1);
     this._numero(e, `+${n} ❖`, 'av-eco');
+    const av = avanzarEncargo(this.partida, e.tipo);
+    if (av) this._avisoEncargo(av);
+    if (e.tipo === 'dragon' && !this.partida.reliquias.includes('escama')) {
+      this.partida.reliquias.push('escama');
+      recalcularJugador(this.j, this.partida, this.personaje);
+      setTimeout(() => { if (this.activo) this.hud.aviso(`${RELIQUIAS.escama.nombre}: ${RELIQUIAS.escama.desc.toLowerCase()}`, 4); }, 3500);
+    }
     if (e.campeon) {
       this.partida.campeones.push(e.campeon);
       this.audio.sello();
@@ -961,7 +1026,7 @@ export class ModoAventura {
   _barraCampeon() {
     if (this.fase) return;
     const p = this.jugador.pos;
-    const e = this.enemigos.lista.find(q => q.campeon && !q.muerto && q.estado !== 'patrulla' && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 40);
+    const e = this.enemigos.lista.find(q => q.campeon && !q.muerto && !['patrulla', 'dormido'].includes(q.estado) && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 48);
     if (e) this.hud.jefe(e.nombre, e.vida / e.vidaMax);
     else if (this._campeonVisto) this.hud.jefe(null);
     if (e && this._campeonVisto !== e) this.audio.grunido();
@@ -979,6 +1044,7 @@ export class ModoAventura {
     const d = Math.hypot(this.jugador.pos.x - a.x, this.jugador.pos.z - a.z);
     if (!this.fase && d < a.r - 3 && this.estado === 'juego') {
       this.fase = 'jefe';
+      this._desmontar();
       e.estado = 'transicion'; e.tEstado = 0;
       this.mundo.cerrarArena(true);
       this.audio.rugido();
@@ -1016,7 +1082,7 @@ export class ModoAventura {
     this.mundo.quitarEnlaces();
     this.mundo.cerrarArena(false);
     this.hud.jefe(null);
-    if (this.fase === 'jefe2') this._patch(ATM_BASE);
+    if (this.fase === 'jefe2') { this._patch(ATM_BASE); this.ciclo.ponerHora(this.partida.hora); }
     this.fase = null;
     this.audio.setAmbiente({ tension: 0 });
   }
@@ -1031,6 +1097,7 @@ export class ModoAventura {
     this.audio.victoria();
     this.jugador.celebrar(6);
     this._patch(ATM_ALBA);
+    this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay); this._nocheAntes = false;
     const pt = this.mundo.portal;
     this.vfx.pilarSello(new THREE.Vector3(pt.x, pt.y, pt.z), new THREE.Vector3(pt.x, pt.y, pt.z), '#ffe08a');
     this.guardar();
@@ -1116,10 +1183,102 @@ export class ModoAventura {
   // Hogueras e interacción
   // ---------------------------------------------------------------------------
   _usar() {
-    const obj = this.mundo.interactuable(this.jugador.pos, this.partida);
+    const obj = this._interactuable();
     if (!obj) return;
+    if (obj.tipo === 'vecino') { this._hablar(obj.id); return; }
+    if (obj.tipo === 'poni') { this._montar(); return; }
+    if (obj.tipo === 'saco') {
+      const av = avanzarEncargo(this.partida, 'saco', obj.i);
+      this.audio.ui(); this.vfx.emitir(obj.x, this.E.alturaEn(this.esc, obj.x, obj.z) + 0.6, obj.z, { n: 30, color: '#ffe08a', vel: 3, subida: 2, vida: 0.9, tam: 0.25 });
+      if (av) this._avisoEncargo(av);
+      return;
+    }
     if (obj.tipo === 'hoguera') this._hoguera(obj.h);
     else this.mundo.usar(obj, this.partida, this.j);
+  }
+
+  _interactuable() {
+    const p = this.jugador.pos, m = this.mundo.interactuable(p, this.partida), v = this.vecinos.cerca(p), E = '<span class="av-tecla">E</span> ';
+    if (v) return { tipo: 'vecino', id: v.id, texto: E + 'Hablar con ' + VECINOS[v.id].nombre.split(',')[0].replace('El ', 'el ') };
+    const s = sacosPendientes(this.partida).find(q => Math.hypot(q.x - p.x, q.z - p.z) < 2.6);
+    if (s) return { tipo: 'saco', i: s.i, x: s.x, z: s.z, texto: E + 'Recoger el saco de grano' };
+    if (m) return m;
+    if (this.poni && !this.jugador.montado && this.poni.distancia(p) < PONI.cerca) return { tipo: 'poni', texto: E + 'Montar' };
+    return null;
+  }
+
+  _avisoEncargo(a) {
+    this.hud.aviso(a.listo ? `${a.titulo}: ¡cumplido! Vuelve con ${VECINOS[a.id].nombre.split(',')[0].replace('El ', 'el ')}` : `${a.titulo}: ${a.n}/${a.total}`, a.listo ? 3.5 : 2);
+    if (a.listo) this.audio.cristal(3);
+    this.guardar();
+  }
+
+  // Conversación con un vecino. pagina: null = saludo y encargo; 0, 1, 2… = lo que cuenta
+  _hablar(id, pagina = null, dicho = null) {
+    const v = VECINOS[id], d = v.encargo, p = this.partida, est = p.encargos[id].estado;
+    this._desmontar();
+    this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
+    const adios = { texto: 'Adiós', secundario: true, accion: () => { this.guardar(); this.reanudar(); } };
+    const botones = [];
+    let txt = dicho, pie = '';
+    if (pagina != null) {
+      txt = v.historia[pagina];
+      if (pagina + 1 < v.historia.length) botones.push({ texto: 'Sigue…', accion: () => this._hablar(id, pagina + 1) });
+      botones.push({ texto: 'Volver', secundario: pagina + 1 < v.historia.length, accion: () => this._hablar(id) });
+    } else {
+      if (encargoListo(p, id)) {
+        txt = txt || d.hecho;
+        botones.push({ texto: `Recibir ${d.ecos} ❖`, accion: () => { const n = cobrarEncargo(p, id); if (!n) return; this._ganarEcos(n); this.audio.sello(); this.guardar(); this._hablar(id, null, d.despues); } });
+      } else if (est === 'disponible') {
+        txt = txt || `${v.saludo} ${d.pedir}`; pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b><br>${d.hacer}${d.total > 1 ? ` (${d.total})` : ''} · Recompensa: <b>${d.ecos} ❖</b></div>`;
+        botones.push({ texto: 'Acepto', accion: () => { aceptarEncargo(p, id); this.guardar(); this._hablar(id, null, encargoListo(p, id) ? null : d.falta); } });
+      } else if (est === 'activo') { txt = txt || d.falta; pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b>: ${p.encargos[id].n}/${d.total}</div>`; }
+      else txt = txt || d.despues;
+      botones.push({ texto: '¿Qué pasó aquí?', secundario: true, accion: () => this._hablar(id, 0) }, adios);
+    }
+    this.hud.panel(v.nombre, `<p class="av-dicho">«${txt}»</p>${pie}`, botones, 'av-vitrina');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Poni, música y hora
+  // ---------------------------------------------------------------------------
+  _montar() {
+    const ju = this.jugador;
+    if (!this.poni) return;
+    if (ju.montado) { this._desmontar(); return; }
+    if (this.fase || ju.aturdido > 0 || ju.dash > 0) { this.hud.aviso('Ahora no', 1); return; }
+    if (this.poni.distancia(ju.pos) < PONI.cerca) {
+      ju.ataque = null; ju.montado = true; ju.pos.x = this.poni.pos.x; ju.pos.z = this.poni.pos.z; ju.yaw = this.poni.yaw; ju.vel.set(0, 0, 0);
+      this.audio.relincho();
+      if (!this._sabeMontar) { this._sabeMontar = true; this.hud.aviso(this.tactil && this.tactil.activo ? 'Joystick al borde: galope · 🐴: desmontar' : 'Shift: galope · H: desmontar', 3); }
+    } else { this.audio.silbido(); this.poni.llamar(ju.pos, this.camAv.yaw); this.hud.aviso('Silbas al poni…', 1.4); }
+  }
+
+  _desmontar() {
+    const ju = this.jugador;
+    if (!ju || !ju.montado) return;
+    ju.montado = false;
+    this.poni.colocar(ju.pos.x, ju.pos.z, ju.yaw);
+    ju.pos.x += Math.cos(ju.yaw) * 1.1; ju.pos.z -= Math.sin(ju.yaw) * 1.1; ju.pos.y += 0.3;
+    ju.vel.multiplyScalar(0.3);
+  }
+
+  _actualizarMusica(dt) {
+    const p = this.jugador.pos, pelea = this.enemigos.lista.some(e => !e.muerto && !['patrulla', 'dormido'].includes(e.estado) && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 34);
+    this._tPelea = pelea ? 4 : Math.max(0, (this._tPelea || 0) - dt);
+    const jefe = this.fase || (this._campeonVisto && !this._campeonVisto.muerto && this._campeonVisto.tipo === 'dragon');
+    this.audio.ponerMusica(jefe ? 'jefe' : this._tPelea > 0 && this.estado !== 'muerto' ? 'combate' : this.ciclo.esNoche ? 'noche' : 'calma');
+  }
+
+  // Dormir junto a la hoguera hasta la hora h
+  _dormir(q, h) {
+    this.hud.cerrarPanel(); this.hud.velo(true); this.estado = 'muerto';
+    setTimeout(() => {
+      if (!this.activo) return;
+      this.ciclo.ponerHora(h); this.partida.hora = h; this._nocheAntes = this.ciclo.esNoche;
+      this._revivirEnemigos(); this.guardar();
+      this.hud.velo(false); this._panelHoguera(q);
+    }, 900);
   }
 
   _hoguera(h) {
@@ -1140,6 +1299,7 @@ export class ModoAventura {
     const sube = hayMejoraDisponible(this.partida);
     botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() }, { texto: `Forja rúnica · ${this.partida.ecos} ❖`, secundario: !sube, accion: () => this._forja(h) },
       { texto: 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this._panelHoguera(h), h) });
+    if (!this.fase) botones.push(this.ciclo.esNoche ? { texto: '☀️ Dormir hasta el alba', secundario: true, accion: () => this._dormir(h, 6.6) } : { texto: '🌙 Esperar a la noche', secundario: true, accion: () => this._dormir(h, 19.4) });
     this.hud.panel(h.nombre, '<p style="text-align:center">Descansas junto al fuego. Vida, estamina y viales restaurados; la partida se ha guardado.<br><small>Los enemigos del reino han vuelto a alzarse.</small></p>', botones);
   }
 
@@ -1170,6 +1330,7 @@ export class ModoAventura {
     this.estado = 'muerto';
     setTimeout(() => {
       if (!this.activo) return;
+      this._desmontar();
       this.jugador.colocar(q.x + 3, q.z + 3, this.jugador.yaw);
       this.camAv._inicializada = false;
       this.partida.ultimaHoguera = q.id;
@@ -1216,7 +1377,9 @@ export class ModoAventura {
   _actualizarHud() {
     const n = sellosActivos(this.partida);
     this.hud.actualizar(this.j, this.partida, n);
-    this.hud.objetivo(this._pista() || objetivoActual(this.partida, this.fase));
+    const enc = this.fase ? '' : textoEncargos(this.partida);
+    this.hud.objetivo((this._pista() || objetivoActual(this.partida, this.fase)) + (enc ? '\n' + enc : ''));
+    this.hud.hora(this.ciclo.hora, this.ciclo.esNoche);
     // Brújula
     const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
     const rumbo = (Math.atan2(fx, -fz) * 180 / Math.PI + 360) % 360;
@@ -1240,9 +1403,19 @@ export class ModoAventura {
       if (reg === 'agujas') this.mundo.antorchas.forEach((b, i) => { if (!this.partida.agujas.encendidas[i]) add('a-' + i, '🌀', b.x, b.z); });
       else if (this.partida.hogueras.length >= 2 || cerca(174, 111, 160)) add('agujas', '🌀', 174, 111, true);
     }
+    for (const v of this.vecinos.lista) {
+      const e = this.partida.encargos[v.id], listo = encargoListo(this.partida, v.id);
+      if (listo || (e.estado === 'disponible' && cerca(v.x, v.z, 130))) add('v-' + v.id, listo ? '✅' : '❗', v.x, v.z);
+    }
+    for (const q of sacosPendientes(this.partida)) add('saco-' + q.i, '🌾', q.x, q.z);
+    if (this.partida.encargos.rosario.estado === 'activo' && !encargoListo(this.partida, 'rosario')) {
+      const l = this.enemigos.masCercano(p, 400, e => e.tipo === 'lobo');
+      if (l) add('lobos', '🐺', l.pos.x, l.pos.z);
+    }
+    if (this.partida.encargos.ermitano.estado === 'activo' && !encargoListo(this.partida, 'ermitano')) add('cubil', '🐉', 178, 188);
     this.hud.brujula(rumbo, marcas);
     // Interacción
-    const obj = this.estado === 'juego' ? this.mundo.interactuable(p, this.partida) : null;
+    const obj = this.estado === 'juego' ? this._interactuable() : null;
     this.hud.prompt(obj ? obj.texto : null);
     if (this.tactil) { this.tactil.setUsable(!!obj); this.tactil.setSobrecargaLista(this.j.esencia >= this.j.esenciaMax && this.j.sobrecarga <= 0); }
   }

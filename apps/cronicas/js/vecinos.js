@@ -1,0 +1,98 @@
+// Vecinos del reino: colocación, animación por código (los modelos de Salón 3D no traen esqueleto: cuerpo, cabeza y
+// brazos son piezas con el origen en su articulación), señal «!» sobre la cabeza y los sacos del encargo de Curro.
+import * as THREE from 'three';
+import { VECINOS, encargoListo, sacosPendientes, SACOS } from './encargos.js';
+
+const RECORTE = { radio: 1.2, alto: 1, distancia: { movil: 90, equilibrado: 110, cinematografico: 140 } };
+
+function texturaSenal(txt, color) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.font = '900 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = 'rgba(30,16,4,0.9)';
+  g.strokeText(txt, 32, 34); g.fillStyle = color; g.fillText(txt, 32, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export class Vecinos {
+  constructor({ scene, modelos, alturaEn }) {
+    this.scene = scene; this.alturaEn = alturaEn; this.t = 0;
+    this.grupo = new THREE.Group(); this.grupo.name = 'aventura-vecinos'; scene.add(this.grupo);
+    this.tex = { '!': texturaSenal('!', '#ffd24a'), '?': texturaSenal('?', '#8ff0a0') };
+    this.lista = Object.entries(VECINOS).map(([id, v], i) => {
+      const raiz = new THREE.Group(), datos = modelos[id], y = alturaEn(v.x, v.z), n = {};
+      raiz.position.set(v.x, y, v.z);
+      if (datos) {
+        const obj = datos.scene.clone();
+        obj.scale.setScalar(datos.escala); obj.position.y = datos.ySuelo * datos.escala;
+        for (const k of ['Cuerpo', 'Cabeza', 'BrazoD', 'BrazoI']) n[k] = obj.getObjectByName(k);
+        raiz.add(obj);
+      } else { // sin modelo: una figura sencilla, para que el encargo no se pierda
+        const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.1, 4, 10), new THREE.MeshStandardMaterial({ color: '#8a6a4a' }));
+        m.position.y = 0.85; m.castShadow = true; m.userData.propio = true; raiz.add(m);
+      }
+      const senal = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex['!'], transparent: true, depthWrite: false }));
+      senal.scale.setScalar(0.6); senal.visible = false;
+      raiz.add(senal);
+      raiz.userData.recorte = RECORTE;
+      this.grupo.add(raiz);
+      return { id, x: v.x, z: v.z, y, raiz, n, senal, yaw0: Math.atan2(-v.x, 200 - v.z), yaw: 0, giro: 0, fase: i * 2.1 };
+    });
+    for (const v of this.lista) v.raiz.rotation.y = v.yaw = v.yaw0;
+    const saco = new THREE.LatheGeometry([[0, 0], [0.3, 0.02], [0.4, 0.2], [0.38, 0.46], [0.2, 0.62], [0.1, 0.68], [0.19, 0.8], [0, 0.78]].map(p => new THREE.Vector2(...p)), 12);
+    this.matSaco = new THREE.MeshStandardMaterial({ color: '#b08d58', roughness: 0.95 });
+    this.sacos = SACOS.map(([x, z], i) => {
+      const m = new THREE.Mesh(saco, this.matSaco);
+      m.position.set(x, alturaEn(x, z), z); m.rotation.y = i; m.castShadow = true; m.visible = false; m.userData.propio = true;
+      this.grupo.add(m); return m;
+    });
+  }
+
+  // El vecino con quien se puede hablar, o null
+  cerca(pos) { return this.lista.find(v => Math.hypot(pos.x - v.x, pos.z - v.z) < 3.2 && Math.abs(pos.y - v.y) < 3) || null; }
+
+  // Que no se les atraviese
+  apartar(pos, radio = 0.75) {
+    for (const v of this.lista) { const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz); if (d < radio && Math.abs(pos.y - v.y) < 2) { const k = radio / (d || 1); pos.x = v.x + (d ? dx * k : radio); pos.z = v.z + dz * k; } }
+  }
+
+  actualizar(dt, partida, pos, vfx) {
+    this.t += dt;
+    const quedan = new Set(sacosPendientes(partida).map(s => s.i));
+    this.sacos.forEach((m, i) => {
+      m.visible = quedan.has(i);
+      if (m.visible && vfx && Math.random() < dt * 4) vfx.emitir(m.position.x, m.position.y + 0.8, m.position.z, { color: '#ffe08a', vel: 0.3, subida: 0.9, vida: 1.2, tam: 0.13, dispersion: 0.8 });
+    });
+    for (const v of this.lista) {
+      const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz);
+      if (d > 140) continue;
+      const signo = encargoListo(partida, v.id) ? '?' : partida.encargos[v.id].estado === 'disponible' ? '!' : null;
+      v.senal.visible = !!signo;
+      if (signo) { v.senal.material.map = this.tex[signo]; v.senal.position.y = 2.25 + Math.sin(this.t * 2.4 + v.fase) * 0.07; }
+      const atento = d < 9, ang = Math.atan2(dx, dz), dif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), k = 1 - Math.exp(-4 * dt);
+      // de cerca se vuelve entero; de algo más lejos solo sigue con la cabeza
+      v.yaw += dif(d < 5 ? ang : v.yaw0, v.yaw) * k;
+      const mira = atento ? THREE.MathUtils.clamp(dif(ang, v.yaw), -1, 1) : Math.sin(this.t * 0.35 + v.fase) * 0.45;
+      v.giro += (mira - v.giro) * k;
+      v.raiz.rotation.y = v.yaw;
+      const { Cuerpo, Cabeza, BrazoD, BrazoI } = v.n;
+      if (!Cuerpo) continue;
+      const s = Math.sin(this.t * 1.5 + v.fase);
+      Cuerpo.rotation.z = Math.sin(this.t * 0.7 + v.fase) * 0.012; Cuerpo.scale.y = 1 + s * 0.006;
+      Cabeza.rotation.y = v.giro; Cabeza.rotation.x = s * 0.02; Cabeza.position.y = Cabeza.userData.y0 == null ? (Cabeza.userData.y0 = Cabeza.position.y) : Cabeza.userData.y0 + s * 0.008;
+      // el brazo libre saluda cuando te acercas; el otro sujeta la vara, el bastón o la cometa
+      const libre = v.id === 'rosario' ? BrazoI : BrazoD, otro = libre === BrazoI ? BrazoD : BrazoI, lado = libre === BrazoI ? 1 : -1;
+      v.saludo = Math.max(0, (v.saludo || 0) - dt);
+      if (atento && !v.visto) { v.visto = true; v.saludo = 2.4; } else if (d > 16) v.visto = false;
+      const alza = v.saludo > 0 ? Math.min(1, v.saludo * 2.5, (2.4 - v.saludo) * 4) : 0;
+      libre.rotation.z = lado * (alza * (2.35 + Math.sin(this.t * 9) * 0.22) + 0.03 + s * 0.015); libre.rotation.x = -alza * 0.35;
+      otro.rotation.x = s * 0.02;
+    }
+  }
+
+  destruir() {
+    this.scene.remove(this.grupo);
+    this.grupo.traverse(o => { if (o.userData.propio) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); });
+    this.matSaco.dispose(); for (const t of Object.values(this.tex)) t.dispose();
+  }
+}

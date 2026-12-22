@@ -14,14 +14,15 @@ const BOTONES = [
   { acc: 'fijar', ico: '◎', txt: 'Fijar', clase: 'av-t-fijar' },
   { acc: 'sobrecarga', ico: '✴', txt: 'Sobrecarga', clase: 'av-t-sobrecarga' },
   { acc: 'vial', ico: '⚗', txt: 'Vial', clase: 'av-t-vial' },
-  { acc: 'usar', ico: '✋', txt: 'Usar', clase: 'av-t-usar' }
+  { acc: 'usar', ico: '✋', txt: 'Usar', clase: 'av-t-usar' },
+  { acc: 'montar', ico: '🐴', txt: 'Poni', clase: 'av-t-montar' }
 ];
 
 export const CONTROLES_TACTILES = [
   ['Joystick (izquierda)', 'Moverse · al borde, correr'], ['Arrastrar (derecha)', 'Girar la cámara'],
   ['⚔', 'Espada rúnica (mantén pulsado para el combo)'], ['💨', 'Esquiva; justo a tiempo, contraataque'], ['⤒', 'Saltar'],
   ['✦', 'Lanza Arcana (activa puzles)'], ['◎', 'Fijar objetivo'], ['✴', 'Sobrecarga Rúnica (esencia llena)'],
-  ['⚗', 'Vial de Éter'], ['✋', 'Interactuar · hogueras · cofres'], ['🗺', 'Mapa del reino'], ['⛶', 'Pantalla completa'], ['☰ Menú', 'Pausa · volver al título']
+  ['⚗', 'Vial de Éter'], ['✋', 'Interactuar · hablar · hogueras · cofres'], ['🐴', 'Llamar al poni · montar y desmontar'], ['🗺', 'Mapa del reino'], ['⛶', 'Pantalla completa'], ['☰ Menú', 'Pausa · volver al título']
 ];
 
 export function esTactil() {

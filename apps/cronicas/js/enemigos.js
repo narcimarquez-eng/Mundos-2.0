@@ -7,6 +7,10 @@
 //    fijan justo antes de soltar; la flecha va recta: se esquiva de lado, se corta con la espada o se frena con un relieve.
 //  · Guardián Colosal del Umbral (jefe, 2 fases): barrido amplio, golpe sísmico con onda que hay que saltar o
 //    esquivar y aplastamiento sobre la posición del jugador; en la fase 2 se protege con un escudo arcano.
+//  · Lobo del Umbral: en manadas de tres que rodean al jugador y saltan de uno en uno; el círculo rojo marca dónde caen.
+//    Cualquier golpe corta el salto.
+//  · Brasa (dragona, jefe opcional): muerde y escupe fuego en el suelo; luego vuela en círculos lanzando bolas de fuego
+//    (allí solo llega la Lanza) y cae en picado, tras lo que queda expuesta. Si te alejas, vuelve a su cubil y se cura.
 //  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
 // Los enemigos comunes usan modelos animados de Salón 3D (modelos.js) cuando están cargados; si no, su versión
 // procedural de este archivo.
@@ -125,7 +129,7 @@ function crearGuardian() {
 }
 
 // Modelo animado por defecto de cada tipo (clave de MODELOS en modelos.js)
-const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia', arquero: 'esqueletoArquero' };
+const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon' };
 
 function crearAnimado(datos) {
   const anim = new ModeloAnimado(datos);
@@ -163,6 +167,8 @@ const TIPOS = {
   bestia: { vida: 55, radio: 0.9, vel: 2.6, velPersigue: 6.2, aggro: 21, rango: 2.6, carga: 0.7, dano: 14, radioTajo: 3.2, ia: 'centinela', crear: crearCentinela },
   acolito: { vida: 42, radio: 0.6, vel: 2.0, velPersigue: 3.4, aggro: 24, rango: 15, crear: crearAcolito },
   arquero: { vida: 48, radio: 0.6, vel: 2.0, velPersigue: 3.6, aggro: 32, rango: 26, crear: crearCentinela },
+  lobo: { vida: 26, radio: 0.55, vel: 2.2, velPersigue: 7.4, aggro: 19, rango: 6.5, dano: 9, crear: crearCentinela },
+  dragon: { vida: 900, radio: 2.1, vel: 3, velPersigue: 4.4, aggro: 21, rango: 15, crear: crearCentinela },
   guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
@@ -170,6 +176,7 @@ const TIPOS = {
 // 90 m a los que despierta su IA, así que nunca aparecen de golpe peleando. El jefe, que mide diez metros, aguanta más.
 const RECORTE = {
   normal: { radio: 2.2, alto: 1, distancia: { movil: 115, equilibrado: 130, cinematografico: 160 } },
+  dragon: { radio: 6, alto: 3, distancia: { movil: 170, equilibrado: 210, cinematografico: 260 } },
   guardian: { radio: 9, alto: 5, distancia: { movil: 260, equilibrado: 340, cinematografico: 420 } }
 };
 
@@ -178,11 +185,16 @@ const RECORTE = {
 export const CAMPEONES = {
   vharek: { nombre: 'Vharek, el Juramento Roto', vida: 300, escala: 1.35, dano: 24, color: '#ffb04a' },
   colmillo: { nombre: 'Colmillo Gris, Terror del Bosque', vida: 240, escala: 1.4, dano: 20, color: '#b8ff7a' },
-  grom: { nombre: 'Grom, Señor de la Orilla', vida: 280, escala: 1.35, dano: 23, color: '#7fe8ff' }
+  grom: { nombre: 'Grom, Señor de la Orilla', vida: 280, escala: 1.35, dano: 23, color: '#7fe8ff' },
+  brasa: { nombre: 'Brasa, la última dragona', vida: 900, escala: 1, dano: 24, color: '#ff7a2a' }
 };
 const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
 
 // Tiro del arquero: tensa `carga` s; los últimos `fija` s ya no corrige la puntería (aviso para esquivar)
+// Salto del lobo: avisa `carga` s, vuela `salto` s y cae en un círculo de `radio` m
+export const LOBO = { carga: 0.62, salto: 0.24, radio: 1.5, ronda: 5.2 };
+export const DRAGON = { altura: 8.5, cubil: 24, abandona: 58, bolas: 4 };
+
 export const TIRO = { carga: 1.35, fija: 0.4, vel: 34, dano: 14, alcance: 55 };
 
 // Distancia en planta de p al tramo a→b: a 34 m/s la flecha avanza más de un metro por fotograma
@@ -255,6 +267,7 @@ export class GestorEnemigos {
     this.lista = [];
     this.orbes = [];
     this.flechas = [];
+    this.bolas = []; // bolas de fuego de la dragona
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
     this.scene.add(this.grupo);
     this._tmp = new THREE.Vector3();
@@ -275,6 +288,7 @@ export class GestorEnemigos {
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
     e.modelo.userData.recorte = RECORTE[tipo] || RECORTE.normal;
+    e.manada = opts.manada;
     this.grupo.add(e.modelo);
     this.lista.push(e);
     if (tipo === 'guardian') this.jefe = e;
@@ -303,8 +317,13 @@ export class GestorEnemigos {
     this.orbes.length = 0;
     for (const f of this.flechas) this.grupo.remove(f.m);
     this.flechas.length = 0;
+    for (const b of this.bolas) { this.grupo.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.vfx.quitar(b.aviso); }
+    this.bolas.length = 0;
     this.jefe = null;
   }
+
+  // Quita del mundo los que cumplan el filtro (los de la noche, al alba)
+  retirar(filtro) { this.lista = this.lista.filter(e => { if (!filtro(e)) return true; this._quitarModelo(e); return false; }); }
 
   _quitarModelo(e) {
     this.grupo.remove(e.modelo);
@@ -355,14 +374,16 @@ export class GestorEnemigos {
     } else if ((e.tipo === 'centinela' || e.tipo === 'bestia') && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= (e.campeon ? AGUANTE_CAMPEON : 16)) {
       e.estado = 'aturdido'; e.tEstado = 0;
     }
+    if (e.tipo === 'lobo' && !e.saltando) { this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0; }
+    if (e.tipo === 'dragon' && e.estado === 'dormido') e.tDormido = 99; // una lanzada la despierta
     // empuje
-    if (desde && e.tipo !== 'guardian') {
+    if (desde && e.tipo !== 'guardian' && e.tipo !== 'dragon') {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
     if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
-    if (an && e.vida > 0 && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
+    if (an && e.vida > 0 && e.tipo !== 'dragon' && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
@@ -382,6 +403,7 @@ export class GestorEnemigos {
 
   _cancelarTelegrafo(e) {
     if (e.telegrafo) { this.vfx.quitar(e.telegrafo); e.telegrafo = null; }
+    e.saltando = false;
     if (e.mira) { this.vfx.quitar(e.mira); e.mira = null; }
     if (e.modelo.userData.flecha) e.modelo.userData.flecha.visible = false;
     e.ataqueActual = null;
@@ -547,11 +569,13 @@ export class GestorEnemigos {
   // jugador: { pos, iframes(), enAire }
   actualizar(dt, jugador, cam) {
     const jp = jugador.pos;
+    this._reloj = (this._reloj || 0) + dt;
     for (const e of this.lista) {
       e.t += dt; e.tEstado += dt;
       if (e.flash > 0) e.flash -= dt;
       if (e.muerto) {
         e.tMuerto += dt;
+        if (e.vuelo > 0) { e.vuelo = Math.max(0, e.vuelo - dt * 9); e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + e.vuelo; } // abatida en el aire
         const an = e.modelo.userData.anim;
         if (an) {
           // animación de muerte y, después, el cuerpo se hunde en el suelo
@@ -576,12 +600,15 @@ export class GestorEnemigos {
       if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'arquero') this._iaArquero(e, dt, jugador, dist, dx, dz);
+      else if (e.tipo === 'lobo') this._iaLobo(e, dt, jugador, dist, dx, dz);
+      else if (e.tipo === 'dragon') this._iaDragon(e, dt, jugador, dist, dx, dz);
       else this._iaGuardian(e, dt, jugador, dist, dx, dz);
       this._barra(e, cam, dist);
       if (e.campeon && dist < 60 && Math.random() < dt * 14) this.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.5, e.pos.z, { color: e.color, vel: 0.5, subida: 1.3, vida: 1, tam: 0.2, dispersion: 1.1 });
     }
     this._actualizarOrbes(dt, jugador);
     this._actualizarFlechas(dt, jugador);
+    this._actualizarBolas(dt, jugador);
     // separación sencilla entre enemigos
     for (let i = 0; i < this.lista.length; i++) for (let j = i + 1; j < this.lista.length; j++) {
       const a = this.lista[i], b = this.lista[j];
@@ -618,7 +645,7 @@ export class GestorEnemigos {
   }
 
   _posar(e, dt, velMov, lejos) {
-    const flot = e.tipo === 'acolito' && !e.animado ? 1.2 + Math.sin(e.t * 2) * 0.25 : 0;
+    const flot = e.tipo === 'acolito' && !e.animado ? 1.2 + Math.sin(e.t * 2) * 0.25 : (e.vuelo || 0);
     e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + flot;
     e.modelo.position.copy(e.pos);
     e.modelo.rotation.y = e.yaw;
@@ -645,6 +672,7 @@ export class GestorEnemigos {
     if (e._px != null && dt > 0) { const v = Math.hypot(e.pos.x - e._px, e.pos.z - e._pz) / dt; e._vel = (e._vel || 0) + (Math.min(v, 12) - (e._vel || 0)) * Math.min(1, dt * 8); }
     e._px = e.pos.x; e._pz = e.pos.z;
     if (lejos) return; // fuera de la vista: sin coste de esqueleto
+    if (e.tipo === 'dragon') { an.actualizar(dt); return; } // sus clips los elige _iaDragon
     if (e._animBloqueo > 0) e._animBloqueo -= dt;
     const def = an.def;
     const nuevo = e._animEstado !== e.estado;
@@ -668,6 +696,164 @@ export class GestorEnemigos {
       else an.reproducir('Idle', { velocidad: 1 });
     }
     an.actualizar(dt);
+  }
+
+  // --- Lobos ---
+  _iaLobo(e, dt, jugador, dist, dx, dz) {
+    const def = e.def, jp = jugador.pos;
+    let velMov = 0;
+    const manada = this.lista.filter(q => q.manada === e.manada && !q.muerto);
+    switch (e.estado) {
+      case 'patrulla': {
+        if (!e.objPatrulla || e.tEstado > 7) { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 5; e.objPatrulla = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; e.tEstado = 0; }
+        const lejosCasa = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 12;
+        this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, lejosCasa ? 6 : def.vel);
+        // si uno te ve, va toda la manada
+        if (dist < def.aggro) { for (const q of manada) if (q.estado === 'patrulla') { q.estado = 'persigue'; q.tEstado = 0; q.espera = 0.6 + Math.random() * 1.6; } if (this.audio && this.audio.aullido) this.audio.aullido(); }
+        break;
+      }
+      case 'persigue': {
+        if (dist > def.aggro * 2 || Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 48) { e.estado = 'patrulla'; e.tEstado = 0; e.objPatrulla = null; break; }
+        // cada uno ocupa su sitio en un corro que gira alrededor del jugador
+        const a = manada.indexOf(e) / manada.length * Math.PI * 2 + this._tCorro(e.manada), ox = jp.x + Math.sin(a) * LOBO.ronda, oz = jp.z + Math.cos(a) * LOBO.ronda;
+        const d = Math.hypot(ox - e.pos.x, oz - e.pos.z);
+        if (d > 0.4) this._mover(e, dt, ox, oz, d > 4 ? def.velPersigue : Math.min(def.velPersigue, 2 + d * 1.6));
+        if (d < 2.5) this._girarHacia(e, Math.atan2(dx, dz), dt, 9);
+        const ocupado = manada.some(q => q !== e && q.estado === 'prepara');
+        if (!ocupado && dist < def.rango + 1 && e.tEstado > (e.espera || 1)) {
+          e.estado = 'prepara'; e.tEstado = 0;
+          e.ataqueActual = { tipo: 'salto', dur: LOBO.carga + LOBO.salto, x: jp.x, z: jp.z, x0: e.pos.x, z0: e.pos.z };
+          e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: LOBO.radio, dur: LOBO.carga + LOBO.salto, color: '#ff4a3a' });
+        }
+        break;
+      }
+      case 'prepara': {
+        const a = e.ataqueActual;
+        this._girarHacia(e, Math.atan2(a.x - e.pos.x, a.z - e.pos.z), dt, 14);
+        if (e.tEstado > LOBO.carga) {
+          e.saltando = true;
+          const k = Math.min(1, (e.tEstado - LOBO.carga) / LOBO.salto);
+          e.pos.x = a.x0 + (a.x - a.x0) * k; e.pos.z = a.z0 + (a.z - a.z0) * k; e.vuelo = Math.sin(k * Math.PI) * 0.9;
+        }
+        if (e.tEstado >= a.dur) {
+          this._cancelarTelegrafo(e); e.vuelo = 0;
+          this._golpeZona(e, jugador, a.x, a.z, LOBO.radio + 0.1, null, def.dano, 'mordisco');
+          if (this.audio) this.audio.grunido();
+          e.estado = 'recupera'; e.tEstado = 0;
+        }
+        break;
+      }
+      case 'recupera': if (e.tEstado > 0.75) { e.estado = 'persigue'; e.tEstado = 0; e.espera = 1.6 + Math.random() * 1.6; } break;
+      case 'aturdido': e.vuelo = 0; if (e.tEstado > 0.55) { e.estado = 'persigue'; e.tEstado = 0; e.espera = 0.9 + Math.random(); } break;
+    }
+    this._posar(e, dt, velMov);
+  }
+
+  // Ángulo del corro de una manada: gira despacio y cambia de sentido
+  _tCorro(manada) { return Math.sin((this._reloj || 0) * 0.23 + (manada || 0)) * 2.6; }
+
+  // --- Brasa, la última dragona ---
+  _iaDragon(e, dt, jugador, dist, dx, dz) {
+    const an = e.modelo.userData.anim, jp = jugador.pos, furia = e.vida < e.vidaMax * 0.5, casa = Math.hypot(jp.x - e.home.x, jp.z - e.home.z);
+    const clip = (n, o) => an && an.reproducir(n, o), pasar = s => { e.estado = s; e.tEstado = 0; }, cara = Math.atan2(dx, dz);
+    if (e.estado === 'patrulla' || e.estado === 'aturdido') pasar('dormido');
+    if (e.vuelo == null) e.vuelo = 0;
+    if (e.estado !== 'dormido' && casa > DRAGON.abandona) {
+      this._cancelarTelegrafo(e); e.vida = e.vidaMax; e.vuelo = 0; e.pos.copy(e.home); e.tDormido = 0; pasar('dormido');
+    }
+    switch (e.estado) {
+      case 'dormido': {
+        clip('Sit', { unaVez: true, fundido: 0.5 });
+        if (dist < 40 && Math.random() < dt * 6) this.vfx.emitir(e.pos.x + Math.sin(e.yaw) * 3.4, e.pos.y + 2.6, e.pos.z + Math.cos(e.yaw) * 3.4, { color: '#8a7a70', vel: 0.3, subida: 1, vida: 2, tam: 0.6 });
+        if (dist < e.def.aggro || e.tDormido > 50) { e.tDormido = 0; e.golpes = 0; pasar('despierta'); clip('Attack', { unaVez: true, fundido: 0.35, velocidad: 0.7 }); if (this.audio) this.audio.rugido(); if (this.al.golpeJefe) this.al.golpeJefe('rugido'); }
+        break;
+      }
+      case 'despierta': this._girarHacia(e, cara, dt, 3); if (e.tEstado > 1.7) pasar('persigue'); break;
+      case 'persigue': {
+        if (dist > 7) { this._mover(e, dt, jp.x, jp.z, e.def.velPersigue); clip('Walk', { velocidad: 1.5 }); } else { this._girarHacia(e, cara, dt, 3.5); clip('Idle'); }
+        if (e.tEstado < (furia ? 0.7 : 1.1)) break;
+        if (e.golpes >= 3) { e.golpes = 0; pasar('despega'); clip('TakeOff', { unaVez: true, fundido: 0.15 }); this.vfx.onda(e.pos.x, e.pos.z, { radio: 9, dur: 0.6, color: '#ffb27a' }); break; }
+        if (dist > e.def.rango) break;
+        e.yaw = cara; e.golpes = (e.golpes || 0) + 1;
+        const cerca = dist < 7.5, dur = cerca ? (furia ? 0.75 : 0.95) : (furia ? 1.0 : 1.25);
+        e.ataqueActual = cerca ? { tipo: 'mordisco', dur, radio: 7.4, arco: 0.75 } : { tipo: 'aliento', dur, radio: 16, arco: 0.4 };
+        e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: e.ataqueActual.radio, arco: e.ataqueActual.arco * 2, yaw: e.yaw, dur, color: '#ff5a1e' });
+        pasar('prepara'); clip(cerca ? 'Bite' : 'Attack', { unaVez: true, reiniciar: true, fundido: 0.12, velocidad: cerca ? 0.475 / dur : 0.6 / dur });
+        if (!cerca && this.audio) this.audio.carga();
+        break;
+      }
+      case 'prepara': {
+        const a = e.ataqueActual;
+        if (a.tipo === 'aliento' && Math.random() < dt * 40) this.vfx.emitir(...this._boca(e), { color: '#ffb04a', vel: 1.5, vida: 0.4, tam: 0.4 });
+        if (e.tEstado < a.dur) break;
+        this._cancelarTelegrafo(e); e.ataqueActual = a;
+        if (a.tipo === 'mordisco') { this._golpeZona(e, jugador, e.pos.x, e.pos.z, a.radio, a.arco, e.def.dano, 'barrido'); if (this.audio) this.audio.grunido(); pasar('recupera'); e.expuesta = 1.1; }
+        else { e.tFuego = 0; if (this.audio) this.audio.fuego(); pasar('escupe'); }
+        break;
+      }
+      case 'escupe': {
+        const a = e.ataqueActual, p = this._boca(e), s = Math.sin(e.yaw), c = Math.cos(e.yaw);
+        for (let k = 0; k < 3; k++) this.vfx.emitir(...p, { n: 2, color: k ? '#ff7a1e' : '#ffd36a', dir: this._tmp.set(s, -0.16, c), vel: 19, abanico: 9, vida: 0.75, tam: 1.3 });
+        e.tFuego -= dt;
+        if (e.tFuego <= 0) { e.tFuego = 0.32; this._golpeZona(e, jugador, e.pos.x, e.pos.z, a.radio, a.arco, 9, 'fuego'); }
+        if (e.tEstado > 1.15) { pasar('recupera'); e.expuesta = 1.3; clip('Idle', { fundido: 0.3 }); }
+        break;
+      }
+      case 'recupera': if (e.tEstado > 0.4 && e.expuesta < 2) clip('Idle', { fundido: 0.3 }); if (e.tEstado > e.expuesta) pasar('persigue'); break;
+      case 'despega': {
+        e.vuelo = DRAGON.altura * Math.min(1, Math.max(0, e.tEstado - 0.35) / 1.1) ** 0.8;
+        if (e.tEstado > 1.5) { pasar('vuela'); e.bolas = 0; e.tBola = 0.6; e.ang = Math.atan2(e.pos.x - e.home.x, e.pos.z - e.home.z); }
+        break;
+      }
+      case 'vuela': {
+        clip('Flap', { velocidad: 1, fundido: 0.25 });
+        e.ang += dt * 0.55; e.vuelo = DRAGON.altura + Math.sin(e.t * 1.7) * 0.5;
+        const x = e.home.x + Math.sin(e.ang) * 14, z = e.home.z + Math.cos(e.ang) * 14;
+        this._mover(e, dt, x, z, 9.5); this._girarHacia(e, cara, dt, 5);
+        e.tBola -= dt;
+        if (e.tBola <= 0) {
+          if (e.bolas < DRAGON.bolas + (furia ? 2 : 0)) { e.bolas++; e.tBola = furia ? 0.85 : 1.15; this._lanzarBola(e, jp); }
+          else { e.ataqueActual = { tipo: 'picado', dur: 1.35, x: jp.x, z: jp.z, x0: e.pos.x, z0: e.pos.z, y0: e.vuelo }; e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: 5.2, dur: 1.35, color: '#ff3a1e' }); pasar('picado'); clip('Glide', { fundido: 0.2 }); if (this.audio) this.audio.rugido(); }
+        }
+        break;
+      }
+      case 'picado': {
+        const a = e.ataqueActual, k = Math.min(1, e.tEstado / a.dur), s = k * k;
+        e.pos.x = a.x0 + (a.x - a.x0) * s; e.pos.z = a.z0 + (a.z - a.z0) * s; e.vuelo = a.y0 * (1 - s); this._girarHacia(e, Math.atan2(a.x - a.x0, a.z - a.z0), dt, 9);
+        if (k < 1) break;
+        this._cancelarTelegrafo(e); e.vuelo = 0;
+        this._golpeZona(e, jugador, a.x, a.z, 5.3, null, 28, 'aplastar');
+        this.vfx.onda(a.x, a.z, { radio: 8, dur: 0.45, color: '#ff7a2a' });
+        this.vfx.emitir(a.x, e.pos.y + 0.4, a.z, { n: 70, color: '#c9a27a', vel: 9, vida: 1, tam: 0.5, gravedad: 9, dispersion: 3 });
+        if (this.audio) this.audio.onda(); if (this.al.golpeJefe) this.al.golpeJefe('picado');
+        pasar('recupera'); e.expuesta = 2.9; clip('Land', { unaVez: true, fundido: 0.08, velocidad: 0.8 });
+        break;
+      }
+    }
+    this._posar(e, dt, 0);
+  }
+
+  _boca(e) { return [e.pos.x + Math.sin(e.yaw) * 3.3, e.pos.y + 3.4, e.pos.z + Math.cos(e.yaw) * 3.3]; }
+
+  // Bola de fuego: tarda 1,1 s en caer donde estaba el jugador; la tapa un círculo de aviso
+  _lanzarBola(e, jp) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.2, 0.3), toneMapped: false })), [x, y, z] = this._boca(e);
+    m.position.set(x, y, z); this.grupo.add(m);
+    this.bolas.push({ m, e, x0: x, y0: y, z0: z, x: jp.x, y: this.alturaEn(jp.x, jp.z), z: jp.z, t: 0, dur: 1.1, aviso: this.vfx.telegrafo(jp.x, jp.z, { radio: 2.5, dur: 1.1, color: '#ff6a1e' }) });
+    if (this.audio) this.audio.lanza();
+  }
+
+  _actualizarBolas(dt, jugador) {
+    for (let i = this.bolas.length - 1; i >= 0; i--) {
+      const b = this.bolas[i], k = Math.min(1, (b.t += dt) / b.dur);
+      b.m.position.set(b.x0 + (b.x - b.x0) * k, b.y0 + (b.y - b.y0) * k + Math.sin(k * Math.PI) * 1.5, b.z0 + (b.z - b.z0) * k);
+      this.vfx.emitir(b.m.position.x, b.m.position.y, b.m.position.z, { color: '#ff8a2a', vel: 0.8, vida: 0.4, tam: 0.6 });
+      if (k < 1) continue;
+      this._golpeZona(b.e, jugador, b.x, b.z, 2.6, null, 15, 'fuego');
+      this.vfx.emitir(b.x, b.y + 0.4, b.z, { n: 40, color: '#ff9a3a', vel: 7, subida: 2, vida: 0.8, tam: 0.5, gravedad: 5 });
+      if (this.audio) this.audio.impactoCarne();
+      this.vfx.quitar(b.aviso); this.grupo.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.bolas.splice(i, 1);
+    }
   }
 
   // --- Centinela ---

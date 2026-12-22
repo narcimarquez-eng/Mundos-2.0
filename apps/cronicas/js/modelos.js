@@ -20,6 +20,14 @@ export const MODELOS = {
   esqueletoArquero: { url: base + 'esqueleto_arquero.glb', altura: 2.2, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero Caído' },
   orcoArquero: { url: base + 'orco_arquero.glb', altura: 2.35, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero del Umbral' },
   bestia: { url: base + 'bestia_acorazada.glb', altura: 1.75, ataque: 'Pounce', golpe: 0.85, cuadrupedo: true, nombre: 'Bestia Acorazada' },
+  // Lobo, dragona y poni: una malla y un material cada uno (herramientas/fauna/preparar.mjs)
+  lobo: { url: base + 'lobo.glb', altura: 1.15, ataque: 'Pounce', golpe: 0.62, cuadrupedo: true, nombre: 'Lobo del Umbral' },
+  dragon: { url: base + 'dragon.glb', altura: 4.6, ataque: 'Bite', golpe: 0.5, cuadrupedo: true, nombre: 'Brasa' },
+  poni: { url: base + 'poni.glb', altura: 1.95, cuadrupedo: true, nombre: 'Poni' },
+  // Vecinos: sin esqueleto, cuatro piezas que mueve js/vecinos.js (herramientas/aldeanos/unir.mjs)
+  curro: { url: base + 'curro.glb', altura: 1.9, nombre: 'Curro' },
+  rosario: { url: base + 'rosario.glb', altura: 1.7, nombre: 'Rosario' },
+  ermitano: { url: base + 'ermitano.glb', altura: 1.75, nombre: 'Ermitaño' },
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
   // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.

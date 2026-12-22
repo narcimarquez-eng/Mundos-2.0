@@ -12,6 +12,7 @@ export const REGIONES = [
   { id: 'bastion', nombre: 'Bastión de las Ruinas Caídas', sub: 'Juramentos de fuego olvidados', x: -150, z: -150, r: 82 },
   { id: 'cascada', nombre: 'Cuenca de la Cascada Esmeralda', sub: 'El agua aún recuerda las canciones', x: 170, z: -50, r: 92 },
   { id: 'bosque', nombre: 'Bosque de los Monolitos', sub: 'Los tótems guardan la luz primera', x: -180, z: 15, r: 88 },
+  { id: 'cubil', nombre: 'Cubil de Brasa', sub: 'La ceniza aún está tibia', x: 178, z: 188, r: 30 },
   { id: 'agujas', nombre: 'Desfiladero de las Agujas', sub: 'El viento guarda lo que el fuego olvidó', x: 174, z: 111, r: 62 },
   { id: 'valle', nombre: 'Bastión del Valle', sub: 'Último refugio de los Guardianes', x: 0, z: 110, r: 140 }
 ];
@@ -25,7 +26,8 @@ const RELIQUIAS = {
   corazon: { nombre: 'Corazón de Granito', desc: '+25 de vida máxima' },
   aliento: { nombre: 'Aliento del Viento', desc: '+25 de estamina máxima' },
   filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' },
-  pluma: { nombre: 'Pluma del Halcón', desc: '+1 vial de curación' }
+  pluma: { nombre: 'Pluma del Halcón', desc: '+1 vial de curación' },
+  escama: { nombre: 'Escama de Brasa', desc: 'Recibes un 10 % menos de daño' }
 };
 
 // Braseros del Juramento (Bastión) y Antorchas del Viento (Desfiladero de las Agujas)

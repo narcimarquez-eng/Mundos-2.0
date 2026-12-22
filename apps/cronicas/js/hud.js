@@ -13,7 +13,7 @@ export const CONTROLES = [
   ['W A S D', 'Moverse'], ['Shift', 'Correr'], ['Espacio', 'Saltar'], ['Alt / Ctrl', 'Esquiva; justo a tiempo, contraataque'],
   ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
-  ['E', 'Interactuar · hogueras · cofres'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
+  ['E', 'Interactuar · hablar · hogueras · cofres'], ['H', 'Llamar al poni · montar y desmontar'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
   ['N', 'Mapa del reino'], ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
 ];
 
@@ -40,6 +40,7 @@ export class HUD {
         <div class="av-barra av-esencia"><i></i></div>
         <div class="av-fila"><span><span class="av-ico">⚗️</span><span class="av-viales">3/3</span><span class="av-tecla">R</span></span>
           <span class="av-ecos" title="Ecos: mejoras en las hogueras"><span class="av-ico">❖</span><span class="av-n">0</span></span>
+          <span class="av-hora" title="Hora del reino"></span>
           <span class="av-sc"><span class="av-ico">✴️</span><span class="av-tecla">Q</span></span></div>
       </div>
       <div class="av-sellos av-oculto">
@@ -73,7 +74,7 @@ export class HUD {
       brujula: q('.av-brujula'), cinta: q('.av-cinta'), objetivo: q('.av-objetivo'),
       reticula: q('.av-reticula'), fijo: q('.av-fijo'), region: q('.av-region'),
       aviso: q('.av-aviso'), prompt: q('.av-prompt'), jefe: q('.av-jefe'),
-      estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'),
+      estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'), hora: q('.av-hora'),
       sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'),
       panel: q('.av-panel'), caja: q('.av-caja'), fps: q('.av-fps'), mute: q('.av-b-mute')
     };
@@ -140,6 +141,8 @@ export class HUD {
       if (this.$.cont.textContent !== tc) this.$.cont.textContent = tc;
     }
   }
+
+  hora(h, noche) { const t = `${noche ? '🌙' : '☀️'} ${Math.floor(h)}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`, e = this.$.hora; if (e.textContent !== t) e.textContent = t; }
 
   objetivo(txt) { if (this.$.objetivo.textContent !== txt) this.$.objetivo.textContent = txt; }
 

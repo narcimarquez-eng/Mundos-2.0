@@ -2222,7 +2222,9 @@ export class Escena3D {
       }
     });
   }
-  setHora(h) {
+  // opts.suave: la hora avanza poco a poco (js/ciclo-dia.js): el reflejo del cielo, lo más caro, solo se rehace cada
+  // cuarto de hora de juego
+  setHora(h, opts) {
     this.hora = h;
     const il = this.iluminacion || { exposicion: 1.0, intensidadSol: 1.0, intensidadAmbiente: 1.0 };
     const mSol = il.intensidadSol == null ? 1.0 : il.intensidadSol;
@@ -2254,14 +2256,15 @@ export class Escena3D {
       .lerp(new THREE.Color('#ff9a52'), ocaso * (1 - horaDorada * 0.45));
     if (diaLuz < 0.05) colSol.set('#8fa6d8');
     // Luz de luna (opcional, esc.ambiente.luna 0-1): al caer la noche la luz direccional deja el sol bajo el horizonte
-    // y pasa a una luna alta y opuesta, fría y suave, que perfila el relieve y da sombras tenues
-    const fLuna = this.esc && this.esc.ambiente && this.esc.ambiente.luna ? THREE.MathUtils.clamp(Number(this.esc.ambiente.luna) || 0, 0, 1) : 0;
-    const noche = fLuna * smooth(0.3, 0, diaLuz);
+    // y pasa a una luna alta y opuesta, fría y suave, que perfila el relieve y da sombras tenues. De 1 a 2, la misma luna
+    // con más claridad: para juegos en los que hay que ver al enemigo de noche.
+    const fLuna = this.esc && this.esc.ambiente && this.esc.ambiente.luna ? THREE.MathUtils.clamp(Number(this.esc.ambiente.luna) || 0, 0, 2) : 0;
+    const noche = Math.min(1, fLuna) * smooth(0.3, 0, diaLuz), claridad = Math.max(0, fLuna - 1) * smooth(0.3, 0, diaLuz);
     if (noche > 0) {
       // la misma luna que pinta el cielo dinámico (cielo-dinamico.js)
       const dirLuna = new THREE.Vector3(-sun.x * 0.8 + 0.25, Math.max(0.32, -sun.y * 0.75 + 0.38), -sun.z * 0.8 - 0.18).normalize();
       this.dirSol.lerp(dirLuna, smooth(0, 0.6, noche)).normalize();
-      this._intensidadSol += (ibl ? 0.7 : 0.5) * noche * mSol;
+      this._intensidadSol += (ibl ? 0.7 : 0.5) * (noche + claridad * 1.6) * mSol;
       colSol.lerp(new THREE.Color('#a9bfef'), noche);
     }
     // Cielo volumétrico: las nubes de AllWeatherJS tapan el sol (luz directa más débil cuanto más cubierto)
@@ -2272,14 +2275,14 @@ export class Escena3D {
     if (this.climaAW) this.climaAW.setHora(h);
     this._baseSolColor = colSol.clone();
     this._baseSolInt = this._intensidadSol;
-    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche) : 0) * fAmbMediodia * mAmb;
-    this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz + 0.2 * noche)) * fAmbMediodia * mAmb;
+    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche + 0.55 * claridad) : 0) * fAmbMediodia * mAmb;
+    this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz + 0.2 * noche + 0.5 * claridad)) * fAmbMediodia * mAmb;
     if (this.csm) this.csm.aplicarLuz(colSol, this._intensidadSol);
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
     this.hemi.intensity = this._baseHemiInt;
     this.luzPlana.intensity = this._basePlanaInt;
     this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8));
-    this._entornoPendiente = true;
+    if (!(opts && opts.suave) || this._horaEntorno == null || Math.abs(h - this._horaEntorno) >= 0.25) { this._entornoPendiente = true; this._horaEntorno = h; }
     if (this.matsAgua) for (const m of this.matsAgua) m.envMapIntensity = (ibl ? (0.12 + 0.22 * diaLuz) : 0.02) * fAmbMediodia * mAmb;
     // Relleno azulado suave en sombras durante la hora dorada (15:30-17:30) para contrastar con el sol cálido #ffd29d
     this.hemi.color.set('#cfe3ff')
@@ -2318,9 +2321,9 @@ export class Escena3D {
     }
     this._mostrarCielo();
     if (this.fotorrealismo.post) {
-      this.renderer.toneMappingExposure = (0.50 + 0.40 * diaLuz + 0.04 * horaDorada - 0.065 * mediodia + 0.1 * noche) * mExp;
+      this.renderer.toneMappingExposure = (0.50 + 0.40 * diaLuz + 0.04 * horaDorada - 0.065 * mediodia + 0.1 * noche + 0.55 * claridad) * mExp;
     } else {
-      this.renderer.toneMappingExposure = (1.0 - 0.06 * mediodia) * mExp;
+      this.renderer.toneMappingExposure = (1.0 - 0.06 * mediodia + 0.4 * claridad) * mExp;
     }
     if (this.post) this.post.actualizarAtmosfera(diaLuz, ocaso, calidezTarde, mediodia);
     this._colocarSol();

@@ -3,6 +3,7 @@
 // Action-RPG en 3.ª persona (V alterna a 1.ª persona) con fijado de objetivo y sacudida controlada.
 import * as THREE from 'three';
 import { ModeloAnimado } from './modelos.js';
+import { PONI, posturaJinete } from './montura.js';
 
 const GRAV = 22;
 
@@ -243,8 +244,9 @@ export class Jugador {
     let mx = input.mx, mz = input.mz, mag = input.mag;
     if (this.aturdido > 0) { this.aturdido -= dt; mag = 0; }
     const atacando = !!this.ataque;
-    const correr = input.correr && estado.estamina > 1 && mag > 0.1 && !atacando && this.bebiendo <= 0;
-    let velMax = (correr ? 10.2 : 5.8) * mag;
+    // a caballo no se gasta aliento: corre el poni
+    const mont = this.montado, correr = input.correr && (mont || estado.estamina > 1) && mag > 0.1 && !atacando && this.bebiendo <= 0;
+    let velMax = (mont ? (correr ? PONI.galope : PONI.paso) : correr ? 10.2 : 5.8) * mag;
     if (atacando) velMax *= this.ataque.paso === 2 ? 0.15 : 0.3;
     if (this.bebiendo > 0) { velMax *= 0.4; this.bebiendo -= dt; }
     if (this.lanzando > 0) { velMax *= 0.45; this.lanzando -= dt; }
@@ -255,7 +257,7 @@ export class Jugador {
       this.vel.x = this.dashDir.x * 24 * k;
       this.vel.z = this.dashDir.z * 24 * k;
     } else {
-      const acel = this.enSuelo ? 16 : 5;
+      const acel = this.enSuelo ? (mont ? 3.2 : 16) : 5;
       const kv = 1 - Math.exp(-acel * dt);
       this.vel.x += (mx * velMax - this.vel.x) * kv;
       this.vel.z += (mz * velMax - this.vel.z) * kv;
@@ -311,7 +313,7 @@ export class Jugador {
     else if (mag > 0.05 && !atacando) yawObj = Math.atan2(mx, mz);
     if (yawObj != null) {
       let d = ((yawObj - this.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-      this.yaw += d * (1 - Math.exp(-(atacando ? 20 : 12) * dt));
+      this.yaw += d * (1 - Math.exp(-(atacando ? 20 : mont ? 5.5 : 12) * dt));
     }
 
     let pisada = false;
@@ -322,8 +324,10 @@ export class Jugador {
     }
     this._animar(dt, correr);
     this.modelo.position.copy(this.pos);
+    if (mont) { this.modelo.position.x -= Math.sin(this.yaw) * PONI.atras; this.modelo.position.z -= Math.cos(this.yaw) * PONI.atras; }
+    if (mont) this.modelo.position.y += PONI.asiento + Math.abs(Math.sin(this.fasePaso * 0.8)) * Math.min(0.09, this.velH * 0.008);
     this.modelo.rotation.y = this.yaw;
-    return { corriendo: correr && this.velH > 3, pisada };
+    return { corriendo: correr && !mont && this.velH > 3, pisada };
   }
 
   iniciarEsquiva(dir) {
@@ -501,11 +505,13 @@ export class Jugador {
     else if (this.dash > 0) anim.reproducir(C.esquiva.clip, { unaVez: true, fundido: 0.06, desde: C.esquiva.desde, velocidad: C.esquiva.velocidad });
     else if (this.lanzando > 0) anim.reproducir(C.lanzar.clip, { unaVez: true, fundido: 0.08, desde: C.lanzar.desde, velocidad: C.lanzar.velocidad });
     else if (this._tSobrecarga > 0) anim.reproducir(C.sobrecarga.clip, { unaVez: true, fundido: 0.1, desde: C.sobrecarga.desde, velocidad: C.sobrecarga.velocidad });
+    else if (this.montado) anim.reproducir('Idle', { fundido: 0.2 });
     else if (!this.enSuelo && this.coyote <= 0) anim.reproducir(C.salto.clip, { unaVez: true, fundido: 0.15, desde: C.salto.desde, velocidad: C.salto.velocidad });
     else if (this.velH > 4.2) anim.reproducir('run', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 7.5, 0.75, 1.5) });
     else if (this.velH > 0.5) anim.reproducir('Walk', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 1.9, 0.7, 2.2) });
     else anim.reproducir('Idle', { fundido: 0.3 });
     anim.actualizar(dt);
+    if (this.montado && !this.caido) posturaJinete(anim.huesos, this.fasePaso * 1.6, this.velH);
     if (capa) ondearCapa(capa, this._velCapa(), performance.now() / 1000);
   }
 
@@ -579,20 +585,22 @@ export class CamaraAventura {
     this.sacudida = Math.max(0, this.sacudida - dt * 2.8);
     const ruido = () => (Math.random() - 0.5) * sh;
     if (this.primeraPersona) {
-      cam.position.set(jugador.pos.x + fx * 0.15, jugador.pos.y + 1.68, jugador.pos.z + fz * 0.15);
+      cam.position.set(jugador.pos.x + fx * 0.15, jugador.pos.y + (jugador.montado ? 2.3 : 1.68), jugador.pos.z + fz * 0.15);
       const cp = Math.cos(this.pitch);
       this._obj.set(cam.position.x + fx * cp * 10, cam.position.y - Math.sin(this.pitch) * 10, cam.position.z + fz * cp * 10);
       cam.position.x += ruido(); cam.position.y += ruido();
       cam.lookAt(this._obj);
       return;
     }
-    const objetivo = this._obj.set(jugador.pos.x, jugador.pos.y + 1.55, jugador.pos.z);
+    const objetivo = this._obj.set(jugador.pos.x, jugador.pos.y + 1.55 + (jugador.montado ? 0.55 : 0), jugador.pos.z);
     if (!this._inicializada) { this._suave.copy(objetivo); this._inicializada = true; }
     this._suave.lerp(objetivo, 1 - Math.exp(-14 * dt));
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     // hombro derecho
     const rx = -fz, rz = fx;
-    let dist = this.dist;
+    // a caballo la cámara se aleja
+    this._monta = (this._monta || 0) + ((jugador.montado ? 1 : 0) - (this._monta || 0)) * (1 - Math.exp(-3 * dt));
+    let dist = this.dist + this._monta * 2.2;
     const px = (d) => this._suave.x - fx * cp * d + rx * 0.55;
     const pz = (d) => this._suave.z - fz * cp * d + rz * 0.55;
     const py = (d) => this._suave.y + sp * d + 0.35;
