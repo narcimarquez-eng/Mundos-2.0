@@ -1,6 +1,7 @@
 // Mapa del reino: qué se marca en él según la partida (lógica pura, probada en test/mapa.test.js) y su panel.
 // El dibujo del terreno es del motor (js/mapa-ilustrado.js).
 import { dibujarMapa } from '../../../js/mapa-ilustrado.js';
+import { estadoDoce, apagadas } from './doce.js';
 
 const SELLO = { bosque: ['🌿', 'Sello del Bosque'], cascada: ['💧', 'Sello de la Cascada'], bastion: ['🔥', 'Sello del Bastión'] };
 
@@ -16,13 +17,14 @@ export function marcadoresMapa(partida, mundo, campeones, regionEn, otros = []) 
   const abiertos = Object.values(partida.sellos).every(Boolean);
   if (abiertos) l.push({ id: 'portal', tipo: 'jefe', icono: '✦', x: mundo.portal.x, z: mundo.portal.z, nombre: 'Portal Ancestral', hecho: !!partida.jefeDerrotado });
   for (const h of mundo.hogueras) if (partida.hogueras.includes(h.id)) l.push({ id: h.id, tipo: 'hoguera', icono: '🕯️', x: h.x, z: h.z, nombre: h.nombre, hecho: false });
+  if (estadoDoce(partida) === 'buscar') for (const h of apagadas(partida)) l.push({ id: h.id, tipo: 'apagada', icono: '🌑', x: h.x, z: h.z, nombre: `${h.nombre} (apagada). ${h.hacer}`, hecho: false });
   for (const c of mundo.cofres) if (partida.cofres.includes(c.id) || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'cofre', icono: '◈', x: c.x, z: c.z, nombre: 'Cofre', hecho: partida.cofres.includes(c.id) });
   for (const c of campeones) { const hecho = partida.campeones.includes(c.id); if (hecho || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'campeon', icono: '☠', x: c.x, z: c.z, nombre: c.nombre, hecho }); }
   return l.concat(otros);
 }
 
 // dónde va el nombre de cada región: un hueco libre de caminos, casas y marcadores
-const ROTULO = { cumbre: [0, -166], bastion: [-150, -116], cascada: [168, 34], bosque: [-180, 76], agujas: [170, 148], valle: [74, 126], cubil: [178, 200] };
+const ROTULO = { cumbre: [0, -166], bastion: [-150, -116], cascada: [168, 34], bosque: [-180, 76], agujas: [170, 148], valle: [74, 126], cubil: [178, 200], linde: [-150, 212], piedras: [-226, -112], levante: [222, 46], canada: [112, -200], brecha: [-112, -240] };
 
 const el = (clase, txt) => { const e = document.createElement('div'); e.className = clase; if (txt != null) e.textContent = txt; return e; };
 

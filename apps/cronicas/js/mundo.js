@@ -15,6 +15,12 @@ export const REGIONES = [
   { id: 'bosque', nombre: 'Bosque de los Monolitos', sub: 'Los tótems guardan la luz primera', x: -180, z: 15, r: 88 },
   { id: 'cubil', nombre: 'Cubil de Brasa', sub: 'La ceniza aún está tibia', x: 178, z: 188, r: 30 },
   { id: 'agujas', nombre: 'Desfiladero de las Agujas', sub: 'El viento guarda lo que el fuego olvidó', x: 174, z: 111, r: 62 },
+  // rincones de las hogueras apagadas (doce.js)
+  { id: 'linde', nombre: 'La Linde del Sur', sub: 'Donde acaban los caminos', x: -150, z: 190, r: 58 },
+  { id: 'piedras', nombre: 'Las Piedras Calladas', sub: 'Aún se saben la canción', x: -228, z: -88, r: 40 },
+  { id: 'levante', nombre: 'Vega de Levante', sub: 'Las luces bailan sin nadie', x: 226, z: 24, r: 34 },
+  { id: 'canada', nombre: 'La Cañada del Viento', sub: 'Por aquí pasaba el fuego', x: 106, z: -178, r: 50 },
+  { id: 'brecha', nombre: 'La Brecha Sombría', sub: 'Nadie quiso esta guardia', x: -100, z: -226, r: 40 },
   { id: 'valle', nombre: 'Bastión del Valle', sub: 'Último refugio de los Guardianes', x: 0, z: 110, r: 140 }
 ];
 
@@ -29,7 +35,8 @@ const RELIQUIAS = {
   aliento: { nombre: 'Aliento del Viento', desc: '+25 de estamina máxima' },
   filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' },
   pluma: { nombre: 'Pluma del Halcón', desc: '+1 vial de curación' },
-  escama: { nombre: 'Escama de Brasa', desc: 'Recibes un 10 % menos de daño' }
+  escama: { nombre: 'Escama de Brasa', desc: 'Recibes un 10 % menos de daño' },
+  llama: { nombre: 'Llama de los Doce', desc: '+25 % de daño' }
 };
 
 // Braseros del Juramento (Bastión) y Antorchas del Viento (Desfiladero de las Agujas)

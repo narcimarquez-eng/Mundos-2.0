@@ -195,6 +195,8 @@ export const CAMPEONES = {
   zarpa: { nombre: 'Zarpa Negra, el Oso del Umbral', vida: 480, escala: 1.25, dano: 25, color: '#a47aff' },
   brasa: { nombre: 'Brasa, la última dragona', vida: 1400, escala: 1, dano: 24, color: '#ff7a2a' }
 };
+// Con nombre, pero fuera de la cuenta de campeones: los saca una prueba (apagadas.js)
+export const SOMBRAS = { primero: { nombre: 'El Primer Guardián', vida: 950, escala: 1.5, dano: 26, color: '#9fdcff' } };
 const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
 
 // Tiro del arquero: tensa `carga` s; los últimos `fija` s ya no corrige la puntería (aviso para esquivar)
@@ -230,7 +232,7 @@ function crearFlecha() {
 export class Enemigo {
   constructor(tipo, x, z, opts) {
     let def = TIPOS[tipo];
-    const c = opts && CAMPEONES[opts.campeon];
+    const c = opts && (CAMPEONES[opts.campeon] || SOMBRAS[opts.campeon]);
     this.campeon = c ? opts.campeon : null;
     if (c) {
       const k = c.escala;

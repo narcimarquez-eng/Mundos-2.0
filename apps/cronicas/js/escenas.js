@@ -27,6 +27,12 @@ export const ESCENAS = {
     { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado aguarda el Guardián Colosal, que cerraba el paso hasta que la grieta lo volvió loco.' },
     { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Lo hicimos nosotros. Darle descanso es un favor, y solo puedes hacérselo tú».' }
   ],
+  // Las doce hogueras encendidas (de noche; doce.js)
+  doce: [
+    { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Una por cada uno de nosotros. Y la del Arco, por ti… Guardián».' },
+    { de: [18, -140, 22], a: [4, -128, 40], mira: [0, 90, 30], texto: 'Desde entonces, dicen, nadie ha vuelto a perderse en el valle.' }
+  ],
   // Final, en la plaza (reunidos en PLAZA)
   final: [
     { de: [-8, 224, 20], a: [4, 200, 21], mira: [6, 150, 4], miraA: [9, 147, 2], texto: 'La noticia bajó de la cumbre más deprisa que el amanecer.' },

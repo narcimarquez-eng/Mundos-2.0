@@ -91,7 +91,7 @@ export function crearEstadoJugador(guardado, heroe) {
     vida: vidaMax, vidaMax,
     estamina: estaminaMax, estaminaMax,
     esencia: Math.min(esenciaMax, g.esencia || 0), esenciaMax,
-    danoExtra: rel.filter(r => r === 'filo').length * 0.2,
+    danoExtra: rel.filter(r => r === 'filo').length * 0.2 + (rel.includes('llama') ? 0.25 : 0),
     multEspada: (est.espada || 1) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo')),
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
     armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido
@@ -336,6 +336,7 @@ export function crearPartida() {
     hora: 14,            // hora del reino (0–24)
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
+    doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
     notas: [],
     tiempoJuego: 0
   };
@@ -367,6 +368,7 @@ export function deserializarPartida(texto) {
     p.regiones = Array.isArray(o.regiones) ? o.regiones : [];
     p.encargos = sanearEncargos(o.encargos);
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
+    p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero

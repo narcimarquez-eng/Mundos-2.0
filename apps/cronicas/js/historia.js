@@ -3,6 +3,7 @@
 // Nada de esto se guarda: el capítulo y el paso se deducen de la partida, así que las partidas antiguas siguen valiendo
 // (un capítulo cuyo Sello ya brilla cuenta como hecho, y sus encargos quedan como opcionales).
 import { ENCARGOS, corto } from './encargos.js';
+import { objetivoDoce } from './doce.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
 const sellos = p => ['bosque', 'cascada', 'bastion'].filter(s => p.sellos[s]).length;
@@ -89,7 +90,7 @@ export function objetivo(p, fase) {
   if (fase === 'jefe2') return { capitulo: 'IV · El Umbral Roto', texto: 'Destruye los Cristales de Enlace para romper el escudo' };
   if (fase === 'jefe') return { capitulo: 'IV · El Umbral Roto', texto: 'Derrota al Guardián Colosal del Umbral' };
   const a = pasoActual(p);
-  if (!a) return { capitulo: 'Epílogo', texto: 'El Umbral está sellado. El reino es tuyo para explorarlo en paz' };
+  if (!a) return objetivoDoce(p);
   return { capitulo: `${a.cap.num} · ${a.cap.nombre}`, texto: a.paso.texto(p) };
 }
 
