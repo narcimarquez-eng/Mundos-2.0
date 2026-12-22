@@ -45,3 +45,10 @@ test('la huida se aleja del peligro y, muy lejos de casa, tira hacia ella', () =
   const r = rumboHuida({ x: 0, z: 0, cx: 0, cz: 0 }, { x: 0, z: -10 }); assert.ok(Math.abs(r) < 1e-9); // peligro al norte: huye al sur (+z)
   const lejos = rumboHuida({ x: 0, z: 100, cx: 100, cz: 100 }, { x: 0, z: 90 }); assert.ok(Math.sin(lejos) > 0.3 && Math.cos(lejos) > 0);
 });
+
+test('todas las especies tumban la hierba a su paso', () => {
+  const src = leer('js/fauna.js'), i = src.indexOf('export const ESPECIES'), fin = src.indexOf('\n};\n', i) + 3;
+  const ESPECIES = new Function(src.slice(i, fin).replace('export const ESPECIES =', 'return'))();
+  for (const [n, S] of Object.entries(ESPECIES)) assert.ok(S.pisa && S.pisa.radio >= 0.3 && S.pisa.radio < 1, n);
+  assert.match(leer('js/aventura.js'), /this\.fauna\.pisar\(/);
+});

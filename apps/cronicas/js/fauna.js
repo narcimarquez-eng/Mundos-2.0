@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { ModeloAnimado } from './modelos.js';
 
-// susto: metros a los que huye; corre: m/s; casa: radio por el que se mueve
+// susto: metros a los que huye; corre: m/s; casa: radio por el que se mueve; pisa: hierba que tumba, en metros (radio, y
+// largo si pisa delante y detrás). El conejo aplasta más de lo que ocupa: si no, la hierba alta lo tapa entero
 export const ESPECIES = {
-  cierva: { susto: 17, corre: 9.6, casa: 14, calma: 34, recorte: { radio: 1.8, alto: 1, distancia: { movil: 95, equilibrado: 115, cinematografico: 140 } } },
-  zorro: { susto: 13, corre: 7.6, casa: 18, calma: 28, recorte: { radio: 0.9, alto: 0.4, distancia: { movil: 60, equilibrado: 75, cinematografico: 95 } } },
-  conejo: { susto: 9, corre: 7, casa: 8, calma: 20, recorte: { radio: 0.5, alto: 0.2, distancia: { movil: 38, equilibrado: 48, cinematografico: 60 } } }
+  cierva: { pisa: { radio: 0.35, largo: 0.6 }, susto: 17, corre: 9.6, casa: 14, calma: 34, recorte: { radio: 1.8, alto: 1, distancia: { movil: 95, equilibrado: 115, cinematografico: 140 } } },
+  zorro: { pisa: { radio: 0.4, largo: 0.3 }, susto: 13, corre: 7.6, casa: 18, calma: 28, recorte: { radio: 0.9, alto: 0.4, distancia: { movil: 60, equilibrado: 75, cinematografico: 95 } } },
+  conejo: { pisa: { radio: 0.7 }, susto: 9, corre: 7, casa: 8, calma: 20, recorte: { radio: 0.5, alto: 0.2, distancia: { movil: 38, equilibrado: 48, cinematografico: 60 } } }
 };
 // [especie, cuántos, x, z]
 export const GRUPOS = [['cierva', 3, -50, 192], ['cierva', 3, 70, 70], ['cierva', 2, -110, -46], ['zorro', 1, 50, 206], ['zorro', 1, -110, 52],
@@ -96,6 +97,16 @@ export class Fauna {
     q.incl = q.incl == null ? incl : q.incl + (incl - q.incl) * Math.min(1, dt * 8);
     an.raiz.position.set(q.x, q.y, q.z); an.raiz.rotation.set(q.incl, q.yaw, 0, 'YXZ');
     if (d < S.recorte.distancia.cinematografico) an.actualizar(dt);
+  }
+
+  // Tumba la hierba bajo los que están cerca. pisar(quien, { x, z }, { radio }): escena.pisarHierba
+  pisar(pisar, pos) {
+    for (const q of this.lista) {
+      if (Math.abs(q.x - pos.x) > 45 || Math.abs(q.z - pos.z) > 45) continue;
+      const { radio, largo = 0 } = q.S.pisa, s = Math.sin(q.yaw) * largo, c = Math.cos(q.yaw) * largo;
+      pisar(q, { x: q.x + s, z: q.z + c }, { radio });
+      if (largo) pisar(q.anim, { x: q.x - s, z: q.z - c }, { radio });
+    }
   }
 
   destruir() { this.scene.remove(this.grupo); for (const q of this.lista) q.anim.destruir(); this.lista.length = 0; }

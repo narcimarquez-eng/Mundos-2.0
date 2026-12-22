@@ -147,6 +147,7 @@ etiquetas `apple-mobile-web-app-*`.
   - *Ciervo Espectral* (`NOCHE`, solo de noche): brama y lanza tres orbes en abanico, que la espada devuelve, y embiste.
 - **Animales pacíficos** (`js/fauna.js`): ciervas en grupo, zorros y conejos. Pastan, pasean y huyen de quien se acerca, antes
   si corre o va a caballo; no vuelven a su sitio mientras sigas cerca. No se les puede herir. Los grupos, en `GRUPOS`.
+  Tumban la hierba a su paso (`pisa` en `ESPECIES`), como los enemigos y el poni; el conejo, un claro algo mayor que él, para que se le vea.
 - **Brasa, la última dragona** (opcional, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
   fuego de lejos; cada tres ataques despega, vuela en círculos lanzando bolas de fuego (allí solo llega la Lanza) y cae en
   picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
