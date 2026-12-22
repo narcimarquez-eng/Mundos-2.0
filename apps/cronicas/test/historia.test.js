@@ -1,0 +1,53 @@
+// La historia (apps/cronicas/js/historia.js): capítulos en orden, pruebas cerradas hasta que tocan y partidas antiguas.
+const test = require('node:test'), assert = require('node:assert'), path = require('node:path'), { pathToFileURL } = require('node:url');
+const cargar = f => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
+const todo = async () => [await cargar('historia.js'), await cargar('encargos.js'), await cargar('estado.js')];
+
+test('una partida entera sigue la historia sin atascarse y en orden', async () => {
+  const [H, Q, S] = await todo(), p = S.crearPartida(), dicho = [];
+  for (let i = 0; i < 40 && !p.jefeDerrotado; i++) {
+    const { cap, paso } = H.pasoActual(p), { tipo, id } = paso.destino;
+    dicho.push(cap.num + ':' + tipo + (id ? '-' + id : ''));
+    assert.ok(paso.texto(p).length > 5 && H.objetivo(p).capitulo.startsWith(cap.num));
+    if (tipo === 'vecino') { const k = Q.encargoDe(p, id); assert.ok(Q.encargoListo(p, k) ? Q.cobrarEncargo(p, k) : Q.aceptarEncargo(p, k), `${id} no atiende`); }
+    else if (tipo === 'encargo') { const d = Q.ENCARGOS[id]; for (let n = 0; n < d.total; n++) assert.ok(Q.avanzarEncargo(p, d.suceso, ['saco', 'oveja'].includes(d.suceso) ? n : undefined)); }
+    else if (tipo === 'forja') { p.ecos = 90; assert.ok(S.comprarMejora(p, 'vigor')); }
+    else if (tipo === 'sello') { assert.ok(H.selloAbierto(p, id)); p.sellos[id] = true; }
+    else if (tipo === 'cumbre') p.regiones.push('cumbre');
+    else p.jefeDerrotado = true;
+  }
+  assert.deepStrictEqual(dicho, ['I:vecino-curro', 'I:encargo-curro', 'I:vecino-curro', 'I:forja', 'I:sello-bosque',
+    'II:vecino-rosario', 'II:encargo-rosario', 'II:vecino-rosario', 'II:vecino-rosario', 'II:encargo-ovejas', 'II:vecino-rosario', 'II:sello-cascada',
+    'III:vecino-ermitano', 'III:encargo-ermitano', 'III:vecino-ermitano', 'III:sello-bastion', 'IV:cumbre', 'IV:jefe']);
+  assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).texto, /sellado/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+});
+
+test('cada prueba duerme hasta que su vecino entrega lo que la despierta', async () => {
+  const [H, Q, S] = await todo(), p = S.crearPartida();
+  for (const s of S.SELLOS) { assert.ok(!H.selloAbierto(p, s)); assert.ok(H.DORMIDO[s]); }
+  assert.ok(!Q.aceptarEncargo(p, 'rosario') && !Q.aceptarEncargo(p, 'ermitano') && !Q.encargoAbierto(p, 'ovejas'));
+  p.encargos.curro.estado = 'cobrado'; assert.deepStrictEqual(S.SELLOS.map(s => H.selloAbierto(p, s)), [true, false, false]);
+  for (const c of H.CAPITULOS.filter(c => c.sello)) assert.ok(c.encargos.some(k => Q.ENCARGOS[k].premio && Q.ENCARGOS[k].premio.sello === c.sello), c.nombre);
+});
+
+test('partidas anteriores a la historia: lo ya hecho cuenta y nada se atasca', async () => {
+  const [H, , S] = await todo(), con = f => { const p = S.crearPartida(); f(p); return S.deserializarPartida(S.serializarPartida(p)); };
+  // los tres Sellos sin hacer ningún encargo: directo a la cumbre
+  assert.strictEqual(H.pasoActual(con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; })).cap.num, 'IV');
+  // Sellos en otro orden: falta el del bosque, y el resto no se vuelve a pedir
+  const b = con(p => { p.sellos.cascada = p.sellos.bastion = true; p.encargos.rosario = { estado: 'activo', n: 2, hechos: [] }; });
+  assert.strictEqual(H.pasoActual(b).cap.num, 'I'); assert.deepStrictEqual(H.encargosAparte(b), ['rosario']);
+  b.sellos.bosque = true; assert.strictEqual(H.pasoActual(b).cap.num, 'IV');
+  // braseros a medias: se pueden terminar sin el ascua
+  assert.ok(H.selloAbierto(con(p => { p.braseros.encendidos[0] = true; }), 'bastion'));
+  // con la dragona ya vencida y el encargo de los lobos cobrado, solo falta contarlo
+  const d = con(p => { p.sellos.bosque = p.sellos.cascada = true; p.encargos.ermitano = { estado: 'activo', n: 1, hechos: [] }; });
+  assert.match(H.objetivo(d).texto, /Vuelve con el Ermitaño/);
+});
+
+test('el diario no desvela lo que falta', async () => {
+  const [H, , S] = await todo(), p = S.crearPartida(), l = H.diario(p);
+  assert.deepStrictEqual(l.map(c => c.estado), ['actual', 'oculto', 'oculto', 'oculto']);
+  assert.ok(l[0].pasos.length === 1 && l[0].pasos[0].actual && l[1].nombre === '¿?' && !l[1].intro);
+  assert.ok(H.opcionales(p, 5).every(o => !o.hecho));
+});

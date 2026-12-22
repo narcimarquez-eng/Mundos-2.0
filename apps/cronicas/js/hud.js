@@ -14,7 +14,7 @@ export const CONTROLES = [
   ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
   ['E', 'Interactuar · hablar · hogueras · cofres'], ['H', 'Llamar al poni · montar y desmontar'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
-  ['N', 'Mapa del reino'], ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
+  ['N', 'Mapa del reino'], ['J', 'Diario: la historia y el paso actual'], ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
 ];
 
 export class HUD {
@@ -26,7 +26,7 @@ export class HUD {
       <div class="av-cine av-arriba"></div><div class="av-cine av-abajo"></div>
       <div class="av-danio"></div>
       <div class="av-brujula av-oculto"><div class="av-cinta"></div></div>
-      <div class="av-objetivo av-oculto"></div>
+      <div class="av-objetivo av-oculto" title="Abrir el diario (J)"><b></b><span></span><small></small></div>
       <div class="av-reticula av-oculto"></div>
       <div class="av-fijo av-oculto"></div>
       <div class="av-numeros"></div>
@@ -61,7 +61,7 @@ export class HUD {
       <div class="av-titulo av-oculto">
         <div class="av-orn"></div>
         <h1>Crónicas del<br>Umbral Roto</h1>
-        <div class="av-sub">Reactiva los tres sellos · Derrota al Guardián</div>
+        <div class="av-sub">Cuatro capítulos · Tres sellos · Un Guardián</div>
         <div class="av-orn"></div>
         <div class="av-menu"></div>
         <div class="av-cargando"></div>
@@ -90,6 +90,8 @@ export class HUD {
     q('.av-b-mapa').addEventListener('click', e => { e.stopPropagation(); this.al.mapa && this.al.mapa(); });
     q('.av-b-pantalla').addEventListener('click', e => { e.stopPropagation(); this.al.pantalla && this.al.pantalla(); });
     if (this.al.pantallaDisponible === false) q('.av-b-pantalla').classList.add('av-oculto');
+    this.$.objetivo.addEventListener('click', e => { e.stopPropagation(); this.al.diario && this.al.diario(); });
+    this.$.objetivo.addEventListener('mousedown', e => e.stopPropagation());
     for (const b of r.querySelectorAll('.av-esquina button')) b.addEventListener('mousedown', e => e.stopPropagation());
   }
 
@@ -144,7 +146,12 @@ export class HUD {
 
   hora(h, noche) { const t = `${noche ? '🌙' : '☀️'} ${Math.floor(h)}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`, e = this.$.hora; if (e.textContent !== t) e.textContent = t; }
 
-  objetivo(txt) { if (this.$.objetivo.textContent !== txt) this.$.objetivo.textContent = txt; }
+  // capitulo y texto: la historia; aparte: pistas y encargos opcionales. Al cambiar de paso, el recuadro destella.
+  objetivo(capitulo, texto, aparte) {
+    const o = this.$.objetivo, poner = (s, t) => { const e = o.querySelector(s); if (e.textContent !== t) e.textContent = t; };
+    poner('b', capitulo); poner('span', texto); poner('small', aparte || '');
+  }
+  destelloObjetivo() { const o = this.$.objetivo; o.classList.remove('av-nuevo'); void o.offsetWidth; o.classList.add('av-nuevo'); }
 
   // yaw: rumbo de la cámara en grados (0 = norte, 90 = este). marcadores: [{ id, icono, rumbo (grados), dist }]
   brujula(rumbo, marcadores) {
@@ -164,10 +171,14 @@ export class HUD {
       let d = this._marcas.get(m.id);
       if (!d) { d = el('div', 'av-marca'); this.$.cinta.appendChild(d); this._marcas.set(m.id, d); }
       const p = x(m.rumbo);
+      // el destino de la historia no se sale de la cinta: se queda en el borde, con una flecha hacia su lado
+      const borde = m.guia && (p.px < 26 || p.px > ancho - 26);
+      if (m.guia) { p.vis = true; p.px = Math.max(26, Math.min(ancho - 26, p.px)); }
       d.style.display = p.vis ? '' : 'none';
       if (p.vis) {
+        d.classList.toggle('av-guia', !!m.guia);
         d.style.left = p.px + 'px';
-        const h = `${m.icono}<small>${m.dist < 1000 ? Math.round(m.dist) + ' m' : ''}</small>`;
+        const izq = borde && p.px < ancho / 2, h = `${izq ? '‹' : ''}${m.icono}${borde && !izq ? '›' : ''}<small>${m.dist < 1000 ? Math.round(m.dist) + ' m' : ''}</small>`;
         if (d._h !== h) { d.innerHTML = h; d._h = h; }
         d.style.opacity = m.tenue ? 0.55 : 1;
       }

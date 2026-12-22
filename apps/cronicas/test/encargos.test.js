@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert'), path = requi
 const cargar = f => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
 
 test('un encargo solo avanza activo, se cobra una vez y paga sus ecos', async () => {
-  const Q = await cargar('encargos.js'), S = await cargar('estado.js'), p = S.crearPartida();
+  const Q = await cargar('encargos.js'), S = await cargar('estado.js'), p = S.crearPartida(); p.sellos.bosque = true;
   assert.strictEqual(Q.avanzarEncargo(p, 'lobo'), null);
   assert.ok(Q.aceptarEncargo(p, 'rosario') && !Q.aceptarEncargo(p, 'rosario'));
   for (let i = 1; i <= 6; i++) { assert.strictEqual(Q.cobrarEncargo(p, 'rosario'), 0); assert.strictEqual(Q.avanzarEncargo(p, 'lobo').listo, i === 6); }
@@ -24,7 +24,7 @@ test('los sacos cuentan una vez cada uno y solo se ven con el encargo en marcha'
 
 test('si la dragona ya cayó, el Ermitaño lo sabe', async () => {
   const Q = await cargar('encargos.js'), S = await cargar('estado.js'), p = S.crearPartida();
-  p.campeones.push('brasa'); Q.aceptarEncargo(p, 'ermitano'); assert.ok(Q.encargoListo(p, 'ermitano'));
+  p.sellos.cascada = true; p.campeones.push('brasa'); Q.aceptarEncargo(p, 'ermitano'); assert.ok(Q.encargoListo(p, 'ermitano'));
 });
 
 test('partidas antiguas o estropeadas: encargos y hora por defecto', async () => {
@@ -41,7 +41,7 @@ test('la escama de la dragona reduce el daño', async () => {
 });
 
 test('Rosario pide las ovejas cuando los lobos ya han escarmentado, y Trufa se va contigo', async () => {
-  const Q = await cargar('encargos.js'), S = await cargar('estado.js'), p = S.crearPartida();
+  const Q = await cargar('encargos.js'), S = await cargar('estado.js'), p = S.crearPartida(); p.sellos.bosque = true;
   assert.strictEqual(Q.encargoDe(p, 'rosario'), 'rosario'); assert.ok(!Q.aceptarEncargo(p, 'ovejas')); assert.strictEqual(p.perro, null);
   p.encargos.rosario.estado = 'cobrado'; assert.strictEqual(Q.encargoDe(p, 'rosario'), 'ovejas'); assert.strictEqual(Q.encargoDe(p, 'curro'), 'curro');
   assert.ok(Q.aceptarEncargo(p, 'ovejas')); assert.strictEqual(p.perro, 'contigo'); assert.strictEqual(Q.ovejasPendientes(p).length, 3); assert.match(Q.textoEncargos(p), /0\/3/);

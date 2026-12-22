@@ -48,7 +48,14 @@ body.en-aventura #vista { position: fixed !important; inset: 0 !important; width
 /* Objetivo */
 .av-objetivo { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.08em; color: #f3e2b8;
   text-shadow: 0 2px 6px #000, 0 0 12px rgba(0,0,0,0.8); white-space: nowrap; }
-.av-objetivo::before { content: '◆ '; color: #e0b45a; }
+.av-objetivo { text-align: center; }
+.av-objetivo b { display: block; font-size: 0.78em; letter-spacing: 0.2em; text-transform: uppercase; color: #e0b45a; margin-bottom: 2px; }
+.av-objetivo small { display: block; font-size: 0.86em; opacity: 0.8; margin-top: 3px; }
+.av-objetivo small:empty { display: none; }
+.av-objetivo.av-nuevo { animation: av-nuevo 2.4s ease-out; }
+@keyframes av-nuevo { 0%, 35% { color: #fff; text-shadow: 0 0 18px #ffc75a, 0 0 4px #000; transform: translateX(-50%) scale(1.16); } 100% { transform: translateX(-50%) scale(1); } }
+.av-brujula .av-marca.av-guia { font-size: 19px; z-index: 2; color: #ffd27a; filter: drop-shadow(0 0 6px #ffb52e); }
+.av-brujula .av-marca.av-guia small { color: #ffe2a0; font-weight: 700; }
 
 /* Barras */
 .av-estado { position: absolute; left: 28px; bottom: 28px; display: flex; flex-direction: column; gap: 7px; width: min(340px, 40vw); }
@@ -174,7 +181,7 @@ body.av-tactil .av-sellos { top: 54px; bottom: auto; right: max(12px, env(safe-a
 body.av-tactil .av-sello { width: 32px; height: 32px; font-size: 15px; }
 body.av-tactil .av-sellos .av-cont { font-size: 14px; }
 body.av-tactil .av-brujula { width: min(420px, 36vw); }
-body.av-tactil .av-objetivo { font-size: 12px; top: 52px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
+body.av-tactil .av-objetivo { font-size: 14px; top: 54px; width: 38vw; pointer-events: auto; padding: 4px 10px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(10,8,5,0.5) 18%, rgba(10,8,5,0.5) 82%, transparent); }
 body.av-tactil .av-jefe { bottom: auto; top: 96px; width: min(560px, 50vw); }
 body.av-tactil .av-prompt { top: 58%; }
 body.av-tactil .av-mini { padding: 8px 12px; font-size: 14px; }
@@ -235,8 +242,26 @@ body.av-tactil .av-b-salir { font-size: 0; } body.av-tactil .av-b-salir::before 
 
 /* Vecinos, encargos y montura */
 .av-objetivo { white-space: pre-line; }
+@media (max-height: 430px) { body.av-tactil .av-objetivo { font-size: 12px; line-height: 1.25; letter-spacing: 0.03em; } .av-region { top: 36%; } .av-aviso { top: 32%; } .av-dicho { font-size: 15px !important; line-height: 1.4 !important; } .av-encargo { margin-top: 6px; padding: 6px 10px; }
+  .av-vitrina .av-acciones { position: sticky; bottom: -18px; margin-top: 8px; padding: 8px 0; background: rgba(16,11,7,0.96); } .av-vitrina .av-acciones .av-btn { padding: 7px 14px; font-size: 13px; } }
 .av-dicho { font-size: 17px !important; font-style: italic; }
 .av-encargo { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(224,180,90,0.45); background: rgba(10,8,6,0.45); }
 .av-encargo b { color: #ffdca0; }
 .av-hora { font-size: 13px; opacity: 0.9; }
 .av-m-vecino { border-color: #8ff0a0; } .av-m-saco { width: 24px; height: 24px; font-size: 13px; }
+
+/* Diario */
+.av-p-diario .av-caja { width: min(760px, 92vw); }
+.av-d { text-align: left; max-height: 58vh; overflow-y: auto; padding-right: 8px; }
+.av-d section { padding: 10px 14px; margin-bottom: 10px; border-left: 3px solid rgba(224,180,90,0.35); background: rgba(10,8,6,0.35); }
+.av-d section.av-actual { border-left-color: #ffd27a; background: rgba(70,48,18,0.35); }
+.av-d section.av-ocultado { opacity: 0.45; }
+.av-d h4 { margin: 0 0 4px; font: 700 16px 'Cinzel', Georgia, serif; letter-spacing: 0.08em; color: #ffdca0; }
+.av-d p { margin: 0 0 6px; font-size: 14px !important; line-height: 1.4 !important; font-style: italic; opacity: 0.85; }
+.av-d ul { list-style: none; margin: 0; padding: 0; }
+.av-d li { font-size: 14px !important; line-height: 1.5 !important; padding-left: 22px; position: relative; opacity: 0.7; }
+.av-d li::before { content: '✓'; position: absolute; left: 2px; color: #8fd07a; }
+.av-d li.av-ahora { opacity: 1; color: #fff0cc; font-weight: 700; } .av-d li.av-ahora::before { content: '◆'; color: #ffd27a; }
+.av-d li.av-falta::before { content: '·'; color: #ccc; }
+.av-m-destino { border-color: #fff; background: #b9791a; box-shadow: 0 0 0 4px rgba(255,200,90,0.35), 0 0 14px #ffc75a; z-index: 3; animation: av-late 1.6s ease-in-out infinite; }
+@keyframes av-late { 50% { box-shadow: 0 0 0 9px rgba(255,200,90,0.12), 0 0 20px #ffc75a; } }

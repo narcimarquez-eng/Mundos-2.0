@@ -6,6 +6,7 @@ import {
   girarTotem, cadenaTotems, iniciarResonancia, golpearCristal, actualizarResonancia, encenderBrasero, ganarEsencia,
   encenderAntorcha, actualizarAgujas, N_ANTORCHAS
 } from './estado.js';
+import { selloAbierto, DORMIDO } from './historia.js';
 
 export const REGIONES = [
   { id: 'cumbre', nombre: 'Cumbre del Umbral', sub: 'Donde el cielo se quiebra', x: 0, z: -190, r: 80 },
@@ -69,6 +70,7 @@ export class MundoAventura {
     this._crearAgujas();
     this._crearCofres();
     this._crearBarreras();
+    this.velos = {}; // cortina rúnica de cada prueba que aún duerme
     this.enlaces = [];
   }
 
@@ -121,7 +123,7 @@ export class MundoAventura {
 
   _actualizarTotems(partida, dt) {
     const p = partida.totems;
-    const cad = cadenaTotems(p);
+    const cad = selloAbierto(partida, 'bosque') ? cadenaTotems(p) : { recorrido: [] }; // dormidos, sin haz
     for (let i = 0; i < 3; i++) {
       const g = this.cabezales[i];
       const obj = this.nodosTotem[p.apunta[i]];
@@ -340,6 +342,18 @@ export class MundoAventura {
     this.barreraArena = null;
   }
 
+  // Cortinas sobre las pruebas de los Sellos que la historia aún no ha abierto. Devuelve los Sellos que acaban de abrirse.
+  sincronizarVelos(partida) {
+    const sitio = { bosque: [this.altarSellos.bosque.x, this.altarSellos.bosque.z, 8, '#b8ff9a'], cascada: [this.pedestal.position.x, this.pedestal.position.z, 3.6, '#8fdcff'], bastion: [POS_BRASEROS[2][0], POS_BRASEROS[2][1], 5.5, '#ffb070'] };
+    const abiertos = [];
+    for (const [s, [x, z, r, color]] of Object.entries(sitio)) {
+      const cerrado = !selloAbierto(partida, s), v = this.velos[s];
+      if (cerrado && !v) this.velos[s] = { b: this.vfx.barreraCilindro(new THREE.Vector3(x, this.alturaEn(x, z) - 1.5, z), r, 11, color), x, z, r };
+      else if (!cerrado && v) { this.vfx.disolverBarrera(v.b, 1.7); delete this.velos[s]; abiertos.push(s); }
+    }
+    return abiertos;
+  }
+
   abrirUmbral() {
     if (this.barreraArco) { this.vfx.disolverBarrera(this.barreraArco); this.barreraArco = null; }
     if (this.barreraCima) { this.vfx.disolverBarrera(this.barreraCima); this.barreraCima = null; }
@@ -361,6 +375,10 @@ export class MundoAventura {
         vel.x = dx / (d || 1) * 6; vel.z = dz / (d || 1) * 6;
         empuje = true;
       }
+    }
+    for (const v of Object.values(this.velos)) {
+      const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz), R = v.r + 0.5;
+      if (d < R) { const k = R / (d || 1); pos.x = v.x + (d ? dx * k : R); pos.z = v.z + dz * k; empuje = true; }
     }
     if (this.barreraArco && Math.abs(pos.x - this.arco.x) < 10 && pos.z < this.arco.z + 0.6 && pos.z > this.arco.z - 4) {
       pos.z = this.arco.z + 0.7; vel.z = 6; empuje = true;
@@ -427,15 +445,20 @@ export class MundoAventura {
       else prueba(d2(c.x, c.z), 2.8, { tipo: 'cofre', c, texto: '<span class="av-tecla">E</span> Abrir el cofre' });
     }
     if (!partida.agujas.resuelto) this.antorchas.forEach((b, i) => { if (!partida.agujas.encendidas[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'antorcha', i, texto: '<span class="av-tecla">E</span> Encender la Antorcha del Viento' }); });
-    if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, { tipo: 'totem', i, texto: '<span class="av-tecla">E</span> Girar el tótem rúnico' });
-    if (!partida.sellos.cascada) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
-    if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'brasero', i, texto: '<span class="av-tecla">E</span> Encender el brasero del Juramento' }); });
+    const duerme = s => !partida.sellos[s] && !selloAbierto(partida, s), candado = s => ({ tipo: 'dormido', s, texto: '🔒 ' + DORMIDO[s] });
+    if (duerme('bosque')) { for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, candado('bosque')); prueba(d2(this.altarSellos.bosque.x, this.altarSellos.bosque.z), 10, candado('bosque')); }
+    else if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, { tipo: 'totem', i, texto: '<span class="av-tecla">E</span> Girar el tótem rúnico' });
+    if (duerme('cascada')) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 5.6, candado('cascada'));
+    else if (!partida.sellos.cascada) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
+    if (duerme('bastion')) this.braseros.forEach((b, i) => prueba(d2(b.x, b.z), i === 2 ? 7.5 : 3.2, candado('bastion')));
+    else if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'brasero', i, texto: '<span class="av-tecla">E</span> Encender el brasero del Juramento' }); });
     return mejor;
   }
 
   // Ejecuta la acción de un interactuable que no sea hoguera (las hogueras las gestiona el juego)
   usar(obj, partida, jugadorEstado) {
-    if (obj.tipo === 'totem') this._girar(obj.i, partida);
+    if (obj.tipo === 'dormido') { this.audio && this.audio.error(); this.al.aviso && this.al.aviso(DORMIDO[obj.s], 3.2); }
+    else if (obj.tipo === 'totem') this._girar(obj.i, partida);
     else if (obj.tipo === 'pedestal') this._pedestal(partida);
     else if (obj.tipo === 'brasero') this._encender(obj.i, partida);
     else if (obj.tipo === 'cofre') this._abrirCofre(obj.c, partida, jugadorEstado);
@@ -483,8 +506,12 @@ export class MundoAventura {
 
   // Impacto de la Lanza Arcana en el punto p. Devuelve true si ha activado algo.
   impactoLanza(p, partida) {
-    if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) if (p.distanceTo(this.nodosTotem[i]) < 1.8) { this._girar(i, partida); return true; }
-    if (!partida.sellos.cascada) for (let i = 0; i < 3; i++) {
+    const abierta = s => !partida.sellos[s] && selloAbierto(partida, s);
+    // a una prueba dormida la Lanza no le hace nada, pero dice por qué
+    const dormida = (s, q, r) => { if (partida.sellos[s] || selloAbierto(partida, s) || p.distanceTo(q) > r) return false; this.vfx.chispas(q, '#9a9a9a', 10); this.al.aviso && this.al.aviso(DORMIDO[s], 3); return true; };
+    if (this.nodosTotem.slice(0, 3).some(q => dormida('bosque', q, 1.8)) || this.cristales.some(c => dormida('cascada', c.m.position, 2)) || this.braseros.some(q => dormida('bastion', q.p, 1.8))) return true;
+    if (abierta('bosque')) for (let i = 0; i < 3; i++) if (p.distanceTo(this.nodosTotem[i]) < 1.8) { this._girar(i, partida); return true; }
+    if (abierta('cascada')) for (let i = 0; i < 3; i++) {
       const c = this.cristales[i];
       if (p.distanceTo(c.m.position) < 2.0) {
         c.brillo = 1;
@@ -497,22 +524,26 @@ export class MundoAventura {
         return true;
       }
     }
-    if (!partida.sellos.bastion) for (let i = 0; i < 3; i++) if (!partida.braseros.encendidos[i] && p.distanceTo(this.braseros[i].p) < 1.8) { this._encender(i, partida); return true; }
+    if (abierta('bastion')) for (let i = 0; i < 3; i++) if (!partida.braseros.encendidos[i] && p.distanceTo(this.braseros[i].p) < 1.8) { this._encender(i, partida); return true; }
     return false;
   }
 
   // Objetivos de la lanza (para ayudar a apuntar: el proyectil se curva levemente hacia ellos)
   objetivosLanza(partida) {
-    const out = [];
-    if (!partida.sellos.bosque) out.push(...this.nodosTotem.slice(0, 3));
-    if (!partida.sellos.cascada) out.push(...this.cristales.map(c => c.m.position));
-    if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) out.push(b.p); });
+    const out = [], abierta = s => !partida.sellos[s] && selloAbierto(partida, s);
+    if (abierta('bosque')) out.push(...this.nodosTotem.slice(0, 3));
+    if (abierta('cascada')) out.push(...this.cristales.map(c => c.m.position));
+    if (abierta('bastion')) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) out.push(b.p); });
     for (const e of this.enlaces) out.push(e.p);
     return out;
   }
 
   sincronizar(partida) {
-    for (const c of this.cofres) if (partida.cofres.includes(c.id)) { c.abierto = true; c.tAbrir = 1; c.tapaPiv.rotation.x = -1.9; }
+    // en los dos sentidos: al empezar otra partida sin recargar, el mundo vuelve a su principio
+    for (const c of this.cofres) { c.abierto = partida.cofres.includes(c.id); c.tAbrir = c.abierto ? 1 : 0; c.tapaPiv.rotation.x = c.abierto ? -1.9 : 0; }
+    this.secuenciaDemo = null;
+    this.sincronizarVelos(partida);
+    if (!this.barreraArco && !Object.values(partida.sellos).every(Boolean)) this._crearBarreras();
     if (partida.sellos.bosque) partida.totems.resuelto = true;
   }
 

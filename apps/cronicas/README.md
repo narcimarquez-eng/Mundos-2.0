@@ -57,6 +57,7 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | V | Primera / tercera persona |
 | Rueda | Distancia de la cámara |
 | N | Mapa del reino |
+| J | Diario: capítulos, pasos y lo que hay por tu cuenta (también tocando el objetivo) |
 | M | Silenciar el audio |
 | F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
@@ -156,9 +157,30 @@ etiquetas `apple-mobile-web-app-*`.
   picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
   cura. No reaparece, y deja la **Escama de Brasa** (−10 % de daño recibido).
 
+## La historia (`js/historia.js`, `js/guia.js`)
+
+Los encargos de los vecinos y la misión principal son una sola historia, en cuatro capítulos que van en orden:
+
+| Capítulo | Pasos |
+|---|---|
+| I · El pan del valle | Curro y sus sacos → **Runa de Savia** → primera mejora en la forja → Sello del Bosque |
+| II · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → Sello de la Cascada |
+| III · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → Sello del Bastión |
+| IV · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+
+- La prueba de cada Sello duerme tras una cortina de runas hasta que el vecino entrega lo que la despierta (`selloAbierto`,
+  `premio` en `encargos.js`). Al tocarla antes, dice a quién hay que ver. El resto del mapa se puede explorar sin orden.
+- El paso actual está siempre arriba, con su capítulo; en la brújula, con distancia (si queda a un lado, pegado al borde con
+  una flecha); en el mundo, con una columna de luz dorada, y en el mapa, con una marca que late.
+- El capítulo y el paso **no se guardan**: se deducen de la partida (`pasoActual`). En una partida anterior, un Sello que ya
+  brilla da por hecho su capítulo, y los encargos que quedaran son opcionales.
+- Para añadir un paso: una entrada `{ texto, destino, hecho }` en `CAPITULOS` y, si el `destino` es de un tipo nuevo, su sitio
+  en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
+- Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
+
 ## Vecinos y encargos (`js/encargos.js`, `js/vecinos.js`)
 
-Tres vecinos cuentan qué pasó en el reino y hacen un encargo cada uno. Un «!» sobre la cabeza indica que tienen algo que pedir.
+Tres vecinos cuentan qué pasó en el reino y hacen sus encargos cuando la historia llega a ellos. Un «!» sobre la cabeza indica que tienen algo que pedir.
 
 | Vecino | Dónde | Encargo | Ecos |
 |---|---|---|---|
@@ -167,7 +189,7 @@ Tres vecinos cuentan qué pasó en el reino y hacen un encargo cada uno. Un «!�
 | Rosario (después) | Al lado del molino | Llevar 3 ovejas perdidas al corral del molino | 120 |
 | El Ermitaño | En el campo, al este | Vencer a Brasa | 150 |
 
-El encargo en marcha sale bajo el objetivo principal, y la brújula y el mapa marcan los sacos, los lobos, las ovejas o el cubil.
+El encargo del capítulo es el objetivo principal (los demás salen debajo), y la brújula y el mapa marcan los sacos, los lobos, las ovejas o el cubil.
 
 **Ovejas y Trufa** (`js/pastoreo.js`). Acércate a una oveja perdida y llámala (E o el botón de usar): te sigue, y puedes llevar
 varias. Si se le acerca un enemigo que está peleando se asusta y hay que volver a llamarla; si la dejas a más de 42 m, espera
@@ -229,6 +251,8 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
 | `pastoreo.js` | Las ovejas perdidas y Trufa, la perra pastora, sobre `escena.animales` del motor |

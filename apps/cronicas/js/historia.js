@@ -1,0 +1,115 @@
+// La historia, paso a paso: cuatro capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos y el
+// Guardián. Lógica pura (sin Three.js ni DOM), probada en test/historia.test.js.
+// Nada de esto se guarda: el capítulo y el paso se deducen de la partida, así que las partidas antiguas siguen valiendo
+// (un capítulo cuyo Sello ya brilla cuenta como hecho, y sus encargos quedan como opcionales).
+import { ENCARGOS, corto } from './encargos.js';
+
+const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
+const sellos = p => ['bosque', 'cascada', 'bastion'].filter(s => p.sellos[s]).length;
+
+// Los tres pasos de un encargo: que te lo pidan, hacerlo y volver a contarlo.
+// destino: { tipo, id }: lo convierte en un sitio aventura.js (_destino)
+const encargo = (k, pedir) => {
+  const d = ENCARGOS[k], quien = corto(d.vecino);
+  return [
+    { texto: () => pedir, destino: { tipo: 'vecino', id: d.vecino }, hecho: p => p.encargos[k].estado !== 'disponible' },
+    { texto: p => d.hacer + (d.total > 1 ? ` (${p.encargos[k].n}/${d.total})` : ''), destino: { tipo: 'encargo', id: k }, hecho: p => cobrado(p, k) || p.encargos[k].n >= d.total },
+    { texto: () => `Vuelve con ${quien}: ${d.premio ? 'te dará ' + d.premio.nombre : 'tiene algo más que pedirte'}`, destino: { tipo: 'vecino', id: d.vecino }, hecho: p => cobrado(p, k) }
+  ];
+};
+const sello = (s, texto) => ({ texto, destino: { tipo: 'sello', id: s }, hecho: p => !!p.sellos[s] });
+
+export const CAPITULOS = [
+  {
+    num: 'I', nombre: 'El pan del valle', sello: 'bosque', encargos: ['curro'],
+    intro: 'La grieta de la cumbre ha dejado al valle sin caravanas y sin pan. Los tótems del bosque duermen, y el alcalde guarda la runa que los despierta.',
+    pasos: [
+      ...encargo('curro', 'Busca a Curro, el alcalde, en la plaza de la Ciudadela'),
+      { texto: () => 'Gasta tus ecos en la Forja rúnica de una hoguera', destino: { tipo: 'forja' }, hecho: p => Object.values(p.mejoras).some(n => n > 0) },
+      sello('bosque', () => 'Gira los tótems del bosque: el haz debe pasar por los tres y llegar al santuario')
+    ]
+  },
+  {
+    num: 'II', nombre: 'La canción del agua', sello: 'cascada', encargos: ['rosario', 'ovejas'],
+    intro: 'El primer Sello brilla otra vez. La cascada, en cambio, sigue muda: solo la familia de la molinera conoce la canción que la despierta.',
+    pasos: [
+      ...encargo('rosario', 'Habla con Rosario, la molinera'),
+      ...encargo('ovejas', 'Rosario necesita otra cosa: habla con ella'),
+      sello('cascada', p => (p.resonancia.activo ? `Dispara a los cristales en orden (${p.resonancia.progreso}/3) · ${Math.ceil(p.resonancia.tiempo)} s` : 'Toca el pedestal del lago y repite la melodía con la Lanza Arcana'))
+    ]
+  },
+  {
+    num: 'III', nombre: 'El fuego del juramento', sello: 'bastion', encargos: ['ermitano'],
+    intro: 'Queda un Sello, el que Vharek juró guardar. Sus braseros no prenden con fuego corriente, y el último Guardián vivo sabe por qué.',
+    pasos: [
+      ...encargo('ermitano', 'Visita al Ermitaño, junto al Desfiladero de las Agujas'),
+      sello('bastion', p => `Enciende los Braseros del Juramento (${p.braseros.encendidos.filter(Boolean).length}/3)`)
+    ]
+  },
+  {
+    num: 'IV', nombre: 'El Umbral Roto', encargos: [],
+    intro: 'Los tres Sellos brillan y el Arco de los Titanes está abierto. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
+    pasos: [
+      { texto: () => 'Cruza el Arco de los Titanes y sube a la cumbre', destino: { tipo: 'cumbre' }, hecho: p => sellos(p) === 3 && p.regiones.includes('cumbre') },
+      { texto: () => 'Derrota al Guardián Colosal del Umbral', destino: { tipo: 'jefe' }, hecho: p => !!p.jefeDerrotado }
+    ]
+  }
+];
+
+// Lo que se dice al tocar una prueba que aún duerme
+export const DORMIDO = {
+  bosque: 'Los tótems duermen. Curro, el alcalde, guarda la runa que los despierta',
+  cascada: 'El pedestal está mudo. Rosario, la molinera, conoce su canción',
+  bastion: 'El brasero no prende con fuego corriente. El Ermitaño sabe cuál le hace falta'
+};
+
+const capHecho = (p, c) => (c.sello ? !!p.sellos[c.sello] : c.pasos.every(x => x.hecho(p)));
+
+// ¿Se puede ya resolver la prueba de este Sello? Cuando sus encargos están cobrados
+export function selloAbierto(p, s) {
+  if (p.sellos[s] || (s === 'bastion' && p.braseros.encendidos.some(Boolean))) return true; // braseros ya empezados en una partida antigua
+  return CAPITULOS.find(c => c.sello === s).encargos.every(k => cobrado(p, k));
+}
+
+// Dónde va la historia: { cap, n (índice del capítulo), paso }, o null si ya ha terminado
+export function pasoActual(p) {
+  if (p.jefeDerrotado) return null;
+  const n = CAPITULOS.findIndex(c => !capHecho(p, c)), cap = CAPITULOS[n];
+  return { cap, n, paso: cap.pasos.find(x => !x.hecho(p)) };
+}
+
+// Encargos en marcha que no son el paso actual (los de capítulos ya hechos en una partida antigua)
+export function encargosAparte(p) {
+  const a = pasoActual(p), suyos = a ? a.cap.encargos : [];
+  return Object.keys(ENCARGOS).filter(k => p.encargos[k].estado === 'activo' && !suyos.includes(k));
+}
+
+// Texto para el HUD: { capitulo, texto }
+export function objetivo(p, fase) {
+  if (fase === 'jefe2') return { capitulo: 'IV · El Umbral Roto', texto: 'Destruye los Cristales de Enlace para romper el escudo' };
+  if (fase === 'jefe') return { capitulo: 'IV · El Umbral Roto', texto: 'Derrota al Guardián Colosal del Umbral' };
+  const a = pasoActual(p);
+  if (!a) return { capitulo: 'Epílogo', texto: 'El Umbral está sellado. El reino es tuyo para explorarlo en paz' };
+  return { capitulo: `${a.cap.num} · ${a.cap.nombre}`, texto: a.paso.texto(p) };
+}
+
+// Páginas del diario: [{ num, nombre, estado: 'hecho' | 'actual' | 'oculto', intro, pasos: [{ texto, hecho, actual }] }]
+// De lo que está por venir solo se ve que existe; del capítulo en curso, hasta el paso actual.
+export function diario(p) {
+  const a = pasoActual(p);
+  return CAPITULOS.map((c, i) => {
+    const estado = capHecho(p, c) ? 'hecho' : a && i === a.n ? 'actual' : 'oculto';
+    if (estado === 'oculto') return { num: c.num, nombre: '¿?', estado, intro: '', pasos: [] };
+    const tope = estado === 'actual' ? c.pasos.indexOf(a.paso) : c.pasos.length;
+    return { num: c.num, nombre: c.nombre, estado, intro: c.intro, pasos: c.pasos.slice(0, tope + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tope })) };
+  });
+}
+
+// Lo que queda fuera de la historia: [{ icono, texto, hecho }]
+export function opcionales(p, totalCampeones = 0) {
+  return [
+    { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },
+    { icono: '◈', texto: `Cofres con reliquias (${p.cofres.length}/4)`, hecho: p.cofres.length >= 4 },
+    { icono: '☠', texto: `Campeones derrotados (${p.campeones.length}/${totalCampeones})`, hecho: p.campeones.length >= totalCampeones }
+  ];
+}

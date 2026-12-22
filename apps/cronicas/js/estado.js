@@ -378,13 +378,3 @@ export function deserializarPartida(texto) {
     return null;
   }
 }
-
-// Objetivo activo para el HUD según el progreso
-export function objetivoActual(partida, fase) {
-  if (partida.jefeDerrotado) return 'El Umbral está sellado. Explora el reino en paz.';
-  const n = sellosActivos(partida);
-  if (fase === 'jefe2') return 'Destruye los Cristales de Enlace para romper el escudo';
-  if (fase === 'jefe') return 'Derrota al Guardián Colosal del Umbral';
-  if (n >= 3) return 'Asciende por el Arco de los Titanes hasta el Portal Ancestral';
-  return `Reactiva los Sellos Antiguos (${n}/3)`;
-}
