@@ -13,6 +13,12 @@ costuras. Se mezclan con manchas de ruido grandes e irregulares, sin celdas; lej
 repetición pasa de 8 a 32 m. Las texturas se bajaron de ambientCG en su versión 1K-JPG y se redujeron a 256 px.
 
 
+## Suelo HD: hierba seca, tierra y grava
+
+`assets/texturas/terreno_hd/{hierba_seca,tierra,grava}.jpg` y sus mapas normales `_n.jpg` (512 px): texturas
+`withered_grass`, `brown_mud_dry` y `floor_pebbles_01` de Poly Haven (CC0, https://polyhaven.com/a/<id>). Las prepara
+`tools/preparar-suelos-hd.mjs` (color medio, contraste y manchas). Se usan en el terreno y los caminos (`js/suelos.js`).
+
 ## Árboles (pueblos)
 
 Fuente: **ez-tree** (MIT, Daniel Greenheck), usado en el proyecto New-Rol

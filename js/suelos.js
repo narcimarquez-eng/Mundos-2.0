@@ -232,8 +232,13 @@ const GLSL_CAPA = /* glsl */`
   float fbmSuelo(vec2 p) {
     return ruidoSuelo(p) * 0.62 + ruidoSuelo(p * 2.13 + vec2(7.3, 13.1)) * 0.38;
   }
-  // Las fotos de hierba y musgo abarcan cerca de 1,5 m de suelo real: a la escala general saldrían briznas gigantes
-  float escalaCapa(float capa) { return capa < 1.5 ? 2.6 : (abs(capa - 9.0) < 0.5 ? 2.0 : 1.0); }
+  // Metros reales que abarca cada foto frente a los 4 m de la escala general: sin esto saldrían briznas y piedras gigantes.
+  // 0 hierba 1,5 m · 1 hierba seca 2 m · 2 y 14 tierra 2 m · 8 y 13 grava 3 m · 9 musgo 2 m
+  float escalaCapa(float capa) {
+    if (capa < 0.5) return 2.6;
+    if (capa < 2.5 || abs(capa - 9.0) < 0.5 || abs(capa - 14.0) < 0.5) return 2.0;
+    return abs(capa - 8.0) < 0.5 || abs(capa - 13.0) < 0.5 ? 1.33 : 1.0;
+  }
   vec4 muestraCapaH(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
     float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
     vec4 a = textureGrad(uCapas, vec3(uv, capa), dx, dy);
@@ -855,7 +860,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         }
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-19' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-20' + (baja ? 'b' : '');
   return m;
 }
 
@@ -1206,7 +1211,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         }
       }`);
   };
-  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-07-' + estId;
+  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-08-' + estId;
   return m;
 }
 
@@ -1332,7 +1337,7 @@ export function materialCamino(suelos) {
         }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86), clamp(vExtra.y, 0.0, 1.0));');
   };
-  m.customProgramCacheKey = () => 'camino-capas-6';
+  m.customProgramCacheKey = () => 'camino-capas-7';
   return m;
 }
 export const escalaCamino = tipo => (CAPA_CAMINO[tipo] || CAPA_CAMINO.tierra)[1];
