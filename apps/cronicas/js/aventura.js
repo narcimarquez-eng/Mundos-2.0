@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import {
   AJUSTES, CLAVE_GUARDADO, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza,
   recibirDano, ganarEsencia, activarSobrecarga, beberVial, descansar, crearPartida, sellosActivos,
+  ESTILOS, MEJORAS, NIVEL_MEJORA_MAX, costeMejora, comprarMejora, hayMejoraDisponible, ganarEcos, recalcularJugador,
+  costeGolpe, costeLanza, esquivaPerfecta, usarContraataque,
   serializarPartida, deserializarPartida, objetivoActual
 } from './estado.js';
 import { AudioAventura } from './audio.js';
@@ -12,7 +14,7 @@ import { VFX } from './vfx.js';
 import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, cargarModelo, liberarModelos } from './modelos.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
-import { GestorEnemigos } from './enemigos.js';
+import { GestorEnemigos, CAMPEONES } from './enemigos.js';
 import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
@@ -25,13 +27,13 @@ const NOMBRE_SELLO = { bosque: 'Sello del Bosque', cascada: 'Sello de la Cascada
 const COLOR_SELLO = { bosque: '#b8ff7a', cascada: '#7fe8ff', bastion: '#ffb04a' };
 const ICONO_SELLO = { bosque: '🌿', cascada: '💧', bastion: '🔥' };
 
-// [tipo, x, z, modelo] — el modelo (modelos.js) solo cambia el aspecto: orcos saqueadores en el valle, el bosque y
+// [tipo, x, z, modelo, campeón] — el modelo (modelos.js) solo cambia el aspecto: orcos saqueadores en el valle, el bosque y
 // la cascada; esqueletos (Centinelas Caídos) en el Bastión de las Ruinas y la cumbre; bestias en la cuenca.
 const SPAWNS = [
   ['centinela', -10, 204, 'orco'], // saqueador errante junto a la puerta sur (primer combate)
-  ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146], ['acolito', -162, -176],
-  ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30, 'orco'], ['bestia', -196, 42],
-  ['acolito', 196, -36], ['acolito', 138, -46], ['centinela', 150, -6, 'orco'], ['bestia', 128, -62], ['bestia', 196, -12],
+  ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146, null, 'vharek'], ['acolito', -162, -176],
+  ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30, 'orco'], ['bestia', -196, 42, null, 'colmillo'],
+  ['acolito', 196, -36], ['acolito', 130, -54], ['centinela', 146, 6, 'orco', 'grom'], ['bestia', 128, -62], ['bestia', 196, -12],
   ['centinela', -7, -56], ['centinela', 7, -56],
   ['bestia', 146, 111], ['centinela', 186, 112, 'orco'], ['acolito', 200, 104] // Desfiladero de las Agujas
 ];
@@ -61,6 +63,8 @@ export class ModoAventura {
     this.cola = [];
     this.tGuardado = 0;
     this.hitStop = 0;
+    this.tEsquiva = 0;  // s que quedan para que la esquiva en curso cuente como perfecta
+    this.tLento = 0;    // s de cámara lenta de los enemigos
     this.lanzas = [];
     this.fijado = null;
     this.regionActual = null;
@@ -153,6 +157,8 @@ export class ModoAventura {
       callbacks: {
         danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
         muerte: e => this.alMorirEnemigo(e),
+        golpe: (e, dano, critico) => this._numeroDano(e, dano, critico),
+        esquivado: () => { if (this.estado === 'juego' && this.tEsquiva > 0) this._esquivaPerfecta(); },
         golpeJefe: () => this.camAv.sacudir(0.7),
         faseJefe: n => this.faseJefe(n)
       }
@@ -195,7 +201,8 @@ export class ModoAventura {
     this.audio.ui();
     this.hud.cerrarPanel();
     this.partida = nueva || !this.guardado ? crearPartida() : this.guardado;
-    this.j = crearEstadoJugador(this.partida);
+    this.j = crearEstadoJugador(this.partida, this.personaje);
+    this._avisoEcos = false; this.tLento = 0; this.tEsquiva = 0;
     this.mundo.sincronizar(this.partida);
     for (const s of SELLOS) if (this.partida.sellos[s] && !this.pilares[s]) this._crearPilar(s);
     if (sellosActivos(this.partida) >= 3) this.mundo.abrirUmbral();
@@ -214,6 +221,7 @@ export class ModoAventura {
     this.regionActual = null;
     this.hud.ocultarTitulo();
     this.hud.setJuegoVisible(true);
+    this.hud.ecosListos(hayMejoraDisponible(this.partida));
     this.hud.aviso(nueva ? 'El Umbral se resquebraja. Reactiva los tres Sellos Antiguos.' : 'Retomas tu travesía…', 4);
     this.guardar();
     this._bloquearPuntero();
@@ -222,7 +230,7 @@ export class ModoAventura {
   _poblarEnemigos() {
     this.enemigos.quitarTodos();
     this.fijado = null;
-    for (const [tipo, x, z, modelo] of SPAWNS) this.enemigos.crear(tipo, x, z, { modelo });
+    for (const [tipo, x, z, modelo, campeon] of SPAWNS) this.enemigos.crear(tipo, x, z, { modelo, campeon: this.partida.campeones.includes(campeon) ? null : campeon });
     this.jefe = null;
     if (sellosActivos(this.partida) >= 3 && !this.partida.jefeDerrotado) this._crearJefe();
   }
@@ -366,8 +374,8 @@ export class ModoAventura {
     if (this.estado === 'juego') this.estado = 'pausa';
     if (enTitulo) this._verHeroe(true);
     const filas = Object.entries(PERSONAJES).map(([k, p]) =>
-      `<li data-op="${k}"${k === this.personaje ? ' class="av-sel"' : ''}><b>${k === this.personaje ? '✓ ' : ''}${p.nombre}</b><br><span>${p.desc}</span></li>`).join('');
-    const html = `<ul class="av-calidad">${filas}</ul><p style="text-align:center;font-size:13px;opacity:.85">Solo cambia el aspecto: la vida, los golpes y las habilidades son las mismas.</p>`;
+      `<li data-op="${k}"${k === this.personaje ? ' class="av-sel"' : ''}><b>${k === this.personaje ? '✓ ' : ''}${p.nombre}</b><br><span>${p.desc}<br><b>${ESTILOS[k].texto}</b></span></li>`).join('');
+    const html = `<ul class="av-calidad">${filas}</ul><p style="text-align:center;font-size:13px;opacity:.85">Puedes cambiar de héroe cuando quieras: conservas mejoras, ecos y reliquias.</p>`;
     const elegir = async k => {
       if (k === this.personaje || this._cambiandoPersonaje) return;
       this._cambiandoPersonaje = true;
@@ -379,6 +387,7 @@ export class ModoAventura {
         this.personaje = k;
         guardarPersonaje(k);
         this.jugador.cambiarModelo(datos);
+        if (this.estado === 'pausa' && this.j) recalcularJugador(this.j, this.partida, k);
         if (this.estado === 'titulo') this._verHeroe(true);
       } else this.hud.aviso('No se pudo cargar el personaje', 3);
       if (this.estado === 'titulo' || this.estado === 'pausa') this.mostrarPersonajes();
@@ -400,7 +409,7 @@ export class ModoAventura {
     this.estado = 'pausa';
     this._soltarPuntero();
     const n = sellosActivos(this.partida);
-    this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/${Object.keys(RELIQUIAS).length}</b></p>`, [
+    this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/${Object.keys(RELIQUIAS).length}</b> · Campeones: <b>${this.partida.campeones.length}/${Object.keys(CAMPEONES).length}</b> · Ecos: <b>${this.partida.ecos}</b></p>`, [
       { texto: 'Continuar', accion: () => this.reanudar() },
       { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
@@ -489,6 +498,10 @@ export class ModoAventura {
 
     const dtJ = this.hitStop > 0 ? dt * 0.06 : dt;
     if (this.hitStop > 0) this.hitStop -= dt;
+    // tras una esquiva perfecta el mundo va a cámara lenta, pero el héroe no
+    const dtM = this.tLento > 0 ? dtJ * 0.25 : dtJ;
+    if (this.tLento > 0) this.tLento -= dt;
+    if (this.tEsquiva > 0) this.tEsquiva -= dtJ;
     this.partida.tiempoJuego += dt;
 
     if (this.estado === 'juego') this._procesarCola();
@@ -532,7 +545,7 @@ export class ModoAventura {
     this._actualizarAtaque(dtJ);
     this._actualizarLanzas(dtJ);
     if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
-    this.enemigos.actualizar(dtJ, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo }, this.camara);
+    this.enemigos.actualizar(dtM, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo, esquiva: this.tEsquiva > 0 ? this.posEsquiva : null }, this.camara);
     this.mundo.actualizar(dtJ, this.partida);
     this._comprobarJefe();
     this._actualizarFijado();
@@ -545,7 +558,7 @@ export class ModoAventura {
     this._tRegionCheck -= dt;
     if (this._tRegionCheck <= 0) { this._tRegionCheck = 0.5; this._actualizarRegion(); }
     this.vfx.ambiente(this.jugador.pos, this.regionActual ? this.regionActual.id : 'valle', dt, this.fase === 'jefe2' ? 0.4 : 1);
-    this.vfx.actualizar(dtJ);
+    this.vfx.actualizar(dtM); // al mismo ritmo que los enemigos: los avisos del suelo siguen a sus golpes
     this._actualizarHud();
 
     this.tGuardado += dt;
@@ -595,9 +608,8 @@ export class ModoAventura {
       if (a === 'saltar') this._saltoPendiente = true;
       else if (a === 'golpe') {
         if (ju.bebiendo > 0 || ju.aturdido > 0) continue;
-        const coste = AJUSTES.costeGolpe[ju.ataque ? Math.min(2, ju.ataque.paso + 1) : 0];
         if (ju.ataque) { ju.iniciarGolpe(); continue; }
-        if (!gastarEstamina(j, coste)) { this.hud.aviso('Sin aliento…', 0.8); continue; }
+        if (!gastarEstamina(j, costeGolpe(j, 0))) { this.hud.aviso('Sin aliento…', 0.8); continue; }
         ju.iniciarGolpe();
       } else if (a === 'esquiva') {
         if (ju.dash > 0 || ju.aturdido > 0) continue;
@@ -610,6 +622,8 @@ export class ModoAventura {
         dir.set(fx * f - fz * r, 0, fz * f + fx * r);
         ju.iniciarEsquiva(dir);
         j.iframes = AJUSTES.iframesEsquiva;
+        this.tEsquiva = AJUSTES.iframesEsquiva;
+        (this.posEsquiva || (this.posEsquiva = new THREE.Vector3())).copy(ju.pos);
         this.vfx.fantasma(ju.modelo);
         this.audio.esquiva();
       } else if (a === 'lanza') this._lanzar();
@@ -636,7 +650,7 @@ export class ModoAventura {
     const r = ju.actualizarAtaque(dt);
     if (!r) return;
     if (r.nuevoPaso != null) {
-      if (!gastarEstamina(this.j, AJUSTES.costeGolpe[r.nuevoPaso])) { ju.ataque = null; return; }
+      if (!gastarEstamina(this.j, costeGolpe(this.j, r.nuevoPaso))) { ju.ataque = null; return; }
       return;
     }
     if (!r.activo) return;
@@ -644,7 +658,8 @@ export class ModoAventura {
     if (!a) return;
     const sc = this.j.sobrecarga > 0;
     if (r.empieza) {
-      this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc);
+      a.contra = usarContraataque(this.j);
+      this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra);
       this.audio.tajo(a.paso, sc);
       const n = this.enemigos.reflejarOrbes(ju.pos, ju.yaw, sc ? 4.2 : 3.2);
       if (n) { this.hud.aviso('¡Orbe devuelto!', 1); this.hitStop = 0.05; }
@@ -665,12 +680,13 @@ export class ModoAventura {
       dif = Math.atan2(Math.sin(dif), Math.cos(dif));
       if (Math.abs(dif) > arcoMedio && d > e.radio + 0.6) continue;
       a.golpeados.add(e);
-      const dano = danoGolpe(this.j, a.paso);
-      const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos);
+      const dano = danoGolpe(this.j, a.paso, a.contra);
+      const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos, a.contra);
       if (ok) {
         ganarEsencia(this.j, 'golpe');
-        this.hitStop = a.paso === 2 ? 0.11 : 0.065;
-        this.camAv.sacudir(a.paso === 2 ? 0.45 : 0.22);
+        const fuerte = a.paso === 2 || a.contra;
+        this.hitStop = fuerte ? 0.11 : 0.065;
+        this.camAv.sacudir(fuerte ? 0.45 : 0.22);
       }
     }
   }
@@ -697,7 +713,7 @@ export class ModoAventura {
   _lanzar() {
     const ju = this.jugador;
     if (ju.lanzando > 0 || ju.bebiendo > 0 || ju.dash > 0) return;
-    if (!gastarEstamina(this.j, AJUSTES.costeLanza)) { this.hud.aviso('Sin aliento…', 0.8); return; }
+    if (!gastarEstamina(this.j, costeLanza(this.j))) { this.hud.aviso('Sin aliento…', 0.8); return; }
     ju.lanzando = 0.35;
     const origen = new THREE.Vector3(ju.pos.x, ju.pos.y + 1.55, ju.pos.z);
     const f = ju.adelante(this._v1);
@@ -802,7 +818,7 @@ export class ModoAventura {
     if (this.estado !== 'juego' || this.j.muerto) return;
     const ef = recibirDano(this.j, d);
     if (ef <= 0) {
-      if (this.jugador.dash > 0) this.hud.aviso('Esquiva perfecta', 0.7);
+      if (this.tEsquiva > 0) this._esquivaPerfecta();
       return;
     }
     this.hud.danio();
@@ -817,6 +833,35 @@ export class ModoAventura {
     if (tipo !== 'orbe') { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
     this.j.iframes = Math.max(this.j.iframes, 0.25);
     if (this.j.muerto) this._muerte();
+  }
+
+  // El ataque ha caído en plena esquiva: los enemigos se ralentizan y el siguiente tajo es un contraataque
+  _esquivaPerfecta() {
+    this.tEsquiva = 0; // una por esquiva
+    esquivaPerfecta(this.j);
+    this.tLento = AJUSTES.tiempoLento;
+    const p = this.jugador.pos;
+    this.vfx.destello(this._v1.set(p.x, p.y + 1.2, p.z), '#ffffff', 2.6);
+    this.audio.cristal(3);
+    this.hud.aviso('¡Esquiva perfecta! Contraataca', 1.2);
+  }
+
+  // Número de daño sobre el enemigo
+  _numeroDano(e, dano, critico) { this._numero(e, String(Math.round(dano)), critico ? 'av-critico' : ''); }
+  _numero(e, txt, clase) {
+    const v = this._vNum || (this._vNum = new THREE.Vector3());
+    v.set(e.pos.x, e.pos.y + Math.min(3.2, e.modelo.userData.altura * 0.85), e.pos.z).project(this.camara);
+    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.hud.numero(r.left + (v.x * 0.5 + 0.5) * r.width + (Math.random() - 0.5) * 34, r.top + (0.5 - v.y * 0.5) * r.height, txt, clase);
+  }
+
+  _ganarEcos(motivo) {
+    const n = ganarEcos(this.partida, motivo);
+    const listos = hayMejoraDisponible(this.partida);
+    this.hud.ecosListos(listos);
+    if (listos && !this._avisoEcos) { this._avisoEcos = true; this.hud.aviso('Tienes ecos para una mejora: descansa en una hoguera', 3.5); }
+    return n;
   }
 
   _muerte() {
@@ -853,12 +898,33 @@ export class ModoAventura {
     if (this.fijado === e) this.fijado = null;
     if (e.tipo === 'guardian') { this._victoria(); return; }
     ganarEsencia(this.j, 'muerte');
+    const n = this._ganarEcos(e.campeon ? 'campeon' : e.tipo);
+    this._numero(e, `+${n} ❖`, 'av-eco');
+    if (e.campeon) {
+      this.partida.campeones.push(e.campeon);
+      this.audio.sello();
+      this.hud.region('Campeón derrotado', e.nombre);
+      this.hitStop = 0.16;
+      this.guardar();
+    }
+  }
+
+  // Barra grande del campeón que te esté atacando (la del Guardián manda)
+  _barraCampeon() {
+    if (this.fase) return;
+    const p = this.jugador.pos;
+    const e = this.enemigos.lista.find(q => q.campeon && !q.muerto && q.estado !== 'patrulla' && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 40);
+    if (e) this.hud.jefe(e.nombre, e.vida / e.vidaMax);
+    else if (this._campeonVisto) this.hud.jefe(null);
+    if (e && this._campeonVisto !== e) this.audio.grunido();
+    this._campeonVisto = e || null;
   }
 
   // ---------------------------------------------------------------------------
   // Jefe final
   // ---------------------------------------------------------------------------
   _comprobarJefe() {
+    this._barraCampeon();
     const e = this.jefe;
     if (!e || e.muerto) return;
     const a = this.mundo.arena;
@@ -948,6 +1014,7 @@ export class ModoAventura {
     if (this.partida.sellos[s]) return;
     this.partida.sellos[s] = true;
     ganarEsencia(this.j, 'sello');
+    this._ganarEcos('sello');
     this.j.vida = this.j.vidaMax;
     this._crearPilar(s);
     this.audio.sello();
@@ -991,11 +1058,8 @@ export class ModoAventura {
 
   obtenerReliquia(r) {
     const info = RELIQUIAS[r];
-    const vidaAntes = this.j.vidaMax, estAntes = this.j.estaminaMax;
-    const nuevo = crearEstadoJugador({ reliquias: this.partida.reliquias, esencia: this.j.esencia, viales: this.j.viales });
-    this.j.vidaMax = nuevo.vidaMax; this.j.estaminaMax = nuevo.estaminaMax; this.j.danoExtra = nuevo.danoExtra;
-    if (nuevo.vialesMax > this.j.vialesMax) { this.j.viales += nuevo.vialesMax - this.j.vialesMax; this.j.vialesMax = nuevo.vialesMax; }
-    this.j.vida += this.j.vidaMax - vidaAntes; this.j.estamina += this.j.estaminaMax - estAntes;
+    recalcularJugador(this.j, this.partida, this.personaje);
+    this._ganarEcos('cofre');
     this.hud.region(info.nombre, info.desc);
     this.guardar();
   }
@@ -1017,12 +1081,38 @@ export class ModoAventura {
     this.audio.fuego();
     if (!this.fase) this._revivirEnemigos();
     this.guardar();
+    this._panelHoguera(h);
+  }
+
+  _panelHoguera(h) {
     this.estado = 'pausa';
     this._soltarPuntero();
     const destinos = this.mundo.hogueras.filter(q => q.id !== h.id && this.partida.hogueras.includes(q.id));
     const botones = destinos.map(q => ({ texto: 'Viajar: ' + q.nombre.replace('Hoguera de la ', '').replace('Hoguera del ', ''), secundario: true, accion: () => this._viajar(q) }));
-    botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() });
+    const sube = hayMejoraDisponible(this.partida);
+    botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() }, { texto: `Forja rúnica · ${this.partida.ecos} ❖`, secundario: !sube, accion: () => this._forja(h) });
     this.hud.panel(h.nombre, '<p style="text-align:center">Descansas junto al fuego. Vida, estamina y viales restaurados; la partida se ha guardado.<br><small>Los enemigos del reino han vuelto a alzarse.</small></p>', botones);
+  }
+
+  // Mejoras permanentes a cambio de ecos
+  _forja(h) {
+    const p = this.partida;
+    const filas = Object.entries(MEJORAS).map(([k, m]) => {
+      const n = p.mejoras[k], tope = n >= NIVEL_MEJORA_MAX, coste = costeMejora(n);
+      return `<button data-m="${k}"${tope || p.ecos < coste ? ' disabled' : ''}><b>${m.icono} ${m.nombre}</b> <span class="av-pips">${'◆'.repeat(n)}${'◇'.repeat(NIVEL_MEJORA_MAX - n)}</span><br><small>${m.texto} · ${tope ? 'al máximo' : coste + ' ❖'}</small></button>`;
+    }).join('');
+    this.hud.panel('Forja rúnica', `<p style="text-align:center">Tienes <b>${p.ecos} ❖</b> ecos. Los sueltan los enemigos, los campeones, los cofres y los sellos.</p><div class="av-forja">${filas}</div>`,
+      [{ texto: 'Volver', accion: () => this._panelHoguera(h) }]);
+    for (const b of this.hud.$.caja.querySelectorAll('[data-m]')) b.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!comprarMejora(p, b.dataset.m)) return;
+      recalcularJugador(this.j, p, this.personaje);
+      this.audio.cristal(p.mejoras[b.dataset.m] % 4);
+      this.hud.ecosListos(hayMejoraDisponible(p));
+      this._avisoEcos = false;
+      this.guardar();
+      this._forja(h);
+    });
   }
 
   _viajar(q) {
@@ -1088,6 +1178,7 @@ export class ModoAventura {
     if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
     for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) add('h-' + h.id, '🕯️', h.x, h.z, true);
     for (const c of this.mundo.cofres) if (!c.abierto && Math.hypot(c.x - p.x, c.z - p.z) < 70) add('c-' + c.id, '◈', c.x, c.z);
+    for (const e of this.enemigos.lista) if (e.campeon && !e.muerto && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 110) add('cp-' + e.campeon, '☠', e.pos.x, e.pos.z);
     // piezas de las pruebas: braseros sin encender, cristales y antorchas, cuando estás en su región o cerca
     const reg = this.regionActual && this.regionActual.id, cerca = (x, z, r) => Math.hypot(x - p.x, z - p.z) < r;
     if (!this.partida.sellos.bastion) this.mundo.braseros.forEach((b, i) => { if (!this.partida.braseros.encendidos[i] && (reg === 'bastion' || cerca(b.x, b.z, 110))) add('b-' + i, '🔥', b.x, b.z); });

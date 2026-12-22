@@ -1,5 +1,5 @@
 // Personajes jugables de Crónicas: el modelo del héroe se elige en el menú «Personaje» (título y pausa) y se recuerda
-// en localStorage. Solo cambia el aspecto y las animaciones: vida, golpes y habilidades son las mismas.
+// en localStorage. Cada uno tiene su aspecto y su estilo de combate (ESTILOS en estado.js).
 // Cada clave es también la de su modelo en MODELOS (modelos.js).
 export const PERSONAJES = {
   caballero: { nombre: 'Caballero Rúnico', desc: 'Armadura de placas con runas que arden en la Sobrecarga y capa al viento.' },

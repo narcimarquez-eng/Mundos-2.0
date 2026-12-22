@@ -26,14 +26,62 @@ export const AJUSTES = {
   iframesEsquiva: 0.36,
   tiempoResonancia: 22,     // s para disparar a los 3 cristales tras la melodía
   tiempoAgujas: 30,         // s para encender las 4 Antorchas del Viento desde la primera
-  esencia: { muerte: 26, golpe: 4, cofre: 45, cristal: 12, sello: 50 }
+  esencia: { muerte: 26, golpe: 4, cofre: 45, cristal: 12, sello: 50, esquiva: 12 },
+  multContra: 1.6,          // el primer tajo tras una esquiva perfecta
+  tiempoContra: 2.6,        // s para aprovecharlo
+  tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
+  ecos: { centinela: 12, acolito: 14, bestia: 16, campeon: 90, cofre: 40, sello: 60 }
 };
 
-export function crearEstadoJugador(guardado) {
+// Estilo de cada héroe (claves de personajes.js): solo lo que cambia respecto a la base. «texto» se ve en el menú.
+export const ESTILOS = {
+  caballero: { armadura: 0.85, texto: 'Guardia férrea: recibe un 15 % menos de daño' },
+  soldado: { estamina: 25, costeGolpe: 0.8, multContra: 2, texto: 'Duelista: +25 de aliento, tajos más baratos y contraataque ×2' },
+  elfo: { vida: -15, espada: 0.85, lanza: 1.5, costeLanza: 0.7, texto: 'Arcanista: Lanza Arcana +50 % y más barata; menos vida (−15) y espada (−15 %)' },
+  leon: { vida: 15, espada: 1.2, lanza: 0.8, texto: 'Fiero: espada +20 % y +15 de vida; Lanza Arcana −20 %' }
+};
+
+// Mejoras que se compran con Ecos en las hogueras. «porNivel» se suma en cada nivel.
+export const NIVEL_MEJORA_MAX = 5;
+export const MEJORAS = {
+  vigor: { nombre: 'Vigor', icono: '❤', porNivel: 12, texto: '+12 de vida' },
+  aliento: { nombre: 'Aliento', icono: '🍃', porNivel: 10, texto: '+10 de aliento' },
+  filo: { nombre: 'Filo rúnico', icono: '⚔', porNivel: 0.08, texto: '+8 % de daño de espada' },
+  arcano: { nombre: 'Saber arcano', icono: '✦', porNivel: 0.1, texto: '+10 % de daño de la Lanza' }
+};
+const sinMejoras = () => Object.fromEntries(Object.keys(MEJORAS).map(k => [k, 0]));
+const nivelDe = (g, k) => Math.max(0, Math.min(NIVEL_MEJORA_MAX, Math.floor(Number(g.mejoras && g.mejoras[k]) || 0)));
+
+export function costeMejora(nivel) { return 40 + 35 * nivel; }
+
+// Compra un nivel. Devuelve false si faltan ecos o ya está al máximo.
+export function comprarMejora(partida, clave) {
+  if (!MEJORAS[clave]) return false;
+  const n = nivelDe(partida, clave), coste = costeMejora(n);
+  if (n >= NIVEL_MEJORA_MAX || partida.ecos < coste) return false;
+  partida.ecos -= coste;
+  partida.mejoras[clave] = n + 1;
+  return true;
+}
+
+// true si los ecos alcanzan para alguna mejora
+export function hayMejoraDisponible(partida) {
+  return Object.keys(MEJORAS).some(k => { const n = nivelDe(partida, k); return n < NIVEL_MEJORA_MAX && partida.ecos >= costeMejora(n); });
+}
+
+export function ganarEcos(partida, motivo) {
+  const v = typeof motivo === 'number' ? motivo : (AJUSTES.ecos[motivo] || 0);
+  partida.ecos += v;
+  return v;
+}
+
+// heroe: clave de ESTILOS; sin ella, valores base
+export function crearEstadoJugador(guardado, heroe) {
   const g = guardado || {};
+  const est = ESTILOS[heroe] || {};
   const rel = g.reliquias || [];
-  const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length;
-  const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length;
+  const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor');
+  const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento');
   const esenciaMax = AJUSTES.esenciaBase;
   const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length;
   return {
@@ -41,6 +89,13 @@ export function crearEstadoJugador(guardado) {
     estamina: estaminaMax, estaminaMax,
     esencia: Math.min(esenciaMax, g.esencia || 0), esenciaMax,
     danoExtra: rel.filter(r => r === 'filo').length * 0.2,
+    multEspada: (est.espada || 1) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo')),
+    multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
+    armadura: est.armadura || 1,       // multiplica el daño recibido
+    costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
+    costeLanza: est.costeLanza || 1,
+    multContra: est.multContra || AJUSTES.multContra,
+    contra: 0,         // s que queda disponible el contraataque
     viales: g.viales == null ? vialesMax : Math.min(vialesMax, g.viales),
     vialesMax,
     tSinGastar: 0,
@@ -48,6 +103,33 @@ export function crearEstadoJugador(guardado) {
     iframes: 0,
     muerto: false
   };
+}
+
+// Recalcula los máximos y multiplicadores tras una reliquia, una mejora o un cambio de héroe, sin curar ni quitar de
+// más: lo que sube el máximo se suma a lo actual y lo que baja solo recorta.
+export function recalcularJugador(j, partida, heroe) {
+  const n = crearEstadoJugador(partida, heroe);
+  for (const [v, max] of [['vida', 'vidaMax'], ['estamina', 'estaminaMax'], ['viales', 'vialesMax']]) {
+    j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
+    j[max] = n[max];
+  }
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra']) j[k] = n[k];
+  return j;
+}
+
+export function costeGolpe(j, paso) { return AJUSTES.costeGolpe[Math.max(0, Math.min(2, paso))] * j.costeGolpe; }
+export function costeLanza(j) { return AJUSTES.costeLanza * j.costeLanza; }
+
+// Esquiva perfecta: un ataque enemigo cae durante la invulnerabilidad de la esquiva
+export function esquivaPerfecta(j) {
+  j.contra = AJUSTES.tiempoContra;
+  ganarEsencia(j, 'esquiva');
+}
+// Gasta el contraataque preparado (lo hace el siguiente tajo); true si lo había
+export function usarContraataque(j) {
+  if (!(j.contra > 0)) return false;
+  j.contra = 0;
+  return true;
 }
 
 // Gasta estamina; devuelve false si no hay suficiente (las acciones se permiten con un mínimo para no frustrar)
@@ -69,21 +151,22 @@ export function actualizarJugador(j, dt, opts) {
   }
   if (j.iframes > 0) j.iframes = Math.max(0, j.iframes - dt);
   if (j.sobrecarga > 0) j.sobrecarga = Math.max(0, j.sobrecarga - dt);
+  if (j.contra > 0) j.contra = Math.max(0, j.contra - dt);
 }
 
-export function danoGolpe(j, paso) {
+export function danoGolpe(j, paso, contra) {
   const base = AJUSTES.danoGolpe[Math.max(0, Math.min(2, paso))];
-  return Math.round(base * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));
+  return Math.round(base * j.multEspada * (contra ? j.multContra : 1) * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));
 }
 
 export function danoLanza(j) {
-  return Math.round(AJUSTES.danoLanza * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));
+  return Math.round(AJUSTES.danoLanza * j.multLanza * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));
 }
 
 // Aplica daño al jugador respetando los i-frames de la esquiva. Devuelve el daño efectivo.
 export function recibirDano(j, cantidad) {
   if (j.muerto || j.iframes > 0 || cantidad <= 0) return 0;
-  const d = Math.min(j.vida, cantidad);
+  const d = Math.min(j.vida, Math.max(1, Math.round(cantidad * j.armadura)));
   j.vida -= d;
   if (j.vida <= 0) { j.vida = 0; j.muerto = true; }
   return d;
@@ -241,6 +324,9 @@ export function crearPartida() {
     ultimaHoguera: null,
     viales: AJUSTES.viales,
     esencia: 0,
+    ecos: 0,
+    mejoras: sinMejoras(),
+    campeones: [],       // campeones derrotados: no vuelven
     jefeDerrotado: false,
     notas: [],
     tiempoJuego: 0
@@ -267,6 +353,9 @@ export function deserializarPartida(texto) {
     p.totems = Object.assign(crearPuzleTotems(), o.totems);
     p.resonancia = Object.assign(crearPuzleResonancia(0), o.resonancia, { activo: false, progreso: 0, limite: AJUSTES.tiempoResonancia });
     p.braseros = Object.assign(crearPuzleBraseros(), o.braseros);
+    p.ecos = Math.max(0, Math.floor(Number(o.ecos) || 0)); // las partidas anteriores a los ecos empiezan con 0
+    p.mejoras = Object.fromEntries(Object.keys(MEJORAS).map(k => [k, nivelDe(o, k)]));
+    p.campeones = Array.isArray(o.campeones) ? o.campeones : [];
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero
     const ag = crearPuzleAgujas();
     if (o.agujas && o.agujas.resuelto) { ag.resuelto = true; ag.encendidas = ag.encendidas.map(() => true); }

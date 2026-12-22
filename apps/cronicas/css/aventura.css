@@ -191,3 +191,19 @@ body.av-tactil .av-b-salir { font-size: 0; } body.av-tactil .av-b-salir::before 
 .av-panel.av-vitrina { justify-content: flex-end; padding-right: 4vw; background: linear-gradient(90deg, transparent 35%, rgba(5,4,3,0.7)); }
 .av-vitrina .av-caja { min-width: min(400px, 50vw); max-width: 460px; }
 .av-calidad li:hover { border-color: rgba(255,210,122,0.7); }
+
+/* Ecos, números de daño y Forja rúnica */
+.av-ecos .av-ico { color: #c9a6ff; text-shadow: 0 0 8px rgba(180,130,255,0.8); }
+.av-ecos.av-listos { color: #e9d6ff; animation: av-brillo 1.4s ease-in-out infinite; }
+@keyframes av-brillo { 0%,100% { filter: none; } 50% { filter: drop-shadow(0 0 7px rgba(200,150,255,0.95)); } }
+.av-esencia.av-contra { border-color: #fff; box-shadow: 0 0 14px rgba(255,255,255,0.9); }
+.av-numeros { position: absolute; inset: 0; overflow: hidden; }
+.av-num { position: absolute; font-family: system-ui, sans-serif; font-weight: 700; font-size: 18px; color: #ffe9b8; text-shadow: 0 1px 3px #000, 0 0 5px #000; animation: av-num 0.8s ease-out forwards; }
+.av-num.av-critico { font-size: 28px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 12px #ffb02e; }
+.av-num.av-eco { color: #d9bcff; font-size: 16px; animation-duration: 1.3s; }
+@keyframes av-num { 0% { opacity: 0; transform: translate(-50%, 0) scale(1.4); } 15% { opacity: 1; transform: translate(-50%, -12px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -52px); } }
+.av-forja { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.av-forja button { text-align: left; padding: 9px 12px; border: 1px solid rgba(224,180,90,0.45); border-radius: 3px; background: rgba(0,0,0,0.3); color: #ecdcbc; font-size: 14px; line-height: 1.45; }
+.av-forja button:disabled { opacity: 0.5; cursor: default; }
+.av-forja button:not(:disabled):hover { border-color: #ffd27a; }
+.av-forja b { color: #ffdca0; } .av-forja .av-pips { letter-spacing: 2px; color: #c9a6ff; } .av-forja small { font-family: system-ui, sans-serif; opacity: 0.9; }

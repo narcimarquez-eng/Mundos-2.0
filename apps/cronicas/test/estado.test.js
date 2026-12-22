@@ -122,3 +122,60 @@ test('Pluma del Halcón: +1 vial; guardado antiguo sin antorchas y con 14 s en l
   const r = S.crearPartida(); r.agujas.resuelto = true;
   assert.ok(S.deserializarPartida(JSON.stringify(r)).agujas.encendidas.every(Boolean));
 });
+
+test('héroes: cada estilo cambia el combate y todos existen en el menú', async () => {
+  const S = await cargar();
+  const P = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'personajes.js')).href);
+  assert.deepStrictEqual(Object.keys(S.ESTILOS).sort(), Object.keys(P.PERSONAJES).sort());
+  const j = h => S.crearEstadoJugador(null, h), base = j();
+  assert.strictEqual(S.recibirDano(j('caballero'), 20), 17);
+  assert.ok(S.costeGolpe(j('soldado'), 0) < S.costeGolpe(base, 0) && j('soldado').estaminaMax === 125);
+  assert.ok(S.danoLanza(j('elfo')) > S.danoLanza(base) && j('elfo').vidaMax === 85);
+  assert.ok(S.danoGolpe(j('leon'), 0) > S.danoGolpe(base, 0) && S.danoLanza(j('leon')) < S.danoLanza(base));
+});
+
+test('esquiva perfecta: prepara un único contraataque que caduca', async () => {
+  const S = await cargar();
+  const j = S.crearEstadoJugador();
+  assert.ok(!S.usarContraataque(j));
+  S.esquivaPerfecta(j);
+  assert.strictEqual(j.esencia, S.AJUSTES.esencia.esquiva);
+  assert.ok(S.usarContraataque(j) && !S.usarContraataque(j), 'solo uno');
+  assert.strictEqual(S.danoGolpe(j, 2, true), Math.round(28 * S.AJUSTES.multContra));
+  S.esquivaPerfecta(j);
+  S.actualizarJugador(j, S.AJUSTES.tiempoContra + 0.1, {});
+  assert.ok(!S.usarContraataque(j));
+});
+
+test('forja: las mejoras cuestan ecos, tienen tope y se aplican sin curar de más', async () => {
+  const S = await cargar();
+  const p = S.crearPartida();
+  assert.ok(!S.comprarMejora(p, 'vigor') && !S.hayMejoraDisponible(p));
+  S.ganarEcos(p, 'campeon');
+  const antes = p.ecos;
+  const j = S.crearEstadoJugador(p);
+  j.vida = 30;
+  assert.ok(S.comprarMejora(p, 'vigor'));
+  assert.strictEqual(p.ecos, antes - S.costeMejora(0));
+  S.recalcularJugador(j, p);
+  assert.strictEqual(j.vidaMax, 112);
+  assert.strictEqual(j.vida, 42);
+  S.recalcularJugador(j, p, 'elfo'); // baja el máximo: recorta, no mata
+  assert.ok(j.vida === 42 && j.vidaMax === 97);
+  p.ecos = 99999;
+  while (S.comprarMejora(p, 'filo')) { /* hasta el tope */ }
+  assert.strictEqual(p.mejoras.filo, S.NIVEL_MEJORA_MAX);
+  assert.ok(!S.comprarMejora(p, 'inventada'));
+});
+
+test('guardado: ecos, mejoras y campeones se conservan; las partidas antiguas siguen valiendo', async () => {
+  const S = await cargar();
+  const p = S.crearPartida();
+  p.ecos = 77; p.mejoras.arcano = 2; p.campeones.push('grom');
+  const q = S.deserializarPartida(S.serializarPartida(p, S.crearEstadoJugador(p), { x: 1, z: 2 }));
+  assert.ok(q.ecos === 77 && q.mejoras.arcano === 2 && q.campeones[0] === 'grom');
+  const vieja = JSON.parse(JSON.stringify(p)); delete vieja.ecos; delete vieja.mejoras; delete vieja.campeones;
+  const v = S.deserializarPartida(vieja);
+  assert.ok(v.ecos === 0 && v.mejoras.vigor === 0 && v.campeones.length === 0);
+  assert.strictEqual(S.deserializarPartida(Object.assign({}, vieja, { mejoras: { filo: 99 } })).mejoras.filo, S.NIVEL_MEJORA_MAX);
+});
