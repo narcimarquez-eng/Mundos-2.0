@@ -8,7 +8,7 @@
   "terrain": { "preset": "plains", "seed": 7 },
   "pois": [
     { "id": "puente", "type": "structure", "kind": "puente_piedra", "pos": { "x": 0, "z": 0 }, "rotation": 0, "props": { "length": 16 } },
-    { "id": "puente_madera", "type": "structure", "kind": "puente_cubierto", "pos": { "x": 0, "z": -60 }, "rotation": 0, "props": { "length": 16 } },
+    { "id": "puente_madera", "type": "structure", "kind": "puente_cubierto", "pos": { "x": -4, "z": -60 }, "rotation": 0, "props": { "length": 16 } },
     { "id": "cenador", "type": "structure", "kind": "cenador", "pos": { "x": 26, "z": 22 }, "rotation": 200 },
     { "id": "templete", "type": "structure", "kind": "templete", "pos": { "x": -30, "z": 26 }, "rotation": 340 },
     { "id": "pergola", "type": "structure", "kind": "pergola", "pos": { "x": 30, "z": -12 }, "rotation": 90, "props": { "length": 10 } },
