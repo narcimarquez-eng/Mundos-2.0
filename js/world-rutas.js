@@ -4,7 +4,7 @@ import { medidorAgua } from './world-medicion.js';
 
 const RAD = Math.PI / 180, GR = 180 / Math.PI;
 const r1 = v => Math.round(v * 10) / 10;
-const LIBRES = new Set(['bosque', 'plantio', 'fauna', 'camara', 'viento', 'inicio', 'meta', 'checkpoint', 'anillo', 'arco_roca', 'puerta_monumental', 'puente', 'puente_colgante', 'arbol', 'pueblo', 'lago', 'agua']);
+const LIBRES = new Set(['bosque', 'plantio', 'fauna', 'animales', 'camara', 'viento', 'inicio', 'meta', 'checkpoint', 'anillo', 'arco_roca', 'puerta_monumental', 'puente', 'puente_colgante', 'arbol', 'pueblo', 'lago', 'agua']);
 const esPuente = (E, el) => el.tipo === 'puente_colgante' || (el.tipo === 'construccion' && E.CONSTRUCCIONES.resolver(el.props).def.g === 'Puentes');
 
 // Extremos de un puente: su largo va a lo largo de su eje izquierda-derecha

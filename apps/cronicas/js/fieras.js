@@ -1,4 +1,4 @@
-// Fieras corrompidas por el Umbral. Los modelos son animales de animaJS mutados (herramientas/animales/).
+// Fieras corrompidas por el Umbral. Los modelos son animales de animaJS mutados (tools/animales/).
 //  · Jabalí: escarba, marca una franja y embiste en línea recta. No gira: esquívalo de lado. Si choca con una roca, un
 //    árbol o un muro queda aturdido más tiempo. La Lanza o un golpe fuerte le cortan la carga.
 //  · Oso del Umbral (campeón Zarpa Negra): dentellada rápida delante y, a la tercera, se alza y aplasta el suelo; es

@@ -262,6 +262,13 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **Colocación**: se adapta al relieve real del terreno alrededor de `(x, z)` mediante `alturaEn`.
 - **Propiedades**: `estilo` (`'grieta_lava'` | `'fumarola'` | `'crater_lava'`), `largo` (`12`, 4–34 m), `ancho` (`2.8`, 1.2–12 m), `intensidad` (`1.35`), `humo` (`true`), `cenizas` (`true`), `luz` (`true`), `semilla` (`1`).
 
+### `animales` — Animales de tierra (manada)
+- **Forma**: `area` (`rotY` y `escala` no cuentan).
+- **Qué hace** (`js/animales.js`): una manada que pasta, pasea, se echa y vigila dentro del radio; sigue el relieve, esquiva agua, paredes y cortes y tumba la hierba. Los salvajes huyen de quien se acerca (Modo Prueba, paseo del visor y las apps que llamen a `escena.espantarAnimales`); los de granja no. No tienen colisión.
+- **Colocación**: en seco. Si el centro cae en agua o en una casa, cada animal busca sitio libre dentro del radio.
+- **Propiedades**: `especie` (`ciervo`, `cierva`, `corzo`, `jabali`, `zorro`, `lobo`, `lince`, `oso`, `conejo`, `liebre`, `ardilla`, `tejon`, `nutria`, `rebeco`, `ibice`, `reno`, `alce`, `bisonte`, `marmota`; de granja: `caballo`, `burro`, `vaca`, `oveja`, `cabra`, `cerdo`, `perro`), `cantidad` (`4`, 1–24), `radio` (`18`, 3–200 m), `caracter` (`'auto'` | `'huidizo'` | `'manso'`), `tamano` (`1`, 0.4–2.5), `semilla` (`1`).
+- **Modelos**: animaJS (MIT), en `assets/models/animales/`, 0,15–0,22 MB cada uno; solo se descargan las especies que usa el mundo.
+
 ### `fauna` — Fauna ambiental
 - **Forma**: `punto`
 - **Orientación**: movimiento orbital/orgánico alrededor de `(x, baseY + altura, z)`.

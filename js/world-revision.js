@@ -8,7 +8,7 @@ const RAD = Math.PI / 180, GR = 180 / Math.PI;
 const r1 = v => Math.round(v * 10) / 10;
 const idDe = el => String((el.props && el.props._bpId) || el.id);
 const grupoDe = el => (el.props && el.props._bpCfg && el.props._bpCfg.group) || null;
-const NO_ESTORBA = new Set(['bosque', 'plantio', 'lago', 'agua', 'fauna', 'camara', 'viento', 'inicio', 'meta', 'checkpoint', 'plataforma', 'trampolin', 'anillo', 'pueblo', 'puente', 'puente_colgante', 'arco_roca', 'puerta_monumental', 'cascada', 'cueva', 'rampa']);
+const NO_ESTORBA = new Set(['bosque', 'plantio', 'lago', 'agua', 'fauna', 'animales', 'camara', 'viento', 'inicio', 'meta', 'checkpoint', 'plataforma', 'trampolin', 'anillo', 'pueblo', 'puente', 'puente_colgante', 'arco_roca', 'puerta_monumental', 'cascada', 'cueva', 'rampa']);
 const EDIFICIOS = new Set(['casa_pueblo', 'ruina', 'molino', 'puerta_monumental', 'portal_magico', 'monolito']);
 
 export function revisar(E, esc, bases) {
@@ -25,7 +25,7 @@ export function revisar(E, esc, bases) {
     for (let k = 1; k <= 260; k++) {
       const d = maxD * Math.sqrt(k / 260), a = k * 2.3999632, x = el.x + Math.cos(a) * d, z = el.z + Math.sin(a) * d;
       if (Math.abs(x) > mitad - R - 4 || Math.abs(z) > mitad - R - 4 || hondo(x, z) > -0.4 || pend(x, z, Math.max(2, R * 0.6)) > 14) continue;
-      if (els.some(o => o !== el && !['bosque', 'plantio', 'fauna', 'inicio'].includes(o.tipo) && Math.hypot(o.x - x, o.z - z) < R + radio(o) + 3.6)) continue;
+      if (els.some(o => o !== el && !['bosque', 'plantio', 'fauna', 'animales', 'inicio'].includes(o.tipo) && Math.hypot(o.x - x, o.z - z) < R + radio(o) + 3.6)) continue;
       if (caminos.some(q => q.S.some(s => Math.hypot(s.x - x, s.z - z) < q.c.ancho / 2 + R + 0.5))) continue;
       return { x: r1(x), z: r1(z) };
     }

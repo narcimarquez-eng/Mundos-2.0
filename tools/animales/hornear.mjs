@@ -1,10 +1,11 @@
-// Hornea animales de animaJS (https://github.com/maxliebscher/animaJS, MIT) como .glb ligeros para el juego: una malla
+// Hornea animales de animaJS (https://github.com/maxliebscher/animaJS, MIT) como .glb ligeros: una malla
 // simplificada, un material y clips normales. Los movimientos salen de sus muestreadores; los golpes, el daño y la muerte,
 // que animaJS no trae, se componen aquí con sus mismas posturas. `mutar` da las versiones corrompidas: más corpulentas,
 // con púas soldadas a los huesos y vetas de luz (mapa emisivo).
 // Uso, en una carpeta aparte:
 //   npm i three@0.187 @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp github:maxliebscher/animaJS#5ae1bd4
-//   node hornear.mjs carpeta-de-salida [jabali,oso,…]   y después   node ../comprimir-modelo.mjs salida/oso.glb ../../modelos/oso.glb
+//   node hornear.mjs motor|fieras carpeta-de-salida [ciervo,oso,…]   y después, con cada uno,
+//   node apps/cronicas/herramientas/comprimir-modelo.mjs salida/oso.glb assets/models/animales/oso.glb   (las fieras, a apps/cronicas/modelos/)
 import * as T from 'three';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,19 +24,32 @@ const { smoothstep: ss, clamp, lerp } = T.MathUtils, FPS = 24;
 const LUZ = { fuego: '#ff4a16', violeta: '#7a3cff', espectro: '#5fe0ff' };
 
 // v: m/s del paso y de la carrera. Los clips con función devuelven los fotogramas (ver `Taller`)
-const ANIMALES = {
+const FIERAS = {
   jabali: { pack: 'boars', key: 'wild-boar', tris: 7600, v: [1, 6.2], mutar: { pelo: '#5a4038', bulto: 0.34, puas: 13, luz: LUZ.fuego, colmillos: 0.22 },
     clips: { Walk: 'walk', Run: 'gallop', Idle: ['alert', 4], Root: ['root', 4], Attack: t => t.cabezazo(0.55, 0.8, -0.75), Stun: t => t.mareo(), Hit: t => t.dolor(), Death: t => t.muerte('rest') } },
   oso: { pack: 'predators', key: 'brown-bear', tris: 8400, v: [1, 4.6], mutar: { pelo: '#3d3348', bulto: 0.3, puas: 15, luz: LUZ.violeta },
     clips: { Walk: 'walk', Run: 'run', Idle: ['idle', 4.5], Attack: t => t.aplaste(), Bite: t => t.cabezazo(0.5, 0.75, -0.5), Roar: t => t.erguido(), Sleep: ['sleep', 4], Hit: t => t.dolor(), Death: t => t.muerte('sleep') } },
   ciervoEspectral: { pack: 'deer', key: 'red-deer', tris: 8400, v: [1.2, 8], mutar: { pelo: '#4d7488', bulto: 0.12, puas: 0, aura: 0.16, luz: LUZ.espectro, astas: true },
-    clips: { Walk: 'walk', Run: 'gallop', Idle: ['alert', 4.5], Roar: ['roar', 3.4, true], Attack: t => t.cabezazo(0.7, 1, -1.15), Hit: t => t.dolor(), Death: t => t.muerte('rest') } },
-  cierva: { pack: 'deer', key: 'red-hind', tris: 3400, v: [1.1, 8], clips: { Walk: 'walk', Run: 'gallop', Idle: ['alert', 4], Graze: ['graze', 5] } },
-  zorro: { pack: 'carnivores', key: 'red-fox', tris: 3200, v: [0.8, 5.5], clips: { Walk: 'walk', Run: 'run', Idle: ['idle', 4], Graze: ['sit', 5] } },
-  conejo: { pack: 'woodlandEdge', key: 'wild-rabbit', tris: 2200, v: [0.5, 4.5], clips: { Walk: 'bound', Run: 'run', Idle: ['alert', 4], Graze: ['forage', 5] } }
+    clips: { Walk: 'walk', Run: 'gallop', Idle: ['alert', 4.5], Roar: ['roar', 3.4, true], Attack: t => t.cabezazo(0.7, 1, -1.15), Hit: t => t.dolor(), Death: t => t.muerte('rest') } }
 };
 
-const [salida = '.', cuales] = process.argv.slice(2), packs = {};
+// Animales del motor (assets/models/animales/, catálogo ANIMALES de js/escenario-core.js):
+//   id: [paquete, clave, triángulos, m/s del paso, m/s de la carrera, acción de paso, de carrera, quieto, comer, descansar]
+// «echado»: tumbado, sacado de «rise»; rebeco, íbice, bisonte y tejón no lo tienen y descansan de pie
+const PEZUNA = ['walk', 'gallop', 'alert', 'graze', 'echado'], CAZA = ['walk', 'run', 'idle', 'sit', 'sleep'], HOZA = ['walk', 'gallop', 'alert', 'root', 'echado'], SALTA = ['bound', 'run', 'alert', 'forage', 'idle'], DEPIE = ['walk', 'gallop', 'alert', 'graze', 'rest'], ANDA = ['walk', 'run', 'alert', 'forage', 'idle'];
+const ANIMALES = Object.fromEntries(Object.entries({
+  ciervo: ['deer', 'red-deer', 4600, 1.2, 8, ...PEZUNA], cierva: ['deer', 'red-hind', 3400, 1.1, 8, ...PEZUNA], corzo: ['deer', 'roe-deer', 3400, 0.9, 6.5, ...PEZUNA],
+  jabali: ['boars', 'wild-boar', 3400, 1, 6, ...HOZA], zorro: ['carnivores', 'red-fox', 3200, 0.8, 5.5, ...CAZA],
+  lobo: ['predators', 'wolf', 3600, 1.1, 7, ...CAZA], lince: ['predators', 'lynx', 3400, 0.8, 5.5, ...CAZA], oso: ['predators', 'brown-bear', 4200, 1, 4.6, ...CAZA],
+  conejo: ['woodlandEdge', 'wild-rabbit', 2200, 0.5, 4.5, ...SALTA], liebre: ['woodlandEdge', 'brown-hare', 2400, 0.7, 6.5, ...SALTA], ardilla: ['woodlandEdge', 'red-squirrel', 2200, 0.5, 3, ...SALTA],
+  tejon: ['mustelids', 'badger', 2600, 0.6, 3.2, 'walk', 'run', 'alert', 'forage', 'rest'], nutria: ['mustelids', 'otter', 2600, 0.6, 3, 'walk', 'bound', 'alert', 'forage', 'rest'],
+  rebeco: ['highlands', 'chamois', 3200, 0.9, 6.5, ...DEPIE], ibice: ['highlands', 'alpine-ibex', 3600, 0.9, 6, ...DEPIE], reno: ['highlands', 'reindeer', 4400, 1.1, 7, ...PEZUNA], alce: ['highlands', 'eurasian-elk', 4400, 1.3, 7.5, ...PEZUNA], bisonte: ['highlands', 'european-bison', 4000, 1.1, 7, ...DEPIE],
+  marmota: ['burrows', 'alpine-marmot', 2200, 0.45, 2.4, ...ANDA],
+  caballo: ['equines', 'horse', 4200, 1.4, 9.5, ...PEZUNA], burro: ['equines', 'donkey', 3800, 1.1, 7, ...PEZUNA], vaca: ['cattle', 'cow', 4000, 1.1, 5.5, ...PEZUNA], oveja: ['flock', 'sheep', 3200, 0.9, 5, ...PEZUNA], cabra: ['flock', 'goat', 3400, 0.9, 5.5, ...PEZUNA], cerdo: ['farmyard', 'pig', 3200, 0.8, 4.5, ...HOZA], perro: ['companions', 'border-collie', 3400, 1, 6.5, ...CAZA]
+}).map(([id, [pack, key, tris, paso, carrera, W, R, I, G, D]]) => [id, { pack, key, tris, v: [paso, carrera], clips: { Walk: W, Run: [R], Idle: [I, 4], Graze: [G, 5], Rest: D === 'echado' ? t => t.echado() : [D, 4] } }]));
+const JUEGOS = { motor: ANIMALES, fieras: FIERAS };
+
+const [juego = 'motor', salida = '.', cuales] = process.argv.slice(2), packs = {};
 async function modelo(pack, key) {
   if (!packs[pack]) { const b = readFileSync(fileURLToPath(new URL(`assets/animals-${pack}.glb`, ANIMA))), g = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ''); packs[pack] = animalLibrary(g); }
   return packs[pack].get(key);
@@ -69,6 +83,11 @@ class Taller {
     return this.bucle(act, L, v, t0, 0.12);
   }
   bucle(act, L, v = 0, t0 = 1, f = 0.7) { const n = Math.max(8, Math.round(L * FPS * (L < 1 ? 1.6 : 1))), l = []; for (let k = 0; k <= n; k++) { const t = L * k / n, a = this.pose(act, t0 + t, v), q = clamp((t - (L - f)) / f, 0, 1); l.push([t, q > 0 ? this.mezcla(a, this.pose(act, t0 + t - L, v), q * q * (3 - 2 * q)) : a]); } return l; }
+  echado() { // los 4 s con el lomo más bajo de los 16 que dura «rise» (echarse y levantarse)
+    const lomo = t => this.pose('rise', t).reduce((a, M, i) => a + this.piv[i].clone().applyMatrix4(M).y, 0); let t0 = 0, m = 1e9;
+    for (let t = 0; t <= 11.5; t += 0.5) { const h = lomo(t) + lomo(t + 2) + lomo(t + 4); if (h < m) { m = h; t0 = t; } }
+    return this.bucle('rise', 4, 0, t0);
+  }
   tramo(act, L) { const l = []; for (let k = 0; k <= L * FPS; k++) l.push([k / FPS, this.pose(act, k / FPS, 0, { actionTime: k / FPS })]); return l; }
   girar(M, ang, eje = [0, 0, 1], pesos = this.wc, centro = this.cuello) { const i0 = this.piv.reduce((b, p, i) => p.distanceTo(centro) < this.piv[b].distanceTo(centro) ? i : b, 0), c = centro.clone().applyMatrix4(M[i0]), ax = new T.Vector3(...eje); return M.map((A, i) => pesos[i] ? new T.Matrix4().makeTranslation(c).multiply(new T.Matrix4().makeRotationAxis(ax, ang * pesos[i])).multiply(new T.Matrix4().makeTranslation(c.clone().negate())).multiply(A) : A); }
   mover(M, x, y, cab = 0) { return M.map(A => new T.Matrix4().makeTranslation(x, y, 0).multiply(new T.Matrix4().makeRotationZ(cab)).multiply(A)); }
@@ -126,8 +145,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 // Vetas: fila de abajo, nada; en medio, líneas finas; arriba, todo encendido
 async function texturaVetas(aura = 0) { const w = 256, h = 64, d = Buffer.alloc(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + 0.5) / h, u = (x + 0.5) / w, a = Math.max(0, 1 - Math.abs(u - 0.5) / 0.085) ** 1.7, k = Math.max(a, aura) * ss(v, 0.12, 0.45) * (1 - ss(v, 0.6, 0.8)) + ss(v, 0.62, 0.92); d.fill(Math.round(255 * clamp(k, 0, 1)), (y * w + x) * 3, (y * w + x) * 3 + 3); } return sharp(d, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer(); }
 
-for (const nombre of cuales ? cuales.split(',') : Object.keys(ANIMALES)) {
-  const o = ANIMALES[nombre], t = new Taller(await modelo(o.pack, o.key), o.v), m = malla(t, o), doc = new Document(), buf = doc.createBuffer();
+for (const nombre of cuales ? cuales.split(',') : Object.keys(JUEGOS[juego])) {
+  const o = JUEGOS[juego][nombre], t = new Taller(await modelo(o.pack, o.key), o.v), m = malla(t, o), doc = new Document(), buf = doc.createBuffer();
   const R = new T.Matrix4().makeRotationY(-Math.PI / 2), Ri = R.clone().invert(), gira = a => { const r = new Float32Array(a.length); for (let i = 0; i < a.length; i += 3) { r[i] = -a[i + 2]; r[i + 1] = a[i + 1]; r[i + 2] = a[i]; } return r; };
   const acc = (tipo, arr) => doc.createAccessor().setType(tipo).setArray(arr).setBuffer(buf), piv = t.piv.map(p => p.clone().applyMatrix4(R));
   // los pies de la postura de reposo, a la altura del suelo de las animaciones (y = 0)
@@ -140,7 +159,7 @@ for (const nombre of cuales ? cuales.split(',') : Object.keys(ANIMALES)) {
   raiz.addChild(doc.createNode('Cuerpo').setMesh(doc.createMesh('Cuerpo').addPrimitive(prim)).setSkin(piel)); doc.createScene().addChild(raiz);
   let error = 0; const inf = [];
   for (const [clip, def] of Object.entries(o.clips)) {
-    const cor = def === 'gallop' || def === 'run', fr = typeof def === 'string' ? t.zancada(def, o.v[cor ? 1 : 0]) : typeof def === 'function' ? def(t) : def[2] ? t.tramo(def[0], def[1]) : t.bucle(def[0], def[1]);
+    const cor = clip === 'Run', fr = cor || clip === 'Walk' ? t.zancada([def].flat()[0], o.v[cor ? 1 : 0]) : typeof def === 'function' ? def(t) : def[2] ? t.tramo(def[0], def[1]) : t.bucle(def[0], def[1]);
     const an = doc.createAnimation(clip), ti = acc('SCALAR', new Float32Array(fr.map(f => f[0]))), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3(), X = new T.Matrix4(); inf.push(clip + ' ' + fr.at(-1)[0].toFixed(2));
     for (let i = 0; i < t.n; i++) {
       const tr = [], ro = [], es = []; let ant = null, difS = 0;

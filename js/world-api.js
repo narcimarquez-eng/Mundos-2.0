@@ -1,6 +1,7 @@
 // Capa programática global (window.WorldAPI) para generación rápida de mundos mediante JSON semántico,
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
+import { animalDePoi, ajustarManada, manadaABlueprint, repartirAnimales, nombresAnimales } from './world-fauna.js';
 import { assetRegistry } from './asset-registry.js';
 import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, PAINT_HEIGHT, SITE_KINDS } from './world-medicion.js';
 import { modoTrazo, aplicarTrazo, resolverRelacion, expandirColocacion, conjunto, miembrosConjunto, CONJUNTOS } from './world-composicion.js';
@@ -410,8 +411,8 @@ const LEVEL_TYPES_NATIVE = new Set([
   'casa_pueblo', 'hoguera', 'cofre_tesoro', 'inicio'
 ]);
 const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada', 'construccion']);
-const FLOATING_OK_NATIVE = new Set(['fauna', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
-const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'roca', 'arbol', 'camara', 'viento', 'afloramiento', 'construccion']);
+const FLOATING_OK_NATIVE = new Set(['fauna', 'animales', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
+const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'animales', 'roca', 'arbol', 'camara', 'viento', 'afloramiento', 'construccion']);
 
 const UI_HIDE_SELECTORS = [
   '#barra', '#herramientas', '#panel', '#estado', '#modos-transform',
@@ -935,8 +936,14 @@ function deconflictPosition(E, esc, x, z, radius, placedSolids, isArea, isAquati
   return { x: bx, z: bz, nudged: false };
 }
 
-function resolvePoiSpec(E, rawType) {
+function resolvePoiSpec(E, rawType, poi) {
   const key = normalizeKey(rawType);
+  // Animales: la especie decide si es una manada (`animales`) o fauna ambiental (`fauna`)
+  const nativo = E.TIPOS && E.TIPOS[rawType], animal = E.ANIMALES && !(nativo && rawType !== 'animales' && rawType !== 'fauna') ? animalDePoi(E, Object.assign({}, poi, { type: rawType }), !!POI_SPECS[key] && key !== 'wildlife') : null;
+  if (animal) {
+    if (animal.error) return { error: animal.error };
+    return { semanticType: 'wildlife', nativeType: animal.tipo, levelGround: false, isArea: animal.tipo === 'animales', isFlying: animal.tipo === 'fauna', focalWeight: 10, especie: animal.especie, defaults: seed => Object.assign({}, animal.props, { semilla: seed }) };
+  }
   if (POI_SPECS[key]) return Object.assign({ semanticType: key }, POI_SPECS[key]);
   if (E.TIPOS && E.TIPOS[rawType]) {
     const def = E.TIPOS[rawType];
@@ -1314,8 +1321,8 @@ function expandPlace(E, esc, item, indice, placedById, placedSolids) {
     indice, solidos: placedSolids, buscar: buscadorPor(placedById),
     camino: ref => (esc.caminos || []).find(c => normalizeKey(c.nombre) === normalizeKey(ref) || c.id === ref) || null,
     radio: poi => {
-      const spec = resolvePoiSpec(E, poi.type);
-      if (!spec) return 2;
+      const spec = resolvePoiSpec(E, poi.type, poi);
+      if (!spec || spec.error) return 2;
       if (spec.nativeType === 'construccion') return 1; // tramos: van pegados unos a otros
       const directos = Object.assign({}, poi.props);
       for (const k of ['radius', 'width', 'height', 'style', 'kind', 'length', 'species', 'assetId', 'targetHeight']) if (poi[k] != null) directos[k] = poi[k];
@@ -1327,7 +1334,8 @@ function expandPlace(E, esc, item, indice, placedById, placedSolids) {
 
 function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const poi = typeof rawPoi === 'string' ? { type: rawPoi } : Object.assign({}, rawPoi);
-  const spec = resolvePoiSpec(E, poi.type);
+  const spec = resolvePoiSpec(E, poi.type, poi);
+  if (spec && spec.error) return { warning: `POI "${poi.id || poi.type}" omitido: ${spec.error}` };
   if (!spec) {
     return { warning: `Tipo de POI desconocido "${poi.type}", omitido.` };
   }
@@ -1345,7 +1353,9 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   ]) {
     if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
   }
+  if (spec.especie) for (const k of ['count', 'temper', 'size']) if (poi[k] != null) directUserProps[k] = poi[k];
   const mergedProps = translatePoiProps(spec.semanticType, directUserProps, baseProps);
+  if (spec.especie) { mergedProps.especie = spec.especie; if (spec.nativeType === 'animales') ajustarManada(mergedProps); }
 
   const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
   const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
@@ -1786,7 +1796,7 @@ function evaluateLineOfSightPenalty(E, esc, escena, THREE, focal, cx, cy, cz, fx
   const ux = dx / dist, uz = dz / dist;
   for (const el of esc.elementos || []) {
     if (el === focal) continue;
-    if (el.tipo === 'inicio' || el.tipo === 'fauna' || el.tipo === 'camara') continue;
+    if (el.tipo === 'inicio' || el.tipo === 'fauna' || el.tipo === 'animales' || el.tipo === 'camara') continue;
     const r = el.tipo === 'bosque' ? Math.min(el.props.radio || 20, 26) : E.radioElemento(el);
     const rx = el.x - cx, rz = el.z - cz;
     const proj = rx * ux + rz * uz;
@@ -2233,8 +2243,11 @@ export function getBlueprintSchema(E) {
           type: [
             'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
             'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'bridge', 'crystals', 'asset', 'set', 'spawn'
+            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'bridge', 'crystals', 'wildlife', 'asset', 'set', 'spawn'
           ],
+          wildlifeSpecies: `species para wildlife (animales). Manadas vivas que pastan, pasean y huyen de quien se acerca: ${nombresAnimales(E).join(' | ')}; en el aire o el agua: birds | bats | fireflies | fish`,
+          count: 'solo wildlife: cuántos (defecto, la manada normal de la especie; máx. 24)',
+          temper: 'solo wildlife: shy (huyen) | tame (se quedan). Defecto: los salvajes huyen y los de granja no',
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
           pos: '{ x, z } o [x, z] en metros (recomendado para precisión; opcional si usas zone)',
           yOffset: 'number opcional (m por encima del terreno; negativo lo hunde)',
@@ -2250,7 +2263,7 @@ export function getBlueprintSchema(E) {
           rotation: 'number (grados Y)',
           remove: 'boolean opcional en patch(): si es true, elimina completamente el POI (malla, colisionadores y referencia)',
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
-          species: 'string opcional para tree/forest (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
+          species: 'string. En wildlife: deer, fox, wolf, sheep… (lista en wildlifeSpecies). En tree/forest, opcional (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m; a menos de 60 m del salto manda la cascada); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
@@ -2281,6 +2294,7 @@ export function getBlueprintSchema(E) {
       grassDensity: { type: 'number (0..1)', default: 0.72, description: 'Hierba automática en todo el mapa.' },
       grassHeight: { type: 'number (0.2..3) | short | medium | tall', default: 1, description: 'Altura de la hierba en todo el mapa: short = césped (0.35), medium = 1, tall = pradera salvaje (1.8). Por zonas: paint con height.' },
       wildPlants: { type: 'number (0..1) | boolean', default: 0.6, description: 'Plantas silvestres entre la hierba, solas según el lugar: helechos y ajo de oso en los bosques, lirios y helecho real en las orillas, tréboles, margaritas y amapolas en la pradera, llantén y diente de león junto a los caminos. 0 = sin plantas. Para una zona concreta con las especies que quieras, usa un POI garden o flower_meadow.' },
+      wildlife: { type: 'true | number (0..1) | { density: 0..1, species: ["deer", "wolf", …] } (opcional; en loadBlueprint y patch)', description: 'Reparte animales salvajes sola por todo el mapa según bioma y lugar (pradera, bosque, montaña, orilla), lejos de casas y caminos: es la forma más rápida de dar vida a un mundo. true = 0.5. Se convierte en POIs wildlife sueltos; en patch, sustituye al reparto anterior y 0 lo quita. Para animales en un sitio concreto (ovejas junto a una granja, un oso en su cueva) usa un POI wildlife con species.' },
       mapEdge: { type: 'enum', values: Object.keys(MAP_EDGES), default: 'mountains (hills en desierto y tropical)', description: 'Cómo termina el mapa: mountains o hills = sierra o colinas alrededor, fuera del mapa, que no se pueden cruzar (donde el borde está bajo el agua sigue el mar, con la sierra al fondo); open = agua o niebla hasta el horizonte; cut = bloque cortado. No cambia el relieve ni quita sitio.' },
       edgeTrees: { type: 'number (0..1) | boolean', default: 0.6, description: 'Árboles en las laderas de mapEdge (mountains, hills): de las especies de los forest del mapa o, si no hay, del bioma. Sin árboles en desierto y volcánico. false = ninguno.' },
       paint: {
@@ -2334,6 +2348,7 @@ export function getBlueprintSchema(E) {
         seed: 77,
         reliefScale: 1.05
       },
+      wildlife: 0.5,
       pois: [
         { id: 'fountain', type: 'fountain', zone: 'center' },
         { id: 'arch', type: 'stone_arch', zone: 'near:fountain', distance: 26, angle: 170, style: 'mossy' },
@@ -2564,6 +2579,7 @@ export function crearWorldAPI(ctx) {
           base.assetId = el.props.assetId || el.props.polyHavenId || '';
           if (el.props.targetHeight > 0) base.targetHeight = round2(el.props.targetHeight);
         }
+        if (el.tipo === 'animales' && el.props) { Object.assign(base, manadaABlueprint(E, el.props), { exact: true }); for (const k of ['props', 'rotation', 'kind', 'especie']) delete base[k]; if (base.temper == null || el.props.caracter === 'auto') delete base.temper; }
         if ((el.tipo === 'plantio' || el.tipo === 'afloramiento' || el.tipo === 'construccion') && el.props) {
           // Plantíos WeedsJS: conserva estilo y ajustes para que el Blueprint guardado se recargue igual
           const props = {};
@@ -2784,6 +2800,9 @@ export function crearWorldAPI(ctx) {
           buildWarnings.push(...c.avisos);
           c.pois.forEach(q => ponerPoi(q, 1000 + nPoi++));
         });
+
+        // Animales repartidos solos: con todo lo demás ya en su sitio
+        if (bp.wildlife) { const c = repartirAnimales(E, esc, bp.wildlife, seed); buildWarnings.push(...c.avisos); c.pois.forEach(q => ponerPoi(q, 1000 + nPoi++)); }
 
         // Retoques de relieve que se hicieron con los caminos ya puestos
         if (Array.isArray(bp.terrainZones)) applyTerrainZones(E, esc, bp.terrainZones.filter(q => q && q.afterPaths), buildWarnings, nivelBp);
@@ -3034,8 +3053,22 @@ export function crearWorldAPI(ctx) {
             for (const dk of ['style', 'kind', 'length', 'curve', 'finish', 'realistic', 'species', 'color', 'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows']) {
               if (poi[dk] != null) directUpdates[dk] = poi[dk];
             }
+            // Otra especie, número o radio para unos animales ya puestos (de pájaros a ciervos cambia también el tipo de elemento)
+            if (existing.tipo === 'animales' || existing.tipo === 'fauna') {
+              for (const k of ['count', 'radius', 'temper', 'size', 'seed']) if (poi[k] != null) directUpdates[k] = poi[k];
+              const pide = poi.species ?? directUpdates.species ?? directUpdates.especie;
+              if (pide != null) {
+                const a = animalDePoi(E, { type: 'wildlife', species: pide, count: poi.count });
+                if (a.error) { patchWarnings.push(a.error); delete directUpdates.species; delete directUpdates.especie; }
+                else {
+                  if (existing.tipo !== a.tipo || existing.props.especie !== a.especie) { const de = {}; for (const [k, v] of Object.entries(existing.props)) if (k[0] === '_' || k === 'semilla' || k === 'nombre') de[k] = v; existing.tipo = a.tipo; existing.props = Object.assign({}, a.props, de); }
+                  delete directUpdates.especie; directUpdates.species = a.especie;
+                }
+              }
+            }
             if (Object.keys(directUpdates).length) {
               Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, directUpdates, existing.props));
+              if (existing.tipo === 'animales') ajustarManada(existing.props);
             }
             const moved = Math.hypot(existing.x - prevX, existing.z - prevZ) > 0.25;
             if (moved && (poi.levelGround || (poi.levelGround !== false && LEVEL_TYPES_NATIVE.has(existing.tipo)))) {
@@ -3109,6 +3142,15 @@ export function crearWorldAPI(ctx) {
           patchWarnings.push(...c.avisos);
           c.pois.forEach((q, i) => handleUpsertPoi(q, i, false));
         });
+
+        // wildlife en un patch cambia el reparto automático anterior (0 o false lo quita) y no toca los demás animales
+        if (patch.wildlife != null) {
+          for (const el of esc.elementos.filter(e => e.props && e.props._bpCfg && e.props._bpCfg.auto && (e.tipo === 'animales' || e.tipo === 'fauna'))) {
+            E.quitar(esc, el.id); placedById.delete(normalizeKey(el.props._bpId)); if (escena && typeof escena.quitarElemento === 'function') escena.quitarElemento(el.id);
+          }
+          const c = repartirAnimales(E, esc, patch.wildlife, (esc.terreno.gen && esc.terreno.gen.semilla) || 42);
+          patchWarnings.push(...c.avisos); c.pois.forEach((q, i) => handleUpsertPoi(q, i, false)); sdkDirty = true;
+        }
 
         if (escena) {
           if (terrainFullRebuild && typeof escena.construirTerreno === 'function') {
@@ -3261,7 +3303,9 @@ export function crearWorldAPI(ctx) {
         const loadingCC0 = (escena._cargandoAssetsCC0 || 0) > 0 || (escena._cargandoMatCC0 || 0) > 0 || escena._syncAssetsTimer != null;
         const loadingVillage = !!escena._cargandoPueblos;
         const vegPending = escena.vegetacion && escena.vegetacion._cargando > 0;
-        if (!loadingGlb && !loadingCC0 && !loadingVillage && !vegPending) break;
+        const animals = !!(escena.animales && escena.animales.pendientes); // nacen al llegar su modelo: hace falta un actualizar
+        if (animals && !loadingGlb) escena.animales.actualizar(0.02, cam);
+        if (!loadingGlb && !loadingCC0 && !loadingVillage && !vegPending && !animals) break;
         await sleep(50);
       }
 

@@ -669,7 +669,21 @@
         "seed": 27,
         "rubble": 0.3
       }
-    }
+    },
+    {"id": "ciervas_1", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": -50, "z": 192}, "exact": true},
+    {"id": "ciervas_2", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": 70, "z": 70}, "exact": true},
+    {"id": "ciervas_3", "type": "wildlife", "species": "deer", "count": 2, "radius": 14, "pos": {"x": -110, "z": -46}, "exact": true},
+    {"id": "zorro_1", "type": "wildlife", "species": "fox", "count": 1, "radius": 18, "pos": {"x": 50, "z": 206}, "exact": true},
+    {"id": "zorro_2", "type": "wildlife", "species": "fox", "count": 1, "radius": 18, "pos": {"x": -110, "z": 52}, "exact": true},
+    {"id": "conejos_1", "type": "wildlife", "species": "rabbit", "count": 3, "radius": 9, "pos": {"x": 26, "z": 212}, "exact": true, "size": 1.35},
+    {"id": "conejos_2", "type": "wildlife", "species": "rabbit", "count": 2, "radius": 9, "pos": {"x": -30, "z": 110}, "exact": true, "size": 1.35},
+    {"id": "conejos_3", "type": "wildlife", "species": "rabbit", "count": 2, "radius": 9, "pos": {"x": 90, "z": 10}, "exact": true, "size": 1.35},
+    {"id": "ovejas_molino", "type": "wildlife", "species": "sheep", "count": 5, "radius": 12, "pos": {"x": 76, "z": 178}, "exact": true},
+    {"id": "ardillas_1", "type": "wildlife", "species": "squirrel", "count": 3, "radius": 14, "pos": {"x": -150, "z": 78}, "exact": true, "size": 1.35},
+    {"id": "corzos_1", "type": "wildlife", "species": "roe_deer", "count": 2, "radius": 18, "pos": {"x": -214, "z": 66}, "exact": true},
+    {"id": "nutrias_lago", "type": "wildlife", "species": "otter", "count": 2, "radius": 12, "pos": {"x": 128, "z": -28}, "exact": true},
+    {"id": "rebecos_cumbre", "type": "wildlife", "species": "chamois", "count": 3, "radius": 16, "pos": {"x": 60, "z": -206}, "exact": true},
+    {"id": "liebres_1", "type": "wildlife", "species": "hare", "count": 2, "radius": 14, "pos": {"x": -60, "z": 16}, "exact": true}
   ],
   "cameras": {
     "hero": {

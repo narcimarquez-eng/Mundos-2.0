@@ -40,6 +40,7 @@ Incluye un **Modo Prueba interactivo** (a pie o en vehículo 4×4 con física re
 - **Volcanes, fumarolas y grietas de lava (`fumarola_lava`)**: grietas de magma incandescente, fumarolas sulfurosas y cráteres con lava pulsante, rocas basálticas, humo ascendente y cenizas incandescentes.
 - **Arcos naturales de roca (`arco_roca`)**: arcos de piedra maciza transitables por encima y por debajo sin mallas artificiales.
 - **Ruinas antiguas con musgo e hiedra (`ruina`)**: arcos rotos, torres vigía transitables, murallas derruidas y templos en ruinas con sillería PBR, hiedra colgante y escombros.
+- **Animales vivos (`animales`)**: 26 especies salvajes y de granja (ciervos, lobos, osos, zorros, conejos, renos, ovejas, caballos…) que pastan, pasean, descansan y huyen de ti. Con `wildlife: true` en un Blueprint se reparten solos por todo el mundo según el bioma.
 - **Fauna ambiental ligera (`fauna`)**: bandadas de pájaros sobrevolando valles, murciélagos saliendo de cuevas, luciérnagas en praderas y peces nadando en lagos cristalinos (instanciados en GPU).
 - **Hogueras y campamentos (`hoguera`)** con fuego animado, humo, chispas, caldero y troncos-asiento; **cristales luminosos (`cristal_magico`)** en 5 colores; **antorchas y braseros (`antorcha`)**.
 - **Portales mágicos enlazados (`portal_magico`)**: estilos arcano, enano, feérico y del vacío con vórtice shader animado, runas y **teletransporte real con `[E]`** entre portales del mismo canal.
