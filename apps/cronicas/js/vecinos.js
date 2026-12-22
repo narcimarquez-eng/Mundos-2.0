@@ -1,6 +1,7 @@
-// Vecinos del reino: colocación, animación por código (los modelos de Salón 3D no traen esqueleto: cuerpo, cabeza y
-// brazos son piezas con el origen en su articulación), señal «!» sobre la cabeza y los sacos del encargo de Curro.
+// Vecinos del reino: colocación, animación por código (sus modelos traen ocho huesos sin giro de reposo y ningún clip:
+// herramientas/aldeanos/componer.mjs), señal «!» sobre la cabeza y los sacos del encargo de Curro.
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { VECINOS, encargoDe, encargoAbierto, encargoListo, sacosPendientes, SACOS } from './encargos.js';
 import { estadoDoce } from './doce.js';
 
@@ -24,9 +25,9 @@ export class Vecinos {
       const raiz = new THREE.Group(), datos = modelos[id], y = alturaEn(v.x, v.z), n = {};
       raiz.position.set(v.x, y, v.z);
       if (datos) {
-        const obj = datos.scene.clone();
+        const obj = SkeletonUtils.clone(datos.scene);
         obj.scale.setScalar(datos.escala); obj.position.y = datos.ySuelo * datos.escala;
-        for (const k of ['Cuerpo', 'Cabeza', 'BrazoD', 'BrazoI']) n[k] = obj.getObjectByName(k);
+        for (const k of ['Cuerpo', 'Cabeza', 'BrazoD', 'BrazoI', 'AntebrazoD', 'AntebrazoI']) n[k] = obj.getObjectByName(k);
         raiz.add(obj);
       } else { // sin modelo: una figura sencilla, para que el encargo no se pierda
         const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.1, 4, 10), new THREE.MeshStandardMaterial({ color: '#8a6a4a' }));
@@ -86,24 +87,28 @@ export class Vecinos {
       const mira = atento ? THREE.MathUtils.clamp(dif(ang, v.yaw), -1, 1) : Math.sin(this.t * 0.35 + v.fase) * 0.45;
       v.giro += (mira - v.giro) * k;
       v.raiz.rotation.y = v.yaw;
-      const { Cuerpo, Cabeza, BrazoD, BrazoI } = v.n;
+      const { Cuerpo, Cabeza, BrazoD, BrazoI, AntebrazoD, AntebrazoI } = v.n;
       if (!Cuerpo) continue;
       const s = Math.sin(this.t * 1.5 + v.fase);
       Cuerpo.rotation.z = Math.sin(this.t * 0.7 + v.fase) * 0.012; Cuerpo.scale.y = 1 + s * 0.006;
       Cabeza.rotation.y = v.giro; Cabeza.rotation.x = s * 0.02; Cabeza.position.y = Cabeza.userData.y0 == null ? (Cabeza.userData.y0 = Cabeza.position.y) : Cabeza.userData.y0 + s * 0.008;
-      // el brazo libre saluda cuando te acercas; el otro sujeta la vara, el bastón o la cometa
-      const libre = v.id === 'rosario' ? BrazoI : BrazoD, otro = libre === BrazoI ? BrazoD : BrazoI, lado = libre === BrazoI ? 1 : -1;
+      // el brazo libre saluda cuando te acercas y acompaña lo que dice; el Ermitaño no suelta el bastón
+      const izq = v.id !== 'curro', baston = v.id === 'ermitano', libre = izq ? BrazoI : BrazoD, codo = izq ? AntebrazoI : AntebrazoD, otro = izq ? BrazoD : BrazoI, codo2 = izq ? AntebrazoD : AntebrazoI, lado = izq ? 1 : -1;
       v.saludo = Math.max(0, (v.saludo || 0) - dt);
       if (atento && !v.visto) { v.visto = true; v.saludo = 2.4; } else if (d > 16) v.visto = false;
-      const alza = v.saludo > 0 ? Math.min(1, v.saludo * 2.5, (2.4 - v.saludo) * 4) : 0;
-      libre.rotation.z = lado * (alza * (2.35 + Math.sin(this.t * 9) * 0.22) + 0.03 + s * 0.015); libre.rotation.x = -alza * 0.35;
-      otro.rotation.x = s * 0.02;
+      const alza = v.saludo > 0 ? THREE.MathUtils.smoothstep(Math.min(1, v.saludo * 2.2, (2.4 - v.saludo) * 3), 0, 1) : 0;
+      v.habla = (v.habla || 0) + ((d < 4.5 && !alza ? 1 : 0) - (v.habla || 0)) * (1 - Math.exp(-3 * dt));
+      const g = v.habla * (0.55 + 0.3 * Math.sin(this.t * 1.9 + v.fase) + 0.15 * Math.sin(this.t * 4.3));
+      libre.rotation.set(-alza * 0.25 - g * 0.12, 0, lado * (alza * 0.95 - (1 - alza) * 0.13 + s * 0.012));
+      codo.rotation.set(-0.16 * (1 - alza) - g * 0.75, 0, lado * alza * (1.45 + Math.sin(this.t * 9) * 0.28));
+      if (baston) otro.rotation.set(0, -0.4, 0); // el bastón, a un lado de la cara
+      else { otro.rotation.set(s * 0.015, 0, -lado * (-0.13 + s * 0.012)); codo2.rotation.x = -0.18 - s * 0.02; }
     }
   }
 
   destruir() {
     this.scene.remove(this.grupo);
-    this.grupo.traverse(o => { if (o.userData.propio) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); });
+    this.grupo.traverse(o => { if (o.userData.propio) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); });
     this.matSaco.dispose(); for (const t of Object.values(this.tex)) t.dispose();
   }
 }
