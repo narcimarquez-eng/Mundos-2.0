@@ -81,6 +81,9 @@ En el título y en la pausa, «Calidad gráfica» ofrece cuatro opciones. La ele
 Entre Media y Alta el cambio es instantáneo (`escena.setFotorrealismo`). Pasar a Baja o salir de ella recrea el mundo
 con `crearMundo({ calidad })`: el juego guarda la partida y se recarga.
 
+El título aparece cuando el mundo está listo (pueblo construido, materiales compilados y texturas subidas): así no hay
+tirones al empezar. Mientras tanto no se dibuja nada detrás de la pantalla de carga.
+
 El mismo menú muestra los FPS, lo que ha tardado la carga por etapas (programa, mundo, gráficos y personajes) y el botón
 «Mostrar/Ocultar FPS» del contador en pantalla (oculto por defecto en móviles; la elección se guarda).
 

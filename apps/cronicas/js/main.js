@@ -13,6 +13,7 @@ async function iniciar() {
   // Calidad gráfica elegida en el menú (o automática: Baja en pantallas táctiles, Media en el resto)
   const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
   const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base });
+  mundo.dibujar = false; // hasta el título, tras la pantalla de carga, no hay nada que ver
   const juego = new ModoAventura({
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,
@@ -20,6 +21,8 @@ async function iniciar() {
     redimensionar: mundo.redimensionar,
     urlEditor: URL_EDITOR,             // enlace opcional «Editor de mundos» en el título
     tiempos,
+    preparar: () => mundo.preparar(),
+    dibujar: v => { mundo.dibujar = v; },
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)
     recargar: () => location.reload(), // cambiar la calidad base exige recrear el mundo
     alSalir: () => location.reload()   // volver al título = recargar la app (la partida ya está guardada)

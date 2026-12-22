@@ -10,17 +10,12 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 let _softwareGlCache = null;
-export function detectarSoftwareWebGL() {
+// gl: el contexto del renderer. Se mira el que ya existe: crear otro solo para preguntar cuesta caro al arrancar.
+export function detectarSoftwareWebGL(gl) {
   if (_softwareGlCache !== null) return _softwareGlCache;
   try {
-    const cv = document.createElement('canvas');
-    const gl = cv.getContext('webgl2') || cv.getContext('webgl');
-    if (!gl) { _softwareGlCache = true; return true; }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
-    const lose = gl.getExtension('WEBGL_lose_context');
-    if (lose) lose.loseContext();
+    const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
     _softwareGlCache = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch (e) {
     _softwareGlCache = false;
@@ -79,7 +74,7 @@ export class PipelinePostprocesado {
       vignette: true
     }, opts || {});
 
-    this.softwareGl = detectarSoftwareWebGL();
+    this.softwareGl = detectarSoftwareWebGL(this.renderer.getContext());
     this.composer = null;
     this.renderPass = null;
     this.ssaoPass = null;

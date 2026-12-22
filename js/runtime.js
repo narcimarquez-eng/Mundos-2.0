@@ -107,6 +107,7 @@ export async function crearMundo(opciones) {
         try { fn(dt); } catch (err) { console.error('[runtime] error en alFotograma', err); }
       }
       if (orbita && orbita.enabled) orbita.update();
+      if (!mundo.dibujar) { raf = requestAnimationFrame(bucle); return; } // cargando: ni se calcula ni se dibuja el mundo
       escena.actualizar(dt, camara);
       tFoco += dt;
       if (tFoco > 0.25) {
@@ -127,6 +128,10 @@ export async function crearMundo(opciones) {
     get sdk() { return escena.sdk; },
     get worldApi() { return api.world; },
     redimensionar,
+    // Con `false` el mundo no se actualiza ni se dibuja (alFotograma sigue): para la pantalla de carga de una app
+    dibujar: true,
+    // Compila los materiales y sube las texturas sin congelar la página; ver Escena3D.preparar
+    preparar: opciones => escena.preparar(camara, opciones),
     alturaEn: (x, z) => (esc ? E.alturaEn(esc, x, z) : 0),
 
     // Carga un Blueprint (objeto o URL) con WorldAPI.loadBlueprint. Devuelve el resultado de loadBlueprint.

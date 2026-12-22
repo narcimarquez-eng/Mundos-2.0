@@ -978,6 +978,9 @@ export function vincularMaterialPBR(mat, categoria, opts) {
   const escalaNormal = opts.escalaNormal || 1.15;
   const aoInt = opts.aoIntensity || 0.72;
 
+  // Material.clone() copia userData pasándolo a JSON, y una textura en JSON es su imagen entera en base64 (casi 50 ms
+  // cada una). Lo que lleva texturas se guarda como no enumerable: JSON no lo ve y el resto del código lo usa igual.
+  for (const k of ['pbrInfo', 'pbrSet']) Object.defineProperty(mat.userData, k, { value: null, writable: true, configurable: true, enumerable: false });
   mat.userData.pbrInfo = {
     categoria: cat,
     conservarAlbedo,

@@ -99,6 +99,9 @@ export class ModoAventura {
     this.hud.mostrarTitulo([]);
     this.hud.cargando('Forjando el reino…');
     this._escucharEntrada();
+    this.personaje = leerPersonaje();
+    const cargaModelos = cargarModelos(null, this.personaje); // se van descargando mientras se construye el mundo
+    cargaModelos.catch(() => {}); // si falla, se avisa más abajo, donde se espera
     await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
     try {
       const ruta = this.ctx.rutaMundo || RUTA_BLUEPRINT;
@@ -140,8 +143,10 @@ export class ModoAventura {
     const tiempos = this.ctx.tiempos || {};
     tiempos.mundo = performance.now();
     this.hud.cargando('Despertando a las criaturas del Umbral…');
-    this.personaje = leerPersonaje();
-    const modelos = await cargarModelos(null, this.personaje);
+    this._tPanorama = 0;
+    this._panorama(0); // la cámara, ya donde estará en el título: se prepara lo que se va a ver
+    const preparar = () => (this.ctx.preparar ? this.ctx.preparar().catch(e => console.warn('[Crónicas] preparar', e)) : null);
+    const [modelos] = await Promise.all([cargaModelos, preparar()]);
     if (!this.activo) return;
     this.enemigos = new GestorEnemigos({
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
@@ -156,6 +161,13 @@ export class ModoAventura {
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
+    await preparar(); // ahora, los personajes
+    if (!this.activo) return;
+    if (this.ctx.dibujar) {
+      this.ctx.dibujar(true);
+      // el telón se levanta con el mundo ya dibujado (o a los 3 s, si la pestaña está oculta y no hay fotogramas)
+      await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise(r => setTimeout(r, 3000))]);
+    }
     this.estado = 'titulo';
     tiempos.titulo = performance.now();
     this._verFps(leerVerFps(this.tactil.activo));

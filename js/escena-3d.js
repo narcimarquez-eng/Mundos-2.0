@@ -2890,6 +2890,62 @@ export class Escena3D {
     priorizar(spots, MAX_SP);
   }
 
+  _asegurarPost(camara) {
+    if (this.post) return;
+    const f = this.fotorrealismo;
+    const perf = PERFILES_RENDIMIENTO[f.perfil] || PERFILES_RENDIMIENTO.equilibrado;
+    this.post = new PipelinePostprocesado(this.renderer, this.scene, camara, {
+      activo: f.post,
+      bloom: f.bloom,
+      ssao: f.ssao,
+      vignette: f.post && perf.vignette
+    });
+    this.post.actualizarAtmosfera(this._dia, this._ocaso, this._calidezTarde, this._mediodia);
+  }
+
+  // Deja la escena lista para dibujarse sin tirones, cediendo el paso al navegador (la página no se congela):
+  // termina los pueblos cercanos, pide todos los programas gráficos a la vez (al dibujar se compilarían de uno en uno,
+  // bloqueando) y sube las texturas por tandas. Se puede repetir tras añadir cosas: lo ya preparado no cuesta.
+  // Mientras tanto no se debe dibujar. opciones: { maximo: ms que se espera como mucho en cada fase }
+  async preparar(camara, opciones) {
+    const maximo = (opciones && opciones.maximo) || 12000;
+    const ceder = () => new Promise(r => setTimeout(r, 0));
+    camara.updateMatrixWorld();
+    this.actualizar(0.05, camara);
+    const cp = camara.position, pueblos = () => (this.esc && this.o.pueblosReales !== false ? this.esc.elementos : []).some(el => el.tipo === 'pueblo' && el.props.cfg &&
+      !(this.pueblosVivos && this.pueblosVivos.has(el.id)) && Math.hypot(cp.x - el.x, cp.y - E.alturaEn(this.esc, el.x, el.z), cp.z - el.z) <= 900);
+    for (const fin = performance.now() + maximo; pueblos() && performance.now() < fin;) {
+      this._tPueblos = 1;
+      this._pueblosCerca(camara, 0);
+      await new Promise(r => setTimeout(r, 15));
+    }
+    this._aplicarPresupuestoLuces(camara);
+    this._asegurarPost(camara);
+    this.scene.updateMatrixWorld();
+    // El programa depende de adónde se dibuja (con efectos, a un búfer sin corrección de color): se compila para ese
+    const r = this.renderer, antes = r.getRenderTarget();
+    r.setRenderTarget(this.post.usaComposer() ? this.post.composer.readBuffer : null);
+    let listos;
+    try { listos = r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); }
+    await Promise.race([listos, new Promise(res => setTimeout(res, maximo))]);
+
+    const texturas = new Set();
+    this.scene.traverseVisible(o => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        for (const k in m) { const t = m[k]; if (t && t.isTexture) texturas.add(t); }
+        if (m.uniforms) for (const k in m.uniforms) { const t = m.uniforms[k] && m.uniforms[k].value; if (t && t.isTexture) texturas.add(t); }
+      }
+    });
+    let t0 = performance.now();
+    for (const t of texturas) {
+      const img = t.image;
+      if (t.isRenderTargetTexture || t.isVideoTexture || t.isDepthTexture || !t.version || !img || Array.isArray(img) || img.complete === false || !(img.width > 0)) continue;
+      r.initTexture(t);
+      if (performance.now() - t0 > 12) { await ceder(); t0 = performance.now(); }
+    }
+  }
+
   // Resolución dinámica (js/resolucion-dinamica.js), si se pide con `o.resolucionDinamica`
   _ajustarResolucion() {
     const cfg = this.o.resolucionDinamica;
@@ -2914,17 +2970,7 @@ export class Escena3D {
     this._ultimaCamara = camara;
     this._ajustarResolucion();
     this._aplicarPresupuestoLuces(camara);
-    if (!this.post) {
-      const f = this.fotorrealismo;
-      const perf = PERFILES_RENDIMIENTO[f.perfil] || PERFILES_RENDIMIENTO.equilibrado;
-      this.post = new PipelinePostprocesado(this.renderer, this.scene, camara, {
-        activo: f.post,
-        bloom: f.bloom,
-        ssao: f.ssao,
-        vignette: f.post && perf.vignette
-      });
-      this.post.actualizarAtmosfera(this._dia, this._ocaso, this._calidezTarde, this._mediodia);
-    }
+    this._asegurarPost(camara);
     if (this.o.recorteLejano && !this.o.editor) {
       if (!this.recorte) this.recorte = new RecorteLejano(this.scene, this.gElementos);
       this.recorte.actualizar(camara, this.fotorrealismo.perfil, performance.now() / 1000);
