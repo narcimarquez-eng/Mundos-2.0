@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Escena3D } from './escena-3d.js';
 import { crearMundoAPI } from './api.js';
+import { calidadDispositivo } from './calidad-dispositivo.js';
 
 export const VERSION_RUNTIME = '1.0.0';
 
@@ -24,7 +25,7 @@ const SCRIPTS_REQUERIDOS = ['Escenario', 'Almacen'];
 export async function crearMundo(opciones) {
   const o = Object.assign({
     contenedor: null,        // elemento donde se inserta el canvas (obligatorio)
-    calidad: 'media',        // 'baja' | 'media' | 'alta'
+    calidad: 'media',        // 'baja' | 'media' | 'alta' | 'auto' (la que midió la prueba de rendimiento; js/calidad-dispositivo.js)
     pradera: true,           // hierba orgánica
     pueblosReales: true,     // pueblos 3D completos cerca de la cámara
     texturasSuelo: true,
@@ -37,6 +38,10 @@ export async function crearMundo(opciones) {
   if (!o.contenedor) throw new Error('crearMundo: falta «contenedor»');
   for (const g of SCRIPTS_REQUERIDOS) {
     if (!window[g]) throw new Error(`crearMundo: falta window.${g}. Incluye los scripts clásicos del motor (escenario-core.js, almacen.js…) antes del módulo de la aplicación.`);
+  }
+  if (o.calidad === 'auto') {
+    const nivel = calidadDispositivo({ tactil: matchMedia('(pointer: coarse)').matches });
+    o.calidad = nivel === 'baja' ? 'baja' : 'media'; // la «Alta» de la prueba es la base media con más resolución
   }
   const E = window.Escenario, A = window.Almacen;
 

@@ -28,6 +28,24 @@ test('recomienda la calidad más alta que va fluida y avisa de los límites', as
   assert.ok(seguir(r(30))); assert.ok(!seguir(r(20))); assert.ok(!seguir({ fallo: 'x' }));
 });
 
+test('la calidad medida se guarda para los juegos: la del mapa y, si no, la última', async () => {
+  const C = await cargar('js/calidad-dispositivo.js'), { calidadJuegos } = await cargar('js/rendimiento-nucleo.js');
+  const m = new Map(), a = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
+  assert.strictEqual(C.medidaDispositivo('x', a), null);
+  assert.deepStrictEqual([true, false].map(tactil => C.calidadDispositivo({ tactil, almacen: a })), ['baja', 'media']);
+  C.guardarMedida('mundos/a.json', 'alta', a, 1); C.guardarMedida('mundos/b.json', 'media', a, 2);
+  assert.strictEqual(C.calidadDispositivo({ tactil: true, mapa: './mundos/a.json', almacen: a }), 'alta');
+  assert.strictEqual(C.calidadDispositivo({ tactil: true, mapa: 'otro', almacen: a }), 'media');
+  assert.strictEqual(C.guardarMedida('c', 'ultra', a), false);
+  for (let i = 0; i < 30; i++) C.guardarMedida('m' + i, 'baja', a, 10 + i);
+  assert.strictEqual(Object.keys(JSON.parse(m.get(C.CLAVE_MEDIDA))).length, 12);
+  m.set(C.CLAVE_MEDIDA, '{roto'); assert.strictEqual(C.medidaDispositivo('x', a), null);
+  const s = { fpsPeor: 29 };
+  assert.strictEqual(calidadJuegos({ baja: r(30, s), media: r(30, s), alta: r(30, s) }), 'media'); // limitado a 30
+  assert.strictEqual(calidadJuegos({ baja: r(60), media: r(56.8), alta: r(35.2) }), 'media');
+  assert.strictEqual(calidadJuegos({ baja: { fallo: 'x' } }), 'baja');
+});
+
 test('el recorrido vale para cualquier mapa y no se sale de él', async () => {
   const { paradas } = await cargar('js/rendimiento-nucleo.js');
   const e = E.crearVacio({ tam: 512, res: 65 });

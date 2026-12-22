@@ -16,7 +16,7 @@ import { cargarModelos, cargarModelo, liberarModelos } from './modelos.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
 import { GestorEnemigos, CAMPEONES } from './enemigos.js';
 import { HUD } from './hud.js';
-import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
+import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
@@ -427,13 +427,13 @@ export class ModoAventura {
     const filas = OPCIONES.map(op => {
       const n = op === 'auto' ? null : NIVELES[op];
       const titulo = op === 'auto' ? `Automática <small>(${NIVELES[resolverCalidad('auto', tactil)].nombre})</small>` : n.nombre;
-      const desc = op === 'auto' ? 'Baja en móviles y tabletas, Media en ordenadores.' : n.desc;
+      const desc = op === 'auto' ? (calidadMedida() ? 'La que recomendó la prueba de rendimiento en este dispositivo.' : 'Baja en móviles y tabletas, Media en ordenadores. Haz la prueba de rendimiento para afinarla.') : n.desc;
       return `<li data-op="${op}"${op === pref ? ' class="av-sel"' : ''}><b>${op === pref ? '✓ ' : ''}${titulo}</b><br><span>${desc}</span></li>`;
     }).join('');
     // Los datos y el botón de FPS van arriba: en un móvil en horizontal el final del panel queda fuera de la vista
     const html = `<p class="av-datos">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>${this.fpsMedio ? ` · ${this.fpsMedio} FPS` : ''}` +
       `<button class="av-mini av-b-fps">${this.fpsVisible ? 'Ocultar FPS' : 'Mostrar FPS'}</button><br><small>${textoCarga(this.ctx.tiempos)}</small></p>` +
-      `<ul class="av-calidad">${filas}</ul><p class="av-datos">Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).</p>`;
+      `<ul class="av-calidad">${filas}</ul><p class="av-datos">Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).<br><button class="av-mini av-b-prueba">Hacer la prueba de rendimiento</button></p>`;
     const elegir = op => {
       guardarPreferencia(op);
       const nuevo = resolverCalidad(op, tactil);
@@ -448,6 +448,7 @@ export class ModoAventura {
       this.mostrarCalidad();
     };
     this.hud.panel('Calidad gráfica', html, [{ texto: 'Volver', accion: volver }]);
+    this.hud.$.caja.querySelector('.av-b-prueba').addEventListener('click', ev => { ev.stopPropagation(); if (!enTitulo) this.guardar(); location.href = new URL('../../../rendimiento.html', import.meta.url).href; });
     this.hud.$.caja.querySelector('.av-b-fps').addEventListener('click', ev => { ev.stopPropagation(); this._verFps(!this.fpsVisible); guardarVerFps(this.fpsVisible); this.mostrarCalidad(); });
     for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => { ev.stopPropagation(); elegir(li.dataset.op); });
   }

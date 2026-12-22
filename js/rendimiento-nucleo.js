@@ -44,6 +44,13 @@ export function recomendar(resultados) {
   return { nivel: 'baja', estado: 'pesado', limitado, titulo: 'Este mapa es pesado para este dispositivo', texto: b && !b.fallo ? `Ni en Baja pasa de ${Math.round(b.fps)} imágenes por segundo.` : 'No ha podido con él ni en Baja.' };
 }
 
+// Calidad con la que deben empezar los juegos (js/calidad-dispositivo.js). Con la web limitada a 30 no se sabe cuánto da
+// el equipo, así que no se pasa de Media
+export function calidadJuegos(resultados) {
+  const r = recomendar(resultados);
+  return r.limitado && r.nivel === 'alta' ? 'media' : r.nivel;
+}
+
 // Sitios del recorrido: el inicio y los lugares más separados entre sí. [{ x, z, mira: [x, z], dir: [x, z] }]: la cámara
 // sale de (x, z) hacia dir mirando a mira. Vale para cualquier escenario, aunque esté vacío
 const NO_LUGARES = new Set(['camara', 'viento', 'bosque', 'fauna', 'animales', 'pedregal', 'arbol', 'roca']);

@@ -4,7 +4,8 @@
 // No envía nada: el resultado se queda en la pantalla y se puede copiar.
 //   rendimiento.html?blueprint=<ruta .json>   otro mapa      ?id=<id>   un escenario guardado en este navegador
 import { crearMundo } from './runtime.js';
-import { NIVELES_PRUEBA, ORDEN, resumir, seguir, recomendar, paradas, informe } from './rendimiento-nucleo.js';
+import { NIVELES_PRUEBA, ORDEN, resumir, seguir, recomendar, calidadJuegos, paradas, informe } from './rendimiento-nucleo.js';
+import { guardarMedida } from './calidad-dispositivo.js';
 
 const $ = id => document.getElementById(id), E = window.Escenario, A = window.Almacen, CLAVE = 'mundos.prueba-rendimiento';
 const qs = new URLSearchParams(location.search);
@@ -93,12 +94,20 @@ async function probar(estado, clave) {
   return Object.assign(r, { carga, ancho: c.width, alto: c.height });
 }
 
+// Prueba terminada: los juegos del motor empezarán con esta calidad (si el jugador no ha elegido otra)
+function terminar(estado) {
+  const nivel = calidadJuegos(estado.resultados);
+  estado.guardada = guardarMedida(estado.mapa.ruta || 'id:' + estado.mapa.id, nivel) ? nivel : null;
+}
+
 function mostrar(estado) {
   ver('resultado');
   const res = estado.resultados, r = recomendar(res);
   $('veredicto').textContent = r.titulo; $('veredicto').className = r.estado;
   $('explica').textContent = r.texto;
   $('mapa-probado').textContent = estado.mapa.nombre;
+  $('guardada').hidden = !estado.guardada;
+  if (estado.guardada) $('guardada').textContent = `En este dispositivo, los juegos empezarán en calidad ${NIVELES_PRUEBA[estado.guardada].nombre}. Puedes cambiarla en el menú de cada juego.`;
   const cuerpo = $('tabla').tBodies[0]; cuerpo.textContent = '';
   for (const k of ORDEN) {
     const v = res[k], fila = cuerpo.insertRow(), celda = t => { const c = fila.insertCell(); c.textContent = t; return c; };
@@ -135,7 +144,7 @@ async function arrancar() {
     return;
   }
   // La página se cerró o se recargó sola mientras medía: esa calidad no la aguanta
-  if (estado.enCurso) { estado.resultados[estado.enCurso] = { fallo: 'El navegador se cerró o se recargó a mitad' }; estado.enCurso = estado.siguiente = null; guardar(estado); }
+  if (estado.enCurso) { estado.resultados[estado.enCurso] = { fallo: 'El navegador se cerró o se recargó a mitad' }; estado.enCurso = estado.siguiente = null; terminar(estado); guardar(estado); }
   if (!estado.siguiente) { mostrar(estado); return; }
   const clave = estado.enCurso = estado.siguiente;
   guardar(estado);
@@ -147,6 +156,7 @@ async function arrancar() {
   estado.resultados[clave] = r;
   estado.enCurso = null;
   estado.siguiente = (seguir(r) && estado.niveles[estado.niveles.indexOf(clave) + 1]) || null;
+  if (!estado.siguiente) terminar(estado);
   guardar(estado);
   await espera(150);
   location.reload();

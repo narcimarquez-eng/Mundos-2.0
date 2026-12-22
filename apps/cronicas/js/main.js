@@ -10,7 +10,7 @@ const aviso = document.getElementById('arranque');
 
 async function iniciar() {
   const tiempos = { codigo: performance.now() }; // para «Calidad gráfica»: cuánto tarda en cargar
-  // Calidad gráfica elegida en el menú (o automática: Baja en pantallas táctiles, Media en el resto)
+  // Calidad gráfica elegida en el menú (o automática: la que midió rendimiento.html; si no, Baja en táctil y Media en el resto)
   const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
   const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base });
   mundo.dibujar = false; // hasta el título, tras la pantalla de carga, no hay nada que ver

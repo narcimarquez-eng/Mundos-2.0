@@ -27,7 +27,7 @@ npm run empaquetar  # Genera _site/, la web comprimida que se publica en GitHub 
   - Portada (juegos y herramientas): `http://localhost:3000/` (`index.html`)
   - Editor: `http://localhost:3000/editor.html` (`editor.html`; admite `?id=`, `?plantilla=<id>` y `?blueprint=<ruta .json>`)
   - Visor: `http://localhost:3000/visor.html`
-  - Prueba de rendimiento: `http://localhost:3000/rendimiento.html` (`?blueprint=<ruta .json>` o `?id=`): recorre un mapa en Baja, Media y Alta y recomienda calidad. `js/rendimiento.js` (página) y `js/rendimiento-nucleo.js` (cuentas, niveles y recorrido, sin DOM). Si cambias `NIVELES` en `apps/cronicas/js/calidad.js`, cambia también `NIVELES_PRUEBA`.
+  - Prueba de rendimiento: `http://localhost:3000/rendimiento.html` (`?blueprint=<ruta .json>` o `?id=`): recorre un mapa en Baja, Media y Alta y recomienda calidad. `js/rendimiento.js` (página) y `js/rendimiento-nucleo.js` (cuentas, niveles y recorrido, sin DOM). Si cambias `NIVELES` en `apps/cronicas/js/calidad.js`, cambia también `NIVELES_PRUEBA`. Al terminar guarda la calidad en el navegador: **en un juego, empieza con `calidadDispositivo({ tactil, mapa })`** (`js/calidad-dispositivo.js`) o con `crearMundo({ calidad: 'auto' })`, y respeta siempre lo que el jugador elija en el menú.
   - Descubrimiento REST: `GET /api/info` y `GET /api/capacidades`
 - **Recarga de cambios:** los archivos en `js/` son módulos ES directos; tras editar código fuente, recarga la pestaña del navegador (o espera la recarga automática si usas un servidor con HMR/Vite). Si modificas `server.js`, reinicia el proceso Node.
 

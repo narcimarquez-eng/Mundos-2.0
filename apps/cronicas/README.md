@@ -84,7 +84,7 @@ En el título y en la pausa, «Calidad gráfica» ofrece cuatro opciones. La ele
 
 | Nivel | Qué hace |
 |---|---|
-| **Automática** | Baja en móviles y tabletas, Media en ordenadores |
+| **Automática** | La que recomendó la prueba de rendimiento del motor (`rendimiento.html`) en ese dispositivo. Si no se ha hecho, Baja en móviles y tabletas y Media en ordenadores |
 | **Baja** | Mundo creado en calidad baja: sin sombras, texturas de suelo de 256 px y sin adornos de detalle. Perfil `movil`, resolución ×0,85, sin bloom ni hierba; el lago con el agua clásica y la tormenta con la lluvia clásica |
 | **Media** | Sombras en cascada, hierba y bloom a resolución ×1,25 como máximo. Agua realista en el lago |
 | **Alta** | Perfil cinematográfico con SSAO y resolución nativa hasta 2× |
