@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { plantCatalog, createPlantGeometry } from '../vendor/weedsjs/geometry.js';
 import { E, clamp, crearRnd } from './comun.js';
+import { HUELLAS, GLSL_HUELLAS, GLSL_HUELLAS_DECL } from '../hierba-pisada.js';
 
 // Estilos de plantío. especies: [clave del catálogo de WeedsJS, peso]. densidad: plantas por m² (con densidad = 1).
 // madurez: la de plena temporada en WeedsJS (≈0.5 flor abierta, ≈0.8 fruto maduro, 1 semilla/seco).
@@ -51,7 +52,7 @@ const MULT_CALIDAD = { baja: 0.5, media: 1, alta: 1.35, ultra: 1.6 };
 
 // Caché global de geometrías (compartidas entre áreas; quitarElemento no las libera gracias a userData.compartida)
 const _geos = new Map();
-function geoPlanta(especie, lod, variante, madurez) {
+export function geoPlanta(especie, lod, variante, madurez) {
   const k = `${especie}|${lod}|${variante}|${madurez}`;
   let g = _geos.get(k);
   if (!g) {
@@ -68,17 +69,21 @@ function geoPlanta(especie, lod, variante, madurez) {
 // Material PBR por rugosidad con vaivén de viento: el desplazamiento crece con el cuadrado de la altura
 // sobre la raíz y la fase depende de la posición de cada instancia (las matas no se mueven al unísono).
 const _mats = new Map();
-function materialPlanta(rugosidad, viento, tiempo, sombraLejana) {
-  const k = `${rugosidad.toFixed(2)}|${viento.toFixed(2)}|${sombraLejana ? 1 : 0}`;
+// Al pisarlas se apartan (js/hierba-pisada.js); las altas, menos. radio: metros a los que desaparecen (plantas silvestres)
+export function materialPlanta(rugosidad, viento, tiempo, sombraLejana, especie, radio = 0) {
+  const alto = (plantCatalog[especie] && plantCatalog[especie].height) || 0.6, flex = clamp(0.9 / alto, 0.3, 1);
+  const k = `${rugosidad.toFixed(2)}|${viento.toFixed(2)}|${sombraLejana ? 1 : 0}|${flex.toFixed(1)}|${radio}`;
   let m = _mats.get(k);
   if (m && m.userData.tiempo === tiempo) return m;
   m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: rugosidad, metalness: 0 });
   m.userData.tiempo = tiempo;
-  if (viento > 0) {
+  {
     m.onBeforeCompile = (sh) => {
+      sh.uniforms.uHuellas = HUELLAS.tex; sh.uniforms.uHuellasViva = HUELLAS.viva; sh.uniforms.uHuellasCentro = HUELLAS.centro;
+      sh.uniforms.uFlexPl = { value: flex }; sh.uniforms.uRadioPl = { value: radio };
       sh.uniforms.uTiempoPl = tiempo;
       sh.uniforms.uVientoPl = { value: viento };
-      sh.vertexShader = 'uniform float uTiempoPl;\nuniform float uVientoPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      sh.vertexShader = GLSL_HUELLAS_DECL + 'uniform float uTiempoPl;\nuniform float uVientoPl;\nuniform float uRadioPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           float hPl = max(transformed.y, 0.0);
           vec2 basePl = vec2(0.0);
@@ -91,9 +96,17 @@ function materialPlanta(rugosidad, viento, tiempo, sombraLejana) {
           transformed.x += sin(fasePl) * kPl;
           transformed.z += cos(fasePl * 0.83 + 1.3) * kPl * 0.6;
           transformed.y -= kPl * kPl * 0.5;
-        }`);
+        }${GLSL_HUELLAS}
+        ${radio ? `{ // cada una desaparece a una distancia algo distinta, encogiéndose
+          vec2 raizPl = instanceMatrix[3].xz;
+          float lejPl = length(raizPl - uHuellasCentro) + 6.0 * fract(sin(dot(raizPl, vec2(41.31, 17.77))) * 9137.31);
+          transformed *= 1.0 - smoothstep(uRadioPl - 5.0, uRadioPl, lejPl);
+          // El verde de las hojas, a juego con la hierba (COLOR_BRIZNA): más cálido; las flores no cambian. Cada mata, su tono
+          float hojaPl = smoothstep(0.0, 0.25, (vColor.g - max(vColor.r, vColor.b)) / max(vColor.g, 0.001));
+          vColor.rgb = mix(vColor.rgb, vColor.g * vec3(0.52, 0.84, 0.20), hojaPl * 0.88) * mix(0.82, 1.14, fract(lejPl * 7.7));
+        }` : ''}`);
     };
-    m.customProgramCacheKey = () => 'plantio-weeds-viento';
+    m.customProgramCacheKey = () => 'plantio-weeds-viento-2' + (radio ? '-radio' : '');
   }
   _mats.set(k, m);
   return m;
@@ -222,7 +235,7 @@ export function crearPlantioWeeds(el, ctx) {
       const lodReal = cat.lods.includes(nivel) ? nivel : cat.lods[0];
       const geo = geoPlanta(sp, lodReal, Number(vStr), madurez);
       const rug = (geo.userData.material && geo.userData.material.roughness) || 0.85;
-      const im = new THREE.InstancedMesh(geo, materialPlanta(rug, viento, ctx.tiempoAgua || { value: 0 }, sombras), lista.length);
+      const im = new THREE.InstancedMesh(geo, materialPlanta(rug, viento, ctx.tiempoAgua || { value: 0 }, sombras, sp), lista.length);
       let i = 0;
       for (const q of lista) {
         const t = tamano * (0.82 + q.s * 0.36);

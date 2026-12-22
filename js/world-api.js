@@ -1663,6 +1663,11 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
     t.hierbaAuto = clamp(Number(cfg.grassDensity), 0, 1);
   }
 
+  if (cfg.wildPlants != null) {
+    const k = cfg.wildPlants === false ? 0 : cfg.wildPlants === true ? 0.6 : Number(cfg.wildPlants);
+    if (Number.isFinite(k)) t.plantasSilvestres = clamp(k, 0, 1);
+  }
+
   if (cfg.water != null && typeof cfg.water === 'object') {
     if (cfg.water.active != null) t.agua.activa = !!cfg.water.active;
     if (Number.isFinite(Number(cfg.water.level))) t.agua.nivel = Number(cfg.water.level);
@@ -2262,6 +2267,7 @@ export function getBlueprintSchema(E) {
       sets: { type: 'object (opcional)', description: 'Conjuntos propios: { nombre: { radius: m que se allanan, members: [{ type, … }, { type, left, front, rotation, … }] } }. El primer miembro va en el centro. Se usan con type "set" y kind nombre.' },
       grassDensity: { type: 'number (0..1)', default: 0.72, description: 'Hierba automática en todo el mapa.' },
       grassHeight: { type: 'number (0.2..3) | short | medium | tall', default: 1, description: 'Altura de la hierba en todo el mapa: short = césped (0.35), medium = 1, tall = pradera salvaje (1.8). Por zonas: paint con height.' },
+      wildPlants: { type: 'number (0..1) | boolean', default: 0.6, description: 'Plantas silvestres entre la hierba, solas según el lugar: helechos y ajo de oso en los bosques, lirios y helecho real en las orillas, tréboles, margaritas y amapolas en la pradera, llantén y diente de león junto a los caminos. 0 = sin plantas. Para una zona concreta con las especies que quieras, usa un POI garden o flower_meadow.' },
       paint: {
         type: 'array (opcional; en loadBlueprint y patch)',
         description: 'Pinta suelo y vegetación con formas exactas, en orden. Una forma por entrada: círculo (pos + radius), franja (points + width) o polígono (area).',
@@ -2556,6 +2562,7 @@ export function crearWorldAPI(ctx) {
       ...(Array.isArray(bp.paint) && bp.paint.length ? { paint: deepClone(bp.paint) } : {}),
       ...(t.hierbaAuto != null ? { grassDensity: round2(t.hierbaAuto) } : {}),
       ...(t.hierbaAlto ? { grassHeight: round2(t.hierbaAlto) } : {}),
+      ...(t.plantasSilvestres != null ? { wildPlants: round2(t.plantasSilvestres) } : {}),
       ...(esc._bpCameras && Object.keys(esc._bpCameras).length ? { cameras: deepClone(esc._bpCameras) } : {}),
       paths: (esc.caminos || []).map(c => {
         const out = { id: c.id, name: c.nombre, style: c.tipo, width: c.ancho };
@@ -2824,7 +2831,7 @@ export function crearWorldAPI(ctx) {
         const prevWaterLevel = esc.terreno.agua && esc.terreno.agua.nivel;
         const prevWaterColor = esc.terreno.agua && esc.terreno.agua.color;
         const prevOcean = JSON.stringify((esc.terreno.agua && esc.terreno.agua.oceano) || null);
-        const prevGrass = esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto;
+        const prevGrass = esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres;
 
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
         if (patch.cameras) setBlueprintCameras(esc, patch.cameras, true);
@@ -2850,7 +2857,7 @@ export function crearWorldAPI(ctx) {
           waterDirty = true;
           blocksDirty = true;
         }
-        if (esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto !== prevGrass) {
+        if (esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres !== prevGrass) {
           if (escena && escena.pradera) escena.pradera.invalidar();
         }
 

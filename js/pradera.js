@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { MatorralDesierto } from './matorral-desierto.js';
 import { MatorralLadera } from './matorral-ladera.js';
-import { HierbaPisada } from './hierba-pisada.js';
+import { HierbaPisada, HUELLAS } from './hierba-pisada.js';
+import { PlantasSilvestres } from './plantas-silvestres.js';
 
 const E = window.Escenario;
 const L = window.PraderaAtlasLib;
@@ -86,6 +87,9 @@ export class Pradera {
     // Arbustos bajos, matorrales y parches de roca en laderas de transición (~15°–32°)
     this.ladera = new MatorralLadera({ calidad: opts.calidad, libre: (x, z, esJ, y) => !this._areas || this._libre(x, z, esJ, y) });
     this.grupo.add(this.ladera.grupo);
+    // Helechos, flores y plantas de orilla y de camino entre la hierba
+    this.plantas = new PlantasSilvestres({ calidad: opts.calidad, uTiempo: this.u.uTime });
+    this.grupo.add(this.plantas.grupo);
   }
   // Un molde por tipo y nivel (geometría y materiales); los lotes se crean a partir de él
   _crearCapas() {
@@ -365,7 +369,7 @@ export class Pradera {
       const tInt = (auto.flores && (!auto.hierba || hash(ix, iz, 9) < 0.14))
         ? 'flores'
         : (auto.hierba ? 'hierba' : 'hierbaAlta');
-      return { tipo: tInt, d: dens * (0.58 + 0.42 * bq.t), suelo };
+      return { tipo: tInt, d: dens * (0.58 + 0.42 * bq.t) * (this.plantas.densidad(this.esc) ? 0.8 : 1), suelo }; // más rala entre los helechos
     }
     return { tipo: modo, d: dens, suelo };
   }
@@ -567,7 +571,7 @@ export class Pradera {
         }
       }
     }
-    t = { ver: (this._verTesela = (this._verTesela || 0) + 1), datos: {} };
+    t = { ver: (this._verTesela = (this._verTesela || 0) + 1), datos: {}, plantas: lejos ? null : this.plantas.sembrar(this, tx, tz, TESELA, hash) };
     for (const [tipo, l] of Object.entries(listas)) t.datos[tipo] = { m: new Float32Array(l.m), c: new Float32Array(l.c), col: new Float32Array(l.col), n: l.c.length / 2 };
     this.cache.set(clave, t);
     if (this.cache.size > 1500) { const k = this.cache.keys().next().value; this.cache.delete(k); }
@@ -618,7 +622,7 @@ export class Pradera {
       + '#' + this._lagos.map(l => [l.x, l.z, l.r, l.nivel.toFixed(2)].join()).join('|')
       + '#' + this._cuevas.map(c => c.firma).join('|')
       + '#' + this._fuentes.map(f => [f.x.toFixed(1), f.z.toFixed(1), f.r.toFixed(2)].join()).join('|')
-      + '#' + [this.esc.terreno.hierbaAuto || 0, pa.hierba, pa.flores, pa.hierbaAlta, pa.juncos, pa.trigo, pa.bambu].join(',');
+      + '#' + [this.esc.terreno.hierbaAuto || 0, pa.hierba, pa.flores, pa.hierbaAlta, pa.juncos, pa.trigo, pa.bambu, this.plantas.densidad(this.esc)].join(',');
     if (firma !== this._firma) { this._firma = firma; this.cache.clear(); }
     const sem = (this.esc.terreno.gen && this.esc.terreno.gen.semilla) || 1;
     if (!this._N || this._N.sem !== sem) { this._N = E.crearRuido(sem * 7 + 101); this._N.sem = sem; const a = this._N.ruido(3.3, 7.7) * Math.PI * 2; this._viento = { x: Math.cos(a), z: Math.sin(a) }; }
@@ -626,6 +630,7 @@ export class Pradera {
       .concat(this._lagos.map(l => ({ x: l.x, z: l.z, r: l.r * 0.85, esLago: true })));
     const cuenta = {};
     for (const tipo of TIPOS) cuenta[tipo] = { cerca: 0, lejos: 0 };
+    const conPlantas = [];
     const nuevos = new Map(); // lotes de esta vuelta: clave → [{ ver, datos }]
     const r = this.r, tMax = Math.ceil(r.lejos / TESELA) + 1;
     const tcx = Math.floor(cx / TESELA), tcz = Math.floor(cz / TESELA);
@@ -650,6 +655,7 @@ export class Pradera {
       for (const lejos of niveles) {
         const t = this._tesela(tx, tz, lejos);
         if (!t) continue;
+        if (t.plantas && dMin < this.plantas.radio + 5) conPlantas.push(t.plantas);
         const k = lejos ? 'lejos' : 'cerca', lote = lejos ? LOTE_LEJOS : LOTE_CERCA;
         for (const tipo in t.datos) cuenta[tipo][k] += t.datos[tipo].n;
         const cl = k + ',' + Math.floor(tx / lote) + ',' + Math.floor(tz / lote);
@@ -667,6 +673,7 @@ export class Pradera {
       }
       if (l.firma !== firmaL) { l.firma = firmaL; this._rellenarLote(l, lista); }
     }
+    this.plantas.juntar(conPlantas);
     this.cuenta = cuenta;
   }
 
@@ -675,7 +682,8 @@ export class Pradera {
     if (!this.esc || !this.visible) return;
     const cx = camara.position.x, cz = camara.position.z;
     this.u.uHeroXZ.value.set(cx, cz);
-    if (this.u.uPisada) { this.pisada.actualizar(cx, cz, dt); this.u.uPisadaViva.value = this.pisada.vivas ? 1 : 0; }
+    if (this.u.uPisada) { this.pisada.actualizar(cx, cz, dt); this.u.uPisadaViva.value = this.pisada.vivas ? 1 : 0; HUELLAS.tex.value = this.pisada.tex; }
+    HUELLAS.viva.value = this.u.uPisada && this.pisada.vivas ? 1 : 0; HUELLAS.centro.value.set(cx, cz);
     // Muy alta sobre el suelo, la hierba no se distingue: no se dibuja
     const alto = camara.position.y - E.sueloEn(this.esc, cx, cz);
     const lejos = alto > this.r.lejos * 0.9;
@@ -687,6 +695,7 @@ export class Pradera {
     }
     this.centroCam = { x: cx, z: cz };
     if (this.lotes) this._ajustarLotes();
+    this.plantas.actualizar(camara);
     this.desierto.actualizar(camara, dt);
     this.ladera.actualizar(camara, dt);
   }
