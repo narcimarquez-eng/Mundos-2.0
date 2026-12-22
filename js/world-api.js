@@ -1353,7 +1353,7 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   ]) {
     if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
   }
-  if (spec.especie) for (const k of ['count', 'temper', 'size']) if (poi[k] != null) directUserProps[k] = poi[k];
+  if (spec.especie) for (const k of ['count', 'temper', 'size', 'hunt']) if (poi[k] != null) directUserProps[k] = poi[k];
   const mergedProps = translatePoiProps(spec.semanticType, directUserProps, baseProps);
   if (spec.especie) { mergedProps.especie = spec.especie; if (spec.nativeType === 'animales') ajustarManada(mergedProps); }
 
@@ -2243,6 +2243,7 @@ export function getBlueprintSchema(E) {
           wildlifeSpecies: `species para wildlife (animales). Manadas vivas que pastan, pasean y huyen de quien se acerca: ${nombresAnimales(E).join(' | ')}; en el aire o el agua: birds | bats | fireflies | fish`,
           count: 'solo wildlife: cuántos (defecto, la manada normal de la especie; máx. 24)',
           temper: 'solo wildlife: shy (huyen) | tame (se quedan). Defecto: los salvajes huyen y los de granja no',
+          hunt: 'solo wildlife con depredadores (wolf, fox, lynx): persiguen de vez en cuando a ciervos, conejos… que tengan cerca. Defecto true; false = no cazan',
           zone: 'center | north_cliff | south_meadow | east_hill | west_grove | north_ridge | south_coast | northeast | northwest | southeast | southwest | near:<poi_id>',
           pos: '{ x, z } o [x, z] en metros (recomendado para precisión; opcional si usas zone)',
           yOffset: 'number opcional (m por encima del terreno; negativo lo hunde)',
@@ -3048,7 +3049,7 @@ export function crearWorldAPI(ctx) {
             }
             // Otra especie, número o radio para unos animales ya puestos (de pájaros a ciervos cambia también el tipo de elemento)
             if (existing.tipo === 'animales' || existing.tipo === 'fauna') {
-              for (const k of ['count', 'radius', 'temper', 'size', 'seed']) if (poi[k] != null) directUpdates[k] = poi[k];
+              for (const k of ['count', 'radius', 'temper', 'size', 'hunt', 'seed']) if (poi[k] != null) directUpdates[k] = poi[k];
               const pide = poi.species ?? directUpdates.species ?? directUpdates.especie;
               if (pide != null) {
                 const a = animalDePoi(E, { type: 'wildlife', species: pide, count: poi.count });

@@ -13,12 +13,13 @@ const BASE = { name: 'Fauna', size: 320, res: 129, biome: 'temperate', terrain: 
   paths: [{ from: 'inicio', to: 'casa' }] };
 const manadas = ctx => ctx.esc.elementos.filter(e => e.tipo === 'animales');
 
-test('cada especie tiene su modelo, ligero y con los cinco movimientos', () => {
+test('cada especie tiene su modelo, ligero y con los cinco movimientos (el perro, además, ladra)', () => {
   const dir = path.join(__dirname, '../assets/models/animales'); let total = 0;
   for (const id of Object.keys(E.ANIMALES)) {
     const b = fs.readFileSync(path.join(dir, id + '.glb')); total += b.length;
     const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
-    assert.deepStrictEqual(j.animations.map(a => a.name).sort(), ['Graze', 'Idle', 'Rest', 'Run', 'Walk'], id);
+    assert.deepStrictEqual(j.animations.map(a => a.name).sort(), id === 'perro' ? ['Bark', 'Graze', 'Idle', 'Rest', 'Run', 'Walk'] : ['Graze', 'Idle', 'Rest', 'Run', 'Walk'], id);
+    for (const p of E.ANIMALES[id].caza || []) assert.ok(E.ANIMALES[p] && !E.ANIMALES[p].manso && E.ANIMALES[p].v[1] > 0, id + ' caza ' + p);
     assert.ok(j.accessors[j.meshes[0].primitives[0].indices].count / 3 < 4800, id); assert.ok(b.length < 260e3, id);
     const C = E.ANIMALES[id]; assert.ok(C.n && C.en.length && C.v[1] > C.v[0] && C.susto > 0 && C.largo > 0 && ['pradera', 'bosque', 'montana', 'orilla'].includes(C.sitio), id);
     for (const b2 of C.biomas) assert.ok(E.BIOMAS[b2], id + ' ' + b2);
@@ -101,4 +102,13 @@ test('la huida se aleja del peligro y, muy lejos de casa, tira hacia ella; todos
   assert.ok(Math.abs(rumboHuida({ x: 0, z: 0, cx: 0, cz: 0 }, { x: 0, z: -10 })) < 1e-9); // peligro al norte: huye al sur (+z)
   const lejos = rumboHuida({ x: 0, z: 100, cx: 100, cz: 100 }, { x: 0, z: 90 }); assert.ok(Math.sin(lejos) > 0.3 && Math.cos(lejos) > 0);
   for (const id of Object.keys(E.ANIMALES)) { const m = medidas(E.ANIMALES[id].largo); assert.ok(m.pisa.radio >= 0.3 && m.pisa.radio < 1 && m.ver.movil > 30 && m.ver.cinematografico <= 165, id); }
+});
+
+test('hunt: false deja quietos a los depredadores, y se guarda', async () => {
+  const { api, ctx } = await nuevaAPI(); api.loadBlueprint(BASE);
+  api.patch({ pois: [{ id: 'z', type: 'wildlife', species: 'fox', pos: { x: 0, z: 0 } }, { id: 'l', type: 'wildlife', species: 'wolf', pos: { x: 60, z: 90 }, hunt: false }] });
+  const m = id => ctx.esc.elementos.find(e => e.props._bpId === id), g = id => api.getCurrentBlueprint().pois.find(p => p.id === id);
+  assert.strictEqual(m('z').props.caza, undefined); assert.strictEqual(m('l').props.caza, false); assert.strictEqual(g('l').hunt, false); assert.strictEqual(g('z').hunt, undefined);
+  assert.ok(api.loadBlueprint(api.getCurrentBlueprint()).ok); assert.strictEqual(m('l').props.caza, false); assert.ok(!('hunt' in m('l').props));
+  api.patch({ pois: [{ id: 'l', hunt: true }] }); assert.strictEqual(m('l').props.caza, undefined);
 });

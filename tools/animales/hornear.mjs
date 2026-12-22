@@ -47,6 +47,8 @@ const ANIMALES = Object.fromEntries(Object.entries({
   marmota: ['burrows', 'alpine-marmot', 2200, 0.45, 2.4, ...ANDA],
   caballo: ['equines', 'horse', 4200, 1.4, 9.5, ...PEZUNA], burro: ['equines', 'donkey', 3800, 1.1, 7, ...PEZUNA], vaca: ['cattle', 'cow', 4000, 1.1, 5.5, ...PEZUNA], oveja: ['flock', 'sheep', 3200, 0.9, 5, ...PEZUNA], cabra: ['flock', 'goat', 3400, 0.9, 5.5, ...PEZUNA], cerdo: ['farmyard', 'pig', 3200, 0.8, 4.5, ...HOZA], perro: ['companions', 'border-collie', 3400, 1, 6.5, ...CAZA]
 }).map(([id, [pack, key, tris, paso, carrera, W, R, I, G, D]]) => [id, { pack, key, tris, v: [paso, carrera], clips: { Walk: W, Run: [R], Idle: [I, 4], Graze: [G, 5], Rest: D === 'echado' ? t => t.echado() : [D, 4] } }]));
+// El perro, además, ladra (dos ladridos seguidos)
+ANIMALES.perro.clips.Bark = t => t.bucle('bark', 1.12, 0, 0, 0.1);
 const JUEGOS = { motor: ANIMALES, fieras: FIERAS };
 
 const [juego = 'motor', salida = '.', cuales] = process.argv.slice(2), packs = {};

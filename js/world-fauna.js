@@ -39,13 +39,14 @@ export function animalDePoi(E, poi, conocido) {
 export function ajustarManada(p) {
   const t = clave(p.temper ?? p.caracter); delete p.temper;
   p.caracter = ['tame', 'calm', 'manso', 'friendly'].includes(t) ? 'manso' : ['shy', 'huidizo', 'flee', 'wild'].includes(t) ? 'huidizo' : 'auto';
+  if (p.hunt != null) { if (p.hunt === false) p.caza = false; else delete p.caza; delete p.hunt; }
   if (p.tam != null) { p.tamano = Number(p.tam) || 1; delete p.tam; }
   p.cantidad = clamp(Math.round(Number(p.cantidad) || 1), 1, 24); p.radio = clamp(Number(p.radio) || 16, 3, 200);
   return p;
 }
 
 /** Lo que guarda el Blueprint de una manada. */
-export const manadaABlueprint = (E, p) => ({ type: 'wildlife', species: (E.ANIMALES[p.especie] || E.ANIMALES.cierva).en[0], count: p.cantidad, radius: p.radio, ...(p.caracter && p.caracter !== 'auto' ? { temper: p.caracter === 'manso' ? 'tame' : 'shy' } : {}), ...(p.tamano && p.tamano !== 1 ? { size: p.tamano } : {}), seed: p.semilla });
+export const manadaABlueprint = (E, p) => ({ type: 'wildlife', species: (E.ANIMALES[p.especie] || E.ANIMALES.cierva).en[0], count: p.cantidad, radius: p.radio, ...(p.caracter && p.caracter !== 'auto' ? { temper: p.caracter === 'manso' ? 'tame' : 'shy' } : {}), ...(p.tamano && p.tamano !== 1 ? { size: p.tamano } : {}), ...(p.caza === false ? { hunt: false } : {}), seed: p.semilla });
 
 const NATURAL = new Set(['bosque', 'plantio', 'rocas', 'riscos', 'roca', 'arbol', 'fauna', 'animales', 'camara', 'viento', 'lago', 'agua', 'zona', 'texto']);
 

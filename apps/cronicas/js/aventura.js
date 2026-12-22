@@ -19,7 +19,8 @@ import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
-import { VECINOS, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos } from './encargos.js';
+import { VECINOS, ENCARGOS, encargoDe, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos } from './encargos.js';
+import { Pastoreo } from './pastoreo.js';
 import { Vecinos } from './vecinos.js';
 import { Montura, PONI } from './montura.js';
 import { CicloDia } from '../../../js/ciclo-dia.js';
@@ -167,12 +168,18 @@ export class ModoAventura {
     if (!this.activo) return;
     this.vecinos = new Vecinos({ scene: this.scene, modelos, alturaEn });
     if (modelos.poni) this.poni = new Montura({ scene: this.scene, datos: modelos.poni, alturaEn });
+    this.pastoreo = new Pastoreo({ animales: this.escena.animales, audio: this.audio, vfx: this.vfx, alturaEn, aguaEn: (x, z) => this.E.aguaEn(this.esc, x, z), al: {
+      aviso: (t, s) => this.hud.aviso(t, s),
+      oveja: i => { const av = avanzarEncargo(this.partida, 'oveja', i); if (av) this._avisoEncargo(av); }
+    } });
     this.ciclo = new CicloDia(this.escena, { hora: 14, luna: 1.8 });
-    this.enemigos = new GestorEnemigos({ sdk: this.sdk,
+    const pueblos = this.esc.elementos.filter(e => e.tipo === 'pueblo').map(e => ({ x: e.x, z: e.z, r: (this.E.radioElemento(e) || 40) + 8 }));
+    this.enemigos = new GestorEnemigos({ sdk: this.sdk, fauna: this.escena.animales, vedado: (x, z) => pueblos.some(p => Math.hypot(p.x - x, p.z - z) < p.r),
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
       callbacks: {
         danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
         muerte: e => this.alMorirEnemigo(e),
+        salvada: (presa, lobo) => { const n = this._ganarEcos('presa'); this._numero(lobo, `+${n} ❖`, 'av-eco'); this.hud.aviso(`Has espantado la caza: ${['cierva', 'liebre'].includes(presa.especie) ? 'la' : 'el'} ${presa.m.C.n.toLowerCase()} escapa`, 2.6); },
         golpe: (e, dano, critico) => this._numeroDano(e, dano, critico),
         esquivado: () => { if (this.estado === 'juego' && this.tEsquiva > 0) this._esquivaPerfecta(); },
         golpeJefe: () => this.camAv.sacudir(0.7),
@@ -239,6 +246,7 @@ export class ModoAventura {
     if (!nueva && this.partida.pos) { x = this.partida.pos.x; z = this.partida.pos.z; }
     else if (h) { x = h.x + 3; z = h.z + 3; }
     this.jugador.colocar(x, z, Math.PI);
+    this.pastoreo.sincronizar(this.partida, this.jugador.pos);
     this.jugador.setVisible(true);
     this.camAv.yaw = Math.PI; this.camAv.pitch = 0.28; this.camAv._inicializada = false;
     if (this.partida.jefeDerrotado) this._patch(ATM_ALBA);
@@ -320,6 +328,7 @@ export class ModoAventura {
     if (this.enemigos) this.enemigos.destruir();
     liberarModelos();
     if (this.vecinos) this.vecinos.destruir();
+    if (this.pastoreo) this.pastoreo.destruir();
     if (this.poni) this.poni.destruir();
     if (this.mundo) this.mundo.destruir();
     if (this.jugador) this.jugador.destruir();
@@ -484,8 +493,9 @@ export class ModoAventura {
     if (!this.mapa) this.mapa = new MapaReino(this.E, this.esc, REGIONES);
     const p = this.partida, ju = this.jugador, yo = { x: ju.pos.x, z: ju.pos.z, yaw: ju.yaw };
     const campeones = SPAWNS.filter(s => s[4]).map(s => ({ id: s[4], nombre: CAMPEONES[s[4]].nombre, x: s[1], z: s[2] }));
-    const otros = Object.entries(VECINOS).map(([id, v]) => ({ id, tipo: 'vecino', icono: v.icono, x: v.x, z: v.z, nombre: v.nombre, hecho: p.encargos[id].estado === 'cobrado' }));
+    const otros = Object.entries(VECINOS).map(([id, v]) => ({ id, tipo: 'vecino', icono: v.icono, x: v.x, z: v.z, nombre: v.nombre, hecho: p.encargos[encargoDe(p, id)].estado === 'cobrado' }));
     for (const q of sacosPendientes(p)) otros.push({ id: 'saco-' + q.i, tipo: 'saco', icono: '🌾', x: q.x, z: q.z, nombre: 'Saco de grano', hecho: false });
+    for (const o of this.pastoreo.perdidas) otros.push({ id: 'oveja-' + o.i, tipo: 'saco', icono: '🐑', x: o.x, z: o.z, nombre: 'Oveja perdida', hecho: false });
     if (this.poni && !ju.montado) otros.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni', hecho: false });
     const marcadores = marcadoresMapa(p, this.mundo, campeones, regionEn, otros);
     const ayuda = hoguera ? 'Toca una hoguera 🕯️ para viajar.' : 'Toca el mapa para poner una marca 📍 en la brújula; tócala para quitarla.';
@@ -632,6 +642,7 @@ export class ModoAventura {
     this.vecinos.apartar(this.jugador.pos);
     this.vecinos.actualizar(dtJ, this.partida, this.jugador.pos, this.vfx);
     this.escena.espantarAnimales(this.jugador, this.jugador.pos, { fuerza: this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1 }); // los animales los lleva el motor
+    this.pastoreo.actualizar(dtJ, this.partida, this.jugador, this.enemigos.lista, { yawCamara: this.camAv.yaw, fuera: !!this.fase });
     this._actualizarHora(dtJ);
     // agua realista (WateryJS): ondas al caminar, correr o esquivar por el lago
     const sup = this.jugador.superficie, lw = this.escena && this.escena.lagosWatery;
@@ -1195,6 +1206,7 @@ export class ModoAventura {
     if (!obj) return;
     if (obj.tipo === 'vecino') { this._hablar(obj.id); return; }
     if (obj.tipo === 'poni') { this._montar(); return; }
+    if (obj.tipo === 'oveja') { this.pastoreo.llamar(obj.o, this.jugador.pos); this.hud.aviso('La oveja te sigue: llévala al corral del molino', 2.4); return; }
     if (obj.tipo === 'saco') {
       const av = avanzarEncargo(this.partida, 'saco', obj.i);
       this.audio.ui(); this.vfx.emitir(obj.x, this.E.alturaEn(this.esc, obj.x, obj.z) + 0.6, obj.z, { n: 30, color: '#ffe08a', vel: 3, subida: 2, vida: 0.9, tam: 0.25 });
@@ -1210,20 +1222,22 @@ export class ModoAventura {
     if (v) return { tipo: 'vecino', id: v.id, texto: E + 'Hablar con ' + VECINOS[v.id].nombre.split(',')[0].replace('El ', 'el ') };
     const s = sacosPendientes(this.partida).find(q => Math.hypot(q.x - p.x, q.z - p.z) < 2.6);
     if (s) return { tipo: 'saco', i: s.i, x: s.x, z: s.z, texto: E + 'Recoger el saco de grano' };
+    const o = this.pastoreo.cerca(p);
+    if (o) return { tipo: 'oveja', o, texto: E + 'Llamar a la oveja' };
     if (m) return m;
     if (this.poni && !this.jugador.montado && this.poni.distancia(p) < PONI.cerca) return { tipo: 'poni', texto: E + 'Montar' };
     return null;
   }
 
   _avisoEncargo(a) {
-    this.hud.aviso(a.listo ? `${a.titulo}: ¡cumplido! Vuelve con ${VECINOS[a.id].nombre.split(',')[0].replace('El ', 'el ')}` : `${a.titulo}: ${a.n}/${a.total}`, a.listo ? 3.5 : 2);
+    this.hud.aviso(a.listo ? `${a.titulo}: ¡cumplido! Vuelve con ${a.vecino}` : `${a.titulo}: ${a.n}/${a.total}`, a.listo ? 3.5 : 2);
     if (a.listo) this.audio.cristal(3);
     this.guardar();
   }
 
   // Conversación con un vecino. pagina: null = saludo y encargo; 0, 1, 2… = lo que cuenta
   _hablar(id, pagina = null, dicho = null) {
-    const v = VECINOS[id], d = v.encargo, p = this.partida, est = p.encargos[id].estado;
+    const v = VECINOS[id], p = this.partida, q = encargoDe(p, id), d = ENCARGOS[q], est = p.encargos[q].estado;
     this._desmontar();
     this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
     const adios = { texto: 'Adiós', secundario: true, accion: () => { this.guardar(); this.reanudar(); } };
@@ -1234,14 +1248,15 @@ export class ModoAventura {
       if (pagina + 1 < v.historia.length) botones.push({ texto: 'Sigue…', accion: () => this._hablar(id, pagina + 1) });
       botones.push({ texto: 'Volver', secundario: pagina + 1 < v.historia.length, accion: () => this._hablar(id) });
     } else {
-      if (encargoListo(p, id)) {
+      if (encargoListo(p, q)) {
         txt = txt || d.hecho;
-        botones.push({ texto: `Recibir ${d.ecos} ❖`, accion: () => { const n = cobrarEncargo(p, id); if (!n) return; this._ganarEcos(n); this.audio.sello(); this.guardar(); this._hablar(id, null, d.despues); } });
+        botones.push({ texto: `Recibir ${d.ecos} ❖`, accion: () => { const n = cobrarEncargo(p, q); if (!n) return; this._ganarEcos(n); this.audio.sello(); this.guardar(); this._hablar(id, null, d.despues); } });
       } else if (est === 'disponible') {
-        txt = txt || `${v.saludo} ${d.pedir}`; pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b><br>${d.hacer}${d.total > 1 ? ` (${d.total})` : ''} · Recompensa: <b>${d.ecos} ❖</b></div>`;
-        botones.push({ texto: 'Acepto', accion: () => { aceptarEncargo(p, id); this.guardar(); this._hablar(id, null, encargoListo(p, id) ? null : d.falta); } });
-      } else if (est === 'activo') { txt = txt || d.falta; pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b>: ${p.encargos[id].n}/${d.total}</div>`; }
+        txt = `${txt || (d.tras ? ENCARGOS[d.tras].despues : v.saludo)} ${d.pedir}`; // si acaba de cobrar otro, lo enlaza pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b><br>${d.hacer}${d.total > 1 ? ` (${d.total})` : ''} · Recompensa: <b>${d.ecos} ❖</b></div>`;
+        botones.push({ texto: 'Acepto', accion: () => { aceptarEncargo(p, q); this.pastoreo.sincronizar(p, this.jugador.pos); this.guardar(); this._hablar(id, null, encargoListo(p, q) ? null : d.falta); } });
+      } else if (est === 'activo') { txt = txt || d.falta; pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b>: ${p.encargos[q].n}/${d.total}</div>`; }
       else txt = txt || d.despues;
+      if (id === 'rosario' && p.perro) botones.push({ texto: p.perro === 'contigo' ? 'Que Trufa se quede aquí' : 'Vente, Trufa', secundario: true, accion: () => { p.perro = p.perro === 'contigo' ? 'molino' : 'contigo'; this.audio.ladrido(1); this.guardar(); this._hablar(id, null, p.perro === 'contigo' ? '¡Mírala, qué contenta! Cuidaos mucho.' : 'Aquí la tienes cuando quieras. Las ovejas lo agradecen.'); } });
       botones.push({ texto: '¿Qué pasó aquí?', secundario: true, accion: () => this._hablar(id, 0) }, adios);
     }
     this.hud.panel(v.nombre, `<p class="av-dicho">«${txt}»</p>${pie}`, botones, 'av-vitrina');
@@ -1272,7 +1287,7 @@ export class ModoAventura {
   }
 
   _actualizarMusica(dt) {
-    const p = this.jugador.pos, pelea = this.enemigos.lista.some(e => !e.muerto && !['patrulla', 'dormido'].includes(e.estado) && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 34);
+    const p = this.jugador.pos, pelea = this.enemigos.lista.some(e => !e.muerto && !['patrulla', 'caza', 'dormido'].includes(e.estado) && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 34);
     this._tPelea = pelea ? 4 : Math.max(0, (this._tPelea || 0) - dt);
     const jefe = this.fase || (this._campeonVisto && !this._campeonVisto.muerto && this._campeonVisto.tipo === 'dragon');
     this.audio.ponerMusica(jefe ? 'jefe' : this._tPelea > 0 && this.estado !== 'muerto' ? 'combate' : this.ciclo.esNoche ? 'noche' : 'calma');
@@ -1412,10 +1427,12 @@ export class ModoAventura {
       else if (this.partida.hogueras.length >= 2 || cerca(174, 111, 160)) add('agujas', '🌀', 174, 111, true);
     }
     for (const v of this.vecinos.lista) {
-      const e = this.partida.encargos[v.id], listo = encargoListo(this.partida, v.id);
+      const id = encargoDe(this.partida, v.id), e = this.partida.encargos[id], listo = encargoListo(this.partida, id);
       if (listo || (e.estado === 'disponible' && cerca(v.x, v.z, 130))) add('v-' + v.id, listo ? '✅' : '❗', v.x, v.z);
     }
     for (const q of sacosPendientes(this.partida)) add('saco-' + q.i, '🌾', q.x, q.z);
+    for (const o of this.pastoreo.perdidas) add('oveja-' + o.i, '🐑', o.x, o.z, o.sigue);
+    if (this.pastoreo.alerta && !this.pastoreo.alerta.e.muerto) { const e = this.pastoreo.alerta.e; add('trufa', '🐾', e.pos.x, e.pos.z); }
     if (this.partida.encargos.rosario.estado === 'activo' && !encargoListo(this.partida, 'rosario')) {
       const l = this.enemigos.masCercano(p, 400, e => e.tipo === 'lobo');
       if (l) add('lobos', '🐺', l.pos.x, l.pos.z);

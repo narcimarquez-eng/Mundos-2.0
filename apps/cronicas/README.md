@@ -139,6 +139,9 @@ etiquetas `apple-mobile-web-app-*`.
 
 - **Lobos del Umbral**: manadas de tres (`MANADAS` en `js/aventura.js`). Rodean al jugador y salta uno cada vez, al sitio que
   marca el círculo. Cualquier golpe corta el salto (`LOBO` en `js/enemigos.js`).
+  - **Cazan** (`CACERIA`): cada 30–70 s, si no andas cerca, una manada acecha y persigue a la cierva, el corzo, el conejo o la
+    liebre más próximos; unas escapan y otras no. No entran en la ciudadela. Van tan pendientes que no te ven hasta 12 m (8 m
+    si comen): se les puede sorprender. Si les cortas la carrera, la presa se salva y ganas 8 ❖.
 - **Fieras corrompidas** (`js/fieras.js`; `FIERAS` tiene sus números):
   - *Jabalí Corrompido*: escarba, marca una franja en el suelo y embiste en línea recta sin poder girar. Si choca con una
     roca, un árbol o un muro queda aturdido 2,7 s. La Lanza o un golpe de 28 o más le cortan la carga.
@@ -161,9 +164,16 @@ Tres vecinos cuentan qué pasó en el reino y hacen un encargo cada uno. Un «!�
 |---|---|---|---|
 | Curro, el alcalde | Junto a la puerta de la ciudadela | Recuperar 4 sacos de grano | 90 |
 | Rosario, la molinera | Al lado del molino | Ahuyentar 6 lobos | 100 |
+| Rosario (después) | Al lado del molino | Llevar 3 ovejas perdidas al corral del molino | 120 |
 | El Ermitaño | En el campo, al este | Vencer a Brasa | 150 |
 
-El encargo en marcha sale bajo el objetivo principal, y la brújula y el mapa marcan los sacos, los lobos o el cubil.
+El encargo en marcha sale bajo el objetivo principal, y la brújula y el mapa marcan los sacos, los lobos, las ovejas o el cubil.
+
+**Ovejas y Trufa** (`js/pastoreo.js`). Acércate a una oveja perdida y llámala (E o el botón de usar): te sigue, y puedes llevar
+varias. Si se le acerca un enemigo que está peleando se asusta y hay que volver a llamarla; si la dejas a más de 42 m, espera
+donde está. Con el encargo, Rosario te presta a **Trufa**, su perra pastora: va contigo (también a caballo), ladra hacia los
+enemigos a menos de 30 m que aún no te han visto —salen 7 s en la brújula con 🐾— y hacia las ovejas que faltan, y el rebaño anda
+más ligero. No pelea ni la atacan. Hablando con Rosario puedes dejarla en el molino o llevártela otra vez.
 
 ## Poni, día y noche, música
 
@@ -221,6 +231,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
+| `pastoreo.js` | Las ovejas perdidas y Trufa, la perra pastora, sobre `escena.animales` del motor |
 | `montura.js` | El poni: llamada, animación y postura del jinete |
 | `mapa.js` | Mapa del reino: marcadores según lo explorado (lógica probada en `test/mapa.test.js`) y panel |
 | `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor (incluido el agua realista del lago) |

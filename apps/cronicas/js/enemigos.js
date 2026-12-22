@@ -8,6 +8,7 @@
 //  · Guardián Colosal del Umbral (jefe, 2 fases): barrido amplio, golpe sísmico con onda que hay que saltar o
 //    esquivar y aplastamiento sobre la posición del jugador; en la fase 2 se protege con un escudo arcano.
 //  · Lobo del Umbral: en manadas de tres que rodean al jugador y saltan de uno en uno; el círculo rojo marca dónde caen.
+//    Entretanto cazan ciervas, corzos, conejos y liebres (CACERIA): van tan pendientes que se les puede sorprender.
 //    Cualquier golpe corta el salto.
 //  · Brasa (dragona, jefe opcional): muerde y escupe fuego en el suelo; luego vuela en círculos lanzando bolas de fuego
 //    (allí solo llega la Lanza) y cae en picado, tras lo que queda expuesta. Si te alejas, vuelve a su cubil y se cura.
@@ -197,6 +198,8 @@ const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
 
 // Tiro del arquero: tensa `carga` s; los últimos `fija` s ya no corrige la puntería (aviso para esquivar)
 // Salto del lobo: avisa `carga` s, vuela `salto` s y cae en un círculo de `radio` m
+export const CACERIA = { cada: [30, 70], alcance: 74, acecha: 30, dura: 13, come: 15, vel: 9.6, ven: 12, venComiendo: 8 };
+const LOMO = { C: { largo: 1.4 } };
 export const LOBO = { carga: 0.62, salto: 0.24, radio: 1.5, ronda: 5.2 };
 export const DRAGON = { altura: 8.5, cubil: 24, abandona: 58, bolas: 4 };
 
@@ -269,6 +272,9 @@ export class GestorEnemigos {
     this.sdk = opts.sdk || null; // colisiones del motor: rocas y muros paran las flechas
     this.audio = opts.audio;
     this.al = opts.callbacks; // { danarJugador(d, desde, tipo), muerte(enemigo), golpeJefe(), faseJefe(n) }
+    this.fauna = opts.fauna || null; // animales del motor: las presas de los lobos
+    this.vedado = opts.vedado || (() => false); // (x, z) → true donde no cazan (la ciudadela)
+    this.cazas = new Map(); this._tCaza = new Map(); // por manada: { presa, t, corre, come } y s hasta la próxima
     this.lista = [];
     this.orbes = [];
     this.flechas = [];
@@ -316,6 +322,7 @@ export class GestorEnemigos {
   }
 
   quitarTodos() {
+    this.cazas.clear(); this._tCaza.clear();
     for (const e of this.lista) this._quitarModelo(e);
     this.lista.length = 0;
     for (const o of this.orbes) this._quitarOrbe(o);
@@ -387,7 +394,7 @@ export class GestorEnemigos {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
-    if (e.estado === 'patrulla') { e.estado = 'persigue'; e.tEstado = 0; }
+    if (e.estado === 'patrulla' || e.estado === 'caza') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
     if (an && e.vida > 0 && e.tipo !== 'dragon' && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
@@ -715,12 +722,15 @@ export class GestorEnemigos {
         if (!e.objPatrulla || e.tEstado > 7) { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 5; e.objPatrulla = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; e.tEstado = 0; }
         const lejosCasa = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 12;
         this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, lejosCasa ? 6 : def.vel);
+        this._buscarPresa(e, manada, dt, dist);
         // si uno te ve, va toda la manada
         if (dist < def.aggro) { for (const q of manada) if (q.estado === 'patrulla') { q.estado = 'persigue'; q.tEstado = 0; q.espera = 0.6 + Math.random() * 1.6; } if (this.audio && this.audio.aullido) this.audio.aullido(); }
         break;
       }
+      case 'caza': this._cazar(e, manada, dt, dist); break;
       case 'persigue': {
-        if (dist > def.aggro * 2 || Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > 48) { e.estado = 'patrulla'; e.tEstado = 0; e.objPatrulla = null; break; }
+        const c0 = e.centro || e.home; // si estaban cazando, su terreno es donde te vieron
+        if (dist > def.aggro * 2 || Math.hypot(e.pos.x - c0.x, e.pos.z - c0.z) > 48) { e.estado = 'patrulla'; e.tEstado = 0; e.objPatrulla = null; e.centro = null; break; }
         // cada uno ocupa su sitio en un corro que gira alrededor del jugador
         const a = manada.indexOf(e) / manada.length * Math.PI * 2 + this._tCorro(e.manada), ox = jp.x + Math.sin(a) * LOBO.ronda, oz = jp.z + Math.cos(a) * LOBO.ronda;
         const d = Math.hypot(ox - e.pos.x, oz - e.pos.z);
@@ -754,6 +764,48 @@ export class GestorEnemigos {
       case 'aturdido': e.vuelo = 0; if (e.tEstado > 0.55) { e.estado = 'persigue'; e.tEstado = 0; e.espera = 0.9 + Math.random(); } break;
     }
     this._posar(e, dt, velMov);
+  }
+
+  // Cada tanto, si no andas cerca, la manada sale a por el animal más próximo
+  _buscarPresa(e, manada, dt, dist) {
+    if (!this.fauna || manada[0] !== e) return;
+    const t = (this._tCaza.get(e.manada) ?? 8 + Math.random() * 20) - dt, [a, b] = CACERIA.cada; this._tCaza.set(e.manada, t);
+    if (t > 0) return;
+    this._tCaza.set(e.manada, a + Math.random() * (b - a));
+    const presa = dist > 24 && manada.every(q => q.estado === 'patrulla') && this.fauna.presa(e.home.x, e.home.z, ['cierva', 'corzo', 'conejo', 'liebre'], CACERIA.alcance, q => !this.vedado(q.x, q.z));
+    if (!presa) return;
+    this.cazas.set(e.manada, { presa, t: 0, corre: false, come: false });
+    for (const q of manada) { q.estado = 'caza'; q.tEstado = 0; }
+    if (dist < 80 && this.audio && this.audio.aullido) this.audio.aullido();
+  }
+
+  // Persecución: cada lobo abre un poco por su lado. Si te ven, o atacas a uno, sueltan la presa y van a por ti
+  _cazar(e, manada, dt, dist) {
+    const c = this.cazas.get(e.manada), P = c && c.presa, guia = manada.find(q => q.estado === 'caza') === e, i = manada.indexOf(e);
+    const acabar = estado => { this.cazas.delete(e.manada); for (const q of manada) if (q.estado === 'caza') { q.estado = estado; q.tEstado = 0; q.objPatrulla = null; if (estado === 'persigue') { q.espera = 0.8 + Math.random() * 1.6; q.centro = { x: q.pos.x, z: q.pos.z }; } } };
+    if (!c) { acabar('patrulla'); return; }
+    if (dist < (c.come ? CACERIA.venComiendo : CACERIA.ven) || manada.some(q => q.estado !== 'caza')) {
+      const salvada = c.corre && !c.come && c.t > 0.8 && P.estado !== 'caido'; acabar('persigue');
+      if (salvada && this.al.salvada) this.al.salvada(P, e); return;
+    }
+    const L = P.m.C.largo * P.m.tam;
+    if (c.come) {
+      const a = i / manada.length * Math.PI * 2, R = L * 0.35 + 0.95, x = P.x + Math.sin(a) * R, z = P.z + Math.cos(a) * R;
+      if (Math.hypot(x - e.pos.x, z - e.pos.z) > 0.35) this._mover(e, dt, x, z, 2.4); else this._girarHacia(e, Math.atan2(P.x - e.pos.x, P.z - e.pos.z), dt, 6);
+      if (guia && (c.t += dt) > CACERIA.come) acabar('patrulla');
+      return;
+    }
+    const d = Math.hypot(P.x - e.pos.x, P.z - e.pos.z), abre = Math.min(3.5, d * 0.25) * (i - 1), k = Math.atan2(P.x - e.pos.x, P.z - e.pos.z) + Math.PI / 2;
+    if (!c.corre && (d < P.m.C.susto * 0.9 || P.estado === 'huye')) { c.corre = true; c.t = 0; } // se acercan al trote; cuando los ve, a correr
+    if (c.corre) this.fauna.acosar(P, e, e.pos);
+    let x = P.x + Math.sin(k) * abre, z = P.z + Math.cos(k) * abre;
+    if (d > 3) { // rodeando rocas, muros y agua
+      if ((e._tRumbo = (e._tRumbo || 0) - dt) <= 0) { e._tRumbo = 0.2; e._rumbo = this.fauna.rumbo({ x: e.pos.x, z: e.pos.z, m: LOMO }, Math.atan2(x - e.pos.x, z - e.pos.z)); }
+      x = e.pos.x + Math.sin(e._rumbo) * 3; z = e.pos.z + Math.cos(e._rumbo) * 3;
+    }
+    this._mover(e, dt, x, z, c.corre ? this.fauna.velCaza(P, CACERIA.vel) : 5);
+    if (d < 0.9 + L * 0.35 && P.estado !== 'caido') { this.fauna.abatir(P); c.come = true; c.t = 0; e._animEstado = null; if (dist < 60 && this.audio) this.audio.grunido(); return; }
+    if (guia && ((c.t += dt) > (c.corre ? CACERIA.dura : CACERIA.acecha) || (c.corre && d > 48) || this.vedado(P.x, P.z) || P.estado === 'caido')) acabar('patrulla');
   }
 
   // Ángulo del corro de una manada: gira despacio y cambia de sentido

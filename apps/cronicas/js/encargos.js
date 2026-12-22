@@ -4,6 +4,10 @@
 // Sacos de grano robados por los saqueadores (encargo de Curro): sitios llanos y despejados fuera de los caminos
 export const SACOS = [[64, 4], [-52, -30], [-70, 190], [90, 200]];
 
+// Ovejas de Rosario: dónde se perdieron, y el corral del molino
+export const OVEJAS = [[134, 204], [94, 84], [-26, 212]];
+export const CORRAL = { x: 76, z: 178, radio: 13 };
+
 export const VECINOS = {
   curro: {
     nombre: 'Curro, el alcalde', icono: '🎩', x: -6, z: 176, saludo: '¡Forastero! Buena falta hace gente con espada.',
@@ -49,39 +53,58 @@ export const VECINOS = {
   }
 };
 
-export function crearEncargos() { return Object.fromEntries(Object.keys(VECINOS).map(k => [k, { estado: 'disponible', n: 0, hechos: [] }])); }
+// Todos los encargos, por id: el primero de cada vecino se llama como él. `tras`: el que hay que cobrar antes
+export const ENCARGOS = {
+  ...Object.fromEntries(Object.entries(VECINOS).map(([k, v]) => [k, Object.assign({ vecino: k }, v.encargo)])),
+  ovejas: {
+    vecino: 'rosario', tras: 'rosario', titulo: 'El rebaño perdido', suceso: 'oveja', total: 3, ecos: 120, icono: '🐑',
+    pedir: 'Con los aullidos se me espantaron tres ovejas y no han vuelto. Llévate a Trufa: las conoce por el olor y ladra si hay peligro. Llámalas, que te siguen hasta el corral.',
+    falta: 'Las ovejas 🐑 salen en la brújula. Acércate y llámalas. Si algo las asusta, vuelve a llamarlas.', hecho: '¡Las tres, y enteras! Toma, te lo has ganado. Y Trufa… me parece que ya ha elegido con quién quiere irse.',
+    despues: 'El rebaño duerme tranquilo. Cuida de Trufa y, si algún día no puedes llevarla, déjala aquí conmigo.', hacer: 'Lleva las ovejas perdidas al corral del molino'
+  }
+};
+
+// El encargo del que habla ahora un vecino: el primero sin cobrar que ya toque o, si no queda ninguno, el último
+export function encargoDe(partida, vecino) {
+  const suyos = Object.keys(ENCARGOS).filter(k => ENCARGOS[k].vecino === vecino), hecho = k => partida.encargos[k].estado === 'cobrado';
+  return suyos.find(k => !hecho(k) && (!ENCARGOS[k].tras || hecho(ENCARGOS[k].tras))) || suyos.filter(hecho).pop();
+}
+const corto = v => VECINOS[v].nombre.split(',')[0].replace('El ', 'el ');
+
+export function crearEncargos() { return Object.fromEntries(Object.keys(ENCARGOS).map(k => [k, { estado: 'disponible', n: 0, hechos: [] }])); }
 
 // Datos de una partida guardada (o de una anterior a los encargos, sin ellos)
 export function sanearEncargos(o) {
   const r = crearEncargos();
   for (const [k, e] of Object.entries(r)) {
-    const g = o && o[k], def = VECINOS[k].encargo;
+    const g = o && o[k], def = ENCARGOS[k];
     if (!g || !['disponible', 'activo', 'cobrado'].includes(g.estado)) continue;
     e.estado = g.estado;
     e.hechos = Array.isArray(g.hechos) ? [...new Set(g.hechos.filter(i => Number.isInteger(i) && i >= 0 && i < def.total))] : [];
-    e.n = def.suceso === 'saco' ? e.hechos.length : Math.max(0, Math.min(def.total, Math.floor(Number(g.n) || 0)));
+    e.n = def.suceso === 'saco' || def.suceso === 'oveja' ? e.hechos.length : Math.max(0, Math.min(def.total, Math.floor(Number(g.n) || 0)));
   }
   return r;
 }
 
-export function encargoListo(partida, k) { const e = partida.encargos[k]; return e.estado === 'activo' && e.n >= VECINOS[k].encargo.total; }
+export function encargoListo(partida, k) { const e = partida.encargos[k]; return e.estado === 'activo' && e.n >= ENCARGOS[k].total; }
 
 export function aceptarEncargo(partida, k) {
   const e = partida.encargos[k];
-  if (!e || e.estado !== 'disponible') return false;
+  if (!e || e.estado !== 'disponible' || (ENCARGOS[k].tras && partida.encargos[ENCARGOS[k].tras].estado !== 'cobrado')) return false;
   e.estado = 'activo';
+  if (k === 'ovejas') partida.perro = 'contigo';
   if (k === 'ermitano' && partida.campeones.includes('brasa')) e.n = 1; // ya la habías vencido
   return true;
 }
 
-// Algo que ha pasado en el mundo ('lobo', 'dragon', o 'saco' con su número). Devuelve el encargo que avanza, o null
+// Algo que ha pasado en el mundo ('lobo', 'dragon', o 'saco' y 'oveja' con su número). Devuelve el encargo que avanza, o null
 export function avanzarEncargo(partida, suceso, i) {
-  for (const [k, v] of Object.entries(VECINOS)) {
-    const e = partida.encargos[k], d = v.encargo;
+  for (const [k, d] of Object.entries(ENCARGOS)) {
+    const e = partida.encargos[k];
     if (d.suceso !== suceso || e.estado !== 'activo' || e.n >= d.total) continue;
     if (i != null) { if (e.hechos.includes(i)) return null; e.hechos.push(i); }
     e.n++;
-    return { id: k, titulo: d.titulo, n: e.n, total: d.total, listo: e.n >= d.total };
+    return { id: k, vecino: corto(d.vecino), titulo: d.titulo, n: e.n, total: d.total, listo: e.n >= d.total };
   }
   return null;
 }
@@ -90,7 +113,7 @@ export function avanzarEncargo(partida, suceso, i) {
 export function cobrarEncargo(partida, k) {
   if (!encargoListo(partida, k)) return 0;
   partida.encargos[k].estado = 'cobrado';
-  return VECINOS[k].encargo.ecos;
+  return ENCARGOS[k].ecos;
 }
 
 // Sacos por recoger mientras el encargo está activo: [{ i, x, z }]
@@ -99,12 +122,18 @@ export function sacosPendientes(partida) {
   return e.estado !== 'activo' ? [] : SACOS.map(([x, z], i) => ({ i, x, z })).filter(s => !e.hechos.includes(s.i));
 }
 
+// Ovejas sin devolver mientras el encargo está activo: [{ i, x, z }] (donde se perdieron)
+export function ovejasPendientes(partida) {
+  const e = partida.encargos.ovejas;
+  return e.estado !== 'activo' ? [] : OVEJAS.map(([x, z], i) => ({ i, x, z })).filter(o => !e.hechos.includes(o.i));
+}
+
 // Línea de los encargos en marcha para el HUD
 export function textoEncargos(partida) {
   const l = [];
-  for (const [k, v] of Object.entries(VECINOS)) {
-    const e = partida.encargos[k], d = v.encargo;
-    if (e.estado === 'activo') l.push(e.n >= d.total ? `${d.icono} Vuelve con ${v.nombre.split(',')[0].replace('El ', 'el ')}` : `${d.icono} ${d.hacer}${d.total > 1 ? ` (${e.n}/${d.total})` : ''}`);
+  for (const [k, d] of Object.entries(ENCARGOS)) {
+    const e = partida.encargos[k];
+    if (e.estado === 'activo') l.push(e.n >= d.total ? `${d.icono} Vuelve con ${corto(d.vecino)}` : `${d.icono} ${d.hacer}${d.total > 1 ? ` (${e.n}/${d.total})` : ''}`);
   }
   return l.join('\n');
 }
