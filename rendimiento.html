@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Prueba de rendimiento · Mundos 3D</title>
+  <meta name="description" content="Recorre un mapa durante un minuto y dice qué calidad gráfica va fluida en este dispositivo.">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+  <style>
+    :root { --fondo: #0f1418; --panel: #182027; --borde: #2c3a45; --texto: #e8eef2; --suave: #9fb0bc; --acento: #f0b44c; --bien: #5fc0a0; --mal: #e98a78; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; background: var(--fondo); color: var(--texto); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .hoja { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; }
+    p { margin: 0 0 16px; color: var(--suave); }
+    label { display: block; margin: 24px 0 6px; font-weight: 600; }
+    select { width: 100%; min-height: 48px; padding: 0 12px; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; }
+    button, .boton { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; font: inherit; font-weight: 600; color: #1b1406; background: var(--acento); border: 1px solid transparent; border-radius: 10px; cursor: pointer; text-decoration: none; }
+    button.secundario, .boton.secundario { color: var(--texto); background: transparent; border-color: var(--borde); }
+    :focus-visible { outline: 3px solid var(--bien); outline-offset: 2px; }
+    .botones { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+    #vista { position: fixed; inset: 0; background: #07080c; }
+    #estado { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; padding: 12px 14px; background: rgba(15, 20, 24, .88); border: 1px solid var(--borde); border-radius: 12px; display: flex; gap: 12px; align-items: center; }
+    #estado div { flex: 1; }
+    #estado button { min-height: 44px; padding: 0 14px; }
+    .carril { height: 6px; margin-top: 6px; background: var(--borde); border-radius: 3px; overflow: hidden; }
+    #barra { height: 100%; width: 0; background: var(--acento); }
+    #veredicto { font-size: 28px; }
+    #veredicto.fluido { color: var(--bien); } #veredicto.jugable { color: var(--acento); } #veredicto.pesado { color: var(--mal); }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--borde); }
+    th { font-size: 13px; font-weight: 600; color: var(--suave); vertical-align: bottom; }
+    th:first-child, td:first-child, td[colspan] { text-align: left; }
+    td[colspan] { color: var(--suave); }
+    .elegida td { font-weight: 700; background: var(--panel); }
+    .nota { font-size: 14px; margin-top: 12px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; padding: 12px; background: var(--panel); border-radius: 10px; }
+    summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--suave); }
+  </style>
+</head>
+<body>
+  <section id="inicio" class="hoja" hidden>
+    <h1>Prueba de rendimiento</h1>
+    <p>Recorre un mapa solo y te dice qué calidad gráfica va fluida en este dispositivo. Tarda uno o dos minutos: deja la página abierta y no toques nada.</p>
+    <label for="mapa">Mapa</label>
+    <select id="mapa">
+      <option value="ruta:apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json">Crónicas del Umbral Roto (solo el mapa)</option>
+      <option value="ruta:mundos/cala-lagos-espejo.blueprint.json">Cala de los Lagos Espejo</option>
+      <option value="ruta:mundos/puerto-de-la-cresta.blueprint.json">Puerto de la Cresta</option>
+      <option value="ruta:mundos/garganta-de-los-rapidos.blueprint.json">Garganta de los Rápidos (el más pesado)</option>
+    </select>
+    <div class="botones"><button id="empezar">Empezar la prueba</button><a class="boton secundario" href="index.html">Portada</a></div>
+    <p class="nota">En el móvil, quita el ahorro de batería antes de empezar. No se envía ningún dato: el resultado se queda en tu pantalla.</p>
+  </section>
+
+  <section id="prueba" hidden>
+    <div id="vista"></div>
+    <div id="estado"><div><span id="aviso" role="status">Cargando…</span><div class="carril"><div id="barra"></div></div></div><button id="parar" class="secundario">Cancelar</button></div>
+  </section>
+
+  <section id="resultado" class="hoja" hidden>
+    <p id="mapa-probado"></p>
+    <h1 id="veredicto"></h1>
+    <p id="explica"></p>
+    <table id="tabla">
+      <thead><tr><th>Calidad</th><th>Imágenes por segundo</th><th>En los peores momentos</th><th>Carga</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="nota">60 es lo ideal y por debajo de 30 se nota lento. En un juego hay además personajes y efectos, así que irá algo más justo.</p>
+    <div class="botones"><button id="copiar">Copiar el resultado</button><button id="otra" class="secundario">Repetir la prueba</button><a class="boton secundario" href="index.html">Portada</a></div>
+    <details id="detalle"><summary>Ver los datos completos</summary><pre id="informe"></pre></details>
+  </section>
+
+  <!-- scripts clásicos del motor (orden obligatorio, ver js/runtime.js) -->
+  <script src="js/escenario-core.js"></script>
+  <script src="js/rally-disenado.js"></script>
+  <script src="js/pradera-atlas.js"></script>
+  <script src="js/texturas-lib.js"></script>
+  <script src="js/catalogo-rpg.js"></script>
+  <script src="js/almacen.js"></script>
+  <script type="module" src="js/rendimiento.js"></script>
+</body>
+</html>

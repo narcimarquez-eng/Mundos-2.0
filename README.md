@@ -111,6 +111,7 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | `server.js` | Servidor Express (puerto 3000) + endpoints REST (`/api/info`, `/api/capacidades`, `/api/plantillas`, `/api/elementos`, `/api/arboles`). |
 | `index.html` | Portada: juegos (Crónicas, Robot Alado 2.5D) con botones Jugar/Editar y herramientas. |
 | `editor.html` + `js/editor.js` | Editor visual completo de escenarios 3D (con Estudio de Pueblos integrado). |
+| `rendimiento.html` + `js/rendimiento.js` | Prueba de rendimiento: recorre un mapa en las tres calidades y recomienda la que va fluida en ese dispositivo. |
 | `visor.html` + `js/visor.js` | Visor independiente con cámaras, ajustes y Modo Prueba. |
 | `js/api.js` | Fachada unificada **`window.MundoAPI`** expuesta en Editor y Visor. |
 | `js/escenario-core.js` | Núcleo puro (navegador y Node): terreno, biomas, pinceles, caminos, tipos de elementos, catálogo `CASAS_PUEBLO`, plantillas, serialización `.escenario.json`. |

@@ -234,6 +234,24 @@ const FRAG_IMPOSTOR = /* glsl */`
     #endif
   }`;
 
+// Huella de las copas vistas desde arriba, para la sombra de los árboles que ya no dan sombra de verdad (los lejanos y,
+// en calidad baja, todos). arboles: [x, z, radio, …]; escribe en `datos` (n × n, 0–255) el cuadrado de -lado a lado metros
+export function pintarHuellas(arboles, datos, n, lado) {
+  datos.fill(0);
+  const m = 2 * lado / n;
+  for (let k = 0; k < arboles.length; k += 3) {
+    // en mapas enormes la copa cabe en un texel: se ensancha y se aclara para que no parpadee
+    const r0 = arboles[k + 2] / m, r = Math.max(1.2, r0), fuerza = 0.92 * Math.min(1, (r0 * r0) / (r * r));
+    const cx = (arboles[k] + lado) / m - 0.5, cz = (arboles[k + 1] + lado) / m - 0.5;
+    for (let j = Math.max(0, Math.ceil(cz - r)); j <= Math.min(n - 1, cz + r); j++) for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(n - 1, cx + r); i++) {
+      const d = Math.hypot(i - cx, j - cz) / r; if (d >= 1) continue;
+      const q = 1 - d * d, o = j * n + i;
+      datos[o] += (255 - datos[o]) * fuerza * Math.min(1, q * 1.35);
+    }
+  }
+  return datos;
+}
+
 export class Vegetacion {
   // opts: { renderer, loader (GLTFLoader con MeshoptDecoder), calidad, especies: { id: { archivo, alto } }, alCambiar }
   constructor(opts) {
@@ -244,6 +262,8 @@ export class Vegetacion {
     this.luz = { value: 1 };
     this.ambienteFrio = { value: 0 };
     this.borde = { value: new THREE.Vector2(0, 0) }; // medio lado del mapa y escala de la bruma de la sierra (0 = sin sierra)
+    // Sombra pintada en el suelo (la lee materialTerreno): huella y { x: medio lado (0 = no hay), y: distancia desde la que se ve, z: fuerza }
+    this.sombras = { uArbHuella: { value: null }, uArb: { value: new THREE.Vector3(0, opts.calidad === 'baja' ? 0 : opts.calidad === 'alta' ? this.d.medio : this.d.cerca, 1) } };
     this.especies = new Map();   // id → Promise<especie>
     this.listas = new Map();     // especie id → estado de dibujo
     this.registros = new Map();  // clave (id del elemento) → [árboles]
@@ -386,13 +406,32 @@ export class Vegetacion {
   }
   quitar(clave) { if (this.registros.delete(clave)) this.sucio = true; }
   limpiar() { this.registros.clear(); this.sucio = true; }
-  setLuz(f) { this.luz.value = f; for (const m of this.materialesCopa || []) m.emissiveIntensity = 0.055 * f; }
+  setLuz(f) { this.luz.value = f; this.sombras.uArb.value.z = 0.3 + 0.7 * Math.min(1, f); for (const m of this.materialesCopa || []) m.emissiveIntensity = 0.055 * f; }
   setAtmosferaFria(f) { this.ambienteFrio.value = THREE.MathUtils.clamp(f == null ? 0 : Number(f), 0, 1); }
+
+  _pintarSombras() {
+    this._sombraSucia = false; this._tSombra = performance.now();
+    const u = this.sombras, a = this._huellas || [];
+    if (!a.length) { u.uArb.value.x = 0; return; }
+    let lado = 0;
+    for (let k = 0; k < a.length; k += 3) lado = Math.max(lado, Math.abs(a[k]) + a[k + 2], Math.abs(a[k + 1]) + a[k + 2]);
+    lado += 14; // sitio para la sombra desplazada por el sol
+    const n = lado > 700 ? 2048 : lado > 200 ? 1024 : 512;
+    let t = u.uArbHuella.value;
+    if (!t || t.image.width !== n) {
+      if (t) t.dispose();
+      t = new THREE.DataTexture(new Uint8Array(n * n), n, n, THREE.RedFormat, THREE.UnsignedByteType);
+      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
+      u.uArbHuella.value = t;
+    }
+    pintarHuellas(a, t.image.data, n, lado); t.needsUpdate = true;
+    u.uArb.value.x = lado;
+  }
 
   // Rehace, por especie, el conjunto de matrices de todos los árboles registrados
   async _reconstruir() {
     this.sucio = false;
-    const porEsp = new Map();
+    const porEsp = new Map(), huellas = [];
     for (const lista of this.registros.values()) for (const a of lista) { if (!porEsp.has(a.e)) porEsp.set(a.e, []); porEsp.get(a.e).push(a); }
     for (const [id, est] of this.listas) if (!porEsp.has(id)) { this._borrarMallas(est); this.listas.delete(id); }
     for (const [id, arboles] of porEsp) {
@@ -417,6 +456,7 @@ export class Vegetacion {
         this.s.set(alto * escXZ, alto, alto * escXZ);
         this.m4.compose(this.v, this.q, this.s).toArray(est.mat, i * 16);
         est.fondo[i] = a.fondo ? 1 : 0;
+        huellas.push(a.x, a.z, alto * escXZ * esp.ancho * 0.46);
         est.esf[i * 4] = a.x; est.esf[i * 4 + 1] = a.y + alto * 0.5; est.esf[i * 4 + 2] = a.z;
         est.esf[i * 4 + 3] = alto * Math.max(0.55, esp.ancho * 0.6 * Math.max(1, escXZ));
         if (a.color) col.set(a.color).multiplyScalar(a.tinte || 1);
@@ -424,6 +464,7 @@ export class Vegetacion {
         col.toArray(est.col, i * 3);
       });
     }
+    this._huellas = huellas; this._sombraSucia = true;
     this._repartir(this._ultimaCamara);
   }
   _crearMallas(esp, cap) {
@@ -475,6 +516,7 @@ export class Vegetacion {
     this.viento.value += dt;
     this._ultimaCamara = camara;
     if (this.sucio) { this._reconstruir(); return; }
+    if (this._sombraSucia && performance.now() - (this._tSombra || -1e9) > 400) this._pintarSombras(); // en el editor, arrastrar un árbol no la rehace a cada paso
     this.t += dt;
     if (this.t < 0.1) return;
     this.t = 0;
