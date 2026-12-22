@@ -1609,6 +1609,9 @@ function translateOcean(v) {
   return Object.keys(out).length ? out : true;
 }
 
+// Cómo termina el mapa (terreno.bordes)
+const MAP_EDGES = { mountains: 'montanas', hills: 'colinas', open: 'infinito', cut: 'cortado' };
+
 function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
   const amb = esc.ambiente;
   const t = esc.terreno;
@@ -1676,6 +1679,11 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
   if (cfg.wildPlants != null) {
     const k = cfg.wildPlants === false ? 0 : cfg.wildPlants === true ? 0.6 : Number(cfg.wildPlants);
     if (Number.isFinite(k)) t.plantasSilvestres = clamp(k, 0, 1);
+  }
+
+  if (cfg.mapEdge != null) {
+    const b = MAP_EDGES[normalizeKey(cfg.mapEdge)] || Object.values(MAP_EDGES).find(v => v === cfg.mapEdge);
+    if (b) t.bordes = b;
   }
 
   if (cfg.water != null && typeof cfg.water === 'object') {
@@ -2282,6 +2290,7 @@ export function getBlueprintSchema(E) {
       grassHeight: { type: 'number (0.2..3) | short | medium | tall', default: 1, description: 'Altura de la hierba en todo el mapa: short = césped (0.35), medium = 1, tall = pradera salvaje (1.8). Por zonas: paint con height.' },
       wildPlants: { type: 'number (0..1) | boolean', default: 0.6, description: 'Plantas silvestres entre la hierba, solas según el lugar: helechos y ajo de oso en los bosques, lirios y helecho real en las orillas, tréboles, margaritas y amapolas en la pradera, llantén y diente de león junto a los caminos. 0 = sin plantas. Para una zona concreta con las especies que quieras, usa un POI garden o flower_meadow.' },
       wildlife: { type: 'true | number (0..1) | { density: 0..1, species: ["deer", "wolf", …] } (opcional; en loadBlueprint y patch)', description: 'Reparte animales salvajes sola por todo el mapa según bioma y lugar (pradera, bosque, montaña, orilla), lejos de casas y caminos: es la forma más rápida de dar vida a un mundo. true = 0.5. Se convierte en POIs wildlife sueltos; en patch, sustituye al reparto anterior y 0 lo quita. Para animales en un sitio concreto (ovejas junto a una granja, un oso en su cueva) usa un POI wildlife con species.' },
+      mapEdge: { type: 'enum', values: Object.keys(MAP_EDGES), default: 'mountains (hills en desierto y tropical)', description: 'Cómo termina el mapa: mountains o hills = sierra o colinas alrededor, fuera del mapa, que no se pueden cruzar (donde el borde está bajo el agua sigue el mar, con la sierra al fondo); open = agua o niebla hasta el horizonte; cut = bloque cortado. No cambia el relieve ni quita sitio.' },
       paint: {
         type: 'array (opcional; en loadBlueprint y patch)',
         description: 'Pinta suelo y vegetación con formas exactas, en orden. Una forma por entrada: círculo (pos + radius), franja (points + width) o polígono (area).',
@@ -2576,6 +2585,7 @@ export function crearWorldAPI(ctx) {
       ...(bp.sets && typeof bp.sets === 'object' ? { sets: deepClone(bp.sets) } : {}),
       ...(Array.isArray(bp.terrainZones) ? { terrainZones: deepClone(bp.terrainZones) } : {}),
       ...(Array.isArray(bp.paint) && bp.paint.length ? { paint: deepClone(bp.paint) } : {}),
+      mapEdge: Object.keys(MAP_EDGES).find(k => MAP_EDGES[k] === t.bordes) || 'cut',
       ...(t.hierbaAuto != null ? { grassDensity: round2(t.hierbaAuto) } : {}),
       ...(t.hierbaAlto ? { grassHeight: round2(t.hierbaAlto) } : {}),
       ...(t.plantasSilvestres != null ? { wildPlants: round2(t.plantasSilvestres) } : {}),
@@ -2703,6 +2713,7 @@ export function crearWorldAPI(ctx) {
         });
         esc.nombre = bp.name ? String(bp.name) : `Mundo Blueprint ${seed}`;
         esc.terreno.hierbaAuto = bp.grassDensity != null ? clamp(Number(bp.grassDensity), 0, 1) : 0.72;
+        esc.terreno.bordes = biome === 'desierto' || biome === 'tropical' ? 'colinas' : 'montanas'; // mapEdge lo cambia
         esc.ambiente.hora = 15.8;
         esc.ambiente.niebla = 0.25;
         esc.ambiente.nubes = 0.42;
@@ -2852,7 +2863,9 @@ export function crearWorldAPI(ctx) {
         const prevOcean = JSON.stringify((esc.terreno.agua && esc.terreno.agua.oceano) || null);
         const prevGrass = esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres;
 
+        const prevEdge = esc.terreno.bordes;
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
+        if (esc.terreno.bordes !== prevEdge && escena && escena.setBordes) escena.setBordes(esc.terreno.bordes);
         if (patch.cameras) setBlueprintCameras(esc, patch.cameras, true);
 
         let terrainDirty = false;

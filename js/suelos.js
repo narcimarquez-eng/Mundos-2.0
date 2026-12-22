@@ -481,6 +481,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
+    if (opts && opts.montes) sh.defines = Object.assign(sh.defines || {}, { BORDE_MONTES: 1 });
     if (!baja) sh.defines = Object.assign(sh.defines || {}, { DETALLE_ROCA: 1 });
     else sh.defines = Object.assign(sh.defines || {}, { TERRENO_BAJA: 1 });
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNormMundo;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormMundo = normalize(mat3(modelMatrix) * objectNormal);');
@@ -872,7 +873,9 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           float dmu = ruidoSuelo(pm + vec2(em, 0.0)) - m0;
           float dmv = ruidoSuelo(pm + vec2(0.0, em)) - m0;
           vec3 T = ejeX ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), B = vec3(0.0, 1.0, 0.0);
-          pert += ((T * du + B * dv) / e * 0.50 + (T * dmu + B * dmv) / em * 0.28) * pr;
+          // Lo que ya no cabe en un píxel se apaga: si no, la roca lejana sale granulada
+          float huellaN = max(length(dFdx(vPosMundo)), length(dFdy(vPosMundo)));
+          pert += ((T * du + B * dv) / e * 0.50 * (1.0 - smoothstep(0.12, 0.55, huellaN)) + (T * dmu + B * dmv) / em * 0.28 * (1.0 - smoothstep(0.6, 2.2, huellaN))) * pr;
         }
         normal = normalize(normal - mat3(viewMatrix) * pert);
       }
@@ -909,9 +912,13 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           #endif
           gl_FragColor.rgb = mix(gl_FragColor.rgb, colHorizH, brumaHorizH);
         }
+        #if defined(BORDE_MONTES) && defined(USE_FOG)
+          // Sierra del borde (js/montes-borde.js): cuanto más al fondo, más se funde con el cielo, sea cual sea el tamaño del mapa
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 0.62 * smoothstep(0.12, 0.95, length(cameraPosition - vPosMundo) / (uTam * 0.5)));
+        #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-21' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-22' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 

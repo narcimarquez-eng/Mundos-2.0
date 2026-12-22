@@ -2452,7 +2452,7 @@ function panelEscenario() {
       }, v => v.toFixed(2) + '×'));
   }
   cuerpo.append(
-    selector('Bordes en el visor', t.bordes, [['cortado', 'Bloque (se ve el borde)'], ['infinito', 'Mar o niebla hasta el horizonte']], v => { t.bordes = v; programarGuardado(); }));
+    selector('Bordes del mapa (se ven desde dentro)', t.bordes, [['cortado', 'Bloque (se ve el borde)'], ['infinito', 'Mar o niebla hasta el horizonte'], ['colinas', 'Colinas alrededor'], ['montanas', 'Montañas alrededor']], v => { puntoDeshacer(); escena.setBordes(v); programarGuardado(); }));
 
   escena.reconstruirSDK();
   const nCol = escena.sdk ? escena.sdk.colisionadores.length : 0;
