@@ -251,16 +251,17 @@
       "rotation": 91.79
     },
     {
-      "radius": 24,
+      "radius": 27,
       "id": "lago_esmeralda",
       "type": "lake",
       "pos": {
-        "x": 158,
-        "z": -30
+        "x": 163,
+        "z": -43
       },
       "scale": 1,
       "rotation": 0,
-      "carveBasin": false,
+      "waterDepth": 1.2,
+      "keepCliffs": true,
       "realistic": true
     },
     {
@@ -314,8 +315,8 @@
       "id": "cristal_3",
       "type": "crystals",
       "pos": {
-        "x": 168,
-        "z": -58
+        "x": 152,
+        "z": -70
       },
       "scale": 1,
       "rotation": -64.52
@@ -468,10 +469,10 @@
       "type": "structure",
       "kind": "pasarela",
       "pos": {
-        "x": 140,
-        "z": -24
+        "x": 146,
+        "z": -42
       },
-      "rotation": 18,
+      "rotation": 10,
       "props": {
         "length": 16
       }

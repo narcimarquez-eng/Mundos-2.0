@@ -698,7 +698,7 @@ function borrar(id) {
 }
 function excavarLago(el, conDeshacer) {
   if (conDeshacer) puntoDeshacer();
-  const reg = E.excavarLago(esc, el);
+  const reg = E.excavarLago(esc, el, true);
   escena.actualizarTerreno(); tocarZona(reg);
   programarGuardado();
 }

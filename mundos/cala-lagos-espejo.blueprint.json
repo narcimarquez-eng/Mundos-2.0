@@ -74,7 +74,7 @@
       },
       "scale": 1,
       "rotation": 0,
-      "carveBasin": false
+      "keepCliffs": true
     },
     {
       "radius": 18,
@@ -87,8 +87,7 @@
         "z": 2
       },
       "scale": 1,
-      "rotation": 0,
-      "carveBasin": false
+      "rotation": 0
     },
     {
       "radius": 11,
@@ -101,8 +100,7 @@
         "z": 12
       },
       "scale": 1,
-      "rotation": 0,
-      "carveBasin": false
+      "rotation": 0
     },
     {
       "kind": "pasarela",

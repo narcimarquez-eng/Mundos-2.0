@@ -586,3 +586,25 @@ test('altura de la hierba: en todo el mapa, por zonas, guardada y remuestreada',
   assert.ok(api.loadBlueprint({ size: 128, res: 65, terrain: { preset: 'plains' } }).ok);
   assert.ok(!('hierbaAlto' in ctx.esc.terreno) && E.serializar(ctx.esc).terreno.alturaHierba === undefined);
 });
+
+test('lago: keepCliffs conserva la pared, waterDepth fija el fondo y el Blueprint guardado vuelve a excavarlo', async () => {
+  const mundo = extra => Object.assign({}, BASE, { pois: [{ id: 'inicio', type: 'spawn', pos: { x: 0, z: 100 } }, Object.assign({ id: 'lago', type: 'lake', pos: { x: 45, z: -30 }, radius: 20 }, extra)], paths: [] });
+  const pared = { x: 72, z: -45 };
+  const sin = await nuevaAPI(); sin.api.loadBlueprint(mundo({ carveBasin: false }));
+  const h0 = E.alturaEn(sin.ctx.esc, pared.x, pared.z);
+  const { api, ctx } = await nuevaAPI();
+  api.loadBlueprint(mundo({ keepCliffs: true, waterDepth: 1.1 }));
+  const medir = () => {
+    const l = ctx.esc.elementos.find(e => e.tipo === 'lago'), W = E.alturaEn(ctx.esc, l.x, l.z) + l.props.nivel;
+    let n = 0, m = 0;
+    for (let x = -14; x <= 14; x += 2) for (let z = -14; z <= 14; z += 2) if (Math.hypot(x, z) < 14) { n++; if (E.alturaEn(ctx.esc, l.x + x, l.z + z) < W) m++; }
+    return { hondo: l.props.nivel, mojado: m / n };
+  };
+  assert.ok(Math.abs(medir().hondo - 1.1) < 0.1, 'fondo ' + medir().hondo);
+  assert.ok(medir().mojado > 0.95, 'el vaso está lleno');
+  assert.ok(Math.abs(E.alturaEn(ctx.esc, pared.x, pared.z) - h0) < 0.6, 'la pared sigue en pie');
+  const guardado = JSON.parse(JSON.stringify(api.getCurrentBlueprint()));
+  assert.notStrictEqual(guardado.pois.find(p => p.id === 'lago').carveBasin, false);
+  api.loadBlueprint(guardado);
+  assert.ok(medir().mojado > 0.95 && Math.abs(medir().hondo - 1.1) < 0.1, 'igual al recargar');
+});

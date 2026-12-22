@@ -962,6 +962,8 @@ function translatePoiProps(semanticType, userProps, baseProps) {
   const alias = {
     style: 'estilo',
     realistic: 'realista',
+    waterDepth: 'hondo',
+    keepCliffs: 'respetaParedes',
     width: 'ancho',
     height: 'alto',
     depth: 'fondo',
@@ -1105,6 +1107,8 @@ function parseNearSpec(poi) {
 
 // Asienta un lago: nivela un anillo a la cota baja de su orilla (percentil 25) con transición amplia y
 // después usa excavarLago del núcleo (vaso, orilla de arena y reborde que contiene el agua).
+// Con props.respetaParedes (keepCliffs) lo que sube más de 2–5 m sobre la orilla se queda como estaba: el agua llega al
+// pie de la pared (una cascada) sin comérsela.
 function settleLakeBasin(E, esc, el) {
   const R = Number(el.props && el.props.radio) || 22;
   const samples = [];
@@ -1115,10 +1119,19 @@ function settleLakeBasin(E, esc, el) {
   samples.sort((a, b) => a - b);
   const target = samples[Math.floor(samples.length * 0.25)];
   const spread = samples[samples.length - 1] - samples[0];
+  const antes = el.props && el.props.respetaParedes ? esc.terreno.alturas.slice() : null;
   if (spread > 0.6) {
     E.allanarArea(esc, el.x, el.z, R * 1.3, target, Math.max(10, R * 0.8 + spread * 1.6));
   }
-  if (typeof E.excavarLago === 'function') E.excavarLago(esc, el);
+  if (typeof E.excavarLago === 'function') E.excavarLago(esc, el, true);
+  if (antes) {
+    const h = esc.terreno.alturas;
+    for (let k = 0; k < h.length; k++) {
+      if (h[k] === antes[k]) continue;
+      const f = clamp((antes[k] - target - 2) / 3, 0, 1);
+      if (f > 0) h[k] += (antes[k] - h[k]) * f * f * (3 - 2 * f);
+    }
+  }
   if (typeof E.pintarVegetacion === 'function') {
     E.pintarVegetacion(esc, { x: el.x, z: el.z, radio: R * 1.15, tipo: 'nada' });
   }
@@ -1327,7 +1340,7 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const baseProps = spec.defaults ? spec.defaults(seed) : {};
   const directUserProps = Object.assign({}, poi.props && typeof poi.props === 'object' ? poi.props : {});
   for (const directKey of [
-    'radius', 'width', 'height', 'style', 'form', 'kind', 'length', 'curve', 'finish', 'realistic', 'color', 'channel', 'species', 'density', 'span',
+    'radius', 'width', 'height', 'style', 'form', 'kind', 'length', 'curve', 'finish', 'realistic', 'waterDepth', 'keepCliffs', 'color', 'channel', 'species', 'density', 'span',
     'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows'
   ]) {
     if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
@@ -2223,6 +2236,7 @@ export function getBlueprintSchema(E) {
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m; a menos de 60 m del salto manda la cascada); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
+          lakeBasin: 'Un lake excava su vaso al cargar. waterDepth = metros de agua en el centro (por defecto, según el radio); keepCliffs: true conserva las paredes que toque (lago al pie de una cascada); carveBasin: false no excava (úsalo solo si el relieve ya trae el hueco).',
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
           gardenStyle: 'style para garden/flower_meadow (plantas WeedsJS): vegetable | cottage | wildflowers | sunflowers | ferns | spring_wood | wetland | roadside (props: radius, density, maturity 0..1, wind 0..2, orientation°)',
@@ -2521,7 +2535,8 @@ export function crearWorldAPI(ctx) {
         });
         if (el.y) base.yOffset = round2(el.y); else delete base.yOffset;
         if (el.tipo === 'cascada' || el.tipo === 'cueva') { base.snapToCliff = false; base.exact = true; } // ya está en su sitio: no moverla al recargar
-        if (el.tipo === 'lago') base.carveBasin = false; // el relieve ya está excavado: no volver a hundirlo al recargar
+        // El Blueprint no guarda alturas: al recargarlo, el relieve se rehace desde las zonas y el lago vuelve a excavar su vaso
+        if (el.tipo === 'lago' && base.radius == null && el.props && el.props.radio) base.radius = round2(el.props.radio);
         if ((el.tipo === 'lago' || el.tipo === 'cascada') && el.props && el.props.realista) base.realistic = true; // agua realista (WateryJS)
         if (el.tipo === 'asset_cc0' && el.props) {
           base.source = el.props.source || 'polyhaven';

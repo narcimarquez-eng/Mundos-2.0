@@ -2187,7 +2187,9 @@
   }
 
   // --- Lagos: vaso de orilla irregular excavado en el terreno ---
-  function excavarLago(esc, el) {
+  // orillaSuave: el suelo cruza el nivel del agua sin escalón y la orilla no sale en zigzag. No es lo normal porque los
+  // mundos generados por semilla tienen que salir idénticos siempre.
+  function excavarLago(esc, el, orillaSuave) {
     const t = esc.terreno, r = t.res, p = paso(esc), R = el.props.radio;
     const N = crearRuido((el.props.forma || 1) * 977 + 3);
     const rr = a => R * (0.78 + 0.34 * (N.fbm(Math.cos(a) * 1.4 + 5, Math.sin(a) * 1.4 + 5, 3) * 0.5 + 0.5));
@@ -2195,23 +2197,24 @@
     let minOrilla = Infinity, suma = 0;
     for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2, x = el.x + Math.cos(a) * rr(a), z = el.z + Math.sin(a) * rr(a); const h = alturaEn(esc, x, z); minOrilla = Math.min(minOrilla, h); suma += h; }
     const W = Math.max(minOrilla, suma / 32 - 2) - 0.35;
-    const prof = clamp(R * 0.07, 1.2, 6);
+    const prof = el.props.hondo > 0 ? clamp(el.props.hondo - 0.15, 0.2, 30) : clamp(R * 0.07, 1.2, 6);
     const reg = regionPincel(esc, el.x, el.z, R * 2);
     const rios = esc.caminos.filter(c => esRio(c) && c.puntos.length >= 2).map(c => ({ c, mu: muestrearCamino(c, 3) }));
     const enRio = (x, z) => rios.some(o => distanciaACamino(o.c, x, z, o.mu) < o.c.ancho * 1.2);
     for (let j = reg.j0; j <= reg.j1; j++) for (let i = reg.i0; i <= reg.i1; i++) {
       const x = -t.tam / 2 + i * p, z = -t.tam / 2 + j * p, dx = x - el.x, dz = z - el.z;
-      const dd = Math.hypot(dx, dz), tt = dd / rr(Math.atan2(dz, dx));
+      const dd = Math.hypot(dx, dz), ro = rr(Math.atan2(dz, dx)), tt = dd / ro;
+      const cerca = !orillaSuave ? 1 : Math.min(1, Math.abs(dd - ro) / (p * 1.5)); // distancia a la orilla, de 0 a 1 en celda y media
       const enDisco = dd < R * 1.4; // hasta donde se dibuja el agua del lago
       if (tt > 1.75 && !enDisco) continue;
       const k = j * r + i, h = t.alturas[k];
       if (tt < 1) {
         // vaso: hondo en el centro y subiendo suave hasta la orilla (justo por debajo del agua)
-        t.alturas[k] = Math.min(h, W - 0.15 - prof * Math.pow(1 - tt * tt, 0.8));
+        t.alturas[k] = Math.min(h, W - 0.15 * cerca - prof * Math.pow(1 - tt * tt, 0.8));
       } else if (tt < 1.35) {
         // orilla: del nivel del agua al terreno, en suave
-        const orilla = lerp(W + 0.08, h, suave((tt - 1) / 0.35));
-        t.alturas[k] = h > W + 0.08 ? Math.min(h, orilla) : (enRio(x, z) ? h : W + 0.08); // reborde que contiene el agua, salvo donde entra un río
+        const borde = W + 0.08 * cerca, orilla = lerp(borde, h, suave((tt - 1) / 0.35));
+        t.alturas[k] = h > borde ? Math.min(h, orilla) : (enRio(x, z) ? h : borde); // reborde que contiene el agua, salvo donde entra un río
       } else if (h < W + 0.1 && !enRio(x, z)) {
         // más reborde donde el terreno baja por fuera (entero mientras quede dentro del disco de agua)
         t.alturas[k] = lerp(W + 0.1, h, enDisco ? 0 : suave(clamp((tt - 1.35) / 0.4, 0, 1)));
