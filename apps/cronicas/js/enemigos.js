@@ -3,6 +3,8 @@
 //    expuesto (ventana de castigo).
 //  · Acólito de Cristal (distancia): flota, canaliza un orbe con un aro de aviso; la Lanza Arcana interrumpe el
 //    casteo y un tajo de espada devuelve el orbe.
+//  · Arquero (larga distancia): mantiene las distancias y tensa el arco con una línea y un aro que siguen al jugador y se
+//    fijan justo antes de soltar; la flecha va recta: se esquiva de lado, se corta con la espada o se frena con un relieve.
 //  · Guardián Colosal del Umbral (jefe, 2 fases): barrido amplio, golpe sísmico con onda que hay que saltar o
 //    esquivar y aplastamiento sobre la posición del jugador; en la fase 2 se protege con un escudo arcano.
 //  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
@@ -123,7 +125,7 @@ function crearGuardian() {
 }
 
 // Modelo animado por defecto de cada tipo (clave de MODELOS en modelos.js)
-const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia' };
+const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia', arquero: 'esqueletoArquero' };
 
 function crearAnimado(datos) {
   const anim = new ModeloAnimado(datos);
@@ -134,6 +136,8 @@ function crearAnimado(datos) {
   const cuerpo = new THREE.Group(), brazo = new THREE.Group(), arma = new THREE.Group();
   g.add(cuerpo); cuerpo.add(brazo); brazo.add(arma);
   const ud = { cuerpo, brazo, arma, manos: [new THREE.Object3D(), new THREE.Object3D()], altura: datos.def.altura, anim, nombre: datos.def.nombre };
+  ud.flecha = anim.obj.getObjectByName('Flecha') || null; // arqueros: la flecha del modelo solo se ve al tensar
+  if (ud.flecha) ud.flecha.visible = false;
   if (datos.def.ataque === 'ElementalShot') {
     // brillo arcano en la mano del bastón (halo aditivo, sin PointLight: no recompila materiales)
     const halo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.3, 2.2), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -158,6 +162,7 @@ const TIPOS = {
   centinela: { vida: 70, radio: 0.7, vel: 2.4, velPersigue: 4.6, aggro: 17, rango: 2.9, crear: crearCentinela },
   bestia: { vida: 55, radio: 0.9, vel: 2.6, velPersigue: 6.2, aggro: 21, rango: 2.6, carga: 0.7, dano: 14, radioTajo: 3.2, ia: 'centinela', crear: crearCentinela },
   acolito: { vida: 42, radio: 0.6, vel: 2.0, velPersigue: 3.4, aggro: 24, rango: 15, crear: crearAcolito },
+  arquero: { vida: 48, radio: 0.6, vel: 2.0, velPersigue: 3.6, aggro: 32, rango: 26, crear: crearCentinela },
   guardian: { vida: 1000, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
@@ -176,6 +181,30 @@ export const CAMPEONES = {
   grom: { nombre: 'Grom, Señor de la Orilla', vida: 280, escala: 1.35, dano: 23, color: '#7fe8ff' }
 };
 const AGUANTE_CAMPEON = 34; // daño de un solo golpe que lo aturde
+
+// Tiro del arquero: tensa `carga` s; los últimos `fija` s ya no corrige la puntería (aviso para esquivar)
+export const TIRO = { carga: 1.35, fija: 0.4, vel: 34, dano: 14, alcance: 55 };
+
+// Distancia en planta de p al tramo a→b: a 34 m/s la flecha avanza más de un metro por fotograma
+export function distanciaTramo(p, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  const k = l2 > 1e-9 ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / l2)) : 0;
+  return Math.hypot(p.x - ax - dx * k, p.z - az - dz * k);
+}
+
+let _piezasFlecha = null;
+function crearFlecha() {
+  const P = _piezasFlecha || (_piezasFlecha = {
+    asta: new THREE.CylinderGeometry(0.022, 0.022, 1, 6).rotateX(Math.PI / 2), punta: new THREE.ConeGeometry(0.06, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, 0.58),
+    plumas: new THREE.BoxGeometry(0.16, 0.012, 0.22).translate(0, 0, -0.42), estela: new THREE.CylinderGeometry(0.045, 0.005, 2.6, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, -1.6),
+    madera: new THREE.MeshStandardMaterial({ color: '#6b4a2a', roughness: 0.8 }), hierro: new THREE.MeshStandardMaterial({ color: '#ffb27a', emissive: new THREE.Color('#ff5a1e'), emissiveIntensity: 1.6 }),
+    luz: new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 0.9, 0.4), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  });
+  const g = new THREE.Group(), estela = new THREE.Mesh(P.estela, P.luz);
+  g.add(new THREE.Mesh(P.asta, P.madera), new THREE.Mesh(P.punta, P.hierro), new THREE.Mesh(P.plumas, P.madera), estela);
+  g.userData.estela = estela;
+  return g;
+}
 
 export class Enemigo {
   constructor(tipo, x, z, opts) {
@@ -220,10 +249,12 @@ export class GestorEnemigos {
     this.E = opts.E;
     this.esc = opts.esc;
     this.vfx = opts.vfx;
+    this.sdk = opts.sdk || null; // colisiones del motor: rocas y muros paran las flechas
     this.audio = opts.audio;
     this.al = opts.callbacks; // { danarJugador(d, desde, tipo), muerte(enemigo), golpeJefe(), faseJefe(n) }
     this.lista = [];
     this.orbes = [];
+    this.flechas = [];
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
     this.scene.add(this.grupo);
     this._tmp = new THREE.Vector3();
@@ -270,12 +301,14 @@ export class GestorEnemigos {
     this.lista.length = 0;
     for (const o of this.orbes) this._quitarOrbe(o);
     this.orbes.length = 0;
+    for (const f of this.flechas) this.grupo.remove(f.m);
+    this.flechas.length = 0;
     this.jefe = null;
   }
 
   _quitarModelo(e) {
     this.grupo.remove(e.modelo);
-    if (e.telegrafo) { this.vfx.quitar(e.telegrafo); e.telegrafo = null; }
+    this._cancelarTelegrafo(e);
     const b = this._barras.get(e);
     if (b) { this.grupo.remove(b.g); b.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
     this._barras.delete(e);
@@ -287,6 +320,7 @@ export class GestorEnemigos {
     this.quitarTodos();
     this.scene.remove(this.grupo);
     for (const k of Object.keys(mats)) { mats[k].dispose(); delete mats[k]; }
+    if (_piezasFlecha) { for (const x of Object.values(_piezasFlecha)) x.dispose(); _piezasFlecha = null; }
   }
 
   vivos() { return this.lista.filter(e => !e.muerto); }
@@ -316,7 +350,7 @@ export class GestorEnemigos {
     this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + alto * 0.55, e.pos.z), fuente === 'lanza' ? '#8fe8ff' : '#ffd27a', fuente === 'onda' ? 30 : 18);
     if (this.audio) { if (e.tipo === 'acolito') this.audio.cristal(2); else this.audio.impactoMetal(dano > 25); }
     // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
-    if (e.tipo === 'acolito' && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
+    if ((e.tipo === 'acolito' || e.tipo === 'arquero') && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
       this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0;
     } else if ((e.tipo === 'centinela' || e.tipo === 'bestia') && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= (e.campeon ? AGUANTE_CAMPEON : 16)) {
       e.estado = 'aturdido'; e.tEstado = 0;
@@ -348,6 +382,8 @@ export class GestorEnemigos {
 
   _cancelarTelegrafo(e) {
     if (e.telegrafo) { this.vfx.quitar(e.telegrafo); e.telegrafo = null; }
+    if (e.mira) { this.vfx.quitar(e.mira); e.mira = null; }
+    if (e.modelo.userData.flecha) e.modelo.userData.flecha.visible = false;
     e.ataqueActual = null;
   }
 
@@ -368,6 +404,133 @@ export class GestorEnemigos {
       }
     }
     return n;
+  }
+
+  // Flechas en vuelo que un tajo activo parte en dos
+  cortarFlechas(pos, rango) {
+    let n = 0;
+    for (const f of this.flechas) {
+      if (f.clavada || Math.hypot(f.m.position.x - pos.x, f.m.position.z - pos.z, (f.m.position.y - pos.y - 1.2) * 0.6) > rango) continue;
+      this.vfx.chispas(f.m.position, '#ffcf8a', 16);
+      f.vida = 0; n++;
+    }
+    if (n && this.audio) this.audio.impactoMetal(false);
+    return n;
+  }
+
+  _lanzarFlecha(e, apunta) {
+    const m = crearFlecha(), alto = e.modelo.userData.altura || 2;
+    m.position.set(e.pos.x + Math.sin(e.yaw) * 0.9, e.pos.y + alto * 0.74, e.pos.z + Math.cos(e.yaw) * 0.9);
+    const vel = new THREE.Vector3(apunta.x - m.position.x, apunta.y - m.position.y, apunta.z - m.position.z).normalize().multiplyScalar(TIRO.vel);
+    m.lookAt(m.position.x + vel.x, m.position.y + vel.y, m.position.z + vel.z);
+    this.grupo.add(m);
+    const tope = this._obstaculo(m.position, vel.clone().multiplyScalar(1 / TIRO.vel), TIRO.alcance); // dónde se clavará
+    this.flechas.push({ m, vel, vida: TIRO.alcance / TIRO.vel, tope, origen: e, clavada: false, evitada: false });
+  }
+
+  _actualizarFlechas(dt, jugador) {
+    for (let i = this.flechas.length - 1; i >= 0; i--) {
+      const f = this.flechas[i], p = f.m.position;
+      f.vida -= dt;
+      if (f.vida > 0 && !f.clavada) {
+        const ax = p.x, ay = p.y, az = p.z, jp = jugador.pos;
+        const choca = f.tope <= TIRO.vel * dt;
+        p.addScaledVector(f.vel, choca ? Math.max(0, f.tope) / TIRO.vel : dt);
+        f.tope -= TIRO.vel * dt;
+        // altura de la flecha al pasar junto al jugador
+        const l = Math.hypot(p.x - ax, p.z - az) || 1, k = Math.max(0, Math.min(1, ((jp.x - ax) * (p.x - ax) + (jp.z - az) * (p.z - az)) / (l * l))), y = ay + (p.y - ay) * k;
+        if (distanciaTramo(jp, ax, az, p.x, p.z) < 0.55 && y > jp.y - 0.1 && y < jp.y + 1.95) {
+          this.al.danarJugador(TIRO.dano, f.origen.pos, 'flecha');
+          this.vfx.chispas(p.set(jp.x, y, jp.z), '#ffb27a', 12);
+          f.vida = 0;
+        } else {
+          // si iba a donde estaba el jugador al empezar la esquiva en curso, la esquiva ha sido perfecta
+          if (!f.evitada && jugador.esquiva && this.al.esquivado && distanciaTramo(jugador.esquiva, ax, az, p.x, p.z) < 0.7) { f.evitada = true; this.al.esquivado(); }
+          const suelo = this.alturaEn(p.x, p.z);
+          if (choca || p.y < suelo) { if (p.y < suelo) p.y = suelo + 0.05; f.clavada = true; f.vida = 3; f.m.userData.estela.visible = false; this.vfx.chispas(p, '#c9a27a', 8); }
+        }
+      }
+      if (f.vida <= 0) { this.grupo.remove(f.m); this.flechas.splice(i, 1); }
+    }
+  }
+
+  // ¿Se puede estar en (x, z)? Sin agua ni un desnivel brusco desde donde está
+  _pisable(e, x, z) {
+    const h = this.alturaEn(x, z), d = Math.hypot(x - e.pos.x, z - e.pos.z) || 1;
+    return Math.abs(h - this.alturaEn(e.pos.x, e.pos.z)) / d < 0.7 && !(this.E.aguaEn(this.esc, x, z) > h + 0.25);
+  }
+
+  // Metros hasta la primera pared, roca o loma en esa dirección (unitaria); Infinity si no hay nada antes de max
+  _obstaculo(o, d, max) {
+    const r = this.sdk && this.sdk.raycast({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }, max);
+    return r ? r.distancia : Infinity;
+  }
+
+  // Línea de tiro sin una loma, una roca ni un muro de por medio
+  _tiroLibre(e, jp) {
+    const y0 = e.pos.y + 1.6, y1 = jp.y + 1.1;
+    for (let k = 1; k < 8; k++) if (this.alturaEn(e.pos.x + (jp.x - e.pos.x) * k / 8, e.pos.z + (jp.z - e.pos.z) * k / 8) > y0 + (y1 - y0) * k / 8) return false;
+    const o = { x: e.pos.x, y: y0, z: e.pos.z }, d = this._tmp.set(jp.x - o.x, y1 - y0, jp.z - o.z), l = d.length();
+    return this._obstaculo(o, d.multiplyScalar(1 / l), l) >= l - 0.8;
+  }
+
+  // --- Arquero ---
+  _iaArquero(e, dt, jugador, dist, dx, dz) {
+    const def = e.def, ud = e.modelo.userData, jp = jugador.pos, cara = Math.atan2(dx, dz);
+    let velMov = 0;
+    switch (e.estado) {
+      case 'patrulla': {
+        if (!e.objPatrulla || e.tEstado > 8) { const a = Math.random() * Math.PI * 2, x = e.home.x + Math.cos(a) * 4, z = e.home.z + Math.sin(a) * 4; e.tEstado = 0; e.objPatrulla = this._pisable(e, x, z) ? { x, z } : { x: e.home.x, z: e.home.z }; }
+        if (this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, def.vel) > 0.3) velMov = def.vel;
+        if (dist < def.aggro) { e.estado = 'persigue'; e.tEstado = 0; e.espera = 0.8 + Math.random(); }
+        break;
+      }
+      case 'persigue': {
+        if (dist > def.aggro * 1.7) { e.estado = 'patrulla'; e.tEstado = 0; break; }
+        // entre 11 y 24 m; si se le echan encima retrocede, pero sin alejarse de su puesto
+        const nx = dx / (dist || 1), nz = dz / (dist || 1), lado = Math.sin(e.t * 0.5 + e.home.x) > 0 ? 1 : -1;
+        let mx = -nz * lado * 0.45, mz = nx * lado * 0.45, v = def.velPersigue;
+        if (dist < 11) { mx -= nx; mz -= nz; } else if (dist > 24) { mx += nx; mz += nz; }
+        if (dist < 6) v *= 1.25;
+        const l = Math.hypot(mx, mz) || 1, x = e.pos.x + mx / l * v * dt, z = e.pos.z + mz / l * v * dt;
+        const lejosCasa = Math.hypot(x - e.home.x, z - e.home.z), antes = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z);
+        if ((lejosCasa < 16 || lejosCasa < antes) && this._pisable(e, e.pos.x + mx / l * 1.2, e.pos.z + mz / l * 1.2)) { e.pos.x = x; e.pos.z = z; velMov = v; }
+        this._girarHacia(e, cara, dt, 7);
+        if (e.tEstado > (e.espera || 1.4) && dist < def.rango + 6 && this._tiroLibre(e, jp)) {
+          e.estado = 'prepara'; e.tEstado = 0;
+          e.ataqueActual = { tipo: 'flecha', dur: TIRO.carga, x: jp.x, y: jp.y + 1.1, z: jp.z };
+          e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: 0.95, dur: TIRO.carga, color: '#ff5a2e' });
+          e.mira = this.vfx.mira(TIRO.carga);
+          if (this.audio) this.audio.tensar();
+        }
+        break;
+      }
+      case 'prepara': {
+        const a = e.ataqueActual, fijada = e.tEstado > a.dur - TIRO.fija;
+        if (!fijada) { a.x = jp.x; a.y = jp.y + 1.1; a.z = jp.z; this._girarHacia(e, cara, dt, 10); }
+        if (e.telegrafo) e.telegrafo.obj.position.set(a.x, this.alturaEn(a.x, a.z) + 0.14, a.z);
+        if (e.mira) e.mira.apuntar(e.pos.x, e.pos.y + ud.altura * 0.74, e.pos.z, a.x, a.y, a.z, fijada);
+        if (ud.flecha) ud.flecha.visible = e.tEstado > 0.15;
+        else ud.brazo.rotation.x = -Math.min(1, e.tEstado / a.dur) * 1.5;
+        if (e.tEstado >= a.dur) {
+          this._cancelarTelegrafo(e);
+          this._lanzarFlecha(e, a);
+          if (this.audio) this.audio.flecha();
+          e.estado = 'recupera'; e.tEstado = 0;
+        }
+        break;
+      }
+      case 'recupera': {
+        if (e.tEstado > 0.8) { e.estado = 'persigue'; e.tEstado = 0; e.espera = 1.1 + Math.random() * 1.3; ud.brazo.rotation.x = 0; }
+        break;
+      }
+      case 'aturdido': {
+        ud.cuerpo.rotation.x = -0.15;
+        if (e.tEstado > 0.9) { ud.cuerpo.rotation.x = 0; e.estado = 'persigue'; e.tEstado = 0; e.espera = 1; }
+        break;
+      }
+    }
+    this._posar(e, dt, velMov);
   }
 
   _lanzarOrbe(e, objetivoPos, dano) {
@@ -412,11 +575,13 @@ export class GestorEnemigos {
       if (dist > 90 && e.tipo !== 'guardian') { this._posar(e, dt, 0, dist > 140); continue; }
       if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
+      else if (e.tipo === 'arquero') this._iaArquero(e, dt, jugador, dist, dx, dz);
       else this._iaGuardian(e, dt, jugador, dist, dx, dz);
       this._barra(e, cam, dist);
       if (e.campeon && dist < 60 && Math.random() < dt * 14) this.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.5, e.pos.z, { color: e.color, vel: 0.5, subida: 1.3, vida: 1, tam: 0.2, dispersion: 1.1 });
     }
     this._actualizarOrbes(dt, jugador);
+    this._actualizarFlechas(dt, jugador);
     // separación sencilla entre enemigos
     for (let i = 0; i < this.lista.length; i++) for (let j = i + 1; j < this.lista.length; j++) {
       const a = this.lista[i], b = this.lista[j];

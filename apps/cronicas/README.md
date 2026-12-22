@@ -174,7 +174,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `audio.js` | Web Audio procedural: viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
 | `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb` o Guerrero León `modelos/guerrero_leon.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
-| `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
+| `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
@@ -217,6 +217,8 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/esqueleto_guerrero.glb` | Centinela Caído (Bastión de las Ruinas, cumbre) | `esqueleto_guerrero/esqueleto_guerrero_ligero_animado.glb` |
 | `modelos/orco_hacha.glb` | Saqueador del Umbral (valle, bosque, cascada) | `orco_hacha/orco_hacha_animado.glb` |
 | `modelos/orco_chaman.glb` | Chamán del Umbral (lanza orbes) | `orco_chaman/orco_chaman_animado.glb` |
+| `modelos/esqueleto_arquero.glb` | Arquero Caído (arco de los titanes, Bastión) | `esqueleto_arquero/esqueleto_arquero_animado.glb`: piezas unidas (16 → 3 órdenes de dibujo), de 45.000 a 18.000 triángulos y de 2,8 a 0,6 MB. Ver [`herramientas/arqueros/`](herramientas/arqueros/unir-piezas.mjs) |
+| `modelos/orco_arquero.glb` | Arquero del Umbral (bosque, cascada, agujas) | `orco_arquero/orco_arquero_animado.glb`, igual: 13 → 3 órdenes, 10.000 triángulos, 0,3 MB |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
 | `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |

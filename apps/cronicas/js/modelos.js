@@ -15,6 +15,10 @@ export const MODELOS = {
   esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
   orco: { url: base + 'orco_hacha.glb', altura: 2.4, ataque: 'Attack', golpe: 0.55, nombre: 'Saqueador del Umbral' },
   chaman: { url: base + 'orco_chaman.glb', altura: 2.35, ataque: 'ElementalShot', golpe: 0.49, nombre: 'Chamán del Umbral' },
+  // Arqueros: su clip Attack trae dos tiros (la flecha sale a los 0,55 s); el juego usa el primero y lanza su propia flecha.
+  // Preparados con herramientas/arqueros/unir-piezas.mjs
+  esqueletoArquero: { url: base + 'esqueleto_arquero.glb', altura: 2.2, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero Caído' },
+  orcoArquero: { url: base + 'orco_arquero.glb', altura: 2.35, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero del Umbral' },
   bestia: { url: base + 'bestia_acorazada.glb', altura: 1.75, ataque: 'Pounce', golpe: 0.85, cuadrupedo: true, nombre: 'Bestia Acorazada' },
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.

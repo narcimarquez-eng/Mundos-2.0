@@ -183,6 +183,25 @@ export class AudioAventura {
     o.connect(g); o2.connect(g); o.start(t); o2.start(t); o.stop(t + 0.4); o2.stop(t + 0.4);
   }
 
+  // Arco que se tensa (crujido grave que sube) y cuerda que suelta la flecha
+  tensar() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, s = this._fuenteRuido(false), f = c.createBiquadFilter();
+    f.type = 'bandpass'; f.Q.value = 9; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(720, t + 0.9);
+    const g = this._salida(false); this._env(g, t, 0.35, 0.2, 0.6);
+    s.connect(f); f.connect(g); s.start(t, Math.random(), 1.1);
+  }
+
+  flecha() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.16);
+    const g = this._salida(false); this._env(g, t, 0.003, 0.3, 0.16); o.connect(g); o.start(t); o.stop(t + 0.25);
+    const s = this._fuenteRuido(false), f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.5;
+    f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.3);
+    const gs = this._salida(true); this._env(gs, t, 0.01, 0.2, 0.28); s.connect(f); f.connect(gs); s.start(t, Math.random(), 0.4);
+  }
+
   esquiva() {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;

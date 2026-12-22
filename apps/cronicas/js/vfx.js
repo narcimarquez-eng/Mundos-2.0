@@ -249,6 +249,22 @@ export class VFX {
     return h;
   }
 
+  // Línea de puntería de un arquero. El efecto tiene apuntar(x0, y0, z0, x1, y1, z1, fijada)
+  mira(dur) {
+    const mat = new THREE.MeshBasicMaterial({ color: '#ff8a4a', transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false });
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), mat);
+    m.visible = false;
+    const e = this._agregar(m, dur + 0.5, () => {});
+    e.apuntar = (x0, y0, z0, x1, y1, z1, fijada) => {
+      m.visible = true;
+      m.position.set(x0, y0, z0); m.lookAt(x1, y1, z1);
+      const g = fijada ? 2.2 : 1;
+      m.scale.set(g, g, Math.hypot(x1 - x0, y1 - y0, z1 - z0));
+      mat.opacity = fijada ? 0.95 : 0.45; mat.color.set(fijada ? '#ff2a14' : '#ffb06a');
+    };
+    return e;
+  }
+
   // Onda expansiva (anillo que crece); devuelve el efecto para consultar el radio actual
   onda(x, z, opts) {
     const o = opts || {};

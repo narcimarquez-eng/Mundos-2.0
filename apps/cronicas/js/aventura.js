@@ -36,6 +36,7 @@ const SPAWNS = [
   ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30, 'orco'], ['bestia', -196, 42, null, 'colmillo'],
   ['acolito', 196, -36], ['acolito', 130, -54], ['centinela', 146, 6, 'orco', 'grom'], ['bestia', 128, -62], ['bestia', 196, -12],
   ['centinela', -7, -56], ['centinela', 7, -56],
+  ['arquero', -17, -56], ['arquero', -142, -156], ['arquero', -168, -14, 'orcoArquero'], ['arquero', 186, -14, 'orcoArquero'], ['arquero', 170, 108, 'orcoArquero'],
   ['bestia', 146, 111], ['centinela', 186, 112, 'orco'], ['acolito', 200, 104] // Desfiladero de las Agujas
 ];
 
@@ -154,7 +155,7 @@ export class ModoAventura {
     const preparar = () => (this.ctx.preparar ? this.ctx.preparar().catch(e => console.warn('[Crónicas] preparar', e)) : null);
     const [modelos] = await Promise.all([cargaModelos, preparar()]);
     if (!this.activo) return;
-    this.enemigos = new GestorEnemigos({
+    this.enemigos = new GestorEnemigos({ sdk: this.sdk,
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
       callbacks: {
         danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
@@ -703,6 +704,7 @@ export class ModoAventura {
     const a = ju.ataque;
     if (!a) return;
     const sc = this.j.sobrecarga > 0;
+    if (this.enemigos.cortarFlechas(ju.pos, sc ? 3.4 : 2.6)) { this.hud.aviso('¡Flecha cortada!', 0.9); ganarEsencia(this.j, 'golpe'); }
     if (r.empieza) {
       a.contra = usarContraataque(this.j);
       this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra);
@@ -876,7 +878,7 @@ export class ModoAventura {
       this.jugador.vel.x += dx / l * k; this.jugador.vel.z += dz / l * k;
       if (k > 6) this.jugador.vel.y = 4;
     }
-    if (tipo !== 'orbe') { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
+    if (tipo !== 'orbe' && tipo !== 'flecha') { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
     this.j.iframes = Math.max(this.j.iframes, 0.25);
     if (this.j.muerto) this._muerte();
   }
