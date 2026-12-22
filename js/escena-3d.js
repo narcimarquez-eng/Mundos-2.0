@@ -13,6 +13,7 @@ import { Vegetacion } from './vegetacion.js';
 import { VARIANTES_EZ, PRESETS_EZ_TREE } from './arboles-ez.js';
 import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
+import { MontesBorde, hayMontes } from './montes-borde.js';
 import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { crearAfloramiento } from './geo/afloramientos.js';
 import { crearConstruccion } from './geo/construcciones.js';
@@ -2915,6 +2916,7 @@ export class Escena3D {
     const ceder = () => new Promise(r => setTimeout(r, 0));
     camara.updateMatrixWorld();
     this.actualizar(0.05, camara);
+    this._montesAlDia(camara);
     const cp = camara.position, pueblos = () => (this.esc && this.o.pueblosReales !== false ? this.esc.elementos : []).some(el => el.tipo === 'pueblo' && el.props.cfg &&
       !(this.pueblosVivos && this.pueblosVivos.has(el.id)) && Math.hypot(cp.x - el.x, cp.y - E.alturaEn(this.esc, el.x, el.z), cp.z - el.z) <= 900);
     for (const fin = performance.now() + maximo; pueblos() && performance.now() < fin;) {
@@ -2972,6 +2974,7 @@ export class Escena3D {
     if (!camara) return;
     this._ultimaCamara = camara;
     this._ajustarResolucion();
+    this._montesAlDia(camara);
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
     if (this.o.recorteLejano && !this.o.editor) {
@@ -3067,7 +3070,32 @@ export class Escena3D {
     this.falda.visible = t.bordes !== 'infinito' || this.o.editor;
     this.gTerreno.add(this.falda);
     this._rango = E.rangoAlturas(esc);
+    this._montesSucios = true; this._tMontes = null; // escenario nuevo: sin esperar
     this.actualizarTerreno();
+  }
+
+  // Colinas o montañas alrededor del mapa (terreno.bordes; js/montes-borde.js). Se rehacen aquí, una vez, cuando
+  // cambian el borde del relieve, el material del suelo, el agua o el ajuste
+  _montesAlDia(camara) {
+    const hay = hayMontes(this.esc);
+    if (this._montesSucios && performance.now() - (this._tMontes || -1e9) > 350) {
+      this._montesSucios = false;
+      if (this.montes) { this.montes.liberar(); this.montes = null; }
+      if (hay && this.terreno) {
+        const cols = E.MATERIALES.map(m => new THREE.Color(m.color));
+        this.montes = new MontesBorde(this.esc, { E, suelos: this.mezcla ? this.suelos : null, calidad: this.o.calidad, terreno: this.terreno, agua: this.agua,
+          color: (esc, i, j, rango) => cols[E.materialEn(esc, i, j, rango)] || cols[1] });
+        this.gTerreno.add(this.montes.grupo);
+      }
+      this._tMontes = performance.now();
+    }
+    const cerrado = !!this.montes && this.montes.ver(camara);
+    if (this.falda) this.falda.visible = !cerrado && (this.o.editor || this.esc.terreno.bordes !== 'infinito');
+  }
+  // Cambia cómo termina el mapa: 'cortado', 'infinito', 'colinas' o 'montanas'
+  setBordes(modo) {
+    this.esc.terreno.bordes = modo; this._montesSucios = true; this._tMontes = null;
+    this.construirAgua();
   }
 
   // Dirección del sol y color de la luz rebotada (cálida a la hora dorada) para el terreno y el destello del agua
@@ -3625,6 +3653,7 @@ export class Escena3D {
     }
     pos.needsUpdate = true; col.needsUpdate = true;
     if (this.mezcla) this._refrescarMezcla({ i0, i1, j0, j1 }, this._rango);
+    if (i0 < 2 || j0 < 2 || i1 > r - 3 || j1 > r - 3) this._montesSucios = true;
     if (this.pradera) this.pradera.invalidar(i0 === 0 && j0 === 0 && i1 === r - 1 && j1 === r - 1 ? null : reg);
     if (!soloColor) {
       this.terreno.geometry.computeVertexNormals();
@@ -3722,6 +3751,7 @@ export class Escena3D {
 
   construirAgua() {
     const esc = this.esc, a = esc.terreno.agua;
+    if (hayMontes(esc) || this.montes) this._montesSucios = true;
     if (this.agua) { this.gTerreno.remove(this.agua); if (!this.agua.userData.marOceanico) this.agua.geometry.dispose(); this.agua = null; }
     if (!a.activa) return;
     const B = E.BIOMAS[esc.terreno.bioma] || E.BIOMAS.templado;

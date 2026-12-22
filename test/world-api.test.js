@@ -582,6 +582,11 @@ test('altura de la hierba: en todo el mapa, por zonas, guardada y remuestreada',
   // Volver a lo normal
   assert.ok(api.patch({ grassHeight: 1, paint: [{ height: 'default', pos: [0, 0], radius: 14, soft: 0 }] }).ok);
   assert.strictEqual(alto(0, 0), 1); assert.strictEqual(alto(40, 40), 1);
+  // Cómo termina el mapa: montañas si no se dice nada; se cambia, se guarda y se recarga
+  assert.strictEqual(ctx.esc.terreno.bordes, 'montanas');
+  assert.ok(api.patch({ mapEdge: 'hills' }).ok); assert.strictEqual(ctx.esc.terreno.bordes, 'colinas');
+  assert.strictEqual(api.getCurrentBlueprint().mapEdge, 'hills');
+  assert.strictEqual(E.deserializar(E.serializar(ctx.esc)).escenario.terreno.bordes, 'colinas');
   // Plantas silvestres: se ajustan, se guardan y se quitan
   assert.ok(api.patch({ wildPlants: 0.3 }).ok); assert.strictEqual(ctx.esc.terreno.plantasSilvestres, 0.3);
   assert.strictEqual(api.getCurrentBlueprint().wildPlants, 0.3);
