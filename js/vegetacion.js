@@ -16,6 +16,7 @@ export const DISTANCIAS = {
   alta: { cerca: 90, medio: 300, max: 5000, frame: 384, sombraMedio: true }
 };
 const FRAMES = 8;
+const FOTO = { ambiente: 2.5, sol: 2.1 }; // luz con la que se fotografía cada árbol, para que la foto se parezca al modelo cercano a mediodía
 
 // Atributos a Float32 sin intercalar (los .glb vienen cuantizados y comprimidos con meshopt)
 function aDecimal(geo) {
@@ -100,13 +101,45 @@ const LUZ_FISICA_FOLLAJE = THREE.ShaderChunk.lights_physical_pars_fragment
     'reflectedLight.directDiffuse += foliageDiffuseIrradiance * diffuseBRDF * ( 1.0 - F );'
   );
 
+// Dentro de una copa, buena parte de la luz del cielo llega rebotada en otras hojas: verdosa, no azul. Sin esto, las
+// copas de hoja gris (pinsapo) salen azules de cerca y verdes en la foto de lejos. uCopa.y = cuánto se corrige
+const LUZ_CIELO_COPA = `#include <lights_fragment_maps>
+  #if defined( RE_IndirectDiffuse )
+    vec3 luzCielo = irradiance;
+    #if defined( USE_ENVMAP ) && defined( STANDARD )
+      luzCielo = iblIrradiance;
+    #endif
+    luzCielo = mix(luzCielo, dot(luzCielo, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.93, 1.03, 0.88), uCopa.y);
+    #if defined( USE_ENVMAP ) && defined( STANDARD )
+      iblIrradiance = luzCielo;
+    #else
+      irradiance = luzCielo;
+    #endif
+  #endif
+  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+    radiance *= 0.35; // brillo del cielo: casi todo lo tapan las ramas de al lado
+  #endif`;
+// Al alejarse, los mipmaps promedian la opacidad y las ramitas finas dejan de pasar el corte: el árbol se quedaba calvo.
+// Se sube la opacidad con el nivel de mipmap. uCopa.x = cuánto por nivel
+const OPACIDAD_COPA = `
+  #ifdef USE_MAP
+    vec2 texel = vMapUv * vec2(textureSize(map, 0));
+    vec2 tdx = dFdx(texel), tdy = dFdy(texel);
+    diffuseColor.a *= 1.0 + uCopa.x * max(0.0, 0.5 * log2(max(dot(tdx, tdx), dot(tdy, tdy))));
+  #endif
+  #include <alphatest_fragment>`;
+export const COPA = { value: new THREE.Vector2(0.3, 0.7) };
+
 // Balanceo con el viento: tronco flexible + movimiento suave de viento por racimo de hojas en vertex shader
 // En hojas, desatura sutilmente cerezos rosados y copas amarillentas cuando el cielo/skybox es frío o brumoso
-function conViento(mat, viento, hojas, desatFrio) {
+export function conViento(mat, viento, hojas, desatFrio) {
   mat.onBeforeCompile = sh => {
     if (hojas) {
       sh.uniforms.uDesatFrio = desatFrio || { value: 0 };
-      sh.fragmentShader = 'uniform float uDesatFrio;\n' + sh.fragmentShader
+      sh.uniforms.uCopa = COPA;
+      sh.fragmentShader = 'uniform float uDesatFrio;\nuniform vec2 uCopa;\n' + sh.fragmentShader
+        .replace('#include <alphatest_fragment>', OPACIDAD_COPA)
+        .replace('#include <lights_fragment_maps>', LUZ_CIELO_COPA)
         .replace('#include <normal_fragment_begin>', NORMAL_SIN_GIRO)
         .replace('#include <lights_physical_pars_fragment>', LUZ_FISICA_FOLLAJE)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -140,7 +173,7 @@ function conViento(mat, viento, hojas, desatFrio) {
       transformed.y += sin(uViento * 3.65 + vLocal * 1.35) * 0.0065 * vHojaMask;
       transformed.z += cos(uViento * 2.45 + vLocal * 0.92) * 0.010 * vHojaMask;` : ''}`);
   };
-  mat.customProgramCacheKey = () => 'viento4' + (hojas ? 'H' : 'T');
+  mat.customProgramCacheKey = () => 'viento5' + (hojas ? 'H' : 'T');
 }
 
 const VERT_IMPOSTOR = /* glsl */`
@@ -192,7 +225,7 @@ const FRAG_IMPOSTOR = /* glsl */`
       float desat = clamp(uDesatFrio * (0.09 + 0.36 * esRosa + 0.34 * esAmarillo), 0.0, 0.52);
       col = mix(col, vec3(fLum) * vec3(0.96, 0.99, 1.03), desat);
     }
-    gl_FragColor = vec4(col * uLuz, 1.0); // borde suavizado: se recupera el color
+    gl_FragColor = vec4(col * uLuz * mix(0.8, 1.0, smoothstep(0.55, 0.95, uLuz)), 1.0); // borde suavizado: se recupera el color
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -280,6 +313,7 @@ export class Vegetacion {
       // ProcThreeTree ya trae AO/gradiente botánico por vértice: suavizamos solo normales radiales sin oscurecer doblemente
       normalesDeCopa([geos.copa, geos.copa_medio].filter(Boolean), def.procTree ? 0.56 : 0.84, !!def.procTree);
       matCopa.vertexColors = true;
+      if (def.tinteCopa) matCopa.color.set(def.tinteCopa);
       matCopa.roughness = Math.max(0.76, matCopa.roughness || 0.82);
       matCopa.alphaTest = Math.max(0.36, matCopa.alphaTest || 0.44); matCopa.transparent = false; matCopa.side = THREE.DoubleSide;
       matCopa.alphaToCoverage = true;
@@ -311,8 +345,8 @@ export class Vegetacion {
     const escena = new THREE.Scene();
     // materiales opacos para la foto (con alphaToCoverage la transparencia de las hojas acabaría en la textura)
     for (const [g, m] of esp.cerca) { const mf = m.clone(); mf.alphaToCoverage = false; mf.onBeforeCompile = m.onBeforeCompile; mf.customProgramCacheKey = () => m.customProgramCacheKey() + 'foto'; escena.add(new THREE.Mesh(g, mf)); }
-    escena.add(new THREE.AmbientLight('#dfe8f5', 0.95));
-    const sol = new THREE.DirectionalLight('#fff4e0', 2.6); escena.add(sol, sol.target);
+    escena.add(new THREE.AmbientLight('#d6e0ff', FOTO.ambiente));
+    const sol = new THREE.DirectionalLight('#fff4e0', FOTO.sol); escena.add(sol, sol.target);
     const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H - 0.01, -0.01, 0.01, 20);
     const antes = { rt: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alfa: r.getClearAlpha(), auto: r.autoClear, sombras: r.shadowMap.enabled, desat: this.ambienteFrio.value };
     this.ambienteFrio.value = 0;
