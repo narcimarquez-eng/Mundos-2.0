@@ -566,6 +566,14 @@ export class CamaraAventura {
     if (this.cinematica) {
       const c = this.cinematica;
       c.t += dt;
+      if (c.planos) {
+        const pl = c.planos[c.i], q = Math.min(1, c.t / pl.dur), s = q * q * (3 - 2 * q) * 0.35 + q * 0.65; // casi constante, sin arranque brusco
+        cam.position.lerpVectors(pl.de, pl.a, s);
+        cam.position.y = Math.max(cam.position.y, this.E.alturaEn(this.esc, cam.position.x, cam.position.z) + 1.2);
+        cam.lookAt(this._obj.lerpVectors(pl.mira, pl.miraA, s));
+        if (q >= 1) this.siguientePlano();
+        return;
+      }
       const k = Math.min(1, c.t / c.dur);
       const e = k * k * (3 - 2 * k);
       cam.position.lerpVectors(c.desde, c.hacia, e);
@@ -620,6 +628,18 @@ export class CamaraAventura {
   direccionMira(v) {
     return this.cam.getWorldDirection(v || new THREE.Vector3());
   }
+
+  // Escena de varios planos: { de, a, mira, miraA (Vector3), dur }. alPlano(i) avisa al empezar cada uno.
+  iniciarEscena(planos, alPlano) {
+    this.cinematica = { planos, i: -1, t: 0, alPlano };
+    this.siguientePlano();
+  }
+  siguientePlano() {
+    const c = this.cinematica; if (!c || !c.planos) return;
+    c.t = 0;
+    if (++c.i >= c.planos.length) { this.cinematica = null; this._inicializada = false; } else if (c.alPlano) c.alPlano(c.i);
+  }
+  saltarEscena() { if (this.cinematica && this.cinematica.planos) { this.cinematica = null; this._inicializada = false; } }
 
   iniciarCinematica(hacia, mirarA, dur, espera) {
     this.cinematica = { desde: this.cam.position.clone(), hacia: hacia.clone(), mirarA: mirarA.clone(), t: 0, dur: dur || 1.5, espera: espera || 0 };

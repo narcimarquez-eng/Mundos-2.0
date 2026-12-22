@@ -58,6 +58,7 @@ export class HUD {
       </div>
       <div class="av-fps"></div>
       <div class="av-velo"></div>
+      <div class="av-escena av-oculto"><p><b></b><span></span></p><button title="Enter o Esc">Saltar escena ▸▸</button></div>
       <div class="av-titulo av-oculto">
         <div class="av-orn"></div>
         <h1>Crónicas del<br>Umbral Roto</h1>
@@ -75,7 +76,7 @@ export class HUD {
       reticula: q('.av-reticula'), fijo: q('.av-fijo'), region: q('.av-region'),
       aviso: q('.av-aviso'), prompt: q('.av-prompt'), jefe: q('.av-jefe'),
       estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'), hora: q('.av-hora'),
-      sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'),
+      sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'), escena: q('.av-escena'),
       panel: q('.av-panel'), caja: q('.av-caja'), fps: q('.av-fps'), mute: q('.av-b-mute')
     };
     // Cinta de la brújula: cardinales y marcas cada 15°
@@ -84,6 +85,7 @@ export class HUD {
     for (let g = 0; g < 360; g += 15) { if (g % 45 === 0) continue; const t = el('div', 'av-tick'); this.$.cinta.appendChild(t); this._ticks.push({ c: t, g }); }
     this._marcas = new Map();
     this._tAviso = 0; this._tRegion = 0; this._tDanio = 0;
+    q('.av-escena button').addEventListener('click', e => { e.stopPropagation(); this.al.saltarEscena && this.al.saltarEscena(); });
     q('.av-b-mute').addEventListener('click', e => { e.stopPropagation(); this.al.mute && this.al.mute(); });
     q('.av-b-salir').addEventListener('click', e => { e.stopPropagation(); this.al.salir && this.al.salir(); });
     q('.av-b-ayuda').addEventListener('click', e => { e.stopPropagation(); this.al.ayuda && this.al.ayuda(); });
@@ -230,6 +232,15 @@ export class HUD {
 
   danio() { this.$.danio.classList.add('av-ver'); this._tDanio = 0.12; }
   velo(v) { this.$.velo.classList.toggle('av-ver', !!v); }
+  // Escena con texto: un corte a negro muy breve y la frase. Sin texto, se cierra (también con corte).
+  escena(quien, texto) {
+    const e = this.$.escena, v = this.$.velo; e.classList.toggle('av-oculto', !texto);
+    v.classList.remove('av-corte'); void v.offsetWidth; v.classList.add('av-corte');
+    if (!texto) return;
+    const p = e.querySelector('p'); p.querySelector('b').textContent = quien || ''; p.querySelector('span').textContent = texto;
+    p.classList.remove('av-entra'); void p.offsetWidth; p.classList.add('av-entra');
+    this._tAviso = this._tRegion = 0.001; // que no se pise con un aviso anterior
+  }
   cine(v) { document.body.classList.toggle('av-en-cine', !!v); }
 
   fijado(p) {
