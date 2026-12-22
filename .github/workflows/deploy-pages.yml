@@ -18,7 +18,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.publicar1.outputs.page_url || steps.publicar2.outputs.page_url || steps.publicar3.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -57,6 +57,28 @@ jobs:
         with:
           path: _site
 
+      # GitHub a veces tarda en registrar el artefacto recién subido («No artifacts named "github-pages" were found») y
+      # la publicación falla sin culpa del código: se reintenta dos veces. Si falla la tercera, el despliegue sale en rojo
       - name: Publicar en GitHub Pages
-        id: deployment
+        id: publicar1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Esperar antes del segundo intento
+        if: steps.publicar1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Publicar en GitHub Pages (segundo intento)
+        id: publicar2
+        if: steps.publicar1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Esperar antes del tercer intento
+        if: steps.publicar2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Publicar en GitHub Pages (tercer intento)
+        id: publicar3
+        if: steps.publicar2.outcome == 'failure'
         uses: actions/deploy-pages@v4
