@@ -248,6 +248,8 @@ WorldAPI.patch({
 
 **Altura de la hierba.** `grassHeight` (Blueprint y `patch`) la fija en todo el mapa: `'short'` (césped, 0,35), `'medium'` (1), `'tall'` (pradera salvaje, 1,8) o un número de 0,2 a 3. `paint` con `height` la cambia por zonas sin tocar qué crece.
 
+**Final del mapa.** `mapEdge` (Blueprint y `patch`): `mountains` (por defecto) o `hills` (por defecto en desierto y tropical) levantan una sierra o unas colinas alrededor del mapa, fuera de él, que el jugador no puede cruzar; donde el borde está bajo el agua sigue el mar, con la sierra al fondo. `open` deja agua o niebla hasta el horizonte y `cut` el bloque cortado. No quita sitio ni cambia las alturas. Solo se ve con la cámara dentro del mapa. `edgeTrees` (0 a 1; por defecto 0,6) pone árboles en esas laderas, de las especies de los bosques del mapa o, si no hay, del bioma. Desde código: `escena.setBordes('montanas')`.
+
 **Animales.** Lo más rápido: `wildlife: true` (o de 0 a 1) en el Blueprint o en `patch` reparte manadas por todo el mapa según el bioma y el lugar (pradera, bosque, montaña, orilla), lejos de casas, caminos y del punto de partida, y una bandada de pájaros. `wildlife: { density: 0.6, species: ['wolf', 'reindeer'] }` limita las especies. El reparto se convierte en POIs sueltos (`wild_1`…), que se guardan y se editan como los demás; en `patch` sustituye al anterior y `0` lo quita. Para un sitio concreto, un POI:
 
 ```js

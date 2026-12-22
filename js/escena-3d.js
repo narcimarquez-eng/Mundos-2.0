@@ -3086,6 +3086,7 @@ export class Escena3D {
     if (this._montesSucios && performance.now() - (this._tMontes || -1e9) > 350) {
       this._montesSucios = false;
       if (this.montes) { this.montes.liberar(); this.montes = null; }
+      this._arbolesMontes(false);
       if (hay && this.terreno) {
         const cols = E.MATERIALES.map(m => new THREE.Color(m.color));
         this.montes = new MontesBorde(this.esc, { E, suelos: this.mezcla ? this.suelos : null, calidad: this.o.calidad, terreno: this.terreno, agua: this.agua,
@@ -3095,7 +3096,35 @@ export class Escena3D {
       this._tMontes = performance.now();
     }
     const cerrado = !!this.montes && this.montes.ver(camara);
+    if (cerrado !== !!this._conArbolesMontes) this._arbolesMontes(cerrado);
     if (this.falda) this.falda.visible = !cerrado && (this.o.editor || this.esc.terreno.bordes !== 'infinito');
+  }
+  // Árboles en la ladera: los de los bosques del mapa y, si no hay bosques, los del bioma. Los dibuja la vegetación por instancias
+  _arbolesMontes(poner) {
+    this._conArbolesMontes = poner;
+    if (!this.vegetacion) return;
+    const veg = this.vegetacion, m = this.montes;
+    if (!poner || !m) { veg.quitar('montes-borde'); veg.borde.value.set(0, 0); return; }
+    veg.borde.value.set(m.m, m.bruma);
+    const sps = this.o.arbolesRealistas !== false && this.fotorrealismo.geometria ? this._especiesLadera() : [];
+    if (!sps.length) { veg.quitar('montes-borde'); return; }
+    if (!m.arboles) m.arboles = m.sitiosArboles();
+    veg.registrar('montes-borde', m.arboles.map(q => {
+      const sp = sps[q.a < 0.78 ? 0 : sps.length - 1], def = arbolModelo(sp);
+      return { e: def.ezTree ? sp + '#0' : def.procTree ? sp + '#0' : sp, x: q.x, y: q.y, z: q.z, alto: def.alto * (0.45 + q.b * 0.4), escXZ: 0.88 + q.c * 0.26, fondo: true,
+        rot: q.c * 6.283, tinte: 0.85 + q.b * 0.25, color: colorBotanicoArbol(sp, q.c, 0.7) };
+    }));
+  }
+  _especiesLadera() { // dos como mucho: cada una se descarga y se fotografía
+    const t = this.esc.terreno, cuenta = new Map(), frio = t.bioma !== 'tropical' && t.bioma !== 'otono';
+    // En la montaña mandan las coníferas; de la mezcla del bioma, solo ellas (el liquidámbar rojo desentona en verano)
+    const conifera = sp => /pin|abeto|cedro|picea|cipres|secuoya|araucaria/.test(sp);
+    const mez = (E.MEZCLA_BIOMA[t.bioma] || E.MEZCLA_BIOMA.templado).filter(sp => arbolModelo(sp) && (!frio || conifera(sp)));
+    for (const el of this.esc.elementos) if (el.tipo === 'bosque') for (const sp of el.props.especie === 'mixto' || !el.props.especie ? mez : [el.props.especie]) if (arbolModelo(sp)) cuenta.set(sp, (cuenta.get(sp) || 0) + (el.props.radio || 20));
+    const suyas = [...cuenta].sort((a, b) => b[1] - a[1]).map(q => q[0]);
+    if (t.bioma === 'desierto' || t.bioma === 'volcanico') return []; // laderas peladas
+    if (frio) { if (!suyas.some(conifera)) suyas.unshift('pinsapo'); suyas.sort((a, b) => conifera(b) - conifera(a)); }
+    return (suyas.length ? suyas : mez).slice(0, 2);
   }
   // Cambia cómo termina el mapa: 'cortado', 'infinito', 'colinas' o 'montanas'
   setBordes(modo) {
@@ -4596,6 +4625,7 @@ export class Escena3D {
     if (u.uNumCuevaCams) u.uNumCuevaCams.value = nCams;
   }
   reconstruirElementos() {
+    this._conArbolesMontes = null; // los bosques pueden haber cambiado de especie
     this.pradera.invalidar();
     this._zonasVientoCache = null;
     this._limpiarAssetsInstanciados();

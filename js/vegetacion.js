@@ -147,6 +147,8 @@ const VERT_IMPOSTOR = /* glsl */`
   uniform float uF, uW, uH;
   varying vec2 vUv;
   varying vec3 vTinte;
+  varying float vBrumaBorde;
+  uniform vec2 uBorde;
   #include <common>
   #include <fog_pars_vertex>
   void main() {
@@ -164,6 +166,8 @@ const VERT_IMPOSTOR = /* glsl */`
     #else
       vTinte = vec3(1.0);
     #endif
+    // Árboles de la sierra del borde: la misma bruma que su suelo (BORDE_MONTES en js/suelos.js)
+    vBrumaBorde = uBorde.y > 0.0 && max(abs(o.x), abs(o.z)) > uBorde.x ? 0.62 * smoothstep(0.12, 0.95, length(a) / uBorde.y) : 0.0;
     vec4 mvPosition = viewMatrix * vec4(w, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -174,6 +178,7 @@ const FRAG_IMPOSTOR = /* glsl */`
   uniform float uDesatFrio;
   varying vec2 vUv;
   varying vec3 vTinte;
+  varying float vBrumaBorde;
   #include <common>
   #include <fog_pars_fragment>
   void main() {
@@ -191,6 +196,9 @@ const FRAG_IMPOSTOR = /* glsl */`
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
+    #ifdef USE_FOG
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, vBrumaBorde);
+    #endif
   }`;
 
 export class Vegetacion {
@@ -202,6 +210,7 @@ export class Vegetacion {
     this.viento = { value: 0 };
     this.luz = { value: 1 };
     this.ambienteFrio = { value: 0 };
+    this.borde = { value: new THREE.Vector2(0, 0) }; // medio lado del mapa y escala de la bruma de la sierra (0 = sin sierra)
     this.especies = new Map();   // id → Promise<especie>
     this.listas = new Map();     // especie id → estado de dibujo
     this.registros = new Map();  // clave (id del elemento) → [árboles]
@@ -323,18 +332,19 @@ export class Vegetacion {
     this.ambienteFrio.value = antes.desat;
     r.setRenderTarget(antes.rt); r.setClearColor(antes.color, antes.alfa); r.autoClear = antes.auto; r.shadowMap.enabled = antes.sombras;
     const mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMapa: { value: null }, uF: { value: FRAMES }, uW: { value: W }, uH: { value: H } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMapa: { value: null }, uF: { value: FRAMES }, uW: { value: W }, uH: { value: H }, uBorde: { value: null } }]),
       vertexShader: VERT_IMPOSTOR, fragmentShader: FRAG_IMPOSTOR, fog: true
     });
     mat.uniforms.uMapa.value = rt.texture;
-    mat.uniforms.uLuz = this.luz;
+    mat.uniforms.uLuz = this.luz; mat.uniforms.uBorde = this.borde;
     mat.uniforms.uDesatFrio = this.ambienteFrio;
     mat.userData.sinSSAO = true;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
     return { mat, geo, rt };
   }
 
-  // --- Registro de árboles. arboles: [{ e: especie, x, y, z, alto (m, 0 = el del modelo), rot (rad), tinte }] ---
+  // --- Registro de árboles. arboles: [{ e: especie, x, y, z, alto (m, 0 = el del modelo), rot (rad), tinte,
+  // fondo: true = decorado al que no se llega: pasa del modelo completo a la foto, sin el nivel medio }] ---
   registrar(clave, arboles) {
     this.registros.set(clave, arboles);
     for (const a of arboles) this.especie(a.e);
@@ -372,6 +382,7 @@ export class Vegetacion {
         }
         this.s.set(alto * escXZ, alto, alto * escXZ);
         this.m4.compose(this.v, this.q, this.s).toArray(est.mat, i * 16);
+        est.fondo[i] = a.fondo ? 1 : 0;
         est.esf[i * 4] = a.x; est.esf[i * 4 + 1] = a.y + alto * 0.5; est.esf[i * 4 + 2] = a.z;
         est.esf[i * 4 + 3] = alto * Math.max(0.55, esp.ancho * 0.6 * Math.max(1, escXZ));
         if (a.color) col.set(a.color).multiplyScalar(a.tinte || 1);
@@ -391,7 +402,7 @@ export class Vegetacion {
       this.grupo.add(im); return im;
     };
     return {
-      cap, n: 0, mat: new Float32Array(cap * 16), esf: new Float32Array(cap * 4), col: new Float32Array(cap * 3),
+      cap, n: 0, mat: new Float32Array(cap * 16), esf: new Float32Array(cap * 4), fondo: new Uint8Array(cap), col: new Float32Array(cap * 3),
       cerca: esp.cerca.map(([g, m], k) => hacer(g, m, true, k === 0)),
       medio: esp.medio.map(([g, m], k) => hacer(g, m, this.d.sombraMedio, k === 0)),
       lejos: [hacer(esp.impostor.geo, esp.impostor.mat, false, false)]
@@ -418,7 +429,7 @@ export class Vegetacion {
         const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z, d = dx * dx + dy * dy + dz * dz;
         const m = est.mat.subarray(i * 16, i * 16 + 16), c = est.col.subarray(i * 3, i * 3 + 3);
         if (d < d1) { for (let k = 0; k < mc.length; k++) { mc[k].set(m, nc * 16); cc[k].set(c, nc * 3); } nc++; }
-        else if (d < d2) { for (let k = 0; k < mm.length; k++) { mm[k].set(m, nm * 16); cm[k].set(c, nm * 3); } nm++; }
+        else if (d < d2 && !est.fondo[i]) { for (let k = 0; k < mm.length; k++) { mm[k].set(m, nm * 16); cm[k].set(c, nm * 3); } nm++; }
         else if (d < d3) { ml.set(m, nl * 16); cl.set(c, nl * 3); nl++; }
       }
       const fijar = (lista, n) => { for (const im of lista) { im.count = n; for (const [a, w] of [[im.instanceMatrix, 16], [im.instanceColor, 3]]) { a.clearUpdateRanges(); if (n) a.addUpdateRange(0, n * w); a.needsUpdate = n > 0; } } };

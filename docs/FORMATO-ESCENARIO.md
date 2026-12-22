@@ -36,6 +36,7 @@ Unidades en **metros**. Ejes como en three.js: `x` y `z` en el suelo, `y` hacia 
 | `gen` | Parámetros con los que se generó: `{ tipo, escala, altura, octavas, base, semilla, riscos }` (`riscos`: 0–1, riscos en las laderas altas). `tipo`: `plano`, `colinas`, `montanas`, `isla`, `archipielago`, `valle`, `dunas`, `mesetas`, `canon`, `crater`, y de relieve llamativo `canones`, `desfiladero`, `mesas`, `acantilados`, `tepuis`. |
 | `agua` | `{ activa, nivel, color }`: plano de agua a esa altura (`color` null = el del bioma). `oceano` (opcional): `true` u objeto `{ viento, direccion, picado, marDeFondo }` = mar oceánico con oleaje (solo visual). |
 | `bordes` | Cómo termina el mapa: `cortado` (bloque), `infinito` (en el visor el agua llega al horizonte y no se dibuja el borde), `colinas` o `montanas` (sierra alrededor, fuera del mapa, que no se puede cruzar; no se guarda, sale del relieve del borde y de `gen.semilla`). |
+| `arbolesBorde` | Opcional, 0–1: árboles en las laderas de `colinas` y `montanas`. Sin definir = 0,6; 0 = ninguno. |
 | `cotaNieve` | Opcional: altura (m) a partir de la que el material automático es la «cima» del bioma (nieve en el templado). Sin ella, la cima es el 18 % más alto del terreno si hay más de 40 m de desnivel. |
 
 Materiales: 0 automático · 1 hierba · 2 hierba seca · 3 tierra · 4 roca · 5 arena · 6 nieve · 7 asfalto · 8 barro · 9 grava · 10 musgo · 11 ceniza · 12 hielo · 13 baldosa.

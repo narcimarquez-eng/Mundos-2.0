@@ -2452,7 +2452,9 @@ function panelEscenario() {
       }, v => v.toFixed(2) + '×'));
   }
   cuerpo.append(
-    selector('Bordes del mapa (se ven desde dentro)', t.bordes, [['cortado', 'Bloque (se ve el borde)'], ['infinito', 'Mar o niebla hasta el horizonte'], ['colinas', 'Colinas alrededor'], ['montanas', 'Montañas alrededor']], v => { puntoDeshacer(); escena.setBordes(v); programarGuardado(); }));
+    selector('Bordes del mapa (se ven desde dentro)', t.bordes, [['cortado', 'Bloque (se ve el borde)'], ['infinito', 'Mar o niebla hasta el horizonte'], ['colinas', 'Colinas alrededor'], ['montanas', 'Montañas alrededor']], v => { puntoDeshacer(); escena.setBordes(v); programarGuardado(); renderPanel(); }));
+  if (t.bordes === 'colinas' || t.bordes === 'montanas') cuerpo.append(
+    deslizador('Árboles en las laderas de alrededor', t.arbolesBorde == null ? 0.6 : t.arbolesBorde, 0, 1, 0.05, (v, fin) => { if (fin) { puntoDeshacer(); t.arbolesBorde = v; escena.setBordes(t.bordes); programarGuardado(); } }, v => Math.round(v * 100) + ' %'));
 
   escena.reconstruirSDK();
   const nCol = escena.sdk ? escena.sdk.colisionadores.length : 0;
