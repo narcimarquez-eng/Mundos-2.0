@@ -1144,6 +1144,25 @@ export class MundoSDK {
     return null;
   }
 
+  // Para la navegación (js/navegacion.js): altura del suelo pisable de una rampa, arco, tablero o construcción en (x, z), o null
+  static alturaSobre(c, x, z) {
+    const { lx, lz } = aLocalXZ(x, z, c.x, c.z, c.cos, c.sin);
+    if (Math.abs(lx) > c.hx || Math.abs(lz) > c.hz) return null;
+    if (c.forma === 'rampa') return c.yMin + clamp((lz + c.hz) / Math.max(0.01, c.hz * 2), 0, 1) * c.alto;
+    if (c.forma === 'arco') { const pf = perfilArcoRoca(c.vano, c.alto, c.espesor, lx); return pf ? c.baseY + pf.yTop : null; }
+    if (c.forma === 'puente_colgante') { const pf = perfilPuenteColgante(c.largo, c.flecha, lz); return pf ? c.baseY + pf.y + 0.06 : null; }
+    if (c.forma === 'superficie' && c.muestra) { const h = c.muestra(x, z); return h && !h.bloqueado ? h.y : null; }
+    return null;
+  }
+
+  // Ídem dentro de una cueva: [suelo, techo], o null fuera de ella
+  sueloCueva(cv, x, z) {
+    const q = this._consultarCueva(cv, x, z);
+    if (!q || q.dist > q.halfW - 0.1) return null;
+    const prof = profAbismoEnCueva(cv, q.sDist);
+    return [prof > 0.05 ? cv.y - prof : cv.y + 0.04, this._altoTechoCueva(cv, q, 0)];
+  }
+
   // Altura transitable más alta bajo un cuerpo (terreno + puentes + plataformas + casas + rampas)
   alturaSueloBajo(x, yPies, z, radio, pasoAlto) {
     const info = this.consultarPunto(x, z);
