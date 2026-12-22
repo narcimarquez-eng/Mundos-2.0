@@ -327,6 +327,8 @@ export function crearPartida() {
     ecos: 0,
     mejoras: sinMejoras(),
     campeones: [],       // campeones derrotados: no vuelven
+    regiones: [],        // regiones pisadas (mapa)
+    marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
     notas: [],
     tiempoJuego: 0
@@ -356,6 +358,8 @@ export function deserializarPartida(texto) {
     p.ecos = Math.max(0, Math.floor(Number(o.ecos) || 0)); // las partidas anteriores a los ecos empiezan con 0
     p.mejoras = Object.fromEntries(Object.keys(MEJORAS).map(k => [k, nivelDe(o, k)]));
     p.campeones = Array.isArray(o.campeones) ? o.campeones : [];
+    p.regiones = Array.isArray(o.regiones) ? o.regiones : [];
+    p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero
     const ag = crearPuzleAgujas();
     if (o.agujas && o.agujas.resuelto) { ag.resuelto = true; ag.encendidas = ag.encendidas.map(() => true); }

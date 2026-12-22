@@ -207,3 +207,27 @@ body.av-tactil .av-b-salir { font-size: 0; } body.av-tactil .av-b-salir::before 
 .av-forja button:disabled { opacity: 0.5; cursor: default; }
 .av-forja button:not(:disabled):hover { border-color: #ffd27a; }
 .av-forja b { color: #ffdca0; } .av-forja .av-pips { letter-spacing: 2px; color: #c9a6ff; } .av-forja small { font-family: system-ui, sans-serif; opacity: 0.9; }
+
+/* Mapa del reino */
+.av-p-mapa .av-caja { min-width: 0; max-width: 96vw; max-height: 96vh; padding: 12px 18px 14px; }
+.av-p-mapa .av-caja h3 { margin-bottom: 8px; font-size: 20px; }
+.av-m { display: flex; gap: 16px; align-items: stretch; justify-content: center; }
+.av-m-caja { --lado: min(calc(96vh - 78px), calc(94vw - 250px)); width: var(--lado); height: var(--lado); overflow: hidden; border: 2px solid #6b4a26; box-shadow: 0 0 0 3px rgba(20,12,6,0.8), 0 8px 26px rgba(0,0,0,0.7); background: #4a3420; }
+.av-m-caja.av-m-cerca { overflow: auto; touch-action: pan-x pan-y; }
+.av-m-hoja { position: relative; width: 100%; height: 100%; cursor: crosshair; }
+.av-m-cerca .av-m-hoja { width: 230%; height: 230%; }
+.av-m-hoja > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.av-m-region { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: 30%; text-align: center; font-size: clamp(9px, 1.7vh, 15px); font-weight: 700; line-height: 1.15; letter-spacing: 0.06em; color: #3a2512; text-shadow: 0 0 3px #f1e2bb, 0 0 6px #f1e2bb, 0 0 9px #f1e2bb; pointer-events: none; }
+.av-m-region.av-m-oculta { color: #d8c08c; text-shadow: 0 1px 4px #000; font-size: clamp(16px, 3.4vh, 30px); }
+.av-m-marca { position: absolute; transform: translate(-50%, -50%); width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid #ffd27a; background: rgba(24,16,9,0.88); font-size: 15px; color: #ffe9b8; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+.av-m-campeon { border-color: #ff8a5a; color: #ffb090; } .av-m-hoguera { border-color: #ffb04a; } .av-m-cofre { width: 24px; height: 24px; font-size: 13px; }
+.av-m-hecho { filter: grayscale(0.85); opacity: 0.75; }
+.av-m-hecho::after { content: '✓'; position: absolute; right: -7px; bottom: -7px; width: 15px; height: 15px; border-radius: 50%; background: #3f7a35; color: #fff; font: 700 11px/15px system-ui, sans-serif; text-align: center; }
+.av-m-propia { background: none; border: 0; box-shadow: none; font-size: 26px; transform: translate(-50%, -92%); pointer-events: none; }
+.av-m-yo { position: absolute; font-size: 24px; line-height: 1; color: #fff; -webkit-text-stroke: 1.5px #7a1710; text-shadow: 0 0 6px #ff4a2e, 0 0 12px #ff4a2e; pointer-events: none; }
+.av-m-lado { width: 190px; display: flex; flex-direction: column; justify-content: space-between; }
+.av-m-lado ul { list-style: none; margin: 0; padding: 0; } .av-m-lado li { margin: 5px 0; } .av-m-lado li span { display: inline-block; width: 24px; text-align: center; }
+.av-m-lado p { margin: 0 0 8px; min-height: 4.6em; }
+.av-m-lado .av-acciones { flex-direction: column; margin-top: 8px; } .av-m-lado .av-btn { padding: 10px 8px; }
+@media (orientation: portrait) { .av-m { flex-direction: column; align-items: center; } .av-m-caja { --lado: min(88vw, 60vh); } .av-m-lado { width: 100%; } .av-m-lado p { min-height: 0; } .av-m-lado .av-acciones { flex-direction: row; } }
+@media (max-height: 430px) { .av-m-lado p, .av-m-lado li { font-size: 13px; line-height: 1.3; } .av-m-marca { width: 25px; height: 25px; font-size: 12px; } .av-m-cofre { width: 20px; height: 20px; font-size: 11px; } .av-m-lado .av-btn { padding: 7px; font-size: 13px; } }

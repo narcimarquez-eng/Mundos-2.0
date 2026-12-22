@@ -18,6 +18,7 @@ import { GestorEnemigos, CAMPEONES } from './enemigos.js';
 import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
+import { MapaReino, marcadoresMapa } from './mapa.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
 
 // rutas propias de la app resueltas desde este módulo (no dependen de la página ni de <base>); ctx.rutaMundo la cambia
@@ -92,6 +93,7 @@ export class ModoAventura {
     this.audio = new AudioAventura();
     this.hud = new HUD({
       mute: () => this.alternarSilencio(), salir: () => this.confirmarSalir(), ayuda: () => this.mostrarControles(),
+      mapa: () => { if (this.estado === 'juego') this.mostrarMapa(() => this.reanudar()); },
       pantalla: () => pantallaCompleta(), pantallaDisponible: pantallaCompletaDisponible()
     });
     // Mandos táctiles (móvil / tableta): joystick, cámara por arrastre y botones de acción
@@ -202,6 +204,8 @@ export class ModoAventura {
     this.hud.cerrarPanel();
     this.partida = nueva || !this.guardado ? crearPartida() : this.guardado;
     this.j = crearEstadoJugador(this.partida, this.personaje);
+    // partidas anteriores al mapa: lo ya descubierto se deduce de sus hogueras
+    for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) this._pisarRegion(regionEn(h.x, h.z));
     this._avisoEcos = false; this.tLento = 0; this.tEsquiva = 0;
     this.mundo.sincronizar(this.partida);
     for (const s of SELLOS) if (this.partida.sellos[s] && !this.pilares[s]) this._crearPilar(s);
@@ -411,6 +415,7 @@ export class ModoAventura {
     const n = sellosActivos(this.partida);
     this.hud.panel('Pausa', `<p style="text-align:center">Sellos reactivados: <b>${n}/3</b> · Reliquias: <b>${this.partida.reliquias.length}/${Object.keys(RELIQUIAS).length}</b> · Campeones: <b>${this.partida.campeones.length}/${Object.keys(CAMPEONES).length}</b> · Ecos: <b>${this.partida.ecos}</b></p>`, [
       { texto: 'Continuar', accion: () => this.reanudar() },
+      { texto: 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this.pausa()) },
       { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
@@ -418,6 +423,39 @@ export class ModoAventura {
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
   }
+
+  // Mapa del reino. volver: qué hacer al cerrarlo. hoguera: si se abre descansando en ella, tocar otra hoguera viaja allí.
+  mostrarMapa(volver, hoguera) {
+    this.estado = 'pausa';
+    this._soltarPuntero();
+    if (!this.mapa) this.mapa = new MapaReino(this.E, this.esc, REGIONES);
+    const p = this.partida, ju = this.jugador, yo = { x: ju.pos.x, z: ju.pos.z, yaw: ju.yaw };
+    const campeones = SPAWNS.filter(s => s[4]).map(s => ({ id: s[4], nombre: CAMPEONES[s[4]].nombre, x: s[1], z: s[2] }));
+    const marcadores = marcadoresMapa(p, this.mundo, campeones, regionEn);
+    const ayuda = hoguera ? 'Toca una hoguera 🕯️ para viajar.' : 'Toca el mapa para poner una marca 📍 en la brújula; tócala para quitarla.';
+    const fila = (ico, txt, tipo) => { const l = marcadores.filter(m => m.tipo === tipo); return l.length ? `<li><span>${ico}</span> ${txt} <b>${l.filter(m => m.hecho).length}/${l.length}</b></li>` : ''; };
+    this.hud.panel('Mapa del reino', `<div class="av-m"><div class="av-m-caja"></div><div class="av-m-lado"><p class="av-m-info">${ayuda}</p>
+      <ul>${fila('🔥', 'Sellos', 'sello')}${fila('☠', 'Campeones vistos', 'campeon')}${fila('◈', 'Cofres vistos', 'cofre')}<li><span>🕯️</span> Hogueras <b>${p.hogueras.length}/${this.mundo.hogueras.length}</b></li></ul></div></div>`, [
+      { texto: 'Cerrar', accion: volver },
+      { texto: this.mapa.cerca ? 'Alejar' : 'Acercar', secundario: true, accion: () => { boton.textContent = this.mapa.acercar(caja, yo) ? 'Alejar' : 'Acercar'; } }
+    ], 'av-p-mapa');
+    const raiz = this.hud.$.caja, caja = raiz.querySelector('.av-m-caja'), info = raiz.querySelector('.av-m-info'), boton = raiz.querySelectorAll('.av-acciones button')[1];
+    raiz.querySelector('.av-m-lado').appendChild(raiz.querySelector('.av-acciones'));
+    const marcar = q => { p.marca = q; this.audio.ui(); this.guardar(); pintar(); };
+    const pintar = () => this.mapa.montar(caja, {
+      partida: p, marcadores, jugador: yo,
+      alTocar: (x, z) => { if (!hoguera) marcar(p.marca && Math.hypot(p.marca.x - x, p.marca.z - z) < 14 ? null : { x: Math.round(x), z: Math.round(z) }); },
+      alMarcador: m => {
+        const destino = hoguera && m.tipo === 'hoguera' && m.id !== hoguera.id && this.mundo.hogueras.find(h => h.id === m.id);
+        if (destino) { this._viajar(destino); return; }
+        info.textContent = m.nombre + (m.hecho ? { sello: ': reactivado', campeon: ': derrotado', cofre: ': abierto', jefe: ': sellado' }[m.tipo] || '' : hoguera && m.tipo === 'hoguera' ? ': estás aquí' : '');
+        if (!hoguera && !m.hecho) marcar({ x: Math.round(m.x), z: Math.round(m.z) });
+      }
+    });
+    pintar();
+  }
+
+  _pisarRegion(r) { if (r && !this.partida.regiones.includes(r.id)) this.partida.regiones.push(r.id); }
 
   reanudar() {
     this.hud.cerrarPanel();
@@ -439,13 +477,18 @@ export class ModoAventura {
 
   _escucharEntrada() {
     const c = this.renderer.domElement;
-    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    const teclasJuego = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR', 'KeyE', 'KeyV', 'KeyM', 'KeyN', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     this._on(window, 'keydown', e => {
       if (!this.activo) return;
       if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
       if (teclasJuego.has(e.code)) e.preventDefault();
       if (e.code === 'Escape') { if (this.estado === 'pausa' && !document.pointerLockElement) this.reanudar(); else if (this.estado === 'juego') this.pausa(); return; }
       if (e.code === 'KeyM') { this.alternarSilencio(); return; }
+      if (e.code === 'KeyN' && !e.repeat) {
+        if (this.estado === 'juego') this.mostrarMapa(() => this.reanudar());
+        else if (this.estado === 'pausa' && this.hud.$.panel.classList.contains('av-p-mapa')) this.hud.$.caja.querySelector('.av-acciones button').click();
+        return;
+      }
       if (e.code === 'KeyF' && !e.repeat) { pantallaCompleta(); return; }
       if (e.repeat) { this.teclas.add(e.code); return; }
       this.teclas.add(e.code);
@@ -1093,7 +1136,8 @@ export class ModoAventura {
     const destinos = this.mundo.hogueras.filter(q => q.id !== h.id && this.partida.hogueras.includes(q.id));
     const botones = destinos.map(q => ({ texto: 'Viajar: ' + q.nombre.replace('Hoguera de la ', '').replace('Hoguera del ', ''), secundario: true, accion: () => this._viajar(q) }));
     const sube = hayMejoraDisponible(this.partida);
-    botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() }, { texto: `Forja rúnica · ${this.partida.ecos} ❖`, secundario: !sube, accion: () => this._forja(h) });
+    botones.unshift({ texto: 'Levantarse', accion: () => this.reanudar() }, { texto: `Forja rúnica · ${this.partida.ecos} ❖`, secundario: !sube, accion: () => this._forja(h) },
+      { texto: 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this._panelHoguera(h), h) });
     this.hud.panel(h.nombre, '<p style="text-align:center">Descansas junto al fuego. Vida, estamina y viales restaurados; la partida se ha guardado.<br><small>Los enemigos del reino han vuelto a alzarse.</small></p>', botones);
   }
 
@@ -1143,9 +1187,12 @@ export class ModoAventura {
         this.audio.fuego();
       }
     }
+    const mk = this.partida.marca;
+    if (mk && Math.hypot(p.x - mk.x, p.z - mk.z) < 7) { this.partida.marca = null; this.hud.aviso('Has llegado a tu marca', 1.6); }
     const r = regionEn(p.x, p.z);
     if (r && r !== this.regionActual) {
       this.regionActual = r;
+      this._pisarRegion(r);
       if (!this.fase && this.estado !== 'cine') this.hud.region(r.nombre, r.sub);
       this.audio.setAmbiente({ viento: r.id === 'cumbre' || r.id === 'agujas' ? 1 : 0.5, cristal: r.id === 'cascada' ? 1 : 0 });
     }
@@ -1178,6 +1225,7 @@ export class ModoAventura {
       marcas.push({ id, icono, rumbo: (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dist: Math.hypot(dx, dz), tenue });
     };
     for (const s of SELLOS) if (!this.partida.sellos[s]) { const b = this.mundo.altarSellos[s]; add('s-' + s, ICONO_SELLO[s], b.x, b.z); }
+    if (this.partida.marca) add('marca', '📍', this.partida.marca.x, this.partida.marca.z);
     if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
     for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) add('h-' + h.id, '🕯️', h.x, h.z, true);
     for (const c of this.mundo.cofres) if (!c.abierto && Math.hypot(c.x - p.x, c.z - p.z) < 70) add('c-' + c.id, '◈', c.x, c.z);

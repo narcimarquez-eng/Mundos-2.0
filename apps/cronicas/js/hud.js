@@ -14,7 +14,7 @@ export const CONTROLES = [
   ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
   ['E', 'Interactuar · hogueras · cofres'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
-  ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
+  ['N', 'Mapa del reino'], ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
 ];
 
 export class HUD {
@@ -49,6 +49,7 @@ export class HUD {
         <div class="av-cont">0/3</div>
       </div>
       <div class="av-esquina">
+        <button class="av-mini av-b-mapa av-oculto" title="Mapa del reino (N)">🗺</button>
         <button class="av-mini av-b-pantalla" title="Pantalla completa (F)">⛶</button>
         <button class="av-mini av-b-mute" title="Silenciar (M)">🔊</button>
         <button class="av-mini av-b-ayuda" title="Controles">⌨</button>
@@ -85,6 +86,7 @@ export class HUD {
     q('.av-b-mute').addEventListener('click', e => { e.stopPropagation(); this.al.mute && this.al.mute(); });
     q('.av-b-salir').addEventListener('click', e => { e.stopPropagation(); this.al.salir && this.al.salir(); });
     q('.av-b-ayuda').addEventListener('click', e => { e.stopPropagation(); this.al.ayuda && this.al.ayuda(); });
+    q('.av-b-mapa').addEventListener('click', e => { e.stopPropagation(); this.al.mapa && this.al.mapa(); });
     q('.av-b-pantalla').addEventListener('click', e => { e.stopPropagation(); this.al.pantalla && this.al.pantalla(); });
     if (this.al.pantallaDisponible === false) q('.av-b-pantalla').classList.add('av-oculto');
     for (const b of r.querySelectorAll('.av-esquina button')) b.addEventListener('mousedown', e => e.stopPropagation());
@@ -111,6 +113,7 @@ export class HUD {
 
   setJuegoVisible(v) {
     for (const k of ['brujula', 'objetivo', 'reticula', 'estado', 'sellos']) this.$[k].classList.toggle('av-oculto', !v);
+    this.raiz.querySelector('.av-b-mapa').classList.toggle('av-oculto', !v);
   }
 
   // ---- Barras y contadores ----

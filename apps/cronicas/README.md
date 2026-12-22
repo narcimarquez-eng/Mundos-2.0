@@ -55,6 +55,7 @@ renombras ids del Blueprint, actualiza también ese módulo.
 | E | Interactuar: hogueras (descansar, guardar, viaje rápido), cofres, tótems, pedestal, braseros |
 | V | Primera / tercera persona |
 | Rueda | Distancia de la cámara |
+| N | Mapa del reino |
 | M | Silenciar el audio |
 | F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
@@ -134,6 +135,15 @@ etiquetas `apple-mobile-web-app-*`.
   grandes, tienen barra propia, encadenan dos tajos y solo los aturden los golpes fuertes. Al caer no vuelven; en su lugar
   sale un enemigo normal. La brújula los marca con ☠ a menos de 110 m.
 
+## Mapa del reino (`js/mapa.js`)
+
+Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dibuja el motor (`js/mapa-ilustrado.js`).
+
+- Las regiones sin pisar salen tapadas (`partida.regiones`). Los sellos se ven siempre; las hogueras, al descubrirlas; los
+  campeones y los cofres, al entrar en su región. ✓ marca lo ya hecho.
+- Tocar el mapa o un marcador pone una marca 📍 (`partida.marca`) que sale en la brújula y se quita al llegar.
+- Si se abre descansando, tocar otra hoguera descubierta viaja hasta ella.
+
 ## Progresión
 
 - **Sello del Bosque** (oeste): gira los tres tótems (E o Lanza) hasta que el haz recorra los tres y llegue al santuario.
@@ -168,6 +178,7 @@ etiquetas `apple-mobile-web-app-*`.
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
+| `mapa.js` | Mapa del reino: marcadores según lo explorado (lógica probada en `test/mapa.test.js`) y panel |
 | `calidad.js` | Niveles de calidad gráfica (Automática/Baja/Media/Alta), preferencia guardada y aplicación al motor (incluido el agua realista del lago) |
 | `tactil.js` | Mandos táctiles (joystick analógico, cámara por arrastre, botones de acción con multitáctil) y pantalla completa con giro a horizontal |
 | `hud.js` | HUD DOM (`css/aventura.css`): título, brújula con marcadores, barras, sellos, avisos, paneles |
