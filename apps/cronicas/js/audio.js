@@ -341,6 +341,14 @@ export class AudioAventura {
     this._env(g, t, 0.25, 0.13, 1.4); o.connect(g); o.start(t); o.stop(t + 1.75);
   }
 
+  // Bramido del ciervo espectral
+  bramido() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, g = this._salida(true), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1500, t + 0.5); lp.frequency.linearRampToValueAtTime(420, t + 1.5);
+    this._env(g, t, 0.12, 0.17, 1.4); lp.connect(g);
+    for (const k of [1, 1.504, 2.01]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(105 * k, t); o.frequency.linearRampToValueAtTime(172 * k, t + 0.45); o.frequency.linearRampToValueAtTime(92 * k, t + 1.5); o.connect(lp); o.start(t); o.stop(t + 1.6); }
+  }
+
   silbido() {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;

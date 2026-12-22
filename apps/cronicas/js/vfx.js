@@ -243,6 +243,21 @@ export class VFX {
     });
   }
 
+  // Franja en el suelo por donde va a pasar una embestida; se llena de atrás adelante y sigue el relieve
+  telegrafoRecto(x, z, { largo, ancho, yaw, dur, color = '#ff5a2e' }) {
+    const N = 24, grupo = new THREE.Group(), sn = Math.sin(yaw), cs = Math.cos(yaw), col = new THREE.Color(color), y0 = this.alturaEn(x, z);
+    const tira = (w, brillo, op) => {
+      const g = new THREE.PlaneGeometry(w, largo, 2, N).rotateX(Math.PI / 2).translate(0, 0, largo / 2), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getZ(i); p.setY(i, this.alturaEn(x + sn * b + cs * a, z + cs * b - sn * a) - y0 + 0.14); }
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(brillo), transparent: true, opacity: op, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      m.renderOrder = 4; grupo.add(m); return m;
+    };
+    tira(ancho, 1, 0.2);
+    const relleno = tira(ancho * 0.86, 1.5, 0.42), total = relleno.geometry.index.count, desde = relleno.geometry.attributes.position.getZ(0) > largo / 2; // orden de las filas del plano
+    grupo.position.set(x, y0, z); grupo.rotation.y = yaw;
+    return this._agregar(grupo, dur, (e, k) => { const n = Math.round(k * N) * (total / N); relleno.geometry.setDrawRange(desde ? total - n : 0, n); });
+  }
+
   _alturaMaxDisco(x, z, r) {
     let h = this.alturaEn(x, z);
     for (let a = 0; a < 6; a++) { const an = a / 6 * Math.PI * 2; h = Math.max(h, this.alturaEn(x + Math.cos(an) * r * 0.8, z + Math.sin(an) * r * 0.8)); }

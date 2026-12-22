@@ -32,7 +32,7 @@ export const AJUSTES = {
   multContra: 1.6,          // el primer tajo tras una esquiva perfecta
   tiempoContra: 2.6,        // s para aprovecharlo
   tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
-  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, dragon: 220, campeon: 90, cofre: 40, sello: 60 },
+  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60 },
   ecosNoche: 1.5            // de noche hay más criaturas y sus ecos valen más
 };
 
