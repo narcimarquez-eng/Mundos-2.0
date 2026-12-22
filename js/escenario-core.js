@@ -2015,6 +2015,14 @@
     const ras = rasante(esc, mu, opts.ventana || Math.round(10 / Math.max(1, paso(esc) * 0.75)), camino.cerrado);
     if (opts.perfil && !esRio(camino)) for (let k = 0; k < ras.length; k++) ras[k] = opts.perfil(mu[k].d, ras[k]);
     const t = esc.terreno, r = t.res, p = paso(esc);
+    // opts.bases [{ x, z, r, h }]: suelos ya llanos (edificios) que no se tocan; el camino llega a su altura poco a poco
+    const bases = esRio(camino) ? [] : (opts.bases || []).filter(b => mu.some(m => Math.hypot(m.x - b.x, m.z - b.z) < b.r + 60));
+    for (const b of bases) {
+      let cerca = 0; mu.forEach((m, k) => { if (Math.hypot(m.x - b.x, m.z - b.z) < Math.hypot(mu[cerca].x - b.x, mu[cerca].z - b.z)) cerca = k; });
+      if (Math.hypot(mu[cerca].x - b.x, mu[cerca].z - b.z) > b.r + camino.ancho / 2 + 4) continue;
+      const largo = clamp(Math.abs(ras[cerca] - b.h) * 11, 6, 55);
+      for (let k = 0; k < ras.length; k++) { const d = Math.abs(mu[k].d - mu[cerca].d) - b.r; if (d < largo) ras[k] = lerp(ras[k], b.h, d <= 0 ? 1 : suave(1 - d / largo)); }
+    }
     const rio = esRio(camino), prof = rio ? profundidadRio(camino) : 0;
     let margenK = null;
     if (rio) { // el agua solo baja: rasante que nunca sube en el sentido del río; el cauce se excava por debajo
@@ -2049,7 +2057,8 @@
       const mk = margenK ? Math.min(80, margenK[bk]) : margen;
       if (best > medio + mk) continue;
       if (opts.respetar && opts.respetar(mu[bk].d)) continue;
-      const w = best <= medio ? 1 : suave(1 - (best - medio) / mk);
+      let w = best <= medio ? 1 : suave(1 - (best - medio) / mk);
+      for (const b of bases) { const d = Math.hypot(b.x - x, b.z - z) - b.r; if (d < 3) w *= d <= 0 ? 0 : suave(d / 3); }
       const k = j * r + i;
       if (rio) {
         // cauce redondeado: más hondo en el centro; solo excava, nunca levanta

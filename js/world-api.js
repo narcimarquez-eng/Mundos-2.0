@@ -5,9 +5,10 @@ import { assetRegistry } from './asset-registry.js';
 import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, SITE_KINDS } from './world-medicion.js';
 import { modoTrazo, aplicarTrazo, resolverRelacion, expandirColocacion, conjunto, miembrosConjunto, CONJUNTOS } from './world-composicion.js';
 import { revisar } from './world-revision.js';
+import { buscarRuta, basesLlanas } from './world-rutas.js';
 import { zonaDeImagen, leerImagen } from './world-imagen.js';
 
-export const WORLD_API_VERSION = '2.4.0';
+export const WORLD_API_VERSION = '2.5.0';
 
 const DEG = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -1470,7 +1471,7 @@ function clearVegetationAlongPath(E, esc, cam) {
   }
 }
 
-function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
+function buildPathBetween(E, esc, pathCfg, placedById, idx, rng, notes) {
   if (!pathCfg || typeof pathCfg !== 'object') return null;
   const tipo = resolvePathType(pathCfg.style || pathCfg.type);
   const ancho = clamp(Number(pathCfg.width) || (tipo === 'riachuelo' ? 5.5 : 4.2), 1.5, 24);
@@ -1478,7 +1479,12 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
 
   let puntos = null;
   let refA = null, refB = null;
-  if (Array.isArray(pathCfg.points) && pathCfg.points.length >= 2) {
+  const refDe = ref => { const q = ref ? resolvePathEndpoint(E, esc, ref, placedById) : null; return q && q.el ? String((q.el.props && q.el.props._bpId) || q.el.id) : null; };
+  const conPuntos = Array.isArray(pathCfg.points) && pathCfg.points.length >= 2, suaveRuta = normalizeKey(pathCfg.route) === 'gentle' && tipo !== 'riachuelo';
+  const bases = basesLlanas(E, esc, LEVEL_TYPES_NATIVE);
+  if (conPuntos) {
+    refA = refDe(pathCfg.from); refB = refDe(pathCfg.to);
+    if (pathCfg.from && pathCfg.to && rng) rng(); // el mismo azar que si no llevara points: los demás caminos no cambian
     puntos = pathCfg.points
       .map(parseXZ)
       .filter(Boolean)
@@ -1521,6 +1527,16 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
 
   if (!puntos || puntos.length < 2) return null;
 
+  // route: 'gentle' → busca por dónde subir sin cuestas, rodeando agua y objetos (los points dados son lugares de paso)
+  let rutaHecha = null;
+  if (suaveRuta) {
+    const paradas = conPuntos ? puntos : [puntos[0], puntos[puntos.length - 1]];
+    rutaHecha = buscarRuta(E, esc, paradas, { ancho, tipo, bases, maxSlope: pathCfg.maxSlope, ajustar: pathCfg.adjustTerrain !== false });
+    if (rutaHecha) puntos = rutaHecha.points;
+    if (notes && !rutaHecha) notes.push(`Camino "${pathCfg.name || pathCfg.id || idx + 1}": no hay ruta por tierra entre sus extremos (falta un puente o están rodeados de agua); se traza directo.`);
+    else if (notes && !rutaHecha.ok) notes.push(`Camino "${pathCfg.name || pathCfg.id || idx + 1}": la ruta más suave que hay sube ${rutaHecha.maxSlope}°.`);
+  }
+
   // Sin duplicados: un camino nuevo entre los mismos POIs (en cualquier sentido) sustituye al anterior
   if (refA && refB) {
     for (let i = esc.caminos.length - 1; i >= 0; i--) {
@@ -1541,9 +1557,10 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng) {
   });
 
   if (refA && refB) { cam._bpFrom = refA; cam._bpTo = refB; }
+  if (conPuntos || rutaHecha) cam._bpPuntos = true; // al guardar, sus puntos mandan sobre from/to
 
   if (pathCfg.adjustTerrain !== false && typeof E.ajustarTerrenoACamino === 'function') {
-    E.ajustarTerrenoACamino(esc, cam, { margen: Math.max(4, ancho * 0.9) });
+    E.ajustarTerrenoACamino(esc, cam, { margen: Math.max(4, ancho * 0.9), bases });
   }
   clearVegetationAlongPath(E, esc, cam);
   return cam;
@@ -2070,6 +2087,7 @@ export function getBlueprintSchema(E) {
       'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, water y POIs (por id; remove: true los quita) sin regenerar el mundo. paths sustituye TODOS los caminos; addPaths añade. terrainZones retoca el relieve ya hecho (mismas zonas que terrain.zones; objetos y caminos se recolocan). place repite objetos por relaciones. paint pinta suelo y vegetación. Devuelve { ok, report }.',
       'WorldAPI.surveyTerrain({ cells, center, size })': 'Mapa de alturas en texto con agua, laderas y paredes (cells 4..64, defecto 16; center y size amplían una zona). Úsalo antes de colocar nada.',
       'WorldAPI.probe(punto | [puntos] | { from, to, step })': 'Mide altura, pendiente, agua, material y vegetación en puntos exactos, o el perfil entre dos puntos (desnivel, pendiente máxima, si cruza agua).',
+      'WorldAPI.findRoute({ from, to, via, width, maxSlope })': 'Busca un camino sin cuestas entre dos puntos o POIs, rodeando agua, paredes y objetos. Devuelve { points, length, maxSlope, ok, bridges } sin tocar el mundo, o null si no se llega por tierra. Para trazarlo directamente: paths[].route "gentle". Para cambiar un camino ya hecho: patch({ updatePaths: [{ id, route: "gentle" }] }) o con points.',
       'WorldAPI.findSites({ kind, near, within, count, radius, maxSlope, minHeight, length })': `Busca sitios libres. kind: ${SITE_KINDS.join(' | ')}. flat = explanada de radius m; cliff = pie de una pared de minHeight m con su rotation (realisticWaterfall: true si admite cascada realista); shore = orilla; summit = cima; river = points de un cauce de length m con pendiente suave (admite rápidos realistas).`,
       'WorldAPI.captureMap({ center, size, grid, width })': 'Plano cenital con cuadrícula en metros, curvas de nivel, agua, caminos y objetos con su id: { dataUrl, legend, … }. También vale el preset "map" en captureViews.',
       'WorldAPI.loadHeightImage(src, { min, max, cells, invert, smooth, pos, size, soft, apply })': 'Async. Convierte una imagen de alturas (blanco = max, negro = min, en metros; ruta del sitio, data URL, archivo o canvas) en una zona heightmap: { zone, … }. Pon zone en terrain.zones de loadBlueprint, o usa apply: true para aplicarla al mundo actual. cells = detalle (8..257, defecto 129). Las partes transparentes no tocan el terreno.',
@@ -2239,6 +2257,8 @@ export function getBlueprintSchema(E) {
       paths: {
         type: 'array',
         itemShape: {
+          route: '"gentle" = busca sola una ruta sin cuestas, rodeando agua, paredes y objetos y usando los puentes que ya haya (points, si los das, son lugares de paso); sin route va directo',
+          maxSlope: 'grados máximos con route gentle (defecto 22)',
           from: '<poi_id> | zone | [x, z]',
           to: '<poi_id> | zone | [x, z]',
           points: '[{ x, z }, …] o [[x, z], …] (2 o más; en lugar de from/to: trazado exacto). En un river el agua corre del primer punto al último y nunca sube: ordénalos de la parte alta a la baja',
@@ -2520,7 +2540,7 @@ export function crearWorldAPI(ctx) {
         if (c.realista) out.realistic = true;
         if (c.cerrado) out.closed = true;
         if (c._bpFrom && c._bpTo) { out.from = c._bpFrom; out.to = c._bpTo; }
-        else out.points = (c.puntos || []).map(p => ({ x: round2(p.x), z: round2(p.z) }));
+        if (!(c._bpFrom && c._bpTo) || c._bpPuntos) out.points = (c.puntos || []).map(p => ({ x: round2(p.x), z: round2(p.z) }));
         return out;
       })
     };
@@ -2582,6 +2602,14 @@ export function crearWorldAPI(ctx) {
 
     surveyTerrain(opts) {
       return reconocer(E, escenarioActivo('surveyTerrain'), opts || {});
+    },
+
+    // Ruta sin cuestas entre dos sitios (no cambia nada): { points, length, maxSlope, ok, bridges } o null si no se llega por tierra
+    findRoute(opts = {}) {
+      const esc = escenarioActivo('findRoute'), vacio = new Map();
+      const paradas = [opts.from, ...(Array.isArray(opts.via) ? opts.via : []), opts.to].map(q => resolvePathEndpoint(E, esc, q, vacio));
+      if (paradas.some(q => !q)) throw new Error('WorldAPI.findRoute: from, to y via deben ser [x, z], { x, z } o el id de un POI que exista.');
+      return buscarRuta(E, esc, paradas.map(q => ({ x: q.x, z: q.z })), { ancho: clamp(Number(opts.width) || 4, 1.5, 24), maxSlope: opts.maxSlope, bases: basesLlanas(E, esc, LEVEL_TYPES_NATIVE) });
     },
 
     findSites(opts) {
@@ -2696,7 +2724,7 @@ export function crearWorldAPI(ctx) {
         let createdPathsCount = 0;
         if (Array.isArray(bp.paths)) {
           bp.paths.forEach((pCfg, idx) => {
-            const cam = buildPathBetween(E, esc, pCfg, placedById, idx, rng);
+            const cam = buildPathBetween(E, esc, pCfg, placedById, idx, rng, buildWarnings);
             if (cam) createdPathsCount++;
             else buildWarnings.push(`Camino #${idx + 1} omitido: no se pudieron resolver los extremos (${pCfg && pCfg.from} -> ${pCfg && pCfg.to}).`);
           });
@@ -3002,7 +3030,7 @@ export function crearWorldAPI(ctx) {
           : (Array.isArray(patch.addPaths) ? patch.addPaths : null);
         if (pathsToBuild && pathsToBuild.length) {
           pathsToBuild.forEach((pCfg, idx) => {
-            const cam = buildPathBetween(E, esc, pCfg, placedById, esc.caminos.length + idx, rng);
+            const cam = buildPathBetween(E, esc, pCfg, placedById, esc.caminos.length + idx, rng, patchWarnings);
             if (cam) {
               roadsDirty = true;
               if (pCfg.adjustTerrain !== false) terrainDirty = true;
@@ -3012,6 +3040,20 @@ export function crearWorldAPI(ctx) {
             }
           });
         }
+
+        // updatePaths: cambia caminos por id o name y deja los demás como están
+        if (Array.isArray(patch.updatePaths)) patch.updatePaths.forEach(q => {
+          const k = q ? normalizeKey(q.id || q.name) : '', i = esc.caminos.findIndex(c => k && (normalizeKey(c.id) === k || normalizeKey(c.nombre) === k));
+          if (i < 0) { patchWarnings.push(`updatePaths: camino "${q && (q.id || q.name)}" no encontrado.`); return; }
+          const v = esc.caminos[i], resto = esc.caminos.slice();
+          const cfg = Object.assign({ style: v.tipo, width: v.ancho, closed: v.cerrado, realistic: v.realista, from: v._bpFrom, to: v._bpTo }, q, { name: q.id && q.name ? q.name : v.nombre });
+          if (!q.points && q.from == null && q.to == null) cfg.points = q.route ? [v.puntos[0], v.puntos[v.puntos.length - 1]] : v.puntos;
+          esc.caminos.length = 0;
+          const cam = buildPathBetween(E, esc, cfg, placedById, i, null, patchWarnings);
+          if (cam) { cam.id = v.id; resto[i] = cam; roadsDirty = terrainDirty = sdkDirty = true; }
+          else patchWarnings.push(`updatePaths: "${v.nombre}" se queda como estaba: extremos inválidos.`);
+          esc.caminos.splice(0, esc.caminos.length, ...resto);
+        });
 
         if (Array.isArray(patch.place)) patch.place.forEach((item, k) => {
           const c = expandPlace(E, esc, item, k, placedById, placedSolids);
@@ -3414,7 +3456,7 @@ export function crearWorldAPI(ctx) {
       }
 
       // Dónde está cada aviso y cómo arreglarlo (js/world-revision.js)
-      const rev = revisar(E, esc);
+      const rev = revisar(E, esc, basesLlanas(E, esc, LEVEL_TYPES_NATIVE));
       const porAviso = new Set(['EXTREME_SLOPE', 'UNDERWATER_POI', 'POI_OVERLAP', 'OUT_OF_BOUNDS']);
       let arreglos = 0;
       for (const w of warnings) {

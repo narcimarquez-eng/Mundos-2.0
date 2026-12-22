@@ -525,3 +525,43 @@ test('imagen de alturas: gris a metros, transparencia y detalle', async () => {
   assert.ok(Math.abs(E.alturaEn(ctx.esc, 0, 40) - 15) < 0.6);
   assert.ok(zonaDeImagen({ data, width: w, height: h }, { min: 5, max: 25, invert: true }).heights[16][0] > 24);
 });
+
+test('caminos: route gentle rodea la pared, updatePaths cambia uno solo y las bases siguen llanas', async () => {
+  const { ctx, api } = await nuevaAPI();
+  // Meseta de 20 m con una sola rampa por el sur: en línea recta hay que trepar la pared
+  const bp = {
+    size: 256, res: 129, terrain: { preset: 'plains', seed: 5, reliefScale: 0.2, zones: [{ mode: 'flatten', pos: { x: 0, z: 0 }, radius: 160, targetHeight: 20 },
+      { mode: 'cliff', pos: { x: 60, z: 0 }, radius: 44, height: 24, talud: 0.15 }, { mode: 'ramp', pos: { x: 60, z: 122 }, to: { x: 60, z: 22 }, width: 24, fromHeight: 20, toHeight: 44 }] },
+    pois: [{ id: 'casa', type: 'house', pos: [-60, 0] }, { id: 'torre', type: 'watchtower', pos: [60, 0] }],
+    paths: [{ name: 'Recto', style: 'dirt', width: 3, points: [[-60, -60], [0, -70], [40, -90]] }, { name: 'Subida', style: 'dirt', width: 3.5, from: 'casa', to: 'torre', route: 'gentle' }]
+  };
+  const r = api.loadBlueprint(bp); assert.ok(r.ok, r.error);
+  const camino = n => ctx.esc.caminos.find(c => c.nombre === n);
+  const subida = E.muestrearCamino(camino('Subida'), 3), largo = subida[subida.length - 1].d;
+  assert.ok(largo > 160, 'da un rodeo: ' + Math.round(largo) + ' m');
+  assert.ok(!r.report.warnings.some(w => w.code === 'PATH_STEEP'), JSON.stringify(r.report.warnings));
+  const desnivel = id => { const el = ctx.esc.elementos.find(q => q.props._bpId === id), h = [0, 1, 2, 3, 4, 5, 6, 7].map(k => E.alturaEn(ctx.esc, el.x + Math.cos(k * Math.PI / 4) * 4, el.z + Math.sin(k * Math.PI / 4) * 4)); return Math.max(...h) - Math.min(...h); };
+  assert.ok(desnivel('torre') < 0.3 && desnivel('casa') < 0.3, 'el camino no tuerce las bases');
+  // Guardado y recargado, la ruta es la misma y sigue unida a sus POIs
+  const antes = JSON.stringify(camino('Subida').puntos), foto = api.getCurrentBlueprint();
+  assert.strictEqual(foto.paths[1].from, 'casa');
+  assert.ok(api.loadBlueprint(foto).ok);
+  assert.strictEqual(JSON.stringify(camino('Subida').puntos), antes);
+  // Trazado recto: el aviso trae un arreglo que se aplica solo a ese camino
+  assert.ok(api.loadBlueprint(Object.assign({}, bp, { paths: [bp.paths[0], Object.assign({}, bp.paths[1], { route: undefined })] })).ok);
+  const w = api.getSceneReport().warnings.find(q => q.code === 'PATH_STEEP'); assert.ok(w, 'falta PATH_STEEP');
+  const recto = JSON.stringify(camino('Recto').puntos), id = camino('Subida').id;
+  const pr = api.patch({ updatePaths: [{ id, route: 'gentle' }] }); assert.ok(pr.ok, pr.error);
+  assert.strictEqual(ctx.esc.caminos.length, 2);
+  assert.strictEqual(JSON.stringify(camino('Recto').puntos), recto);
+  assert.strictEqual(camino('Subida').id, id);
+  assert.ok(!api.getSceneReport().warnings.some(q => q.code === 'PATH_STEEP'));
+  // Consulta sin tocar nada, usando un puente para pasar el agua
+  assert.ok(api.findRoute({ from: 'casa', to: 'torre' }).ok);
+  const isla = api.loadBlueprint({ size: 256, res: 129, water: { active: true, level: 6 }, terrain: { preset: 'plains', seed: 5, zones: [{ mode: 'flatten', pos: { x: 0, z: 0 }, radius: 160, targetHeight: 9 }, { mode: 'valley', points: [[0, -128], [0, 128]], width: 26, depth: 9 }] }, pois: [], paths: [] });
+  assert.ok(isla.ok, isla.error);
+  assert.strictEqual(api.findRoute({ from: [-60, 0], to: [60, 0] }), null);
+  assert.ok(api.patch({ addPois: [{ id: 'puente', type: 'structure', kind: 'puente_piedra', pos: [0, 40], rotation: 0, length: 36, exact: true }] }).ok);
+  const cruza = api.findRoute({ from: [-60, 0], to: [60, 0] });
+  assert.ok(cruza && cruza.bridges === 1, JSON.stringify(cruza));
+});
