@@ -349,7 +349,7 @@ export function dibujarPlano(E, esc, opts = {}, crearCanvas) {
   for (const el of esc.elementos || []) {
     if (Math.abs(el.x - c.x) > lado / 2 + 20 || Math.abs(el.z - c.z) > lado / 2 + 20) continue;
     const id = String((el.props && el.props._bpId) || el.id), R = Math.max(3, Math.min(400, (E.radioElemento(el) || 3)) / lado * S), X = px(el.x), Z = pz(el.z);
-    const bosque = el.tipo === 'bosque' || el.tipo === 'plantio';
+    const bosque = el.tipo === 'bosque' || el.tipo === 'plantio' || el.tipo === 'animales';
     g.strokeStyle = bosque ? '#7dff7a' : el.tipo === 'lago' ? '#8fd0ff' : '#ffd23f'; g.lineWidth = 1.5; g.setLineDash(bosque ? [5, 4] : []);
     g.beginPath(); g.arc(X, Z, R, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
     if (!bosque && el.tipo !== 'lago') {

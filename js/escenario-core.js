@@ -218,6 +218,48 @@
   };
 
   // ---------------------------------------------------------------------------
+  // Animales de tierra (tipo `animales`, js/animales.js). Modelos y movimientos de animaJS (MIT), en assets/models/animales/<id>.glb,
+  // a tamaño real y horneados con tools/animales/hornear.mjs.
+  //   en: nombres que entienden las IA (WorldAPI species); el primero es el que se enseña y se guarda en los Blueprints
+  //   v: m/s al paso y a la carrera; susto: m a los que huye de quien se acerca; largo: m de cuerpo; grupo: manada normal
+  //   manso: no huye; bajo: la hierba lo tapa y abre más claro; sitio: dónde vive (pradera, bosque, montana, orilla); biomas: donde sale solo con `wildlife` automático
+  const TEMPLADOS = ['templado', 'otono'];
+  const ANIMALES = {
+    ciervo: { n: 'Ciervo', en: ['stag', 'red_deer', 'buck', 'elk_stag'], v: [1.2, 8], susto: 18, largo: 2.2, grupo: 1, sitio: 'bosque', biomas: TEMPLADOS },
+    cierva: { n: 'Cierva', en: ['deer', 'doe', 'hind'], v: [1.1, 8], susto: 17, largo: 1.8, grupo: 4, sitio: 'pradera', biomas: TEMPLADOS },
+    corzo: { n: 'Corzo', en: ['roe_deer', 'gazelle', 'antelope'], v: [0.9, 6.5], susto: 16, largo: 1.2, grupo: 2, sitio: 'bosque', biomas: ['templado', 'otono', 'tropical'] },
+    jabali: { n: 'Jabalí', en: ['boar', 'wild_boar'], v: [1, 6], susto: 12, largo: 1.7, grupo: 3, sitio: 'bosque', biomas: ['templado', 'otono', 'tropical'] },
+    zorro: { n: 'Zorro', en: ['fox', 'red_fox'], v: [0.8, 5.5], susto: 13, largo: 1.1, grupo: 1, sitio: 'bosque', biomas: ['templado', 'otono', 'nevado', 'desierto'] },
+    lobo: { n: 'Lobo', en: ['wolf', 'wolves', 'grey_wolf'], v: [1.1, 7], susto: 14, largo: 1.8, grupo: 4, sitio: 'bosque', biomas: ['nevado', 'otono', 'volcanico'] },
+    lince: { n: 'Lince', en: ['lynx', 'bobcat', 'wildcat'], v: [0.8, 5.5], susto: 16, largo: 1.1, grupo: 1, sitio: 'bosque', biomas: ['nevado', 'tropical', 'desierto'] },
+    oso: { n: 'Oso pardo', en: ['bear', 'brown_bear', 'grizzly'], v: [1, 4.6], susto: 9, largo: 2.2, grupo: 1, sitio: 'bosque', biomas: ['templado', 'nevado', 'otono'] },
+    conejo: { n: 'Conejo', en: ['rabbit', 'bunny'], v: [0.5, 4.5], susto: 9, largo: 0.4, grupo: 4, sitio: 'pradera', biomas: ['templado', 'otono', 'tropical', 'desierto'] },
+    liebre: { n: 'Liebre', en: ['hare', 'jackrabbit'], v: [0.7, 6.5], susto: 11, largo: 0.6, grupo: 2, sitio: 'pradera', biomas: ['templado', 'desierto', 'nevado', 'volcanico'] },
+    ardilla: { n: 'Ardilla', en: ['squirrel', 'red_squirrel'], v: [0.5, 3], susto: 7, largo: 0.4, grupo: 3, sitio: 'bosque', biomas: ['templado', 'otono', 'tropical'] },
+    tejon: { n: 'Tejón', en: ['badger'], v: [0.6, 3.2], susto: 9, largo: 0.8, grupo: 1, sitio: 'bosque', biomas: TEMPLADOS },
+    nutria: { n: 'Nutria', en: ['otter'], v: [0.6, 3], susto: 9, largo: 1.1, bajo: true, grupo: 2, sitio: 'orilla', biomas: ['templado', 'otono', 'tropical', 'nevado'] },
+    rebeco: { n: 'Rebeco', en: ['chamois', 'mountain_goat'], v: [0.9, 6.5], susto: 17, largo: 1.2, grupo: 4, sitio: 'montana', biomas: ['templado', 'otono', 'nevado'] },
+    ibice: { n: 'Íbice', en: ['ibex', 'alpine_ibex', 'bighorn', 'ram'], v: [0.9, 6], susto: 15, largo: 1.5, grupo: 3, sitio: 'montana', biomas: ['templado', 'nevado', 'desierto', 'volcanico'] },
+    reno: { n: 'Reno', en: ['reindeer', 'caribou'], v: [1.1, 7], susto: 16, largo: 2, grupo: 5, sitio: 'pradera', biomas: ['nevado'] },
+    alce: { n: 'Alce', en: ['moose', 'elk'], v: [1.3, 7.5], susto: 12, largo: 2.7, grupo: 1, sitio: 'orilla', biomas: ['nevado', 'otono'] },
+    bisonte: { n: 'Bisonte', en: ['bison', 'buffalo', 'wisent'], v: [1.1, 7], susto: 10, largo: 2.8, grupo: 5, sitio: 'pradera', biomas: ['templado', 'otono', 'nevado'] },
+    marmota: { n: 'Marmota', en: ['marmot', 'groundhog', 'prairie_dog'], v: [0.45, 2.4], susto: 8, largo: 0.6, grupo: 4, sitio: 'montana', biomas: ['templado', 'otono', 'nevado'] },
+    caballo: { n: 'Caballo', en: ['horse', 'wild_horse', 'pony'], v: [1.4, 9.5], susto: 12, largo: 2.3, grupo: 3, manso: true, sitio: 'pradera', biomas: [] },
+    burro: { n: 'Burro', en: ['donkey', 'mule'], v: [1.1, 7], susto: 10, largo: 1.9, grupo: 1, manso: true, sitio: 'pradera', biomas: [] },
+    vaca: { n: 'Vaca', en: ['cow', 'cattle', 'bull', 'ox'], v: [1.1, 5.5], susto: 8, largo: 2.4, grupo: 4, manso: true, sitio: 'pradera', biomas: [] },
+    oveja: { n: 'Oveja', en: ['sheep', 'lamb'], v: [0.9, 5], susto: 8, largo: 1.2, grupo: 7, manso: true, sitio: 'pradera', biomas: [] },
+    cabra: { n: 'Cabra', en: ['goat'], v: [0.9, 5.5], susto: 8, largo: 1.2, grupo: 4, manso: true, sitio: 'pradera', biomas: [] },
+    cerdo: { n: 'Cerdo', en: ['pig', 'hog'], v: [0.8, 4.5], susto: 7, largo: 1.5, grupo: 3, manso: true, sitio: 'pradera', biomas: [] },
+    perro: { n: 'Perro pastor', en: ['dog', 'border_collie', 'sheepdog'], v: [1, 6.5], susto: 7, largo: 1.1, grupo: 1, manso: true, sitio: 'pradera', biomas: [] }
+  };
+  // id de una especie a partir de su id o de cualquiera de sus nombres («deer», «Red Fox», «wolves»…); null si no la hay
+  Object.defineProperty(ANIMALES, 'resolver', { enumerable: false, value(nombre) {
+    const k = String(nombre == null ? '' : nombre).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s-]+/g, '_');
+    const busca = q => (Object.prototype.propertyIsEnumerable.call(ANIMALES, q) ? q : Object.keys(ANIMALES).find(id => ANIMALES[id].en.includes(q)) || null);
+    return k ? busca(k) || busca(k.replace(/es$/, '')) || busca(k.replace(/s$/, '')) : null;
+  } });
+
+  // ---------------------------------------------------------------------------
   // 3. Tipos de elemento (registro ampliable)
   // ---------------------------------------------------------------------------
   // Cada tipo: id, nombre, icono, grupo, forma ('punto' o 'area'), props por defecto y campos que se editan en el panel.
@@ -813,6 +855,14 @@
       { k: 'escombros', n: 'Sillares caídos y escombros', t: 'bool' },
       NUM('semilla', 'Semilla', 1, 99999, 1)
     ] });
+  // Animales de tierra (área): una manada que pasta, pasea y descansa dentro del radio (js/animales.js)
+  registrarTipo({ id: 'animales', nombre: 'Animales (manada)', icono: '🦌', grupo: 'naturaleza', forma: 'area', radioDefecto: 18,
+    props: { radio: 18, especie: 'cierva', cantidad: 4, caracter: 'auto', tamano: 1, semilla: 1 },
+    campos: [NUM('radio', 'Radio en el que viven', 3, 200, 1),
+      { k: 'especie', n: 'Especie', t: 'sel', op: Object.keys(ANIMALES).map(id => [id, ANIMALES[id].n]) },
+      NUM('cantidad', 'Cuántos', 1, 24, 1),
+      { k: 'caracter', n: 'Si alguien se acerca', t: 'sel', op: [['auto', 'Lo normal de la especie'], ['huidizo', 'Huyen'], ['manso', 'Se quedan']] },
+      NUM('tamano', 'Tamaño (×)', 0.4, 2.5, 0.05), NUM('semilla', 'Semilla', 1, 99999, 1)] });
   // Fauna ambiental ligera (bandadas de pájaros, murciélagos de cueva, luciérnagas y bancos de peces)
   registrarTipo({ id: 'fauna', nombre: 'Fauna ambiental', icono: '🦅', grupo: 'naturaleza',
     props: {
@@ -6652,7 +6702,7 @@
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, alturaCalzadaEn,
     esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
-    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES,
+    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
     FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,
     serializar, deserializar, remuestrear, bytesABase64, base64ABytes

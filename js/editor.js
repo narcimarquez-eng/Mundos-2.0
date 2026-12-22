@@ -1209,6 +1209,7 @@ function panelSeleccion() {
   if (el.tipo === 'fumarola_lava') panelDisenoFumarola(el, rehacerEl);
   if (el.tipo === 'ruina') panelDisenoRuina(el, rehacerEl);
   if (el.tipo === 'fauna') panelDisenoFauna(el, rehacerEl);
+  if (el.tipo === 'animales') panelDisenoAnimales(el, rehacerEl);
   if (el.tipo === 'portal_magico') panelDisenoPortal(el, rehacerEl);
   if (el.tipo === 'cofre_tesoro') panelDisenoCofre(el, rehacerEl);
   if (el.tipo === 'monolito') panelDisenoMonolito(el, rehacerEl);
@@ -1948,6 +1949,22 @@ function panelDisenoRuina(el, rehacerEl) {
         aviso('Piedra Poly Haven aplicada: ' + id);
       })
     )
+  );
+}
+
+function panelDisenoAnimales(el, rehacerEl) {
+  const p = el.props, ids = Object.keys(E.ANIMALES), grupo = lista => botones(...lista.map(id => boton(E.ANIMALES[id].n, () => {
+    puntoDeshacer();
+    p.especie = id; p.cantidad = E.ANIMALES[id].grupo; p.caracter = 'auto';
+    rehacerEl(); renderPanel();
+    aviso('Animales: ' + E.ANIMALES[id].n);
+  }, p.especie === id ? 'primario' : '')));
+  cuerpo.append(
+    titulo('Animales salvajes'),
+    ayuda('Pastan, pasean y se echan dentro del radio. En el Modo Prueba y en el paseo huyen de ti.'),
+    grupo(ids.filter(id => !E.ANIMALES[id].manso)),
+    titulo('Animales de granja'),
+    grupo(ids.filter(id => E.ANIMALES[id].manso))
   );
 }
 

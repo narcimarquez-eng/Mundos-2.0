@@ -13,6 +13,7 @@ import { Vegetacion } from './vegetacion.js';
 import { VARIANTES_EZ, PRESETS_EZ_TREE } from './arboles-ez.js';
 import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
+import { Animales } from './animales.js';
 import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { crearAfloramiento } from './geo/afloramientos.js';
 import { crearConstruccion } from './geo/construcciones.js';
@@ -950,6 +951,8 @@ registrarDibujo('cristal_magico', crearCristalMagicoReal);
 registrarDibujo('fumarola_lava', crearFumarolaLavaReal);
 registrarDibujo('ruina', crearRuinaReal);
 registrarDibujo('fauna', crearFaunaReal);
+// Animales de tierra: manadas vivas (js/animales.js)
+registrarDibujo('animales', (el, ctx) => ctx.escena.animales.crear(el, ctx));
 registrarDibujo('portal_magico', crearPortalMagicoReal);
 registrarDibujo('cofre_tesoro', crearCofreTesoroReal);
 registrarDibujo('monolito', crearMonolitoReal);
@@ -2022,6 +2025,7 @@ export class Escena3D {
     this.lagosWatery = new LagosWatery(this); // lagos con agua realista (WateryJS)
     this.matsAgua = [];
     this.entornoAgua = new EntornoAgua(this.renderer);
+    this.animales = new Animales(this, E);
     this.pradera = new Pradera({ renderer: this.renderer, calidad: this.o.calidad });
     this.raiz.add(this.pradera.grupo);
     // Texturas reales del suelo y de los caminos: mientras cargan se ven los colores planos. Si la gráfica no puede
@@ -2922,6 +2926,7 @@ export class Escena3D {
       this._pueblosCerca(camara, 0);
       await new Promise(r => setTimeout(r, 15));
     }
+    for (const fin = performance.now() + Math.min(6000, maximo); this.animales.pendientes && performance.now() < fin;) { this.animales.actualizar(0.02, camara); await new Promise(r => setTimeout(r, 15)); }
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
     this.scene.updateMatrixWorld();
@@ -5115,12 +5120,16 @@ export class Escena3D {
     const alto = pos.y == null ? 0 : pos.y - E.alturaEn(this.esc, pos.x, pos.z);
     p.pisada.pisar(quien, pos.x, pos.z, (opts && opts.radio) || 0.4, alto);
   }
+  // Los animales (js/animales.js) huyen de quien se avise aquí cada fotograma: el jugador, un coche…
+  //   escena.espantarAnimales(personaje, { x, z }, { fuerza: 1.3 })      fuerza: cuánto más lejos se le oye (corriendo, a caballo)
+  espantarAnimales(quien, pos, opts) { this.animales.espantar(quien, pos, (opts && opts.fuerza) || 1); }
   actualizar(dt, camara) {
     this.reloj += dt;
     if (camara) {
       this._ultimaCamara = camara;
       this._actualizarOclusionCueva(camara, dt);
       this.vegetacion.actualizar(camara, dt);
+      this.animales.actualizar(dt, camara);
       this.pradera.actualizar(camara, dt);
       this._pueblosCerca(camara, dt);
       if (this.adaptativo) this._detalleCerca(camara);

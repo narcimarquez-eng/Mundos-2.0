@@ -21,7 +21,6 @@ import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaComple
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { VECINOS, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos } from './encargos.js';
 import { Vecinos } from './vecinos.js';
-import { Fauna } from './fauna.js';
 import { Montura, PONI } from './montura.js';
 import { CicloDia } from '../../../js/ciclo-dia.js';
 import { MundoAventura, REGIONES, RELIQUIAS, regionEn } from './mundo.js';
@@ -168,7 +167,6 @@ export class ModoAventura {
     if (!this.activo) return;
     this.vecinos = new Vecinos({ scene: this.scene, modelos, alturaEn });
     if (modelos.poni) this.poni = new Montura({ scene: this.scene, datos: modelos.poni, alturaEn });
-    this.fauna = new Fauna({ scene: this.scene, modelos, E: this.E, esc: this.esc, sdk: this.sdk });
     this.ciclo = new CicloDia(this.escena, { hora: 14, luna: 1.8 });
     this.enemigos = new GestorEnemigos({ sdk: this.sdk,
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
@@ -322,7 +320,6 @@ export class ModoAventura {
     if (this.enemigos) this.enemigos.destruir();
     liberarModelos();
     if (this.vecinos) this.vecinos.destruir();
-    if (this.fauna) this.fauna.destruir();
     if (this.poni) this.poni.destruir();
     if (this.mundo) this.mundo.destruir();
     if (this.jugador) this.jugador.destruir();
@@ -634,7 +631,7 @@ export class ModoAventura {
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
     this.vecinos.apartar(this.jugador.pos);
     this.vecinos.actualizar(dtJ, this.partida, this.jugador.pos, this.vfx);
-    this.fauna.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1);
+    this.escena.espantarAnimales(this.jugador, this.jugador.pos, { fuerza: this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1 }); // los animales los lleva el motor
     this._actualizarHora(dtJ);
     // agua realista (WateryJS): ondas al caminar, correr o esquivar por el lago
     const sup = this.jugador.superficie, lw = this.escena && this.escena.lagosWatery;
@@ -655,7 +652,6 @@ export class ModoAventura {
     if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
     this.enemigos.actualizar(dtM, { pos: this.jugador.pos, enAire: !this.jugador.enSuelo, esquiva: this.tEsquiva > 0 ? this.posEsquiva : null }, this.camara);
     // La hierba se tumba al paso del jugador, de los animales y de los enemigos cercanos
-    this.fauna.pisar((q, p, o) => this.escena.pisarHierba(q, p, o), this.jugador.pos);
     if (this.poni && !this.jugador.montado) this.escena.pisarHierba(this.poni, this.poni.pos, { radio: 0.7 });
     this.escena.pisarHierba(this.jugador, this.jugador.pos, { radio: this.jugador.montado ? 0.8 : 0.4 });
     for (const e of this.enemigos.lista) if (!e.muerto && e.tipo !== 'acolito' && !(e.vuelo > 1)) this.escena.pisarHierba(e, e.pos, { radio: Math.min(1.6, e.def.radio * 0.6) });

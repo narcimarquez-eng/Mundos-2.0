@@ -248,6 +248,19 @@ WorldAPI.patch({
 
 **Altura de la hierba.** `grassHeight` (Blueprint y `patch`) la fija en todo el mapa: `'short'` (césped, 0,35), `'medium'` (1), `'tall'` (pradera salvaje, 1,8) o un número de 0,2 a 3. `paint` con `height` la cambia por zonas sin tocar qué crece.
 
+**Animales.** Lo más rápido: `wildlife: true` (o de 0 a 1) en el Blueprint o en `patch` reparte manadas por todo el mapa según el bioma y el lugar (pradera, bosque, montaña, orilla), lejos de casas, caminos y del punto de partida, y una bandada de pájaros. `wildlife: { density: 0.6, species: ['wolf', 'reindeer'] }` limita las especies. El reparto se convierte en POIs sueltos (`wild_1`…), que se guardan y se editan como los demás; en `patch` sustituye al anterior y `0` lo quita. Para un sitio concreto, un POI:
+
+```js
+WorldAPI.patch({ pois: [
+  { id: 'rebano', type: 'wildlife', species: 'sheep', count: 7, radius: 12, near: 'granja' },
+  { id: 'osa', type: 'wildlife', species: 'bear', count: 1, pos: [40, -60] }
+] });
+```
+
+`species`: `stag`, `deer`, `roe_deer`, `boar`, `fox`, `wolf`, `lynx`, `bear`, `rabbit`, `hare`, `squirrel`, `badger`, `otter`, `chamois`, `ibex`, `reindeer`, `moose`, `bison`, `marmot`; de granja, `horse`, `donkey`, `cow`, `sheep`, `goat`, `pig`, `dog`; y en el aire o el agua, `birds`, `bats`, `fireflies`, `fish`. Valen también en plural y en español. `temper: 'shy' | 'tame'` decide si huyen; `size` los escala. Una especie que no existe se omite y el aviso da la lista.
+
+En un juego, avisa cada fotograma de quién los asusta: `escena.espantarAnimales(jugador, jugador.pos, { fuerza: 1.3 })` (`fuerza`: cuánto más lejos se le oye). Lo demás (cargar, mover, pisar la hierba, dejar de dibujar los lejanos) lo hace el motor.
+
 **Plantas silvestres.** `wildPlants` (Blueprint y `patch`, de 0 a 1; por defecto 0,6) mezcla plantas con la hierba automática según el lugar: helechos, ajo de oso y anémonas en los bosques; lirios, caltas y helecho real en las orillas; margaritas, amapolas, acianos y tréboles en la pradera; llantén, diente de león y achicoria junto a los caminos. `0` o `false` las quita. No salen en el césped corto, en lo pintado a mano (salvo flores) ni donde no hay hierba automática. Para una zona concreta con las especies que elijas, usa un POI `garden` o `flower_meadow`.
 
 **Hierba pisada (para juegos).** Llama cada fotograma a `escena.pisarHierba(quien, { x, y, z }, { radio })` con los pies de cada personaje, animal o rueda: la hierba y las plantas se tumban a su paso y se levantan solas en unos 9 segundos. `quien` es cualquier clave que lo distinga. No pisa si está a más de 0,7 m del suelo. No frena ni choca: es solo visual. Cubre 64 × 64 m alrededor de la cámara y cuesta lo mismo con uno que con muchos. `escena.pradera.pisada.en(x, z).tumbada` (0–1) dice si alguien ha pasado por ahí. En calidad «baja» está apagada.
