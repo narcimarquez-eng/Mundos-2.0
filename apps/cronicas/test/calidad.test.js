@@ -15,6 +15,15 @@ test('Automática: Baja en táctil, Media en escritorio; un nivel explícito se 
   assert.strictEqual(C.resolverCalidad('rara', false), 'media');
 });
 
+test('Automática usa la calidad medida en este dispositivo; la elegida en el menú manda', async () => {
+  const C = await cargar(), a = almacen();
+  const { guardarMedida } = await import(pathToFileURL(path.join(__dirname, '../../../js/calidad-dispositivo.js')).href);
+  guardarMedida(C.MAPA, 'media', a);
+  assert.strictEqual(C.calidadMedida(a), true);
+  assert.strictEqual(C.resolverCalidad('auto', true, a), 'media');
+  assert.strictEqual(C.resolverCalidad('baja', true, a), 'baja');
+});
+
 test('la preferencia se guarda y un valor inválido vuelve a Automática', async () => {
   const C = await cargar();
   const a = almacen();

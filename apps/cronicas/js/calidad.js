@@ -1,4 +1,5 @@
-// Calidad gráfica de Crónicas: tres niveles más «Automática» (Baja en pantallas táctiles, Media en el resto).
+// Calidad gráfica de Crónicas: tres niveles más «Automática»: la que midió la prueba de rendimiento del motor en este
+// dispositivo (js/calidad-dispositivo.js) y, si no se ha hecho, Baja en pantallas táctiles y Media en el resto.
 // Cada nivel combina:
 //  · base: la calidad con la que el motor crea el mundo (crearMundo({ calidad })): sombras, texturas del suelo y
 //    adornos de detalle. Cambiarla exige recargar la página (la partida se guarda antes).
@@ -9,6 +10,9 @@
 //    lagos (WateryJS; el lago clásico en Baja).
 // Sin Three.js ni DOM: se puede probar con node --test.
 
+import { calidadDispositivo, medidaDispositivo } from '../../../js/calidad-dispositivo.js';
+
+export const MAPA = 'apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json';
 export const CLAVE_CALIDAD = 'cronicas-umbral-roto.calidad';
 
 export const NIVELES = {
@@ -32,10 +36,11 @@ export const NIVELES = {
 export const OPCIONES = ['auto', 'baja', 'media', 'alta'];
 
 // pref: 'auto' | 'baja' | 'media' | 'alta'. Devuelve el nivel concreto.
-export function resolverCalidad(pref, tactil) {
+export function resolverCalidad(pref, tactil, almacen) {
   if (NIVELES[pref]) return pref;
-  return tactil ? 'baja' : 'media';
+  return calidadDispositivo({ tactil, mapa: MAPA, almacen });
 }
+export const calidadMedida = almacen => !!medidaDispositivo(MAPA, almacen);
 
 export function leerPreferencia(almacen) {
   try {

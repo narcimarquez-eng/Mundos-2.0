@@ -441,10 +441,16 @@ float cloudShadow(vec3 p) {
 }
 `;
 
+// opts: { calidad, montes, sombraArboles: vegetacion.sombras (js/vegetacion.js) }
+let sinHuella = null;
 export function materialTerreno(suelos, mezcla, esc, opts) {
+  if (!sinHuella) { sinHuella = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat); sinHuella.needsUpdate = true; }
+  const arb = (opts && opts.sombraArboles) || { uArbHuella: { value: null }, uArb: { value: new THREE.Vector3() } };
+  if (!arb.uArbHuella.value) arb.uArbHuella.value = sinHuella;
   const baja = opts && opts.calidad === 'baja';
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 1.55 });
   const u = {
+    uArbHuella: arb.uArbHuella, uArb: arb.uArb, // sombra de los árboles lejanos
     uCapas: { value: suelos.capas },
     uCapasNorm: { value: suelos.normales },
     uMezcla: { value: mezcla },
@@ -490,6 +496,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       uniform highp sampler2DArray uCapasNorm;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
       uniform float uNubesAW, uMatas;
+      uniform sampler2D uArbHuella;
+      uniform vec3 uArb;
       ${GLSL_SOMBRA_NUBES_AW}
       uniform float uNeblinaCalida, uBaseAltura, uHumidoLadera;
       uniform highp float uNumCuevas;
@@ -842,6 +850,16 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
             diffuseColor.rgb *= mix(vec3(1.0), tonoP, wPrado * mix(0.35, 1.0, lejosP));
           }
         }
+        // Sombra de los árboles que ya no la proyectan (lejanos; en calidad baja, todos): bajo la copa y estirada desde el sol
+        if (uArb.x > 0.5) {
+          vec2 uvArb = vPosMundo.xz / (2.0 * uArb.x) + 0.5, gxArb = dFdx(uvArb), gyArb = dFdy(uvArb);
+          float vArb = uArb.z * (uArb.y < 1.0 ? 1.0 : smoothstep(uArb.y * 0.82, uArb.y * 1.12, length(cameraPosition - vPosMundo)));
+          if (vArb > 0.01) {
+            vec2 solArb = uDirSol.xz / max(uDirSol.y, 0.45) / (2.0 * uArb.x);
+            float sArb = max(textureGrad(uArbHuella, uvArb, gxArb, gyArb).r * 0.9, max(textureGrad(uArbHuella, uvArb + solArb * 4.5, gxArb, gyArb).r, textureGrad(uArbHuella, uvArb + solArb * 9.0, gxArb, gyArb).r * 0.8));
+            diffuseColor.rgb *= 1.0 - 0.70 * sArb * vArb;
+          }
+        }
         // Sombras de las nubes en movimiento
         if (uSombraNubes > 0.01) {
           vec2 qn = q * 0.0035 + uTiempo * vec2(0.012, 0.005);
@@ -918,7 +936,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-22' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-23' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 

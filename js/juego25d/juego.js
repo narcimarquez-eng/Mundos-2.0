@@ -2,12 +2,13 @@
 // El mundo es un escenario normal dibujado por Escena3D (terreno, agua, cielo, árboles, pueblo, plataformas, peligros…).
 // El juego solo añade: el robot (GLB con animaciones), la física 2D del carril, la cámara lateral y las reglas.
 //
-// URL: ?nivel=1|2|3, ?semilla=N, ?id=<escenario guardado en el editor>, ?calidad=baja|media|alta, ?jugar (sin portada), ?debug
+// URL: ?nivel=1|2|3, ?semilla=N, ?id=<escenario guardado en el editor>, ?calidad=baja|media|alta (si no, la de rendimiento.html), ?jugar (sin portada), ?debug
 import * as THREE from 'three';
 import { Escena3D } from '../escena-3d.js';
 import { Fisica2D, crearCuerpo } from './fisica.mjs';
 import { Jugador } from './jugador.js';
 import { Sonidos } from './sonidos.js';
+import { calidadDispositivo } from '../calidad-dispositivo.js';
 import { Efectos, GEO_MONEDA, MAT_MONEDA } from './efectos.js';
 
 const E = window.Escenario, P = window.Plataformas25D, A = window.Almacen;
@@ -15,7 +16,7 @@ const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
 const qs = new URLSearchParams(location.search);
 const TACTIL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const CALIDAD = ['baja', 'media', 'alta'].includes(qs.get('calidad')) ? qs.get('calidad') : (TACTIL ? 'baja' : 'media');
+const CALIDAD = ['baja', 'media', 'alta'].includes(qs.get('calidad')) ? qs.get('calidad') : (calidadDispositivo({ tactil: TACTIL }) === 'baja' ? 'baja' : 'media'); // la medida en rendimiento.html, si la hay
 const DEBUG = qs.has('debug');
 const VIDAS = 3;
 // Niveles de serie (cada uno es una plantilla del motor). ?nivel=N elige uno; ?id=… juega un escenario guardado.
