@@ -248,7 +248,9 @@ WorldAPI.patch({
 
 **Altura de la hierba.** `grassHeight` (Blueprint y `patch`) la fija en todo el mapa: `'short'` (césped, 0,35), `'medium'` (1), `'tall'` (pradera salvaje, 1,8) o un número de 0,2 a 3. `paint` con `height` la cambia por zonas sin tocar qué crece.
 
-**Hierba pisada (para juegos).** Llama cada fotograma a `escena.pisarHierba(quien, { x, y, z }, { radio })` con los pies de cada personaje, animal o rueda: la hierba se tumba a su paso y se levanta sola en unos 9 segundos. `quien` es cualquier clave que lo distinga. No pisa si está a más de 0,7 m del suelo. No frena ni choca: es solo visual. Cubre 64 × 64 m alrededor de la cámara y cuesta lo mismo con uno que con muchos. `escena.pradera.pisada.en(x, z).tumbada` (0–1) dice si alguien ha pasado por ahí. En calidad «baja» está apagada.
+**Plantas silvestres.** `wildPlants` (Blueprint y `patch`, de 0 a 1; por defecto 0,6) mezcla plantas con la hierba automática según el lugar: helechos, ajo de oso y anémonas en los bosques; lirios, caltas y helecho real en las orillas; margaritas, amapolas, acianos y tréboles en la pradera; llantén, diente de león y achicoria junto a los caminos. `0` o `false` las quita. No salen en el césped corto, en lo pintado a mano (salvo flores) ni donde no hay hierba automática. Para una zona concreta con las especies que elijas, usa un POI `garden` o `flower_meadow`.
+
+**Hierba pisada (para juegos).** Llama cada fotograma a `escena.pisarHierba(quien, { x, y, z }, { radio })` con los pies de cada personaje, animal o rueda: la hierba y las plantas se tumban a su paso y se levantan solas en unos 9 segundos. `quien` es cualquier clave que lo distinga. No pisa si está a más de 0,7 m del suelo. No frena ni choca: es solo visual. Cubre 64 × 64 m alrededor de la cámara y cuesta lo mismo con uno que con muchos. `escena.pradera.pisada.en(x, z).tumbada` (0–1) dice si alguien ha pasado por ahí. En calidad «baja» está apagada.
 
 ---
 

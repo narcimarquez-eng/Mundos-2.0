@@ -12,6 +12,33 @@ const SALTO = 8;             // más metros que esto en un fotograma es un telet
 const ALTURA = 0.7;          // más alto que esto sobre el suelo (saltando, en un puente) no pisa
 const mod = v => ((v % CELDAS) + CELDAS) % CELDAS;
 
+// Lo mismo para las plantas (plantíos y plantas silvestres): sus materiales son compartidos, así que las huellas también.
+// js/pradera.js lo pone al día en cada fotograma; centro es la cámara.
+export const HUELLAS = { tex: { value: null }, viva: { value: 0 }, centro: { value: new THREE.Vector2() } };
+export const GLSL_HUELLAS_DECL = 'uniform sampler2D uHuellas;\nuniform float uHuellasViva;\nuniform vec2 uHuellasCentro;\nuniform float uFlexPl;\n';
+// Va tras <begin_vertex>. Cada hoja se aparta según dónde cae (no solo según la raíz): se abre paso entre los helechos
+export const GLSL_HUELLAS = `
+  if (uHuellasViva > 0.5) {
+    mat4 matH = modelMatrix;
+    #ifdef USE_INSTANCING
+      matH = modelMatrix * instanceMatrix;
+    #endif
+    mat3 girH = mat3(matH);
+    vec3 locH = girH * transformed;
+    vec2 donH = matH[3].xz + locH.xz * 0.6;
+    float disH = length(donH - uHuellasCentro);
+    if (disH < 31.0) {
+      vec2 pisH = (texture2D(uHuellas, donH / 64.0).rg * 255.0 - 128.0) / 127.0 * (1.0 - smoothstep(27.0, 31.0, disH)) * uFlexPl;
+      float cuaH = min(1.0, length(pisH));
+      if (cuaH > 0.02) {
+        float altH = max(locH.y, 0.0), flexH = smoothstep(0.0, 0.3, altH);
+        locH.y -= altH * 0.62 * cuaH * flexH;
+        locH.xz += pisH * altH * 0.7 * flexH;
+        transformed = (locH * girH) / dot(girH[0], girH[0]);
+      }
+    }
+  }`;
+
 export class HierbaPisada {
   constructor() {
     const n = CELDAS * CELDAS;
