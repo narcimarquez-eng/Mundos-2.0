@@ -158,6 +158,15 @@ etiquetas `apple-mobile-web-app-*`.
   cura. No reaparece, y deja la **Escama de Brasa** (−10 % de daño recibido).
   Con menos de media vida añade la **pasada rasante**: avisa con una franja en el suelo y la cruza dejándola en llamas.
 
+### Escenas (`js/escenas.js`)
+
+Cada capítulo empieza con una escena de tres planos con texto (menos de 24 s), y al vencer al Guardián la historia acaba en la
+plaza, al amanecer, con los tres vecinos. Un toque, clic, Espacio o E pasa al plano siguiente; «Saltar escena», Enter o Esc la
+terminan. Al retomar una partida no se repiten: sale solo el título del capítulo.
+
+Para cambiarlas basta con editar los datos de `ESCENAS`: puntos `[x, z, metros sobre el suelo]` de la cámara (`de` → `a`) y de la
+mirada (`mira` → `miraA`), quién habla y qué dice. `PLAZA` dice dónde se coloca cada uno en el final.
+
 ### Dificultad (`js/dificultad.js`)
 
 Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. Es una preferencia del navegador, no de la partida.
@@ -266,6 +275,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
+| `escenas.js` | Planos y textos de las escenas de cada capítulo y del final (`test/escenas.test.js`) |
 | `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |

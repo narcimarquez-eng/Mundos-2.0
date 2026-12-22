@@ -282,6 +282,7 @@ export class GestorEnemigos {
     this.bolas = []; // bolas de fuego de la dragona y rocas del Guardián
     this.ondas = []; // ondas sísmicas del Guardián que aún viajan
     this.multVida = 1; // dificultad
+    this.foco = null; // hacia dónde mira la cámara en una escena, aunque el jugador esté lejos
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
     this.scene.add(this.grupo);
     this._tmp = new THREE.Vector3();
@@ -620,7 +621,10 @@ export class GestorEnemigos {
       const dx = jp.x - e.pos.x, dz = jp.z - e.pos.z;
       const dist = Math.hypot(dx, dz);
       // Sin actualizar la IA lejos del jugador (rendimiento)
-      if (dist > 90 && e.tipo !== 'guardian') { this._posar(e, dt, 0, dist > 140); continue; }
+      const enFoco = this.foco && Math.hypot(e.pos.x - this.foco.x, e.pos.z - this.foco.z) < 70; // lo enseña una escena
+      if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
+        this._posar(e, dt, 0, dist > 140 && !enFoco); continue;
+      }
       if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'arquero') this._iaArquero(e, dt, jugador, dist, dx, dz);

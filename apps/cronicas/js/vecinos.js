@@ -16,7 +16,7 @@ function texturaSenal(txt, color) {
 
 export class Vecinos {
   constructor({ scene, modelos, alturaEn }) {
-    this.scene = scene; this.alturaEn = alturaEn; this.t = 0;
+    this.scene = scene; this.alturaEn = alturaEn; this.t = 0; this.enEscena = false; // sin señales mientras los enseña una escena
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-vecinos'; scene.add(this.grupo);
     this.tex = { '!': texturaSenal('!', '#ffd24a'), '?': texturaSenal('?', '#8ff0a0') };
     this.lista = Object.entries(VECINOS).map(([id, v], i) => {
@@ -51,6 +51,15 @@ export class Vecinos {
   // El vecino con quien se puede hablar, o null
   cerca(pos) { return this.lista.find(v => Math.hypot(pos.x - v.x, pos.z - v.z) < 3.2 && Math.abs(pos.y - v.y) < 3) || null; }
 
+  // Los junta en otros sitios ({ id: { x, z } }) para una escena; cada uno vuelve al suyo cuando nadie mira
+  reunir(sitios) {
+    this.reunidos = !!sitios;
+    for (const v of this.lista) {
+      const s = sitios ? sitios[v.id] : VECINOS[v.id]; if (!s) continue;
+      v.x = s.x; v.z = s.z; v.y = this.alturaEn(s.x, s.z); v.raiz.position.set(v.x, v.y, v.z);
+    }
+  }
+
   // Que no se les atraviese
   apartar(pos, radio = 0.75) {
     for (const v of this.lista) { const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz); if (d < radio && Math.abs(pos.y - v.y) < 2) { const k = radio / (d || 1); pos.x = v.x + (d ? dx * k : radio); pos.z = v.z + dz * k; } }
@@ -58,6 +67,7 @@ export class Vecinos {
 
   actualizar(dt, partida, pos, vfx) {
     this.t += dt;
+    if (this.reunidos && this.lista.every(v => Math.hypot(pos.x - v.x, pos.z - v.z) > 75)) this.reunir(null);
     const quedan = new Set(sacosPendientes(partida).map(s => s.i));
     this.sacos.forEach((m, i) => {
       m.visible = quedan.has(i);
@@ -67,7 +77,7 @@ export class Vecinos {
       const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz);
       if (d > 140) continue;
       const id = encargoDe(partida, v.id), signo = encargoListo(partida, id) ? '?' : partida.encargos[id].estado === 'disponible' && encargoAbierto(partida, id) ? '!' : null;
-      v.senal.visible = !!signo;
+      v.senal.visible = !!signo && !this.enEscena;
       if (signo) { v.senal.material.map = this.tex[signo]; v.senal.position.y = 2.25 + Math.sin(this.t * 2.4 + v.fase) * 0.07; }
       const atento = d < 9, ang = Math.atan2(dx, dz), dif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), k = 1 - Math.exp(-4 * dt);
       // de cerca se vuelve entero; de algo más lejos solo sigue con la cabeza

@@ -20,7 +20,8 @@ import { NIVELES, OPCIONES, resolverCalidad, leerPreferencia, guardarPreferencia
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
-import { pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
+import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
+import { ESCENAS, PLAZA, duracion } from './escenas.js';
 import { Guia } from './guia.js';
 import { DIFICULTADES, leerDificultad, guardarDificultad } from './dificultad.js';
 import { Pastoreo } from './pastoreo.js';
@@ -110,6 +111,7 @@ export class ModoAventura {
       mute: () => this.alternarSilencio(), salir: () => this.confirmarSalir(), ayuda: () => this.mostrarControles(),
       mapa: () => { if (this.estado === 'juego') this.mostrarMapa(() => this.reanudar()); },
       diario: () => { if (this.estado === 'juego') this.mostrarDiario(() => this.reanudar()); },
+      saltarEscena: () => this._avanzarEscena(true),
       pantalla: () => pantallaCompleta(), pantallaDisponible: pantallaCompletaDisponible()
     });
     // Mandos táctiles (móvil / tableta): joystick, cámara por arrastre y botones de acción
@@ -265,7 +267,8 @@ export class ModoAventura {
     this.hud.ocultarTitulo();
     this.hud.setJuegoVisible(true);
     this.hud.ecosListos(hayMejoraDisponible(this.partida));
-    this._pasoVisto = undefined; this._capVisto = undefined; this._tCapitulo = nueva ? 3 : 1.2; this._destinoGuia = null;
+    this._pasoVisto = undefined; this._capVisto = undefined; this._tCapitulo = nueva ? 0 : 1.2; this._destinoGuia = null; this._escenaCap = !!nueva;
+    this.vecinos.reunir(null);
     this.hud.aviso(nueva ? 'El Umbral se resquebraja…' : 'Retomas tu travesía…', 3);
     this.guardar();
     this._bloquearPuntero();
@@ -593,9 +596,12 @@ export class ModoAventura {
       if (abiertos.length) { this._despertarPrueba(abiertos[0]); return; }
       const cap = a ? a.n : 4, paso = a ? a.n + '-' + a.cap.pasos.indexOf(a.paso) : 'fin';
       if (paso !== this._pasoVisto) { if (this._pasoVisto !== undefined) { this.hud.destelloObjetivo(); if (cap === this._capVisto) this.audio.ui(); } this._pasoVisto = paso; this._tDestino = 0; }
-      if (cap !== this._capVisto && !this.fase && (this._tCapitulo -= dt) <= 0) {
+      if (cap !== this._capVisto && !this.fase && (this._tCapitulo -= dt) <= 0 && !(this._escenaCap && this._tPelea > 0)) {
+        const titulo = () => { if (!a) return; this.hud.region('Capítulo ' + a.cap.num, a.cap.nombre); this.hud.destelloObjetivo(); this.audio.cristal(0); };
         this._capVisto = cap; this._tCapitulo = 4.6; // deja leer antes el aviso del Sello
-        if (a) { this.hud.region('Capítulo ' + a.cap.num, a.cap.nombre); this.hud.destelloObjetivo(); this.audio.cristal(0); }
+        // al llegar a un capítulo, su escena; al retomar una partida, solo el título
+        if (a && this._escenaCap) { this._escena(ESCENAS[cap], titulo); return; }
+        this._escenaCap = true; titulo();
       }
     }
     if ((this._tDestino = (this._tDestino || 0) - dt) <= 0) {
@@ -606,6 +612,28 @@ export class ModoAventura {
   }
 
   // Un vecino ha entregado lo que faltaba: la cámara enseña cómo cae la cortina de esa prueba
+  // Escena de varios planos con texto (escenas.js). El juego sigue vivo detrás, pero nadie puede hacerte daño.
+  _escena(planos, alFin) {
+    const v = ([x, z, h]) => new THREE.Vector3(x, this.E.alturaEn(this.esc, x, z) + h, z);
+    this._desmontar(); this.estado = 'cine'; this.fijado = null; this.j.iframes = 99; this.hud.cine(true); this.hud.prompt(null); this.audio.cristal(1); this.guia.apagar(); this.vecinos.enEscena = true;
+    this.camAv.iniciarEscena(planos.map(p => ({ de: v(p.de), a: v(p.a || p.de), mira: v(p.mira), miraA: v(p.miraA || p.mira), dur: duracion(p.texto) })), i => {
+      const p = planos[i], m = p.miraA || p.mira;
+      this.foco = this.enemigos.foco = { x: m[0], z: m[1] };
+      this.hud.escena(p.quien ? VECINOS[p.quien].nombre : '', p.texto);
+    });
+    this._alFinCine = () => {
+      this.foco = this.enemigos.foco = null; this.vecinos.enEscena = false; this.hud.escena(null); this.cola.length = 0; this.teclas.clear();
+      if (!document.pointerLockElement) { this._lockIntentado = false; this._bloquearPuntero(); }
+      if (alFin) alFin();
+    };
+  }
+  // Un toque pasa al plano siguiente (no en su primer instante, por si venías pulsando); «Saltar», al final
+  _avanzarEscena(todo) {
+    const c = this.camAv && this.camAv.cinematica; if (!this.activo || this.estado !== 'cine' || !c || !c.planos) return false;
+    if (todo) this.camAv.saltarEscena(); else if (c.t > 0.9) this.camAv.siguientePlano();
+    return true;
+  }
+
   _despertarPrueba(s) {
     const k = Object.values(ENCARGOS).find(d => d.premio && d.premio.sello === s).premio, v = s === 'cascada' ? this.mundo.pedestal.position : s === 'bastion' ? this.mundo.braseros[2] : this.mundo.altarSellos[s];
     const J = this.jugador.pos, dx = J.x - v.x, dz = J.z - v.z, l = Math.hypot(dx, dz) || 1;
@@ -642,6 +670,7 @@ export class ModoAventura {
       if (!this.activo) return;
       if (e.target && e.target.matches && e.target.matches('input, textarea, select')) return;
       if (teclasJuego.has(e.code)) e.preventDefault();
+      if (!e.repeat && ['Escape', 'Enter', 'Space', 'KeyE'].includes(e.code) && this._avanzarEscena(e.code === 'Escape' || e.code === 'Enter')) { e.preventDefault(); return; }
       if (e.code === 'Escape') { if (this.estado === 'pausa' && !document.pointerLockElement) this.reanudar(); else if (this.estado === 'juego') this.pausa(); return; }
       if (e.code === 'KeyM') { this.alternarSilencio(); return; }
       if (e.code === 'KeyN' && !e.repeat) {
@@ -663,6 +692,7 @@ export class ModoAventura {
     });
     this._on(window, 'keyup', e => { this.teclas.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
     this._on(window, 'blur', () => this.teclas.clear());
+    this._on(window, 'pointerdown', e => { if (!(e.target.closest && e.target.closest('#av-hud button'))) this._avanzarEscena(false); });
     this._on(c, 'mousedown', e => {
       if (!this.activo || this.estado !== 'juego') return;
       // primer clic: captura el ratón; si el navegador no concede el bloqueo, los clics siguientes atacan igualmente
@@ -739,7 +769,8 @@ export class ModoAventura {
     if (r.pisada) this.audio.paso(this.jugador.superficie);
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
     this.vecinos.apartar(this.jugador.pos);
-    this.vecinos.actualizar(dtJ, this.partida, this.jugador.pos, this.vfx);
+    // en una escena los vecinos que salen miran a la cámara; en la plaza, al héroe
+    this.vecinos.actualizar(dtJ, this.partida, this.foco && !this.vecinos.reunidos ? this.camara.position : this.jugador.pos, this.vfx);
     this.escena.espantarAnimales(this.jugador, this.jugador.pos, { fuerza: this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1 }); // los animales los lleva el motor
     this.pastoreo.actualizar(dtJ, this.partida, this.jugador, this.enemigos.lista, { yawCamara: this.camAv.yaw, fuera: !!this.fase });
     this._actualizarHora(dtJ);
@@ -778,6 +809,7 @@ export class ModoAventura {
     if (this._tRegionCheck <= 0) { this._tRegionCheck = 0.5; this._actualizarRegion(); }
     this.vfx.ambiente(this.jugador.pos, this.regionActual ? this.regionActual.id : 'valle', dt, this.fase === 'jefe2' ? 0.4 : 1);
     this.vfx.actualizar(dtM); // al mismo ritmo que los enemigos: los avisos del suelo siguen a sus golpes
+    this._actualizarFiesta(dt);
     this._actualizarGuia(dt);
     this._actualizarHud();
 
@@ -1225,16 +1257,35 @@ export class ModoAventura {
     this.hud.cine(true);
     const base = new THREE.Vector3(pt.x, this.mundo.cimaY, pt.z);
     this.camAv.iniciarCinematica(new THREE.Vector3(pt.x + 38, this.mundo.cimaY + 22, pt.z + 70), base.clone().setY(base.y + 26), 2.6, 3.2);
-    this._alFinCine = () => {
-      const min = Math.floor(this.partida.tiempoJuego / 60);
+    this._alFinCine = () => this._epilogo();
+  }
+
+  // El final: la plaza al amanecer, con todos. Se queda uno allí, y desde allí sigue explorando.
+  _epilogo() {
+    const h = PLAZA.heroe;
+    this.jugador.colocar(h.x, h.z, h.yaw); this.camAv.yaw = h.yaw + Math.PI; this.camAv.pitch = 0.2;
+    this.vecinos.reunir(PLAZA); this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay);
+    this._pisarRegion(regionEn(h.x, h.z)); this.guardar();
+    this._fiesta = 0;
+    this._escena(ESCENAS.final, () => {
+      const p = this.partida, min = Math.floor(p.tiempoJuego / 60), k = Object.keys(ENCARGOS);
+      this._fiesta = null;
       this.estado = 'pausa';
       this._soltarPuntero();
-      this.hud.panel('El Umbral ha sido sellado', `<p>El Guardián Colosal se desmorona y un amanecer dorado baña el reino por primera vez en siglos.</p>
-        <p style="text-align:center">Tiempo: <b>${min} min</b> · Reliquias: <b>${this.partida.reliquias.length}/${Object.keys(RELIQUIAS).length}</b></p>`, [
+      this.hud.panel('El Umbral ha sido sellado', `<p style="text-align:center">El amanecer baña el reino por primera vez en siglos. Gracias por jugar.</p>
+        <p style="text-align:center">Tiempo: <b>${min} min</b> · Dificultad: <b>${DIFICULTADES[this.dificultad].nombre}</b> · Encargos: <b>${k.filter(q => p.encargos[q].estado === 'cobrado').length}/${k.length}</b><br>
+        Reliquias: <b>${p.reliquias.length}/${Object.keys(RELIQUIAS).length}</b> · Campeones: <b>${p.campeones.length}/${Object.keys(CAMPEONES).length}</b></p>`, [
         { texto: 'Seguir explorando', accion: () => this.reanudar() },
         { texto: 'Volver al título', secundario: true, accion: () => this.salir() }
       ]);
-    };
+    });
+  }
+  // Fuegos de fiesta sobre las casas
+  _actualizarFiesta(dt) {
+    if (this._fiesta == null || (this._fiesta -= dt) > 0) return;
+    this._fiesta = 0.45 + Math.random() * 0.5;
+    const x = (Math.random() - 0.5) * 44, z = 138 + Math.random() * 22, y = this.E.alturaEn(this.esc, x, z) + 15 + Math.random() * 9, color = ['#ffd36a', '#ff8a5a', '#8fe0ff', '#b8f08a', '#f0a8ff'][Math.random() * 5 | 0];
+    this.vfx.emitir(x, y, z, { n: 46, color, vel: 5.5, vida: 1.5, tam: 0.5 });
   }
 
   // ---------------------------------------------------------------------------
@@ -1274,13 +1325,10 @@ export class ModoAventura {
   _abrirUmbral() {
     this.mundo.abrirUmbral();
     if (!this.jefe && !this.partida.jefeDerrotado) this._crearJefe();
-    const a = this.mundo.arco;
-    this.estado = 'cine';
-    this.hud.cine(true);
-    this.j.iframes = 99;
     this.audio.carga();
-    this.camAv.iniciarCinematica(new THREE.Vector3(a.x + 26, a.y + 14, a.z + 46), new THREE.Vector3(a.x, a.y + 12, a.z - 20), 1.8, 2.4);
-    this._alFinCine = () => this.hud.aviso('Las barreras del Umbral se disuelven. El Portal Ancestral te espera en la cumbre.', 4.5);
+    this._capVisto = 3; this._escenaCap = true; // la apertura del Arco es ya la escena del capítulo IV
+    const cap = CAPITULOS[3];
+    this._escena(ESCENAS[3], () => { this.hud.region('Capítulo ' + cap.num, cap.nombre); this.hud.destelloObjetivo(); this.guardar(); });
   }
 
   _finCine() {

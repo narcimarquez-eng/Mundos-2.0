@@ -17,6 +17,8 @@ export class Guia {
   }
 
   // destino: { x, y, z } o null. pos: el jugador
+  apagar() { this.mat.opacity = 0; this.m.visible = false; }
+
   actualizar(dt, destino, pos) {
     this.t += dt;
     let q = 0;
