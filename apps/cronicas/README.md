@@ -258,6 +258,25 @@ sintetiza en el navegador, y al cambiar de aplicación el juego se calla.
 En calidad Baja solo salen cinco. Para añadir a alguien: una entrada en `CIUDADANOS` (cinco listas de frases, una por tramo),
 su sitio en `PUBLICO` y, si estrena modelo, `herramientas/aldeanos/` y `MODELOS` con `aparte: true`.
 
+### Los favores de los habitantes (`js/favores.js`, `js/favores-escena.js`)
+
+Seis encargos cortos y opcionales, cada uno distinto. Quien pide algo lleva un «!»; quien espera noticias, un «?». Salen en la
+brújula, en el mapa y en el diario, pero la guía de la historia no pasa por ellos: solo señala el camino mientras se está
+haciendo uno. No faltan ni en calidad baja.
+
+| Quién | Desde | Qué hay que hacer |
+| --- | --- | --- |
+| Jimena | 1 Sello | Encontrar tres tintes con tres adivinanzas. Al terminar, su bandera ondea en la puerta sur |
+| Anselmo | 1 Sello | Defender la puerta sur de noche, con él y Benito, en tres oleadas. Se puede esperar a que anochezca |
+| Casilda | 2 Sellos | Llevar pan a tres hogueras en 80 s (con el poni) |
+| Elvira | 2 Sellos | Atrapar cinco cerdos sueltos por las calles |
+| Benito | 2 Sellos | Seguir unas migas hasta Nico y traerlo. Se encoge si hay enemigos cerca |
+| Lope | 3 Sellos | Escoltar su carreta del lago a la plaza. Se para si te alejas o si hay asalto |
+
+- Los que se pueden perder (puerta, pan y carreta) se repiten hablando otra vez con quien los pide.
+- Los enemigos con `e.meta = { x, z, r }` van a por ese sitio, no a por ti, hasta que les pegas o te cruzas (`_aMeta` en `enemigos.js`).
+- La carreta sigue `CARRETA.ruta`, comprobada contra casas y árboles. Si cambias el pueblo o el camino del lago, revísala.
+
 ### El puesto de Samir y la herrería de Bruno (`js/comercio.js`)
 
 Se paga con ecos (❖). Los dos salen en el mapa y, de cerca, en la brújula (🏺 y ⚒️); atienden también de noche y en calidad Baja.
@@ -338,6 +357,8 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
+| `favores.js` | Los favores de los habitantes: textos, sitios, reglas y guardado (lógica pura, `test/favores.test.js`) |
+| `favores-escena.js` | Lo que se ve y se toca de ellos: tintes, bandera, cerdos, migas, Nico, puerta y carreta |
 | `ciudadanos.js` | La gente de la Ciudadela: quién vive en ella, por dónde anda y qué dice en cada tramo (lógica pura, `test/ciudadanos.test.js`). La anima el motor: `js/habitantes.js` |
 | `pastoreo.js` | Las ovejas perdidas y Trufa, la perra pastora, sobre `escena.animales` del motor |
 | `montura.js` | El poni: llamada, animación y postura del jinete |

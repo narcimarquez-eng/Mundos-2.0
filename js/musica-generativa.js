@@ -1,11 +1,12 @@
-// Música que se compone sola mientras se juega (Web Audio, sin archivos ni servicios). Cuatro climas: 'calma', 'noche',
-// 'combate' y 'jefe', con el mismo motivo melódico en todos para que suenen a la misma historia.
+// Música que se compone sola mientras se juega (Web Audio, sin archivos ni servicios). Cinco climas: 'calma', 'aventura',
+// 'noche', 'combate' y 'jefe', con el mismo motivo melódico en todos para que suenen a la misma historia.
 //   const m = new MusicaGenerativa(audioCtx, salida, { eco, volumen, semilla });
 //   m.poner('calma');  m.actualizar(); // cada fotograma: programa las notas de los próximos 0,4 s
 // componerCompas() es pura (devuelve las notas de un compás) y se prueba en test/musica-generativa.test.js.
 
 export const CLIMAS = {
   calma: { tempo: 74, acordes: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], entrada: 2.5, salida: 1.4 },
+  aventura: { tempo: 116, acordes: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], entrada: 1.2, salida: 1.2 },
   noche: { tempo: 58, acordes: [[57, 60, 64], [50, 53, 57], [57, 60, 64], [52, 55, 59]], entrada: 3, salida: 1.6 },
   combate: { tempo: 134, acordes: [[57, 60, 64], [57, 60, 64], [53, 57, 60], [55, 59, 62]], entrada: 0.25, salida: 0.9 },
   jefe: { tempo: 146, acordes: [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 49, 52]], entrada: 0.15, salida: 0.8 }
@@ -29,6 +30,15 @@ export function componerCompas(clima, n, azar) {
     // cada tres vueltas el arpa descansa y se oye el paisaje
     if (vuelta % 3 !== 2) orden.forEach((o, k) => { if (k === 0 || azar() < 0.72) nota(k * 0.5, 0.9, notas[o] + 12, 0.32 + azar() * 0.16, 'arpa'); });
     if (vuelta % 3 === 1) for (const [t, d, g] of mel) nota(t, d, grado(69, g), 0.5, 'flauta');
+  } else if (clima === 'aventura') { // saltarina y luminosa: bajo a contratiempo, arpa en corcheas y flauta una vuelta sí y otra no
+    for (const a of ac) nota(0, 3.9, a, 0.2, 'cuerda');
+    for (const [t, d, s] of [[0, 0.9, 0], [1.5, 0.4, 0], [2, 0.9, 7], [3.5, 0.4, 0]]) nota(t, d, ac[0] - 12 + s, 0.42, 'bajo');
+    const notas = [ac[0], ac[1], ac[2], ac[0] + 12, ac[2], ac[1], ac[2], ac[0] + 12];
+    notas.forEach((m, k) => { if (k % 2 === 0 || azar() < 0.7) nota(k * 0.5, 0.45, m + 12, 0.26 + (k % 4 === 0 ? 0.12 : 0) + azar() * 0.06, 'arpa'); });
+    if (vuelta > 0) for (const [t, v] of [[1, 0.26], [3, 0.3]]) nota(t, 0.2, 0, v, 'caja');
+    if (vuelta % 4 === 3) for (let k = 0; k < 8; k++) if (k % 2) nota(k * 0.5, 0.15, 0, 0.12, 'caja');
+    if (vuelta % 2 === 1) for (const [t, d, g] of mel) nota(t, d * 0.9, grado(69, g + (vuelta % 4 === 3 ? 2 : 0)), 0.4, 'flauta');
+    if (n % 8 === 7) nota(3, 1.5, ac[2] + 24, 0.3, 'campana');
   } else if (clima === 'noche') {
     for (const a of ac) nota(0, 4.4, a, 0.24, 'cuerda');
     nota(0, 4, ac[0] - 12, 0.4, 'bajo');

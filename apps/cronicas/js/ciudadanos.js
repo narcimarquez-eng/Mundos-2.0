@@ -53,8 +53,8 @@ export const CIUDADANOS = [
     [],
     ['Rosario me encargó tela para una cometa. Será que hay esperanza.', 'Los lobos no dejan pasar la lana. Habla con la molinera.'],
     ['Tejo la bandera de los tres Sellos. Me falta un color.', 'El ermitaño lleva la misma túnica desde que yo era niña.'],
-    ['Ya está la bandera. Espero no tener que usarla de vendas.', 'Vuelve de una pieza, que coser personas no se me da bien.'],
-    ['La bandera ondea en la puerta. ¿La has visto?', 'Voy a bordar la cumbre, contigo dentro.']] },
+    ['Una bandera dice a los de fuera que aquí dentro hay alguien.', 'Vuelve de una pieza, que coser personas no se me da bien.'],
+    ['Todo el mundo quiere cintas para la fiesta. ¡No doy abasto!', 'Voy a bordar la cumbre, contigo dentro.']] },
   { id: 'elvira', nombre: 'Elvira, hortelana', modelo: 'tejedora', falda: true, alto: 0.95, casa: CASA.mercado, desde: 2, sitios: [MERCADO[0], MERCADO[3], MERCADO[4], CALLE[0]], frases: [
     [], [],
     ['Con el agua de la cascada han vuelto a brotar las coles.', 'Los ciervos del lago vuelven a beber. Buena señal.'],
@@ -67,7 +67,7 @@ export const CIUDADANOS = [
     ['Ahora solo hago rejas y herraduras. Y tan contento.']] },
   { id: 'lope', nombre: 'Lope, carretero', modelo: 'mozo', alto: 1.04, casa: CASA.oeste, desde: 3, sitios: [CALLE[3], PLAZA[4], PLAZA[3], CALLE[4]], frases: [
     [], [], [],
-    ['Los caminos están limpios. ¡He venido desde el lago sin correr ni una vez!', 'Al norte no llevo a nadie. Ni por el doble.'],
+    ['Los caminos vuelven a llevar a alguna parte. Ya era hora.', 'Al norte no llevo a nadie. Ni por el doble.'],
     ['¡Suban, suban! Próxima parada: donde quieran. ¡Ya se puede!']] }
 ];
 
@@ -98,11 +98,12 @@ export const PUBLICO = {
 
 export const tramo = p => (p.jefeDerrotado ? 4 : ['bosque', 'cascada', 'bastion'].filter(s => p.sellos[s]).length);
 
-// Los que están en la calle ahora. En calidad baja, como mucho `tope`; quienes comercian no faltan nunca
-export function presentes(p, tope = 99) {
-  const l = CIUDADANOS.filter(c => c.desde <= tramo(p)), hueco = tope - l.filter(c => c.comercio).length;
+// Los que están en la calle ahora. En calidad baja, como mucho `tope`; quienes comercian o tienen algo que pedir (`fijos`)
+// no faltan nunca. `fuera`: los que andan metidos en un favor, lejos de la ciudad
+export function presentes(p, tope = 99, fijos = [], fuera = []) {
+  const l = CIUDADANOS.filter(c => c.desde <= tramo(p) && !fuera.includes(c.id)), fijo = c => c.comercio || fijos.includes(c.id), hueco = tope - l.filter(fijo).length;
   let n = 0;
-  return l.filter(c => c.comercio || n++ < hueco);
+  return l.filter(c => fijo(c) || n++ < hueco);
 }
 
 // Lo que dice al encontrarse: primero lo que orienta; luego va rotando. n: veces que ha hablado en este tramo

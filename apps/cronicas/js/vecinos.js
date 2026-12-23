@@ -7,7 +7,7 @@ import { estadoDoce } from './doce.js';
 
 const RECORTE = { radio: 1.2, alto: 1, distancia: { movil: 90, equilibrado: 110, cinematografico: 140 } };
 
-function texturaSenal(txt, color) {
+export function texturaSenal(txt, color) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
   g.font = '900 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = 'rgba(30,16,4,0.9)';

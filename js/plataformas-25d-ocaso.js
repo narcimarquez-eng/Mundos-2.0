@@ -109,6 +109,8 @@
     const t = esc.terreno, r = t.res, paso = t.tam / (r - 1), m = t.tam / 2;
     const N = E.crearRuido((t.gen && t.gen.semilla ? t.gen.semilla : 1) * 7919 + 47);
     t.gen = Object.assign({}, t.gen, { tipo: 'plano', altura: 0 });
+    // el motor adorna los riscos con bloques de roca: ninguno sobre el carril ni entre el carril y la cámara
+    t.sinBloques = [[-TAM / 2, TAM / 2, -(CARRIL.medio + 8), 40]];
     t.bordes = 'infinito';
     t.agua = { activa: true, nivel: AGUA, color: null };
     t.hierbaAuto = 0.55;
@@ -152,14 +154,7 @@
     const arcoMonedas = (x0, x1, y0, alto, n) => { for (let k = 0; k < n; k++) { const u = k / (n - 1); moneda(x0 + (x1 - x0) * u, y0 + alto * 4 * u * (1 - u)); } };
     const caja = (x, yBase, ancho, alto, extra) => poner('caja', x, 0, Object.assign({ ancho, alto, fondo: ancho, color: '#ffffff', textura: 'piedra/t05' }, extra || {}), yBase);
     const columna = (x, alto, radio, extra) => poner('cilindro', x, 0, Object.assign({ radio: radio || 1.1, alto, color: '#ffffff', textura: 'piedra/t01' }, extra || {}));
-    const patrulla = (xa, xb, y, fase, aspecto, extra) => {
-      const amp = (xb - xa) / 2, vel = (extra && extra.vel) || 2.2;
-      return poner('peligro', (xa + xb) / 2, 0, Object.assign({
-        clase: 'patrulla', aspecto: aspecto || 'escarabajo', radio: 0.75, alto: 0.95, vel, suelo: y, fase: fase || 0,
-        a: { x: xa, y, z: 0 }, b: { x: xb, y, z: 0 },
-        movimiento: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: amp, periodo: 2 * Math.PI * amp / vel, fase: fase || 0 }
-      }, extra || {}));
-    };
+    const enemigo = (criatura, xa, xb, y, fase, extra) => poner('peligro', (xa + xb) / 2, 0, P.propsEnemigo(criatura, xa, xb, y, fase, extra));
     const llamarada = (x, fase, extra) => poner('peligro', x, 0, Object.assign({ clase: 'llamarada', aspecto: 'fuego', radio: 0.9, alto: 3.2, suelo: carril(x),
       ciclo: { periodo: 3, fuera: 0.4, fase } }, extra || {}));
     const antorcha = (x, z, estilo, extra) => poner('antorcha', x, z, Object.assign({ estilo: estilo || 'pie', tam: 1, intensidad: 6.5, alcance: 22, chispas: true }, extra || {}));
@@ -183,7 +178,7 @@
 
     // B · Colinas del círculo de menhires
     arcoMonedas(-195, -185, 8.4, 2.6, 5);
-    patrulla(-182, -174, 4.6, 0.2);
+    enemigo('orco', -183, -173, 4.6, 0.2, { vida: 1 });
     caja(-171, 10, 2, 2, { textura: 'madera/t05' });
     caja(-169, 10, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 6 });
     caja(-167, 10, 2, 2, { textura: 'madera/t05' });
@@ -203,7 +198,7 @@
     ids.cascada = poner('cascada', -118, -44, { ancho: 8, alto: 30, salto: 3, estiloAgua: 'espumosa', bruma: 0.9, poza: true, rocas: true, cantidadRocas: 14, semilla: 21 }, AGUA).id;
 
     // D · Templo en ruinas: braseros, llamaradas, la pluma del doble salto y la gema 2 sobre una columna
-    poner('checkpoint', -96, 0, { orden: 1, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', -96, -2.7, { orden: 1, color: '#ffb347', estilo: 'faro' });
     poner('cartel', -92, -2.6, { texto: 'Templo del Sol Poniente', color: '#8b5a2b' });
     antorcha(-99, -3.2, 'pie'); antorcha(-89, -3.2, 'pie');
     ids.pluma = poner('potenciador', -84, 0, { tipo: 'doble_salto', duracion: 30 }, 6 + 0.9).id;
@@ -218,7 +213,7 @@
     poner('gema', -62, 0, { orden: 2, color: '#ff5d8f', tam: 1 }, 12.5 + 8.6);
     for (const y of [15.2, 17.4]) moneda(-62, y);
     arcoMonedas(-76, -68, 9, 2, 5);
-    patrulla(-59, -52, 6, 0.4, 'erizo');
+    enemigo('orco', -59.5, -50, 6, 0.4);
     antorcha(-55, -3.2, 'pie');
 
     // E · Campo de lava: islotes de basalto, una losa que va y viene, llamaradas y una cascada de lava al fondo
@@ -245,7 +240,7 @@
     poner('luz', 37, -6, { color: '#ff6a1a', intensidad: 50, alcance: 34 }, -2);
 
     // G · Bosque de cristales: luciérnagas, un portal antiguo, un cofre en lo alto (gema 3) y péndulos con hachas
-    poner('checkpoint', 60, 0, { orden: 2, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', 60, -2.7, { orden: 2, color: '#ffb347', estilo: 'faro' });
     arcoMonedas(78, 88, 10, 2.5, 5);
     ids.ascensor = plataforma(95, 10, 3.4, 'piedra', { piedra: 'gris', movimiento: { tipo: 'vaiven', eje: [0, 1, 0], amplitud: 3, periodo: 4.4, fase: 0.75 } }).id;
     ids.repisa = plataforma(102.5, 14, 6, 'piedra', { piedra: 'gris' }).id;
@@ -257,7 +252,8 @@
     cristales.forEach(([x, z, color], k) => poner('cristal_magico', x, z, { color, tam: 1.4, cantidad: 8, brillo: 1.7, luz: true, alcance: 18, semilla: 11 + k }));
     poner('fauna', 100, -6, { especie: 'luciernagas', cantidad: 40, radio: 30, altura: 3, semilla: 4 });
     poner('fauna', 175, -6, { especie: 'luciernagas', cantidad: 30, radio: 26, altura: 3, semilla: 7 });
-    patrulla(108, 118, 6, 0.1);
+    enemigo('orco', 108, 120, carril(114), 0.1);
+    enemigo('dragon', 64, 78, carril(71), 0.3, { tinteColor: '#ffb08a' });
     for (const [x, fase] of [[131, 0], [140, 0.5]]) {
       const pivY = carril(x) + 7.2;
       poner('peligro', x, 0, { clase: 'pendulo', aspecto: 'hacha', pivote: { x, y: pivY, z: 0 }, largo: 6.2, amplitud: 1.05, periodo: 3, fase, plano: [0, 0, -1], radio: 0.55, poste: 6 });
@@ -267,8 +263,9 @@
 
     // H · Escalinata, plaza de los guardianes y puerta rúnica (la meta)
     lineaMonedas(151.5, 154.5, 2, 1.5); lineaMonedas(156.5, 159.5, 2, 1.5);
-    poner('checkpoint', 166, 0, { orden: 3, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
-    patrulla(172, 182, 13.5, 0.5);
+    poner('checkpoint', 166, -2.7, { orden: 3, color: '#ffb347', estilo: 'faro' });
+    enemigo('orco', 171, 183, 13.5, 0.5);
+    enemigo('dragon', 198, 211, 13.5, 0.1, { tinteColor: '#ffb08a' });
     llamarada(188, 0.3); llamarada(196, 0.8);
     lineaMonedas(200, 212, 5, 1.5);
     for (const x of [176, 192, 206]) antorcha(x, -3.4, 'brasero', { tam: 1.1, intensidad: 7, alcance: 22 });
@@ -279,7 +276,7 @@
 
     decorar(E, esc, poner);
 
-    Object.assign(esc.ambiente, { hora: HORAS[0][1], acimutSol: 45, luna: 0.8, niebla: 0.3, nubes: 0.35, cielo: 'dinamico', clima: 'despejado', viento: 0.25 });
+    Object.assign(esc.ambiente, { hora: HORAS[0][1], acimutSol: 45, luna: 1.5, niebla: 0.3, nubes: 0.35, cielo: 'dinamico', clima: 'despejado', viento: 0.25 });
 
     esc.juego = {
       tipo: 'plataformas_25d', nivel: 3, version: 1,

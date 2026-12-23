@@ -12,6 +12,8 @@ export const AJUSTES = {
   acelAndar: 30, acelCorrer: 20, frenoSuelo: 38, giroSuelo: 70, frenoExceso: 6, acelAire: 24, frenoAire: 7,
   vPlaneo: 2.6, vPlaneoX: 10,                       // planeo con las alas: cae despacio
   vPicado: 26,                                      // golpe en picado
+  // impulso alado: un tirón recto en el aire (uno por salto; se recupera al pisar, rebotar, agarrar un cable o nadar)
+  vImpulso: 24, tImpulso: 0.2, vTrasImpulso: 13,
   pendienteAcel: 0.6, pendienteMax: 1.0,            // tangente máxima de una cuesta que se puede pisar (45°)
   ancho: 0.9, alto: 1.9, altoAgachado: 1.15, sensor: 0.3, paso: 0.55,
   coyote: 0.1, bufferSalto: 0.13,
@@ -41,7 +43,8 @@ export function desplazamiento(mov, t) {
 export function crearCuerpo(x, y) {
   return { x, y, vx: 0, vy: 0, dir: 1, enSuelo: true, soporte: TERRENO, coyote: 0, buffer: 0, saltando: false,
     planeando: false, picado: false, agachado: false, vAireMax: 0, vySuelo: 0, enViento: false,
-    nadando: false, agua: null, tSalida: 0, colgado: null, tCable: 0, dobleSalto: false, usoDoble: false };
+    nadando: false, agua: null, tSalida: 0, colgado: null, tCable: 0, dobleSalto: false, usoDoble: false,
+    tImpulso: 0, usoImpulso: false };
 }
 
 // Altura del cable de una tirolina en x (curva cuadrática con el punto de control en medio, como su dibujo) y su pendiente
@@ -165,13 +168,13 @@ export class Fisica2D {
   }
 
   // Avanza dt segundos (en pasos fijos de 1/120 s). entrada: { izq, der, saltar, saltarPulsado, correr, abajo,
-  // abajoPulsado }. Devuelve los sucesos: salto, aterrizar, rebote, cabezazo, picado, golpe, geiser, caida, lava,
+  // abajoPulsado, impulsoPulsado }. Devuelve los sucesos: salto, impulso (tirón en el aire), aterrizar, rebote, cabezazo, picado, golpe, geiser, caida, lava,
   // chapuzon, brazada, tirolina (se agarra el cable) y soltar (se llega al final del cable).
   avanzar(c, entrada, dt, t) {
     const sucesos = [];
     const n = Math.max(1, Math.ceil(dt / PASO_FIJO - 1e-6)), h = dt / n;
     for (let k = 0; k < n; k++) {
-      const e = k === 0 ? entrada : Object.assign({}, entrada, { saltarPulsado: false, abajoPulsado: false });
+      const e = k === 0 ? entrada : Object.assign({}, entrada, { saltarPulsado: false, abajoPulsado: false, impulsoPulsado: false });
       this.paso(c, e, h, t - dt + h * (k + 1), sucesos);
     }
     return sucesos;
@@ -199,7 +202,7 @@ export class Fisica2D {
     if (aw && !c.nadando && !(c.tSalida > 0 && c.vy > 0)) {
       ev.push({ tipo: 'chapuzon', x: c.x, y: aw.y, vy: c.vy });
       c.nadando = true; c.enSuelo = false; c.soporte = null; c.picado = false; c.planeando = false; c.saltando = false; c.agachado = false;
-      c.vy *= 0.3; c.vx *= 0.7; c.usoDoble = false;
+      c.vy *= 0.3; c.vx *= 0.7; c.usoDoble = false; c.usoImpulso = false; c.tImpulso = 0;
     } else if (!aw && c.nadando) { c.nadando = false; c.agua = null; }
     if (c.nadando) {
       this._nadar(c, e, dt, t, aw, ev);
@@ -207,6 +210,23 @@ export class Fisica2D {
       return;
     }
     c.agua = null;
+    // 1c. impulso alado: mientras dura, vuela recto (sin gravedad ni viento); un choque o ↓ lo cortan
+    if (e.impulsoPulsado && !c.enSuelo && !c.usoImpulso && !c.picado) {
+      const d = (e.der ? 1 : 0) - (e.izq ? 1 : 0);
+      if (d) c.dir = d;
+      c.tImpulso = A.tImpulso; c.usoImpulso = true; c.vy = 0; c.saltando = false; c.planeando = false; c.coyote = 0;
+      ev.push({ tipo: 'impulso', x: c.x, y: c.y, dir: c.dir });
+    }
+    if (c.tImpulso > 0 && !c.enSuelo) {
+      c.tImpulso = Math.max(0, c.tImpulso - dt);
+      if (e.abajoPulsado) c.tImpulso = 0;
+      else {
+        c.buffer = e.saltarPulsado ? A.bufferSalto : Math.max(0, c.buffer - dt);
+        this._volarRecto(c, e, dt, ev);
+        if (c.tImpulso <= 0 && !c.enSuelo) { c.vx = clamp(c.vx, -A.vTrasImpulso, A.vTrasImpulso); c.vy = 0; c.vAireMax = A.vTrasImpulso; }
+        return;
+      }
+    }
     // 2. relojes de salto
     c.coyote = c.enSuelo ? A.coyote : Math.max(0, c.coyote - dt);
     c.buffer = e.saltarPulsado ? A.bufferSalto : Math.max(0, c.buffer - dt);
@@ -315,7 +335,7 @@ export class Fisica2D {
           else {
             ev.push({ tipo: c.picado ? 'golpe' : 'aterrizar', x: c.x, y: c.y, vy: c.vy, soporte: at.p });
             c.enSuelo = true; c.soporte = at.p; c.vy = 0; c.picado = false; c.planeando = false; c.saltando = false;
-            c.vySuelo = 0; c.usoDoble = false;
+            c.vySuelo = 0; c.usoDoble = false; c.usoImpulso = false; c.tImpulso = 0;
           }
         }
       } else {
@@ -376,11 +396,31 @@ export class Fisica2D {
       if (sobre < A.agarre0 || sobre > A.agarre1) continue;
       c.colgado = tr; c.y = yc - A.colgar; c.vy = 0;
       c.vx = dir * Math.max(A.vTirMin, c.vx * dir); c.dir = dir;
-      c.enSuelo = false; c.soporte = null; c.planeando = false; c.saltando = false; c.usoDoble = false; c.coyote = 0; c.buffer = 0;
+      c.enSuelo = false; c.soporte = null; c.planeando = false; c.saltando = false; c.usoDoble = false; c.usoImpulso = false; c.tImpulso = 0; c.coyote = 0; c.buffer = 0;
       ev.push({ tipo: 'tirolina', x: c.x, y: c.y, tirolina: tr });
       return true;
     }
     return false;
+  }
+
+  // Un paso del impulso alado: recto, con choques, cables, lava y repisas que se pisan al subirles un poco los pies
+  _volarRecto(c, e, dt, ev) {
+    const A = this.A, L = this.m.limites, hw = A.ancho / 2;
+    c.vx = c.dir * A.vImpulso; c.vy = 0; c.x += c.vx * dt;
+    if (L) c.x = clamp(c.x, L.x0 + hw, L.x1 - hw);
+    const x = c.x;
+    const choco = this.resolverParedes(c);
+    if (choco && Math.abs(c.x - x) > 1e-6) { c.tImpulso = 0; c.vx = 0; return; }
+    // el terreno sube bajo los pies: se posa en la cuesta
+    const s = this.pisable(c.x);
+    if (s > c.y) {
+      c.y = s; c.enSuelo = true; c.soporte = TERRENO; c.vx = c.dir * A.vCorrer; c.tImpulso = 0; c.usoImpulso = false; c.usoDoble = false; c.vySuelo = 0;
+      ev.push({ tipo: 'aterrizar', x: c.x, y: c.y, vy: 0, soporte: TERRENO });
+      return;
+    }
+    if (this._agarrar(c, ev)) return;
+    const lv = this.lavaEn(c.x, c.y);
+    if (lv) ev.push({ tipo: 'lava', x: c.x, y: c.y, helada: !!lv.helada });
   }
 
   // Un paso colgado del cable: baja ganando velocidad; Espacio suelta con un salto, ↓ suelta sin más; al final se suelta
@@ -412,6 +452,7 @@ export class Fisica2D {
       const u = ((t / g.periodo + g.fase) % 1 + 1) % 1;
       if (u * g.periodo >= g.activo || Math.abs(c.x - g.x) > g.radio + 0.2 || c.y > g.y + 1.2 || c.y < g.y - 0.6 || c.vy > 2) continue;
       c.vy = Math.sqrt(2 * A.gravedad * g.impulso); c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
+      c.usoImpulso = false; c.tImpulso = 0;
       c.vAireMax = Math.max(A.vAndar, Math.abs(c.vx));
       if (c.nadando) { c.nadando = false; c.agua = null; c.tSalida = 0.6; }
       ev.push({ tipo: 'geiser', x: c.x, y: c.y });
@@ -466,18 +507,19 @@ export class Fisica2D {
   _rebotar(c, p, e, ev) {
     c.vy = Math.sqrt(2 * this.A.gravedad * p.impulso) * (e.saltar ? 1.08 : 1);
     c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false; c.planeando = false;
+    c.usoImpulso = false; c.tImpulso = 0;
     c.vAireMax = Math.max(this.A.vAndar, Math.abs(c.vx));
     ev.push({ tipo: 'rebote', x: c.x, y: c.y, plataforma: p });
   }
 
   // Rebote al pisar a un enemigo (más alto si se mantiene el salto)
   rebotar(c, conSalto) {
-    c.vy = conSalto ? 15 : 10.5; c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
+    c.vy = conSalto ? 15 : 10.5; c.usoImpulso = false; c.tImpulso = 0; c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false;
     c.vAireMax = Math.max(this.A.vAndar, Math.abs(c.vx));
   }
   // Empujón al recibir un golpe
   empujar(c, dir) {
-    c.vx = dir * 7; c.vy = 8.5; c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false; c.planeando = false;
+    c.vx = dir * 7; c.vy = 8.5; c.tImpulso = 0; c.enSuelo = false; c.soporte = null; c.saltando = false; c.picado = false; c.planeando = false;
     c.vAireMax = 7;
   }
 }

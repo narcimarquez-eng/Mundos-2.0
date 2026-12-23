@@ -2,6 +2,7 @@
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
 import { crearEncargos, sanearEncargos } from './encargos.js';
+import { favoresNuevos, sanearFavores } from './favores.js';
 import { comercioNuevo, sanearComercio, comidaDe } from './comercio.js';
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
@@ -334,6 +335,7 @@ export function crearPartida() {
     campeones: [],       // campeones derrotados: no vuelven
     regiones: [],        // regiones pisadas (mapa)
     encargos: crearEncargos(),
+    favores: favoresNuevos(), // lo que piden los habitantes de la Ciudadela (favores.js)
     perro: null,         // Trufa: null (aún con Rosario), 'contigo' o 'molino'
     hora: 14,            // hora del reino (0–24)
     marca: null,         // { x, z }: destino puesto en el mapa
@@ -369,6 +371,7 @@ export function deserializarPartida(texto) {
     p.campeones = Array.isArray(o.campeones) ? o.campeones : [];
     p.regiones = Array.isArray(o.regiones) ? o.regiones : [];
     p.encargos = sanearEncargos(o.encargos);
+    p.favores = sanearFavores(o.favores);
     Object.assign(p, sanearComercio(o));
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
