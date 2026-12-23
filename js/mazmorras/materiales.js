@@ -13,6 +13,9 @@ function foto(carpeta, cual, color) {
 
 const VERT = /* glsl */`
 attribute vec2 uvLuz;
+#ifdef MUEBLES
+attribute float aMat; varying float vMat;
+#endif
 #ifdef LUZ_VERTICE
 attribute vec3 aLuz; attribute vec3 aDir; attribute vec4 aTinte;
 varying vec3 vLuz; varying vec3 vDir; varying vec4 vTinte;
@@ -21,6 +24,9 @@ varying vec2 vUv; varying vec2 vUvLuz; varying vec3 vP; varying vec3 vN; varying
 uniform float uMetros; uniform vec3 uOrigen;
 void main() {
   vUv = uv / uMetros; vUvLuz = uvLuz;
+  #ifdef MUEBLES
+  vMat = aMat;
+  #endif
   #ifdef LUZ_VERTICE
   vLuz = aLuz; vDir = aDir; vTinte = aTinte;
   #endif
@@ -38,6 +44,9 @@ varying vec2 vUv; varying vec2 vUvLuz; varying vec3 vP; varying vec3 vN; varying
 #ifdef LUZ_VERTICE
 varying vec3 vLuz; varying vec3 vDir; varying vec4 vTinte;
 #endif
+#ifdef MUEBLES
+varying float vMat; uniform sampler2D uMadera, uMetal, uMaderaN, uMetalN;
+#endif
 #include <common>
 #include <dithering_pars_fragment>
 void main() {
@@ -52,6 +61,22 @@ void main() {
     N = normalize(G * r.z + (T * r.x + B * r.y) * 1.25);
     #endif
     brillo += g * 0.35;
+  #endif
+  #ifdef MUEBLES
+    // madera y metal: la foto da las vetas y el desgaste; el color de cada pieza la tiñe. Las dos se leen siempre (las
+    // derivadas dentro de un «if» no valen), pero los muebles ocupan poca pantalla
+    float girada = step(9.5, vMat), mt = vMat - girada * 10.0, esMad = step(abs(mt - 1.0), 0.4), esMet = step(abs(mt - 2.0), 0.4);
+    vec3 cm = texture2D(uMadera, vUv * 1.15).rgb, ch = texture2D(uMetal, vUv * 1.6).rgb; const vec3 GR = vec3(0.3, 0.59, 0.11);
+    float gm = dot(cm, GR) / 0.049, gh = dot(ch, GR) / 0.065;
+    base = mix(base, vec3(0.22 + 0.8 * gm) * mix(vec3(1.0), cm / (dot(cm, GR) + 0.004) * vec3(0.44, 1.0, 1.5), 0.25), esMad);
+    base = mix(base, vec3(0.35 + 0.65 * gh) * mix(vec3(1.0), ch / (dot(ch, GR) + 0.004) * vec3(0.7, 1.0, 1.4), 0.4), esMet);
+    base *= mix(1.0, 0.45 + 0.6 * dot(texture2D(uMetal, vUv * 0.55).rgb, GR) / 0.065, step(abs(mt - 3.0), 0.4)); // tela gastada
+    #ifdef RELIEVE
+    vec3 rm = texture2D(uMaderaN, vUv * 1.15).xyz * 2.0 - 1.0, rh = texture2D(uMetalN, vUv * 1.6).xyz * 2.0 - 1.0;
+    vec3 r = mix(mix(vec3(0.0, 0.0, 1.0), rm, esMad), rh, esMet); r.xy = mix(r.xy, r.yx, girada);
+    vec3 T = abs(G.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(G.z, 0.0, -G.x)), B = cross(G, T);
+    N = normalize(G * r.z + (T * r.x + B * r.y) * 1.3);
+    #endif
   #endif
   vec3 V = normalize(uOjo - vP), luz, D;
   #ifdef LUZ_VERTICE
@@ -73,6 +98,9 @@ void main() {
   col += uFarolColor * af * (base * max(dot(N, F), 0.0) + pow(max(dot(N, normalize(F + V)), 0.0), 24.0) * brillo * 0.25);
   #ifdef LUZ_VERTICE
     if (vTinte.a > 1.5) col = vTinte.rgb * vTinte.a * (0.85 + 0.15 * sin(t * 1.4)); // brasas y llamas
+    #ifdef MUEBLES
+    if (vMat > 4.5 && vMat < 5.5) col = vTinte.rgb * vTinte.a; // vidrieras
+    #endif
   #endif
   float n = exp(-uDensidad * uDensidad * vZ * vZ);
   gl_FragColor = vec4(mix(uNiebla, col, n), 1.0);
@@ -90,13 +118,15 @@ export class Materiales {
     this.porClase = {};
     for (const c of ['sala', 'pasillo']) { const s = estilo.superficies[c]; this.porClase[c] = { suelo: this.crear(s.suelo, { brillo: 0.12 }), pared: this.crear(s.pared), techo: this.crear(s.techo, { sinRelieve: true }) }; }
     this.piedra = this.crear(estilo.piedra, { vertice: true });
-    this.pintado = this.crear(null, { vertice: true });
+    this.pintado = this.crear(null, { vertice: true, muebles: true });
+    this.haces = null;
   }
   crear(sup, o = {}) {
     const [carpeta, metros, tinte, gris] = sup || [null, 1, [1, 1, 1], 0], def = { DITHERING: '' };
-    if (carpeta) def.FOTO = ''; if (carpeta && this.relieve && !o.sinRelieve) def.RELIEVE = ''; if (o.vertice) def.LUZ_VERTICE = '';
+    if (carpeta) def.FOTO = ''; if (carpeta && this.relieve && !o.sinRelieve) def.RELIEVE = ''; if (o.vertice) def.LUZ_VERTICE = ''; if (o.muebles) { def.MUEBLES = ''; if (this.relieve) def.RELIEVE = ''; }
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: def, uniforms: { ...this.comunes, uMetros: { value: metros }, uTinte: { value: new THREE.Vector3(...tinte) }, uGris: { value: gris }, uBrillo: { value: o.brillo ?? 0.04 },
-      uFoto: { value: carpeta ? this._foto(carpeta, 'diff', true) : null }, uRelieve: { value: def.RELIEVE !== undefined ? this._foto(carpeta, 'nor', false) : null } } });
+      uFoto: { value: carpeta ? this._foto(carpeta, 'diff', true) : null }, uRelieve: { value: carpeta && def.RELIEVE !== undefined ? this._foto(carpeta, 'nor', false) : null } } });
+    if (o.muebles) { const u = m.uniforms; u.uMadera = { value: this._foto('dark_wood', 'diff', true) }; u.uMetal = { value: this._foto('rust_coarse_01', 'diff', true) }; if (this.relieve) { u.uMaderaN = { value: this._foto('dark_wood', 'nor', false) }; u.uMetalN = { value: this._foto('rust_coarse_01', 'nor', false) }; } }
     m.name = 'mazmorra-' + (carpeta || 'pintado'); this.lista.push(m); return m;
   }
   _foto(...a) { const t = foto(...a); this.fotos.add(t); return t; }
@@ -110,7 +140,7 @@ export function crearLlamas(luces, comunes) {
   const sitio = new Float32Array(n * 4), color = new Float32Array(n * 4); let k = 0;
   for (const l of luces) {
     if (l.llama > 0) { sitio.set([l.x, l.y - 0.1, l.z, l.llama], k * 4); color.set([...l.color, 0], k * 4); k++; }
-    sitio.set([l.x, l.y + (l.llama ? 0.05 : 0), l.z, l.tono === 'abismo' ? 0 : Math.max(0.5, l.llama * 4.2)], k * 4); color.set([...l.color, 1], k * 4); k++;
+    sitio.set([l.x, l.y + (l.llama ? 0.05 : 0), l.z, l.tono === 'abismo' ? 0 : l.halo ?? Math.max(0.5, l.llama * 4.2)], k * 4); color.set([...l.color, 1], k * 4); k++;
   }
   g.instanceCount = k; g.setAttribute('aSitio', new THREE.InstancedBufferAttribute(sitio, 4)); g.setAttribute('aColor', new THREE.InstancedBufferAttribute(color, 4));
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...comunes },
@@ -140,4 +170,26 @@ void main() {
   #include <colorspace_fragment>
 }` });
   const malla = new THREE.Mesh(g, m); malla.frustumCulled = false; malla.renderOrder = 5; malla.name = 'mazmorra-llamas'; return malla;
+}
+
+// Haces de luz que bajan de las vidrieras: { x, y, z, dx, dy, dz (hacia dónde caen), ancho, alto, largo, color }. Un solo dibujo
+export function crearHaces(lista, comunes) {
+  const pos = [], uv = [], col = [], idx = [];
+  for (const h of lista) {
+    const l = Math.hypot(h.dx, h.dz) || 1, lx = -h.dz / l, lz = h.dx / l; // a lo ancho de la ventana
+    const plano = (a, b) => { const n = pos.length / 3; for (const [p, v] of [[a, 0], [b, 1]]) for (const u of [0, 1]) { pos.push(p[0] + h.dx * h.largo * u, p[1] + h.dy * h.largo * u, p[2] + h.dz * h.largo * u); uv.push(u, v); col.push(...h.color); } idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); };
+    for (const k of [-0.55, 0, 0.55]) plano([h.x + lx * h.ancho * k, h.y, h.z + lz * h.ancho * k], [h.x + lx * h.ancho * k, h.y + h.alto, h.z + lz * h.ancho * k]);
+    for (const k of [0.3, 0.7]) plano([h.x - lx * h.ancho, h.y + h.alto * k, h.z - lz * h.ancho], [h.x + lx * h.ancho, h.y + h.alto * k, h.z + lz * h.ancho]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...comunes },
+    vertexShader: 'attribute vec3 aColor; varying vec2 vUv; varying vec3 vC; varying float vZ; void main(){ vUv = uv; vC = aColor; vec4 v = modelViewMatrix * vec4(position, 1.0); vZ = -v.z; gl_Position = projectionMatrix * v; }',
+    fragmentShader: `precision highp float; varying vec2 vUv; varying vec3 vC; varying float vZ; uniform float uTiempo, uDensidad;
+void main(){ float b = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.7, vUv.y), l = smoothstep(0.0, 0.06, vUv.x) * pow(1.0 - vUv.x, 1.3);
+float p = 0.75 + 0.25 * sin(vUv.x * 9.0 - uTiempo * 0.35 + vUv.y * 5.0) * sin(vUv.y * 11.0 + uTiempo * 0.21);
+gl_FragColor = vec4(vC * b * l * p * exp(-uDensidad * uDensidad * vZ * vZ) * smoothstep(0.5, 4.0, vZ), 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
+  const malla = new THREE.Mesh(g, m); malla.renderOrder = 4; malla.name = 'mazmorra-haces'; return malla;
 }

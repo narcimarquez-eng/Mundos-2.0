@@ -62,3 +62,38 @@ test('se sigue guardando y cargando un escenario con mazmorra', () => {
   assert.ok(E.serializar(esc).elementos.length === 1);
   assert.equal(v.props.semilla, 9); assert.equal(v.props.salas, 60); assert.equal(v.props.nivel, 10); assert.equal(v.props.estilo, 'cripta');
 });
+
+test('tamaños, catedrales y techos: todo se alcanza andando, y la catedral atraviesa los pisos de encima', async () => {
+  const { generarPlano, ALTO_PISO } = await mod('plano.js'), { Rejilla } = await mod('rejilla.js'), { ponerObstaculos } = await mod('piezas.js');
+  for (const c of [{ semilla: 2, salas: 12, pisos: 2, catedrales: 1 }, { semilla: 4, salas: 12, pisos: 1, catedrales: 1, tamano: 'grandes' }, { semilla: 3, salas: 60, pisos: 4, catedrales: 3 }, { semilla: 9, salas: 20, pisos: 2, tamano: 'enormes', techos: 'altos' }, { semilla: 8, salas: 16, pisos: 3, catedrales: 1, tamano: 'pequenas', medidas: { almacen: { peso: 0 }, cripta: { w: [21, 23], d: 15, alto: 10 } } }]) {
+    const p = generarPlano(c), r = new Rejilla(p), t = JSON.stringify(c), cat = p.espacios.filter(e => e.rol === 'catedral'); ponerObstaculos(r);
+    assert.equal(cat.length, c.catedrales || 0, t); r.huecos();
+    const ini = enMundo(p.puntos.inicio, ALTO_PISO), vistos = new Set([r.celda(ini.x, ini.y + 0.3, ini.z).e.id]); for (const id of vistos) for (const [v] of r.vecinos[id]) vistos.add(v);
+    assert.equal(vistos.size, p.espacios.length, `${t}: espacios aislados`);
+    assert.ok(r.ruta(ini, enMundo(p.puntos.jefe, ALTO_PISO), { abrePuertas: true }), `${t}: no se llega al salón final`);
+    if (cat.length) { assert.ok(cat[0].alto > 25, t); assert.ok(r.ruta(enMundo(p.puntos.mirador, ALTO_PISO), enMundo(p.puntos.jefe, ALTO_PISO), { abrePuertas: true }), `${t}: no se baja de la tribuna`); }
+    for (const e of cat) for (const q of p.espacios) if (q.piso < e.piso) for (const x of q.rects) for (const y of e.rects) assert.ok(x[2] <= y[0] || x[0] >= y[2] || x[3] <= y[1] || x[1] >= y[3], `${t}: ${q.nombre} dentro de la catedral`);
+    if (c.medidas) { assert.ok(!p.espacios.some(e => e.rol === 'almacen')); for (const e of p.espacios) if (e.rol === 'cripta') { const [a, b, u, v] = e.rects[0]; assert.ok(Math.min(u - a, v - b) >= 15 && e.alto === 10); } }
+  }
+});
+
+test('se baja andando por la escalinata de la catedral sin caerse ni atravesar la barandilla', async () => {
+  const { generarPlano, ALTO_PISO } = await mod('plano.js'), { Rejilla } = await mod('rejilla.js'), { ponerObstaculos } = await mod('piezas.js');
+  const p = generarPlano({ semilla: 2, salas: 12, pisos: 2, catedrales: 1 }), r = new Rejilla(p); ponerObstaculos(r); for (const d of r.puertas) d.abierta = true;
+  const e = p.espacios.find(q => q.rol === 'catedral'), m = enMundo(p.puntos.mirador, ALTO_PISO), a = p.puntos.mirador.r * Math.PI / 180, dx = Math.sin(a), dz = Math.cos(a), pie = -e.piso * ALTO_PISO;
+  const andar = (pos, vx, vz, n) => { const vel = { x: 0, y: 0, z: 0 }; let caida = 0; for (let i = 0; i < n; i++) { vel.x = vx * 4; vel.z = vz * 4; vel.y -= 21 / 60; const y = pos.y; pos.x += vel.x / 60; pos.y += vel.y / 60; pos.z += vel.z / 60; r.resolver(pos, vel, { radio: 0.38, alto: 1.75, pasoAlto: 0.5 }); caida = Math.max(caida, y - pos.y); assert.ok(r.celda(pos.x, pos.y + 0.3, pos.z), 'fuera'); } return caida; };
+  const b = { ...m }; assert.ok(andar(b, dx, dz, 600) < 0.2, 'baja a saltos'); assert.ok(Math.abs(b.y - pie) < 0.1, `se queda a ${b.y - pie} m`);
+  assert.ok(andar(b, -dx, -dz, 600) < 0.1); assert.ok(b.y - pie > ALTO_PISO - 0.1, 'no vuelve a subir');
+  const l = { ...m }; andar(l, -dz * 0.6 + dx * 0.8, dx * 0.6 + dz * 0.8, 500); assert.ok(Number.isFinite(l.y)); const s = { ...m }; andar(s, -dz, dx, 300); assert.ok(s.y - pie > ALTO_PISO - 0.1, 'se cae por un lado de la tribuna');
+});
+
+test('estilos y materiales: los del editor existen, tienen su foto, y lo desconocido no rompe nada', async () => {
+  const { ESTILOS, MATERIALES, FUEGOS, SUPERFICIES, estiloDe } = await mod('estilos.js'), { TAMANOS, TECHOS } = await mod('plano.js'), fs = require('node:fs'), M = E.MAZMORRA, ids = l => l.map(o => o[0]).sort();
+  assert.deepEqual(ids(M.estilos), Object.keys(ESTILOS).sort()); assert.deepEqual(ids(M.materiales), Object.keys(MATERIALES).sort()); assert.deepEqual(ids(M.fuegos), Object.keys(FUEGOS).sort());
+  assert.deepEqual(ids(M.superficies), SUPERFICIES.slice().sort()); assert.deepEqual(ids(M.tamanos), Object.keys(TAMANOS).sort()); assert.deepEqual(ids(M.techos), Object.keys(TECHOS).sort());
+  const fotos = new Set([...Object.values(MATERIALES).map(m => m.foto[0]), ...Object.values(ESTILOS).map(e => e.piedra[0]), 'dark_wood', 'rust_coarse_01']);
+  for (const f of fotos) for (const k of ['diff', 'nor']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'texturas', 'pbr', f, k + '.jpg')), f);
+  const e = estiloDe({ estilo: 'mina', aspecto: { paredSala: 'marmol', sueloPasillo: 'no-existe', fuego: 'azul' } });
+  assert.equal(e.superficies.sala.pared[0], 'marble_01'); assert.deepEqual(e.superficies.pasillo.suelo, ESTILOS.mina.superficies.pasillo.suelo); assert.deepEqual(e.colores.fuego, FUEGOS.azul.color); assert.notEqual(ESTILOS.mina.superficies.sala.pared[0], 'marble_01');
+  assert.equal(estiloDe({ estilo: 'nada' }), ESTILOS.cripta);
+});

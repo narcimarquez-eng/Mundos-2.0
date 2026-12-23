@@ -2,6 +2,7 @@
 // sobre eso (choques, rayos, rutas, salas a la vista). Sin Three.js: vale en un worker y en los tests.
 // Coordenadas locales del plano (ver js/mazmorras/plano.js); y = 0 es el suelo del piso 0.
 import { ALTO_PISO } from './plano.js';
+import { techoCatedral, tramoCatedral } from './catedral.js';
 
 const lim = (v, a, b) => (v < a ? a : v > b ? b : v);
 const arco = u => Math.sqrt(Math.max(0, 1 - u * u));
@@ -10,12 +11,14 @@ export class Rejilla {
   constructor(plano) {
     this.plano = plano;
     const W = this.W = plano.ancho, L = this.L = plano.largo, n = W * L;
-    this.pisos = Array.from({ length: plano.pisos }, () => ({ esp: new Int16Array(n).fill(-1), suelo: new Float32Array(n), puerta: new Int16Array(n).fill(-1), obs: new Map() }));
+    this.pisos = Array.from({ length: plano.pisos }, () => ({ esp: new Int16Array(n).fill(-1), suelo: new Float32Array(n), puerta: new Int16Array(n).fill(-1), obs: new Map(), rampa: new Map() }));
+    // pisos de más que hay que mirar hacia abajo: una catedral ocupa la altura de varios
+    this.saltos = Math.ceil(plano.espacios.reduce((m, e) => Math.max(m, e.alto), 0) / ALTO_PISO);
     for (const e of plano.espacios) {
       const P = this.pisos[e.piso], y0 = -e.piso * ALTO_PISO;
       for (const r of e.rects) for (let z = r[1]; z < r[3]; z++) for (let x = r[0]; x < r[2]; x++) { const k = z * W + x; P.esp[k] = e.id; P.suelo[k] = y0; }
-      for (const d of e.desniveles || []) for (let z = d.rect[1]; z < d.rect[3]; z++) for (let x = d.rect[0]; x < d.rect[2]; x++) { const k = z * W + x; if (P.esp[k] === e.id) P.suelo[k] = y0 + d.suelo; }
-      if (e.bajada) for (const r of e.rects) for (let z = r[1]; z < r[3]; z++) for (let x = r[0]; x < r[2]; x++) P.suelo[z * W + x] = this._bajada(e, x + 0.5, z + 0.5);
+      for (const d of e.desniveles || []) for (let z = d.rect[1]; z < d.rect[3]; z++) for (let x = d.rect[0]; x < d.rect[2]; x++) { const k = z * W + x; if (P.esp[k] !== e.id) continue; if (d.rampa) { P.rampa.set(k, d.rampa); P.suelo[k] = this._rampa(d.rampa, x + 0.5, z + 0.5); } else P.suelo[k] = y0 + d.suelo; }
+      if (e.bajada) for (const r of e.rects) for (let z = r[1]; z < r[3]; z++) for (let x = r[0]; x < r[2]; x++) { P.suelo[z * W + x] = this._bajada(e, x + 0.5, z + 0.5); P.rampa.set(z * W + x, e.bajada); }
     }
     // vano de cada puerta: 3 celdas en la línea del muro
     this.puertas = plano.puertas.map((p, i) => {
@@ -31,7 +34,8 @@ export class Rejilla {
     this.obstaculos = [];
     this._cacheTecho = new Map();
   }
-  _bajada(e, x, z) { const b = e.bajada, t = (b.eje === 'x' ? x : z); return b.y0 + (b.y1 - b.y0) * lim((t - b.desde) / (b.hasta - b.desde), 0, 1); }
+  _bajada(e, x, z) { return this._rampa(e.bajada, x, z); }
+  _rampa(b, x, z) { const t = (b.eje === 'x' ? x : z); return b.y0 + (b.y1 - b.y0) * lim((t - b.desde) / (b.hasta - b.desde), 0, 1); }
 
   // Obstáculo quieto: { x, z, r } o { x, z, hx, hz }, entre y0 e y1. Con `rayo: false` no tapa la luz
   obstaculo(o) {
@@ -41,15 +45,15 @@ export class Rejilla {
     return o;
   }
 
-  sueloDe(p, k, x, z) { const e = this.plano.espacios[this.pisos[p].esp[k]]; return e.bajada ? this._bajada(e, x, z) : this.pisos[p].suelo[k]; }
+  sueloDe(p, k, x, z) { const P = this.pisos[p], b = P.rampa.get(k); return b ? this._rampa(b, x, z) : P.suelo[k]; }
   // Celda abierta que contiene el punto (y = altura de los pies o del cuerpo). La escalera es del piso de arriba y llega
   // hasta el suelo del de abajo, así que se mira en todos los pisos cercanos.
   celda(x, y, z, margen = 1) {
     const ix = Math.floor(x), iz = Math.floor(z);
     if (ix < 0 || iz < 0 || ix >= this.W || iz >= this.L) return null;
     const k = iz * this.W + ix, p0 = lim(Math.round(-(y - 3) / ALTO_PISO), 0, this.pisos.length - 1);
-    for (const p of [p0, p0 - 1, p0 + 1]) {
-      const P = this.pisos[p]; if (!P || P.esp[k] < 0) continue;
+    for (let j = 0; j < 3 + this.saltos; j++) {
+      const p = j === 1 ? p0 - 1 : j ? p0 + j - 1 : p0, P = this.pisos[p]; if (!P || P.esp[k] < 0) continue;
       const s = this.sueloDe(p, k, x, z), e = this.plano.espacios[P.esp[k]];
       if (y >= s - margen && y <= s + e.alto + (e.desniveles && e.desniveles.length ? 10 : 0.6)) return { p, k, ix, iz, e, suelo: s };
     }
@@ -71,13 +75,15 @@ export class Rejilla {
     if (e.tipo === 'escalera') { const r = e.rects[0], u = e.bajada.eje === 'x' ? (z - (r[1] + r[3]) / 2) / 1.5 : (x - (r[0] + r[2]) / 2) / 1.5; return this._bajada(e, x, z) + e.arranque + f * arco(lim(u, -1, 1)); }
     if (b.tipo === 'pasillo') return base + e.arranque + f * arco(1 - this.distMuro(p, x, z) / 1.5);
     if (b.tipo === 'plana') return base + e.alto;
+    if (b.tipo === 'catedral') return base + techoCatedral(e, x, z, k % this.W, (k / this.W) | 0);
     const r = e.rects[0], w = r[2] - r[0], d = r[3] - r[1];
     if (b.tipo === 'canon') { const u = w <= d ? (x - (r[0] + r[2]) / 2) / (w / 2) : (z - (r[1] + r[3]) / 2) / (d / 2); return base + e.arranque + f * arco(lim(u, -1, 1)); }
     const { u, v } = this.vano(e, x, z);
     return base + e.arranque + f * Math.max(arco(u), arco(v));
   }
   // Posición dentro de su tramo de bóveda: u, v de -1 a 1
-  vano(e, x, z) {
+  vano(e, x, z, ix, iz) {
+    if (e.boveda.tipo === 'catedral') return tramoCatedral(e, x, z, ix, iz);
     const r = e.rects[0], { nx = 1, nz = 1 } = e.boveda, lw = (r[2] - r[0]) / nx, ld = (r[3] - r[1]) / nz;
     const i = lim(Math.floor((x - r[0]) / lw), 0, nx - 1), j = lim(Math.floor((z - r[1]) / ld), 0, nz - 1);
     return { u: lim((x - r[0] - i * lw) / lw * 2 - 1, -1, 1), v: lim((z - r[1] - j * ld) / ld * 2 - 1, -1, 1), lw, ld };
@@ -135,12 +141,12 @@ export class Rejilla {
     if (s) {
       if (pos.y + alto > s.techo) { pos.y = Math.max(s.altura, s.techo - alto); if (vel && vel.y > 0) vel.y = 0; }
       // en una bajada se queda pegado a los peldaños
-      if (pos.y <= s.altura + (s.espacio.bajada && (!vel || vel.y <= 0.1) ? 0.35 : 0.04) && (!vel || vel.y <= 0.1)) { pos.y = s.altura; if (vel && vel.y < 0) vel.y = 0; enSuelo = true; }
+      if (pos.y <= s.altura + (s.rampa && (!vel || vel.y <= 0.1) ? 0.35 : 0.04) && (!vel || vel.y <= 0.1)) { pos.y = s.altura; if (vel && vel.y < 0) vel.y = 0; enSuelo = true; }
     }
     return { enSuelo, choco, suelo: s };
   }
   cerca(x, y, z) {
-    const p = lim(Math.round(-(y - 3) / ALTO_PISO), 0, this.pisos.length - 1), k = Math.floor(z) * this.W + Math.floor(x);
+    const c = this.celda(x, y + 0.2, z), p = c ? c.p : lim(Math.round(-(y - 3) / ALTO_PISO), 0, this.pisos.length - 1), k = Math.floor(z) * this.W + Math.floor(x);
     return this.pisos[p].obs.get(k) || [];
   }
   suelo(x, y, z, paso = 0.65) {
@@ -148,7 +154,7 @@ export class Rejilla {
     if (!c) return null;
     let altura = c.suelo, objeto = null;
     for (const b of this.cerca(x, y, z)) if (!b.desactivado && b.y1 <= y + 0.35 && b.y1 > altura && (b.r ? Math.hypot(x - b.x, z - b.z) < b.r : Math.abs(x - b.x) < b.hx && Math.abs(z - b.z) < b.hz)) { altura = b.y1; objeto = b; }
-    return { altura, techo: this.techo(c.e, x, z, c.p, c.k), espacio: c.e, celda: c, objeto };
+    return { altura, techo: this.techo(c.e, x, z, c.p, c.k), espacio: c.e, celda: c, objeto, rampa: this.pisos[c.p].rampa.get(c.k) };
   }
 
   // Primer choque de un rayo con muros, suelo, techo, puertas cerradas y obstáculos: { t, nx, ny, nz } o null.
@@ -162,6 +168,8 @@ export class Rejilla {
       const y = oy + dy * t, sal = Math.min(tx, tz, max), ym = oy + dy * (t + sal) / 2;
       const c = this.celda(ix + 0.5, ym, iz + 0.5, 0.4);
       if (!c) return golpe && golpe.t < t ? golpe : { t, nx, ny: 0, nz };
+      // el muro que hay encima de los arcos de una catedral, y sus bóvedas
+      if (c.e.boveda && c.e.boveda.tipo === 'catedral') { const tm = (t + sal) / 2, h = this.techo(c.e, lim(ox + dx * tm, ix + 0.01, ix + 0.99), lim(oz + dz * tm, iz + 0.01, iz + 0.99), c.p, c.k); if (ym > h + 0.05) return golpe && golpe.t < t ? golpe : { t, nx, ny: 0, nz }; }
       const q = this.pisos[c.p].puerta[c.k];
       if (q >= 0) { const u = this.puertas[q]; if (!u.abierta && !o.puertas) return { t: t + 0.4 * (t > 0), nx, ny: 0, nz, puerta: u }; if (t > 0 && y > u.y + 3) return { t, nx, ny: 0, nz }; }
       const obs = this.pisos[c.p].obs.get(c.k);
@@ -251,13 +259,14 @@ export class Rejilla {
       pila.push(id);
       for (const [v, h] of this.vecinos[id]) {
         if (pila.includes(v)) continue;
-        const q = h.puerta >= 0 ? this.puertas[h.puerta] : null; if (q && q.tipo === 'hoja' && !q.abierta && !(q.giro > 0)) continue;
+        const q = h.puerta >= 0 ? this.puertas[h.puerta] : null, cerrada = !!q && q.tipo === 'hoja' && !q.abierta && !(q.giro > 0);
+        if (cerrada && this.pisos[q.piso].esp[q.celdas[1]] !== v) continue; // cerrada: solo se ve el vano, si es del otro lado
         let x0 = 9, x1 = -9, y0 = 9, y1 = -9, det = 0;
         for (const t of [h.t0, h.t1]) for (const y of [h.y0, h.y1]) { const c = h.eje === 'x' ? proyectar(h.fijo, y, t) : proyectar(t, y, h.fijo); if (c[2] < 0.12) { det++; continue; } const X = c[0] / c[2], Y = c[1] / c[2]; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
         if (det === 4) continue;
         const n = det ? r : [Math.max(r[0], x0), Math.max(r[1], y0), Math.min(r[2], x1), Math.min(r[3], y1)];
         if (n[0] >= n[2] || n[1] >= n[3]) continue;
-        out.add(v); if (prof < tope && out.size < 200) ir(v, n, prof + 1);
+        out.add(v); if (!cerrada && prof < tope && out.size < 200) ir(v, n, prof + 1);
       }
       pila.pop();
     };

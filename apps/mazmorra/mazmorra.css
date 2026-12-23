@@ -20,6 +20,8 @@ button { font: inherit; color: inherit; background: #2a2620; border: 1px solid #
 #opciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 #opciones label { display: grid; gap: 4px; font-size: 13px; }
 #opciones input, #opciones select { font: inherit; font-size: 16px; color: inherit; background: #1d1f29; border: 1px solid #444858; border-radius: 8px; padding: 9px; min-width: 0; box-sizing: border-box; width: 100%; }
+#opciones details { grid-column: 1 / -1; } #opciones summary { cursor: pointer; padding: 8px 0; font-size: 13px; }
+#aspecto { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 #entrar { grid-column: 1 / -1; background: #a8752a; border-color: #e0b45c; color: #fff; font-weight: 600; }
 #seguir { grid-column: span 2; } #azar { grid-column: 1 / -1; } #seguir:not([hidden]) + #azar { grid-column: span 1; padding: 11px 6px; }
 #carga { margin-top: 14px; font-size: 13px; }

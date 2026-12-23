@@ -1,7 +1,7 @@
 // Espacios interiores (mazmorras) que viven bajo el mapa, aparte del terreno. Mientras la cámara está dentro de uno,
 // Escena3D no calcula ni dibuja el mundo de fuera, y MundoSDK usa los choques del interior.
 //
-//   const e = await escena.entrarMazmorra(idElemento | { semilla, salas, pisos }, { alAvanzar: f => … });
+//   const e = await escena.entrarMazmorra(idElemento | { semilla, salas, pisos, estilo, tamano, catedrales… }, { alAvanzar: f => … });
 //   personaje.pos.copy(e.pos); personaje.rumbo = e.rumbo;      // y la cámara con él: el cambio es inmediato
 //   const s = escena.salirMazmorra(e.mazmorra);                // { pos, rumbo } delante de la entrada
 //   escena.interiorEn(pos)                                     // el interior que contiene un punto, o null
@@ -9,6 +9,7 @@
 // Un interior es cualquier objeto con: grupo, contiene(pos), actualizar(dt, camara, jugador), luzEn(pos), estilo,
 // resolverCapsula, alturaSueloBajo, raycast y destruir. La primera clase es js/mazmorras/mazmorra.js.
 import * as THREE from 'three';
+import { OPCIONES as PROPS } from './mazmorras/plano.js';
 
 const PROFUNDIDAD = 45; // metros entre el punto más bajo del terreno (o de otro interior) y el techo de la mazmorra
 
@@ -21,7 +22,7 @@ export class Interiores {
     const esc = this.escena.esc, el = typeof cual === 'string' ? esc.elementos.find(e => e.id === cual) : cual && cual.tipo === 'mazmorra' ? cual : null;
     if (typeof cual === 'string' && !el) return Promise.reject(new Error('No hay ninguna mazmorra con el id ' + cual));
     const id = el ? el.id : 'suelta-' + JSON.stringify(cual);
-    const p = (el && el.props) || cual, firma = JSON.stringify([p.semilla, p.salas, p.pisos, p.estilo, p.plano]), hecha = this.porId.get(id);
+    const p = (el && el.props) || cual, firma = JSON.stringify([p.plano, ...PROPS.map(k => p[k])]), hecha = this.porId.get(id);
     if (hecha && hecha.firma === firma) return hecha.promesa;
     if (hecha) hecha.promesa.then(m => this.cerrar(m));
     const promesa = this._crear(el, p, o).then(m => { m.idElemento = el ? el.id : null; m.idInterior = id; return m; });
@@ -32,7 +33,7 @@ export class Interiores {
     const { Mazmorra } = await import('./mazmorras/mazmorra.js'), e = this.escena;
     let suelo = Infinity; for (const h of e.esc.terreno.alturas) if (h < suelo) suelo = h;
     for (const i of this.lista) suelo = Math.min(suelo, i.min.y);
-    const cx = el ? el.x : 0, cz = el ? el.z : 0, def = p.plano || { semilla: p.semilla || 1, salas: p.salas || 30, pisos: p.pisos || 2, estilo: p.estilo || 'cripta' };
+    const cx = el ? el.x : 0, cz = el ? el.z : 0, def = p.plano || Object.fromEntries(PROPS.filter(k => p[k] != null && p[k] !== '').map(k => [k, p[k]]));
     const m = await Mazmorra.crear(def, { calidad: e.o.calidad, alAvanzar: o.alAvanzar, origen: { x: cx, y: suelo - PROFUNDIDAD, z: cz }, centrar: true });
     m.grupo.userData.interior = true; m.grupo.visible = false; this.lista.push(m); e.scene.add(m.grupo); m.grupo.updateMatrixWorld(true);
     await m.fotosListas();
@@ -60,7 +61,7 @@ export class Interiores {
     h.color.copy(L.ambiente); h.groundColor.copy(L.ambiente).multiplyScalar(0.55); h.intensity = Math.PI * 1.5;
     r.color.copy(L.color); r.intensity = Math.PI; r.target.position.copy(this._v); r.position.copy(this._v).addScaledVector(L.dir, 10); r.updateMatrixWorld(); r.target.updateMatrixWorld();
     const [nr, ng, nb] = m.estilo.niebla; sc.background = (this._fondo || (this._fondo = new THREE.Color())).setRGB(nr, ng, nb); sc.environmentIntensity = 0.04;
-    const f = sc.fog, cF = f && f.color.getHex(), dF = f && f.density; if (f) { f.color.setRGB(nr, ng, nb); if (f.isFogExp2) f.density = m.estilo.densidad; }
+    const f = sc.fog, cF = f && f.color.getHex(), dF = f && f.density; if (f) { f.color.setRGB(nr, ng, nb); if (f.isFogExp2) f.density = m.densidad ?? m.estilo.densidad; }
     try { pintar(); } finally {
       e.raiz.children = s.hijos; for (const o of s.ocultos) o.visible = true; m.grupo.visible = false;
       for (const [l, i] of antes) l.intensity = i; h.color.setHex(cH); h.groundColor.setHex(cG); r.color.setHex(cR); r.position.copy(pR); r.target.position.copy(tR); r.updateMatrixWorld(); r.target.updateMatrixWorld();

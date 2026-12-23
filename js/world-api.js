@@ -381,6 +381,16 @@ const POI_SPECS = {
 
 // Anclas relativas de zona expresadas como fracción del semieje del mapa (r = tam * 0.5)
 // Norte = -Z, Sur = +Z, Este = +X, Oeste = -X
+// Mazmorras: nombres en inglés → los de js/mazmorras (también valen los de casa)
+const MAZMORRA_EN = {
+  estilos: { crypt: 'cripta', mine: 'mina', marble_temple: 'templo', temple: 'templo', prison: 'prision', volcanic: 'volcanica', mossy_ruin: 'ruina_verde' },
+  tamanos: { small: 'pequenas', normal: 'normales', large: 'grandes', huge: 'enormes' },
+  techos: { low: 'bajos', normal: 'normales', high: 'altos' },
+  fuegos: { golden: 'dorado', red: 'rojo', blue: 'azul', green: 'verde', violet: 'violeta' },
+  salas: { boss: 'jefe', crypt: 'cripta', columns: 'columnas', chapel: 'capilla', ossuary: 'osario', storeroom: 'almacen', statues: 'estatuas', pit: 'pozo', treasure: 'tesoro', entrance: 'inicio', vestibule: 'vestibulo' },
+  materiales: { ashlar: 'sillares', masonry: 'mamposteria', rustic_stone: 'piedra_rustica', medieval_blocks: 'bloques', old_wall: 'muro_viejo', red_brick: 'ladrillo', dark_brick: 'ladrillo_oscuro', marble: 'marmol', checkered_tiles: 'ajedrez', flagstones: 'losas', red_tiles: 'baldosa_roja', cobblestone: 'adoquin', mossy_cobblestone: 'adoquin_musgo', dry_earth: 'tierra', gravel: 'grava', bare_rock: 'roca', mossy_rock: 'roca_musgo', volcanic_rock: 'volcanica', ice: 'hielo', planks: 'tablones' }
+};
+
 const ZONE_ANCHORS = {
   center: { fx: 0, fz: 0, prefer: 'flat' },
   central_plain: { fx: 0, fz: 0.04, prefer: 'flat' },
@@ -1072,7 +1082,15 @@ function translatePoiProps(semanticType, userProps, baseProps) {
   // Mazmorras: rooms, floors, seed, plan → salas, pisos, semilla, plano (js/mazmorras/)
   if (semanticType === 'dungeon' || semanticType === 'mazmorra') {
     for (const [en, es] of [['rooms', 'salas'], ['floors', 'pisos'], ['seed', 'semilla'], ['level', 'nivel'], ['plan', 'plano']]) if (out[en] != null) { out[es] = en === 'plan' ? out[en] : Number(out[en]); delete out[en]; }
-    if (out.estilo != null && !['cripta'].includes(out.estilo)) out.estilo = 'cripta';
+    for (const [en, es] of [['roomSize', 'tamano'], ['ceilingHeight', 'techos'], ['cathedrals', 'catedrales'], ['cathedral', 'catedrales'], ['style', 'estilo'], ['wall', 'paredSala'], ['floor', 'sueloSala'], ['ceiling', 'techoSala'], ['corridorWall', 'paredPasillo'], ['corridorFloor', 'sueloPasillo'], ['corridorCeiling', 'techoPasillo'], ['fire', 'fuego']]) if (out[en] != null) { out[es] = out[en]; delete out[en]; }
+    if (out.roomTypes && typeof out.roomTypes === 'object') { // medidas de una clase de sala: { boss: { width, length, height, weight } }
+      out.medidas = {}; for (const [k, m] of Object.entries(out.roomTypes)) { const q = {}; for (const [a, b] of [['width', 'w'], ['length', 'd'], ['height', 'alto'], ['weight', 'peso']]) if (m && m[a] != null) q[b] = m[a]; out.medidas[MAZMORRA_EN.salas[normalizeKey(k)] || normalizeKey(k)] = q; } delete out.roomTypes;
+    }
+    const L = (_ENucleo && _ENucleo.MAZMORRA) || (typeof window !== 'undefined' && window.Escenario && window.Escenario.MAZMORRA) || null;
+    const elegir = (k, lista, en, otro) => { if (out[k] == null || out[k] === '' || typeof out[k] === 'number') return; const v = normalizeKey(String(out[k])), id = en[v] || v; out[k] = !L || L[lista].some(o => o[0] === id) ? id : otro; };
+    elegir('estilo', 'estilos', MAZMORRA_EN.estilos, 'cripta'); elegir('tamano', 'tamanos', MAZMORRA_EN.tamanos, 'normales'); elegir('techos', 'techos', MAZMORRA_EN.techos, 'normales'); elegir('fuego', 'fuegos', MAZMORRA_EN.fuegos, '');
+    for (const k of ['paredSala', 'sueloSala', 'techoSala', 'paredPasillo', 'sueloPasillo', 'techoPasillo']) elegir(k, 'materiales', MAZMORRA_EN.materiales, '');
+    if (out.catedrales != null) out.catedrales = out.catedrales === true ? 1 : Math.max(0, Math.min(3, Math.round(Number(out.catedrales) || 0)));
   }
   // Construcciones KonstruktJS: kind (id de KonstruktJS o del catálogo) → estructura; curve → curva; finish → acabado
   if (semanticType === 'structure' || semanticType === 'construccion') {
@@ -2277,7 +2295,8 @@ export function getBlueprintSchema(E) {
           species: 'string. En wildlife: deer, fox, wolf, sheep… (lista en wildlifeSpecies). En tree/forest, opcional (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m; a menos de 60 m del salto manda la cascada); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
-          dungeon: 'type "dungeon" = entrada de piedra a una mazmorra enorme bajo el mapa, aparte del relieve (no necesita acantilado): salas, pasillos, puertas, escaleras entre pisos, llave, cofres y salón final. props: { rooms: 4..240 (30), floors: 1..6 (2), seed }. Deja libres unos metros delante de la puerta (mira hacia rotation) y lleva hasta ahí un path',
+          dungeon: 'type "dungeon" = entrada de piedra a una mazmorra enorme bajo el mapa, aparte del relieve (no necesita acantilado): salas, pasillos, puertas, escaleras entre pisos, llave, cofres y salón final. props: { rooms: 4..240 (30), floors: 1..6 (2), seed, style: crypt | mine | marble_temple | prison | volcanic | mossy_ruin, roomSize: small | normal | large | huge (o un número 0.7..2.2), ceilingHeight: low | normal | high, cathedrals: 0..3 (naves de ~34 m de alto, 79 m de largo, con vidrieras: se entra por una tribuna y se baja por una escalinata; la del último piso es el salón final; úsala si piden algo grandioso), wall, floor, ceiling, corridorWall, corridorFloor, corridorCeiling (ver dungeonMaterials), fire: natural | golden | red | blue | green | violet, roomTypes: { boss | crypt | columns | chapel | ossuary | storeroom | statues | pit | treasure | entrance: { width: [min, max], length: [min, max], height (hasta 10.8), weight (cuántas salen; 0 = ninguna) } } }. Deja libres unos metros delante de la puerta (mira hacia rotation) y lleva hasta ahí un path',
+          dungeonMaterials: 'para wall/floor/ceiling/corridor* de un dungeon: ' + Object.keys(MAZMORRA_EN.materiales).join(' | '),
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeBasin: 'Un lake excava su vaso al cargar. waterDepth = metros de agua en el centro (por defecto, según el radio); keepCliffs: true conserva las paredes que toque (lago al pie de una cascada); carveBasin: false no excava (úsalo solo si el relieve ya trae el hueco).',
           roadGates: 'roadGates: true (en props) en un village_cluster amurallado = la muralla abre sus puertas justo donde la cruzan los paths. Pónselo siempre que un path entre en el pueblo; sin él, las puertas siguen sus calles y un path puede acabar contra el muro',

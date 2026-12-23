@@ -1320,7 +1320,7 @@ function panelSeleccion() {
     );
   }
   if (el.tipo === 'mazmorra') {
-    cuerpo.append(titulo('Interior'), ayuda('La entrada se coloca aquí y el interior se genera solo bajo el mapa con la semilla, las salas y los pisos. Para recorrerla: Modo Prueba, acércate a la puerta y pulsa E.'),
+    cuerpo.append(titulo('Interior'), ayuda('La entrada se coloca aquí y el interior se genera solo bajo el mapa con lo elegido arriba: tamaño, estilo, paredes, suelos… Una catedral es una nave de unos 34 m de alto que pasa por varios pisos: se entra por arriba y se baja por una escalinata. Para recorrerla: Modo Prueba, acércate a la puerta y pulsa E.'),
       botones(boton('🕳 Abrir en el Creador de Mazmorras', () => abrirCreadorMazmorras(el))));
   }
   if (el.tipo === 'zona') panelEnemigosZona(el, rehacerEl);

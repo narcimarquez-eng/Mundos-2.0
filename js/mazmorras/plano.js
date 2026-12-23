@@ -10,8 +10,13 @@
 //                bajada: { eje, desde, hasta, y0, y1 } }],
 //   puertas:  [{ id, piso, y, x, z, eje, tipo: 'arco' | 'hoja' | 'reja', llave }],   // eje: hacia dónde se cruza
 //   objetos:  [{ t, x, z, y, r, e, … }],                                            // r en grados; y sobre el suelo del piso
-//   puntos:   { inicio, jefe, tesoro, llave, enemigos: [], cofres: [] }
+//   puntos:   { inicio, jefe, tesoro, llave, mirador, enemigos: [], cofres: [] },    // mirador: tribuna de la catedral
+//   aspecto:  { paredSala, sueloSala, …, fuego }                                    // ver js/mazmorras/estilos.js
 // }
+// Un desnivel puede llevar `rampa: { eje, desde, hasta, y0, y1 }` (peldaños entre dos alturas).
+import { medidasCatedral, formaCatedral, amueblarCatedral, marco } from './catedral.js';
+import { SUPERFICIES } from './estilos.js';
+
 export const ALTO_PISO = 12;
 export const VERSION_PLANO = 1;
 
@@ -39,7 +44,13 @@ const SALAS = {
   tesoro: { w: [9, 9], d: [9, 9], alto: 5 },
   jefe: { w: [27, 29], d: [23, 25], alto: 9.4 }
 };
+// Tamaño de las salas: cuánto se estira cada medida. También vale un número entre 0.7 y 2.2
+export const TAMANOS = { pequenas: 0.78, normales: 1, grandes: 1.35, enormes: 1.8 };
+export const TECHOS = { bajos: 0.82, normales: 1, altos: 1.35 };
+const TECHO_MAX = ALTO_PISO - 1.2; // una sala corriente tiene otro piso encima; para subir más está la catedral
+const factor = (v, tabla, a, b) => { const n = typeof v === 'number' ? v : tabla[v] ?? parseFloat(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : 1; };
 const NOMBRES = {
+  catedral: 'Catedral hundida',
   inicio: 'Entrada', vestibulo: 'Vestíbulo', cripta: 'Cripta', columnas: 'Sala de las columnas', capilla: 'Capilla hundida', osario: 'Osario',
   almacen: 'Almacén', estatuas: 'Galería de los guardianes', pozo: 'Puente del abismo', tesoro: 'Cámara del tesoro', jefe: 'Salón del guardián'
 };
@@ -48,8 +59,15 @@ const LADOS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const impar = n => (n % 2 ? n : n + 1);
 const chocan = (a, b, m) => a[0] < b[2] + m && a[2] + m > b[0] && a[1] < b[3] + m && a[3] + m > b[1];
 
+// Lo que se puede pedir (y lo que guarda un elemento «mazmorra» en sus props)
+export const OPCIONES = ['semilla', 'salas', 'pisos', 'estilo', 'tamano', 'techos', 'catedrales', 'medidas', ...SUPERFICIES, 'fuego'];
+// opciones: { semilla, salas, pisos, estilo, tamano, techos, catedrales, medidas, aspecto… }
+//   tamano: 'pequenas' | 'normales' | 'grandes' | 'enormes' o un número; techos: 'bajos' | 'normales' | 'altos'
+//   catedrales: 0–3 salas de varios pisos de alto; la del último piso hace de salón final
+//   medidas: { jefe: { w: [35, 41], d: [31, 35], alto: 10 }, almacen: { peso: 0 } } cambia una clase de sala
 export function generarPlano(opciones) {
   const o = Object.assign({ semilla: 1, salas: 30, pisos: 2, estilo: 'cripta' }, opciones || {});
+  o.f = factor(o.tamano, TAMANOS, 0.7, 2.2); o.ft = factor(o.techos, TECHOS, 0.7, 1.5); o.clases = clasesDeSala(o);
   const pisos = Math.max(1, Math.min(6, Math.round(o.pisos))), nSalas = Math.max(pisos * 4, Math.min(240, Math.round(o.salas)));
   // Con una semilla desafortunada puede no caber una escalera: se prueba con otra derivada de la misma
   for (let intento = 0; intento < 12; intento++) {
@@ -61,16 +79,19 @@ export function generarPlano(opciones) {
 
 function intentar(o, pisos, nSalas, rnd, holgura) {
   const porPiso = Array.from({ length: pisos }, (_, p) => Math.floor(nSalas / pisos) + (p < nSalas % pisos ? 1 : 0));
-  const L = Math.ceil(Math.sqrt(porPiso[0] * 520) * holgura) + 34;
+  const { f, clases: SALAS } = o, cat = medidasCatedral(f), nCat = Math.max(0, Math.min(3, pisos, Math.round(Number(o.catedrales === true ? 1 : o.catedrales) || 0)));
+  const enPiso = porPiso[0] * 520 * f * f + nCat * (cat.ancho + 16) * (cat.largo + 16), L = Math.max(nCat ? cat.largo + 40 : 0, Math.ceil(Math.sqrt(enPiso) * holgura) + 34);
   const espacios = [], puertas = [], objetos = [], reservas = Array.from({ length: pisos }, () => []);
   const plano = { version: VERSION_PLANO, semilla: o.semilla, estilo: o.estilo, ancho: L, largo: L, pisos, espacios, puertas, objetos,
     puntos: { inicio: null, jefe: null, tesoro: null, llave: null, enemigos: [], cofres: [] } };
   const nuevoEspacio = e => { e.id = espacios.length; espacios.push(e); return e; };
   const salasDe = p => espacios.filter(e => e.tipo === 'sala' && e.piso === p);
-  const cabe = (r, p, m) => r[0] >= 4 && r[1] >= 4 && r[2] <= L - 4 && r[3] <= L - 4 && !salasDe(p).some(s => chocan(r, s.rects[0], m)) && !reservas[p].some(q => chocan(r, q, 1));
+  const altas = []; // catedrales: ocupan también todos los pisos de encima
+  const sobre = p => altas.filter(s => s.piso > p);
+  const cabe = (r, p, m) => !sobre(p).some(s => chocan(r, s.rects[0], m)) && r[0] >= 4 && r[1] >= 4 && r[2] <= L - 4 && r[3] <= L - 4 && !salasDe(p).some(s => chocan(r, s.rects[0], m)) && !reservas[p].some(q => chocan(r, q, 1));
 
   const medidas = rol => { const s = SALAS[rol]; let w = impar(rnd.ent(s.w[0], s.w[1] - 1)), d = impar(rnd.ent(s.d[0], s.d[1] - 1)); if (rnd.si(0.5) && !['jefe', 'inicio'].includes(rol)) [w, d] = [d, w]; return [w, d]; };
-  const nuevaSala = (rol, r, p) => nuevoEspacio({ tipo: 'sala', rol, nombre: NOMBRES[rol], piso: p, rects: [r], ...forma(rol, r) });
+  const nuevaSala = (rol, r, p) => nuevoEspacio({ tipo: 'sala', rol, nombre: NOMBRES[rol], piso: p, rects: [r], ...forma(rol, r, o) });
   // Pega la sala al grupo: de muchas posiciones al azar se queda con la más cercana al centro de lo ya puesto
   const colocar = (rol, p, lejosDe) => {
     const [w, d] = medidas(rol), otras = salasDe(p);
@@ -90,29 +111,42 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
 
   const bolsa = []; for (const k in SALAS) for (let i = 0; i < (SALAS[k].peso || 0); i++) bolsa.push(k);
   const conexiones = []; // [a, b] entre espacios, para saber qué está lejos de qué
+  // Las catedrales van primero, repartidas de abajo arriba: el resto se coloca alrededor
+  for (let k = 0; k < nCat; k++) {
+    const p = pisos - 1 - k; let puesta = false;
+    for (let j = 0; j < 80 && !puesta; j++) {
+      const b = { eje: rnd.si(0.5) ? 'z' : 'x', sg: rnd.si(0.5) ? 1 : -1 }, w = b.eje === 'z' ? cat.ancho : cat.largo, d = b.eje === 'z' ? cat.largo : cat.ancho;
+      const m = Math.max(6, Math.min(16, (L - cat.largo) / 2 - 4)), x = rnd.ent(m, L - m - w), z = rnd.ent(m, L - m - d), r = [x, z, x + w, z + d]; // a los pies hace falta sitio para llegar a la tribuna
+      if (x < m || z < m || altas.some(s => chocan(r, s.rects[0], 14))) continue;
+      const s = nuevoEspacio({ tipo: 'sala', rol: 'catedral', nombre: NOMBRES.catedral, piso: p, rects: [r], ...formaCatedral(r, p, b, cat), ...(k ? {} : { jefe: true }) });
+      const M = marco(r, b), pie = M.giro(0, -1), lado = g => LADOS.find(l => Math.abs(l[0] - Math.round(Math.sin(g * Math.PI / 180))) + Math.abs(l[1] - Math.round(Math.cos(g * Math.PI / 180))) === 0);
+      s.pies = lado(pie); s.usados = [s.pies, lado(M.giro(0, 1))]; altas.push(s); puesta = true;
+    }
+    if (!puesta) return null;
+  }
   for (let p = 0; p < pisos; p++) {
     const ultimo = p === pisos - 1;
-    if (p === 0) { const s = colocar('inicio', 0); if (!s) return null; s.usados = [rnd.uno(LADOS)]; }
-    const pedidas = ultimo ? ['pozo', 'jefe', 'tesoro'] : [];
+    if (p === 0) { const s = colocar('inicio', 0, altas.length && altas[0].piso === 0 ? centro(altas[0]) : null); if (!s) return null; s.usados = [rnd.uno(LADOS)]; }
+    const pedidas = ultimo ? (nCat ? ['pozo', 'tesoro'] : ['pozo', 'jefe', 'tesoro']) : [];
     let ultimoRol = '';
     while (salasDe(p).length < porPiso[p]) {
       const faltan = porPiso[p] - salasDe(p).length;
       let rol = faltan <= pedidas.length ? pedidas.shift() : rnd.uno(bolsa);
       if (rol === ultimoRol) rol = rnd.uno(bolsa);
       ultimoRol = rol;
-      const lejos = rol === 'jefe' ? centro(salasDe(p)[0]) : null;
+      const lejos = rol === 'jefe' ? centro(salasDe(p).find(s => s.rol !== 'catedral') || salasDe(p)[0]) : null;
       if (!colocar(rol, p, lejos)) { if (SALAS[rol].peso) { ultimoRol = ''; if (!colocar('osario', p)) return null; } else return null; }
     }
     // Escaleras al piso de abajo: salen del centro de una pared y llegan a un vestíbulo nuevo
     if (!ultimo) {
       let hechas = 0;
-      const cand = salasDe(p).filter(s => s.rol !== 'inicio').sort(() => rnd() - 0.5);
+      const cand = salasDe(p).filter(s => s.rol !== 'inicio' && s.rol !== 'catedral').sort(() => rnd() - 0.5);
       for (const s of cand) {
         if (hechas >= (nSalas / pisos >= 10 ? 2 : 1)) break;
         const bajo = LADOS.slice().sort(() => rnd() - 0.5).map(l => escalera(s, l)).find(Boolean);
         if (bajo) hechas++;
       }
-      if (!hechas) return null;
+      if (!hechas && !altas.some(s => s.piso === p + 1)) return null;
     }
     if (!pasillos(p)) return null;
   }
@@ -126,7 +160,7 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
     const [w, d] = medidas('vestibulo');
     const bx = dx ? (dx > 0 ? todo[2] : todo[0] - w) : c[0] - (w >> 1), bz = dz ? (dz > 0 ? todo[3] : todo[1] - d) : c[1] - (d >> 1);
     const sala = [bx, bz, bx + w, bz + d];
-    if (!cabe(sala, p + 1, 6)) return false;
+    if (!cabe(sala, p + 1, 6) || sobre(p).some(q => chocan(todo, q.rects[0], 5))) return false;
     if (salasDe(p).some(q => q !== s && chocan(todo, q.rects[0], 5)) || reservas[p].some(q => chocan(todo, q, 4)) || salasDe(p + 1).some(q => chocan(todo, q.rects[0], 5)) || (reservas[p + 1] || []).some(q => chocan(todo, q, 4))) return false;
     const y0 = -p * ALTO_PISO, y1 = y0 - ALTO_PISO;
     const eje = dx ? 'x' : 'z', sg = dx || dz, borde = dx ? (dx > 0 ? r[2] : r[0]) : (dz > 0 ? r[3] : r[1]);
@@ -152,25 +186,28 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
 
   // Pasillos de un piso: árbol más corto entre salas, más algunos atajos, trazados con A* sobre las celdas libres
   function pasillos(p) {
-    const salas = salasDe(p), n = salas.length;
+    // la catedral del piso de abajo se abre a este por los pies, en la tribuna
+    const salas = salasDe(p).concat(altas.filter(s => s.piso === p + 1).map(s => ({ id: s.id, rol: 'tribuna', rects: s.rects, usados: LADOS.filter(l => l !== s.pies), pies: s.pies }))), n = salas.length;
     const solido = new Uint8Array(L * L), pas = new Int16Array(L * L).fill(-1), eje = new Uint8Array(L * L);
     const llenar = (r, m) => { for (let z = Math.max(0, r[1] - m); z < Math.min(L, r[3] + m); z++) for (let x = Math.max(0, r[0] - m); x < Math.min(L, r[2] + m); x++) solido[z * L + x] = 1; };
     for (const s of salas) llenar(s.rects[0], 2);
     for (const r of reservas[p]) llenar(r, 3);
+    for (const s of sobre(p)) llenar(s.rects[0], 2);
+    const foco = s => { const c = centro(s), r = s.rects[0]; return s.pies ? [c[0] + s.pies[0] * (r[2] - r[0]) / 2, c[1] + s.pies[1] * (r[3] - r[1]) / 2] : c; };
     const aristas = [];
-    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = centro(salas[a]), B = centro(salas[b]); aristas.push([Math.hypot(A[0] - B[0], A[1] - B[1]), a, b]); }
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = foco(salas[a]), B = foco(salas[b]); aristas.push([Math.hypot(A[0] - B[0], A[1] - B[1]), a, b]); }
     aristas.sort((x, y) => x[0] - y[0]);
     const padre = salas.map((_, i) => i), raiz = i => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
     const grado = new Array(n).fill(0), unidas = [], sobran = [];
     // La cámara del tesoro solo tiene una entrada
-    const unico = i => salas[i].rol === 'tesoro';
+    const unico = i => salas[i].rol === 'tesoro' || salas[i].rol === 'tribuna';
     for (const [d, a, b] of aristas) {
       if ((unico(a) && grado[a]) || (unico(b) && grado[b])) continue;
       if (raiz(a) !== raiz(b)) { padre[raiz(a)] = raiz(b); grado[a]++; grado[b]++; unidas.push([a, b]); } else if (!unico(a) && !unico(b)) sobran.push([d, a, b]);
     }
     if (salas.some((_, i) => raiz(i) !== raiz(0))) return false;
     let extra = Math.round(n * 0.3);
-    for (const [d, a, b] of sobran) { if (!extra) break; if (d < 42 && rnd.si(0.4)) { unidas.push([a, b]); extra--; } }
+    for (const [d, a, b] of sobran) { if (!extra) break; if (d < 42 * f && rnd.si(0.4)) { unidas.push([a, b]); extra--; } }
     const y = -p * ALTO_PISO;
 
     const salidas = s => {
@@ -185,7 +222,7 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
       for (let j = -2; ok && j <= 2; j++) for (let i = -2; i <= 2; i++) if (solido[(z + j) * L + x + i] === 1 && dentroSala(x + i, z + j)) { ok = 0; break; }
       pasable[z * L + x] = ok;
     }
-    function dentroSala(x, z) { return salas.some(s => { const r = s.rects[0]; return x >= r[0] && x < r[2] && z >= r[1] && z < r[3]; }) || reservas[p].some(r => x >= r[0] - 1 && x < r[2] + 1 && z >= r[1] - 1 && z < r[3] + 1); }
+    function dentroSala(x, z) { return salas.some(s => { const r = s.rects[0]; return x >= r[0] && x < r[2] && z >= r[1] && z < r[3]; }) || sobre(p).some(s => { const r = s.rects[0]; return x >= r[0] && x < r[2] && z >= r[1] && z < r[3]; }) || reservas[p].some(r => x >= r[0] - 1 && x < r[2] + 1 && z >= r[1] - 1 && z < r[3] + 1); }
 
     for (const [a, b] of unidas) {
       const A = salas[a], B = salas[b], sa = salidas(A), sb = salidas(B);
@@ -198,7 +235,7 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
         const r = s.dx ? [s.px, s.pz - 1, s.px + 1, s.pz + 2] : [s.px - 1, s.pz, s.px + 2, s.pz + 1];
         for (let z = r[1]; z < r[3]; z++) for (let x = r[0]; x < r[2]; x++) pas[z * L + x] = espacios.length;
         e.rects.push(r); e.puertas.push(r);
-        puertas.push({ id: 'p' + puertas.length, piso: p, y, x: s.px + 0.5, z: s.pz + 0.5, eje: s.dx ? 'x' : 'z', tipo: 'arco', sala: sala.id });
+        puertas.push({ id: 'p' + puertas.length, piso: p, y, x: s.px + 0.5, z: s.pz + 0.5, eje: s.dx ? 'x' : 'z', tipo: 'arco', sala: sala.id, ...(sala.rol === 'tribuna' ? { tribuna: true } : {}) });
       };
       const pri = camino[0], fin = camino[camino.length - 1];
       abrir(sa.find(s => s.x === pri[0] && s.z === pri[1]), A); abrir(sb.find(s => s.x === fin[0] && s.z === fin[1]), B);
@@ -269,14 +306,33 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
   for (const [a, b] of conexiones) { grafo[a].push(b); grafo[b].push(a); }
   const lejania = desde => { const d = new Array(espacios.length).fill(-1), c = [desde]; d[desde] = 0; for (let i = 0; i < c.length; i++) for (const q of grafo[c[i]]) if (d[q] < 0) { d[q] = d[c[i]] + 1; c.push(q); } return d; };
   const ini = espacios.find(e => e.rol === 'inicio'), dist = lejania(ini.id);
-  for (const s of espacios) if (s.tipo === 'sala') { delete s.usados; s.lejos = dist[s.id]; }
-  amueblar(plano, rnd, dist);
+  for (const s of espacios) if (s.tipo === 'sala') { delete s.usados; delete s.pies; s.lejos = dist[s.id]; }
+  amueblar(plano, rnd, dist, f);
+  // téxeles de luz por metro: menos cuanto más superficie haya, para que quepa en la textura de un móvil
+  let m2 = 0; for (const e of espacios) for (const r of e.rects) m2 += 2 * (r[2] - r[0]) * (r[3] - r[1]) + 2 * (r[2] - r[0] + r[3] - r[1]) * Math.min(12, e.alto);
+  const tx = m2 > 700000 ? 1 : m2 > 300000 ? 2 : m2 > 160000 ? 3 : 4;
+  for (const e of espacios) { const q = e.rol === 'catedral' ? Math.min(2, tx) : tx; if (q !== 4) e.texeles = q; }
+  if (f > 1) plano.escala = f;
+  const aspecto = {}; for (const k of [...SUPERFICIES, 'fuego']) if (o[k]) aspecto[k] = o[k]; if (Object.keys(aspecto).length) plano.aspecto = aspecto;
   return plano;
 }
 
-function forma(rol, r) {
-  const alto = SALAS[rol].alto, w = r[2] - r[0], d = r[3] - r[1];
-  const vanos = m => { let n = Math.round(m / 5); if (n % 2 === 0) n += m / n > 5 ? 1 : -1; return Math.max(1, n); };
+// Tabla de salas de una mazmorra: la de siempre, estirada y con los cambios de `medidas`
+function clasesDeSala({ f, ft, medidas }) {
+  if (f === 1 && ft === 1 && !medidas) return SALAS;
+  const out = {}, par = (v, k) => [Math.max(7, impar(Math.round(v[0] * k))), Math.max(7, impar(Math.round(v[1] * k)))];
+  for (const k in SALAS) {
+    const s = SALAS[k], m = (medidas && medidas[k]) || {}, lista = v => (Array.isArray(v) ? v : [v, v]);
+    out[k] = { w: m.w ? par(lista(m.w), 1) : par(s.w, f), d: m.d ? par(lista(m.d), 1) : par(s.d, f), alto: Math.max(3.8, Math.min(TECHO_MAX, m.alto || s.alto * ft * Math.pow(f, 0.45))) };
+    const peso = m.peso ?? s.peso; if (peso) out[k].peso = Math.round(peso);
+  }
+  if (!Object.values(out).some(s => s.peso)) out.osario.peso = 1;
+  return out;
+}
+
+function forma(rol, r, o) {
+  const alto = o.clases[rol].alto, k5 = 5 * Math.max(1, Math.sqrt(o.f)), w = r[2] - r[0], d = r[3] - r[1];
+  const vanos = m => { let n = Math.round(m / k5); if (n % 2 === 0) n += m / n > k5 ? 1 : -1; return Math.max(1, n); };
   const grande = w >= 13 && d >= 13 && rol !== 'pozo';
   if (rol === 'almacen') return { alto, arranque: alto, boveda: { tipo: 'plana' } };
   if (rol === 'osario' || (rol === 'cripta' && !grande)) return { alto, arranque: 3.1, boveda: { tipo: 'canon' } }; // por encima de los arcos de las puertas
@@ -285,12 +341,13 @@ function forma(rol, r) {
 }
 
 // Reparte columnas, luces y muebles según la clase de sala, dejando libres los pasos entre puertas
-function amueblar(plano, rnd, dist) {
-  const { espacios, puertas, objetos, puntos } = plano;
+function amueblar(plano, rnd, dist, f) {
+  const { espacios, puertas, objetos, puntos } = plano, ancho = Math.max(1, Math.sqrt(f));
   const centro = r => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
   let numCofre = 0;
   for (const s of espacios) {
     if (s.tipo !== 'sala') continue;
+    if (s.rol === 'catedral') { amueblarCatedral(plano, s, rnd); continue; }
     const r = s.rects[0], [cx, cz] = centro(r), w = r[2] - r[0], d = r[3] - r[1], ocupado = [], y0 = -s.piso * ALTO_PISO;
     s.desniveles = [];
     const pts = puertas.filter(p => Math.abs(p.y - y0) < 1 && p.x > r[0] - 1.1 && p.x < r[2] + 1.1 && p.z > r[1] - 1.1 && p.z < r[3] + 1.1);
@@ -314,7 +371,7 @@ function amueblar(plano, rnd, dist) {
       const x = r[0] + w * i / nx, z = r[1] + d * j / nz, bi = i === 0 || i === nx, bj = j === 0 || j === nz;
       if (bi && bj) continue;
       if (bi || bj) { poner('pilastra', x, z, bi ? (i ? 270 : 90) : (j ? 180 : 0), { alto: s.arranque }); continue; }
-      poner('columna', x, z, 0, { alto: s.arranque, radio: s.rol === 'jefe' ? 0.75 : 0.55 }); ocupado.push([x, z, 0.9]);
+      poner('columna', x, z, 0, { alto: s.arranque, radio: (s.rol === 'jefe' ? 0.75 : 0.55) * ancho }); ocupado.push([x, z, 0.9 * ancho]);
     }
     // antorchas en el centro de cada tramo de pared (donde no hay puerta)
     const paredes = [['x', r[1], 0, 'n'], ['x', r[3], 180, 's'], ['z', r[0], 90, 'o'], ['z', r[2], 270, 'e']];
@@ -328,6 +385,8 @@ function amueblar(plano, rnd, dist) {
         poner('antorcha', eje === 'x' ? t : fijo, eje === 'x' ? fijo : t, rot, { y: s.rol === 'jefe' ? 2.8 : 2.2 });
       }
     }
+    // en una sala grande las antorchas de la pared no llegan al centro: braseros en tramos alternos
+    if (f > 1 && conCol && s.rol !== 'pozo') for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if ((i + j) % 2 === 0 && (i !== (nx - 1) / 2 || j !== (nz - 1) / 2)) mueble('brasero', r[0] + w * (i + 0.5) / nx, r[1] + d * (j + 0.5) / nz, 0.8, 0, { grande: true });
     // sin ninguna luz no se ve la sala: al menos un brasero
     const largoZ = d >= w;
     if (s.rol === 'inicio') { for (const sx of [-1, 1]) for (const sz of [-1, 1]) mueble('brasero', cx + sx * (w / 2 - 1.8), cz + sz * (d / 2 - 1.8), 0.6); const l = [['n', 0, -1, 0], ['s', 0, 1, 180], ['o', -1, 0, 90], ['e', 1, 0, 270]].find(q => !ladoPuerta[q[0]]) || ['', 0, 0, 0];
@@ -395,9 +454,9 @@ function amueblar(plano, rnd, dist) {
     s.ladosPuerta = Object.keys(ladoPuerta).filter(k => ladoPuerta[k]);
   }
   // hojas de madera en parte de los arcos; el salón del guardián siempre la lleva
-  for (const p of puertas) if (p.tipo === 'arco' && p.sala != null && (espacios[p.sala].rol === 'jefe' || rnd.si(0.32))) p.tipo = 'hoja';
+  for (const p of puertas) if (p.tipo === 'arco' && p.sala != null && (p.tribuna || espacios[p.sala].rol === 'jefe' || rnd.si(0.32))) p.tipo = 'hoja';
   // la llave, en un cofre lejos de la cámara
-  const cands = puntos.cofres.filter(c => espacios[c.e].rol !== 'tesoro' && espacios[c.e].rol !== 'pozo').sort((a, b) => dist[b.e] - dist[a.e]);
+  const cands = puntos.cofres.filter(c => !['tesoro', 'pozo', 'catedral'].includes(espacios[c.e].rol)).sort((a, b) => dist[b.e] - dist[a.e]);
   let c = cands[Math.floor(cands.length * 0.3)] || cands[0];
   if (!c) { const s = espacios.find(e => e.tipo === 'sala' && e.rol === 'vestibulo') || espacios[0], r = s.rects[0]; c = { x: r[0] + 1.2, z: r[1] + 1.2, y: 0, piso: s.piso, r: 0, e: s.id }; puntos.cofres.push(c); }
   c.llave = 'llave'; puntos.llave = { x: c.x, z: c.z, piso: c.piso, e: c.e };

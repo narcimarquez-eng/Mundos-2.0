@@ -1113,8 +1113,20 @@
     campos: [NUM('radio', 'Radio', 5, 2000, 1), { k: 'subtipo', n: 'Tipo', t: 'sel', op: [['caza', 'Caza'], ['elite', 'Élite'], ['jefe', 'Jefe'], ['pvp', 'PvP'], ['segura', 'Segura'], ['arena', 'Arena / circuito']] },
       NUM('nivelMin', 'Nivel mínimo', 1, 99, 1), NUM('nivelMax', 'Nivel máximo', 1, 99, 1), NUM('semilla', 'Semilla de colocación', 1, 99999, 1)],
     accion: 'zona' });
-  registrarTipo({ id: 'mazmorra', nombre: 'Mazmorra', icono: '🕳', grupo: 'rpg', props: { nivel: 10, semilla: 1, salas: 30, pisos: 2, estilo: 'cripta', dungeon: null },
-    campos: [NUM('nivel', 'Nivel', 1, 99, 1), NUM('semilla', 'Semilla del interior', 1, 99999, 1), NUM('salas', 'Salas', 4, 240, 1), NUM('pisos', 'Pisos', 1, 6, 1)], accion: 'mazmorra' });
+  // Nombres de lo que se puede elegir en una mazmorra (los materiales y colores están en js/mazmorras/estilos.js; un test comprueba que coinciden)
+  const MAZMORRA = {
+    estilos: [['cripta', 'Cripta'], ['mina', 'Mina'], ['templo', 'Templo de mármol'], ['prision', 'Prisión de ladrillo'], ['volcanica', 'Fortaleza volcánica'], ['ruina_verde', 'Ruina con musgo']],
+    tamanos: [['pequenas', 'Pequeñas'], ['normales', 'Normales'], ['grandes', 'Grandes'], ['enormes', 'Enormes']],
+    techos: [['bajos', 'Bajos'], ['normales', 'Normales'], ['altos', 'Altos']],
+    fuegos: [['natural', 'Natural'], ['dorado', 'Dorado'], ['rojo', 'Rojo'], ['azul', 'Azul'], ['verde', 'Verde'], ['violeta', 'Violeta']],
+    materiales: [['sillares', 'Sillares de arenisca'], ['mamposteria', 'Mampostería'], ['piedra_rustica', 'Piedra rústica'], ['bloques', 'Bloques medievales'], ['muro_viejo', 'Muro antiguo'], ['ladrillo', 'Ladrillo rojo'], ['ladrillo_oscuro', 'Ladrillo oscuro'], ['marmol', 'Mármol'], ['ajedrez', 'Losas ajedrezadas'], ['losas', 'Losas de piedra'], ['baldosa_roja', 'Baldosa roja'], ['adoquin', 'Adoquín'], ['adoquin_musgo', 'Adoquín con musgo'], ['tierra', 'Tierra seca'], ['grava', 'Grava'], ['roca', 'Roca viva'], ['roca_musgo', 'Roca con musgo'], ['volcanica', 'Roca volcánica'], ['hielo', 'Hielo'], ['tablones', 'Tablones viejos']],
+    superficies: [['paredSala', 'Paredes de las salas'], ['sueloSala', 'Suelo de las salas'], ['techoSala', 'Techo de las salas'], ['paredPasillo', 'Paredes de los pasillos'], ['sueloPasillo', 'Suelo de los pasillos'], ['techoPasillo', 'Techo de los pasillos']]
+  };
+  const delEstilo = l => [['', 'El del estilo']].concat(l);
+  registrarTipo({ id: 'mazmorra', nombre: 'Mazmorra', icono: '🕳', grupo: 'rpg', props: { nivel: 10, semilla: 1, salas: 30, pisos: 2, estilo: 'cripta', tamano: 'normales', techos: 'normales', catedrales: 0, fuego: '', paredSala: '', sueloSala: '', techoSala: '', paredPasillo: '', sueloPasillo: '', techoPasillo: '', dungeon: null },
+    campos: [NUM('nivel', 'Nivel', 1, 99, 1), NUM('semilla', 'Semilla del interior', 1, 99999, 1), NUM('salas', 'Salas', 4, 240, 1), NUM('pisos', 'Pisos', 1, 6, 1),
+      { k: 'tamano', n: 'Tamaño de las salas', t: 'sel', op: MAZMORRA.tamanos }, { k: 'techos', n: 'Altura de los techos', t: 'sel', op: MAZMORRA.techos }, NUM('catedrales', 'Catedrales (naves de varios pisos de alto)', 0, 3, 1),
+      { k: 'estilo', n: 'Estilo', t: 'sel', op: MAZMORRA.estilos }, ...MAZMORRA.superficies.map(([k, n]) => ({ k, n, t: 'sel', op: delEstilo(MAZMORRA.materiales) })), { k: 'fuego', n: 'Color del fuego', t: 'sel', op: delEstilo(MAZMORRA.fuegos) }], accion: 'mazmorra' });
   registrarTipo({ id: 'enemigo', nombre: 'Enemigo', icono: '🐉', grupo: 'rpg', props: { modelo: '', alturaObjetivo: 2.4, nivel: 1 },
     campos: [{ k: 'modelo', n: 'Modelo', t: 'modelo', grupo: 'enemigos' }, NUM('alturaObjetivo', 'Altura (m)', 0.2, 60, 0.1), NUM('nivel', 'Nivel', 1, 99, 1)] });
 
@@ -6706,7 +6718,7 @@
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, alturaCalzadaEn,
     esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
-    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES,
+    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES, MAZMORRA,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
     FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,
     serializar, deserializar, remuestrear, bytesABase64, base64ABytes

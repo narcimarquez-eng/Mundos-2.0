@@ -162,6 +162,11 @@ export const PBR_LOCALES = {
     "nor": 1,
     "arm": 1
   },
+  "rust_coarse_01": {
+    "diff": 1,
+    "nor": 1,
+    "arm": 1
+  },
   "sand_01": {
     "diff": 1,
     "nor": 1,

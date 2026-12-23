@@ -9,7 +9,11 @@ export const LUCES = {
   velas: { alto: 0.55, fuerza: 0.26, alcance: 5, llama: 0 },
   altar: { alto: 1.75, fuerza: 0.5, alcance: 7, llama: 0 },
   portal: { alto: 1.9, fuerza: 1.1, alcance: 11, llama: 0, color: 'portal' },
-  resplandor: { alto: 1.2, fuerza: 2.4, alcance: 15, llama: 0, color: 'abismo' }
+  resplandor: { alto: 1.2, fuerza: 2.4, alcance: 15, llama: 0, color: 'abismo' },
+  lampara: { alto: 0.35, fuerza: 2.6, alcance: 24, llama: 0, halo: 3.4, caida: 0.07 },
+  // luz que entra por las vidrieras: llega lejos y apenas pierde fuerza
+  vidriera: { alto: 4.5, sep: 1.4, fuerza: 0.6, alcance: 34, llama: 0, halo: 0, caida: 0.008, color: 'cristal' },
+  roseton: { alto: 0, sep: 1.6, fuerza: 1.1, alcance: 46, llama: 0, halo: 0, caida: 0.005, color: 'cristal' }
 };
 export const ESCALA_LUZ = 5; // lo más brillante que guarda la textura
 
@@ -23,9 +27,10 @@ export class LuzHorneada {
     this.ambiente = suma.map((s, i) => { const k = 2.6 / Math.pow(area[i] + 40, 0.82); return s.map((v, j) => estilo.ambiente[j] + v * k); });
   }
   poner(o) {
-    const d = LUCES[o.t]; if (!d) return;
-    const e = this.rej.plano.espacios[o.e], y0 = (o.t === 'antorcha' && e.tipo === 'escalera' ? 0 : -e.piso * ALTO_PISO) + (o.y || 0), a = (o.r || 0) * Math.PI / 180, g = o.grande ? 1.5 : 1;
-    const l = { x: o.x + Math.sin(a) * (d.sep || 0), y: y0 + d.alto * (o.grande ? 1.35 : 1), z: o.z + Math.cos(a) * (d.sep || 0), fuerza: d.fuerza * g, alcance: d.alcance * (o.grande ? 1.25 : 1), color: this.estilo.colores[o.color || d.color || 'fuego'], e: o.e, llama: d.llama * g, tono: o.color || d.color || 'fuego' };
+    const d = LUCES[o.t]; if (!d || o.sinLuz) return;
+    const amplia = Math.pow(this.rej.plano.escala || 1, 0.6); // en salas más grandes cada luz llega más lejos
+    const e = this.rej.plano.espacios[o.e], y0 = (o.t === 'antorcha' && e.tipo === 'escalera' ? 0 : -e.piso * ALTO_PISO) + (o.y || 0), a = (o.r || 0) * Math.PI / 180, g = (o.grande ? 1.5 : 1) * (o.floja ? 0.5 : 1);
+    const l = { x: o.x + Math.sin(a) * (d.sep || 0), y: y0 + d.alto * (o.grande ? 1.35 : 1), z: o.z + Math.cos(a) * (d.sep || 0), fuerza: d.fuerza * g * Math.sqrt(amplia), alcance: d.alcance * (o.grande ? 1.25 : 1) * amplia, caida: (d.caida || 0.32) / amplia, halo: d.halo, color: this.estilo.colores[o.color || d.color || 'fuego'], e: o.e, llama: d.llama * g, tono: o.color || d.color || 'fuego' };
     this.luces.push(l);
     const R = l.alcance;
     for (let z = Math.floor((l.z - R) / 8); z <= Math.floor((l.z + R) / 8); z++) for (let x = Math.floor((l.x - R) / 8); x <= Math.floor((l.x + R) / 8); x++) { const c = x + z * 1000; if (!this.cubos.has(c)) this.cubos.set(c, []); this.cubos.get(c).push(l); }
@@ -37,7 +42,7 @@ export class LuzHorneada {
     for (const l of lista) {
       const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.alcance; if (d2 > R * R) continue;
       const d = Math.sqrt(d2) || 1e-3, cos = nx || ny || nz ? (dx * nx + dy * ny + dz * nz) / d : 0.6; if (cos <= 0) continue;
-      const v = 1 - (d2 * d2) / (R * R * R * R), i = l.fuerza * 3.4 * v * v / (1 + d2 * 0.32) * cos; if (i < 0.004) continue;
+      const v = 1 - (d2 * d2) / (R * R * R * R), i = l.fuerza * 3.4 * v * v / (1 + d2 * l.caida) * cos; if (i < 0.004) continue;
       const q = blando * d * 0.05;
       if (!this.rej.libre(x, y, z, l.x + (blando ? (azar2(x, z + y) - 0.5) * q : 0), l.y + (blando ? (azar2(z, x - y) - 0.5) * q : 0), l.z + (blando ? (azar2(y, x + z) - 0.5) * q : 0))) continue;
       out[0] += l.color[0] * i; out[1] += l.color[1] * i; out[2] += l.color[2] * i;

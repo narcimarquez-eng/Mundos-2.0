@@ -1,13 +1,18 @@
 // Recorrer una mazmorra del motor en primera persona (js/interiores.js, js/mazmorras/). Sin enemigos: sirve de prueba en
 // el móvil y de ejemplo mínimo de cómo entrar, moverse, usar cofres y verjas y volver a salir al mapa.
-//   ?semilla=7&salas=30&pisos=2 empieza directamente en esa mazmorra; ?calidad=baja|media|alta
+//   ?semilla=7&salas=30&pisos=2&estilo=templo&tamano=grandes&catedrales=1 empieza directamente en esa mazmorra (vale
+//   cualquier opción de js/mazmorras/plano.js); ?calidad=baja|media|alta
 import { crearMundo } from '../../../js/runtime.js';
 import { Controles } from './controles.js';
 import { dibujarPlano } from './plano.js';
 
 const $ = id => document.getElementById(id), OJO = 1.62, consulta = new URLSearchParams(location.search);
 const form = $('opciones'), opc = form.elements, carga = $('carga');
-for (const k of ['semilla', 'salas', 'pisos']) if (consulta.get(k)) opc[k].value = consulta.get(k);
+const { MAZMORRA } = window.Escenario, rellenar = (sel, lista, primero) => sel.append(...(primero ? [new Option(primero, '')] : []), ...lista.map(([v, n]) => new Option(n, v)));
+rellenar(opc.tamano, MAZMORRA.tamanos); opc.tamano.value = 'normales'; rellenar(opc.estilo, MAZMORRA.estilos);
+for (const [k, n] of [...MAZMORRA.superficies, ['fuego', 'Color del fuego']]) { const l = document.createElement('label'), s = document.createElement('select'); s.name = k; rellenar(s, k === 'fuego' ? MAZMORRA.fuegos : MAZMORRA.materiales, 'El del estilo'); l.append(n + ' ', s); $('aspecto').append(l); }
+const NUMEROS = ['semilla', 'salas', 'pisos', 'catedrales'], ELEGIDAS = ['tamano', 'estilo', ...MAZMORRA.superficies.map(s => s[0]), 'fuego'];
+for (const k of [...NUMEROS, ...ELEGIDAS]) if (consulta.get(k)) { const e = opc[k], v = consulta.get(k); if (e.options && ![...e.options].some(o => o.value === v)) { if (NUMEROS.includes(k)) e.add(new Option(v, v)); else continue; } e.value = v; }
 
 let mundo = null, maz = null, jugando = false, ocupado = false, tAviso = 0, uso = null, tPlano = 0, fuera = false;
 const pos = { x: 0, y: 0, z: 0 }, vel = { x: 0, y: 0, z: 0 }, con = new Controles($('vista'), $('palanca'), () => usar());
@@ -31,13 +36,14 @@ async function bajar() {
   if (ocupado) return; ocupado = true; jugando = false; $('panel').hidden = false; $('entrar').disabled = true;
   try {
     await empezarMundo(); mundo.dibujar = false;
-    const n = k => { const e = opc[k]; return Math.max(1, Number(e.value) || 1); }, el = mundo.esc.elementos.find(e => e.tipo === 'mazmorra');
-    Object.assign(el.props, { semilla: n('semilla'), salas: n('salas'), pisos: n('pisos') });
+    const pedido = {}; for (const k of NUMEROS) pedido[k] = Math.max(k === 'catedrales' ? 0 : 1, Number(opc[k].value) || 0); for (const k of ELEGIDAS) pedido[k] = opc[k].value;
+    const el = mundo.esc.elementos.find(e => e.tipo === 'mazmorra');
+    Object.assign(el.props, pedido);
     progreso(0.1, 'Excavando salas y encendiendo antorchas…');
     const e = await mundo.escena.entrarMazmorra(el.id, { alAvanzar: f => progreso(0.1 + f * 0.85, 'Excavando salas y encendiendo antorchas…') });
     if (maz !== e.mazmorra) { maz = e.mazmorra; maz.alEvento(evento); }
     fuera = false; colocar(e); lente(); mundo.dibujar = true; jugar(); $('sala').textContent = '';
-    history.replaceState(null, '', location.pathname + `?semilla=${n('semilla')}&salas=${n('salas')}&pisos=${n('pisos')}` + (consulta.get('calidad') ? '&calidad=' + consulta.get('calidad') : ''));
+    history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(Object.entries({ ...pedido, calidad: consulta.get('calidad') || '' }).filter(([k, v]) => v !== '' && !(k === 'tamano' && v === 'normales') && !(k === 'estilo' && v === 'cripta'))));
     window.mazmorraPrueba = { mundo, maz, pos, con, usar, colocar };
   } catch (err) { console.error(err); progreso(0, 'No se pudo abrir: ' + err.message); ocupado = false; $('entrar').disabled = false; return; }
   carga.hidden = true; ocupado = false; $('entrar').disabled = false;
@@ -52,7 +58,7 @@ function jugar() { $('panel').hidden = true; $('hud').hidden = false; $('seguir'
 function pausar() { jugando = false; con.activo = false; con.soltar(); $('panel').hidden = false; $('seguir').hidden = false; }
 
 function evento(e) {
-  if (e.tipo === 'sala') { $('sala').textContent = e.espacio.nombre; if (e.nueva && e.espacio.rol === 'jefe') avisar('Has llegado al salón final'); }
+  if (e.tipo === 'sala') { $('sala').textContent = e.espacio.nombre; if (e.nueva && (e.espacio.rol === 'jefe' || e.espacio.rol === 'catedral')) avisar(e.espacio.jefe || e.espacio.rol === 'jefe' ? 'Has llegado al salón final' : 'La catedral hundida'); }
   if (e.tipo === 'cofre') avisar(e.llave ? '🔑 Has encontrado una llave' : e.rico ? '💰 ¡El tesoro de la cripta!' : '🧰 Unas monedas');
 }
 function usar() {
