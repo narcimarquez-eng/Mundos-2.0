@@ -4925,7 +4925,7 @@ export class Escena3D {
       if (!g) continue;
       try {
         const rs = reservasDePueblo(this.esc, el, E.dentroTerrenoPueblo);
-        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma);
+        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null);
         p.firmaReservas = rs.firma;
         p._ver = (this._verPueblos = (this._verPueblos || 0) + 1);
         // Asegura uv2 en mallas del pueblo para soportar aoMap y PBR
@@ -4939,6 +4939,17 @@ export class Escena3D {
       if (this.o.alCambiar) this.o.alCambiar();
     }
   }
+  // Caminos del escenario que pasan por un pueblo, para que su muralla abra las puertas donde llegan
+  _caminosDePueblo(el) {
+    const R = E.mitadTerrenoPueblo(el.props.cfg) * 1.3, salida = [];
+    for (const c of this.esc.caminos || []) {
+      if (E.esRio(c) || !c.puntos || c.puntos.length < 2) continue;
+      const pts = E.muestrearCamino(c, 2).filter(q => Math.hypot(q.x - el.x, q.z - el.z) < R).map(q => ({ x: q.x, z: q.z }));
+      if (pts.length > 1) salida.push({ pts, width: Math.max(4, c.ancho) });
+    }
+    return salida;
+  }
+
   _quitarPueblo(id) {
     const p = this.pueblosVivos && this.pueblosVivos.get(id);
     if (!p) return;

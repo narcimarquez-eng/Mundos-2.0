@@ -111,11 +111,24 @@
       "rotation": -180
     },
     {
+      "id": "puesto_samir",
+      "type": "structure",
+      "kind": "mercado",
+      "length": 4.5,
+      "exact": true,
+      "pos": { "x": -12.6, "z": 152 },
+      "rotation": 98
+    },
+    { "id": "puesto_caja_1", "type": "asset", "exact": true, "assetId": "wooden_crate_01", "pos": { "x": -10.5, "z": 149 }, "rotation": 15 },
+    { "id": "puesto_caja_2", "type": "asset", "exact": true, "assetId": "wooden_crate_01", "pos": { "x": -13.4, "z": 153.6 }, "rotation": 60 },
+    { "id": "puesto_barril", "type": "asset", "exact": true, "assetId": "wine_barrel_01", "pos": { "x": -11.7, "z": 154 } },
+    {
       "id": "hoguera_aldea",
       "type": "campfire",
+      "exact": true,
       "pos": {
-        "x": 18,
-        "z": 156
+        "x": 20.5,
+        "z": 151.5
       },
       "scale": 1,
       "rotation": -173.42
@@ -135,6 +148,9 @@
       "style": "medieval",
       "id": "ciudadela",
       "type": "village_cluster",
+      "props": {
+        "roadGates": true
+      },
       "pos": {
         "x": 0,
         "z": 78

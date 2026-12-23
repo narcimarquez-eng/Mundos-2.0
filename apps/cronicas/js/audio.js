@@ -2,8 +2,9 @@
 // lanza arcana, cristales, sellos, jefe y UI. Todo se genera con osciladores, ruido y filtros.
 
 import { MusicaGenerativa } from '../../../js/musica-generativa.js';
+import { SonidoLugares } from '../../../js/sonido-lugares.js';
 
-const CLAVE_MUSICA = 'cronicas-umbral-roto.musica';
+const CLAVE_MUSICA = 'cronicas-umbral-roto.musica', CLAVE_VOCES = 'cronicas-umbral-roto.voces';
 
 export class AudioAventura {
   constructor() {
@@ -12,6 +13,9 @@ export class AudioAventura {
     this.silencio = false;
     this.conMusica = true;
     try { this.conMusica = localStorage.getItem(CLAVE_MUSICA) !== 'no'; } catch (e) { /* sin almacenamiento */ }
+    this.conVoces = true;
+    try { this.conVoces = localStorage.getItem(CLAVE_VOCES) !== 'no'; } catch (e) { /* sin almacenamiento */ }
+    this._visible = () => { if (this.ctx) document.hidden ? this.ctx.suspend() : this.ctx.resume(); }; // al cambiar de aplicación, callado
     this._ruido = null;
     this._amb = null;
     this._zumbido = null;
@@ -36,6 +40,17 @@ export class AudioAventura {
     this._ruido = this._crearBufferRuido(2);
     this._iniciarAmbiente();
     this.musica = new MusicaGenerativa(this.ctx, this.master, { eco: this.rev, semilla: (Math.random() * 1e9) | 0, volumen: this.conMusica ? 0.55 : 0 });
+    this.lugares = new SonidoLugares(this.ctx, this.master, { eco: this.rev }); this.lugares.conVoces = this.conVoces;
+    document.addEventListener('visibilitychange', this._visible);
+  }
+
+  // Murmullo de quien habla. voz: { tono, garganta, ritmo, temblor }; donde: { x, z, alcance, volumen } o nada (de cerca)
+  voz(quien, texto, voz, donde) { return this.lugares ? this.lugares.voz(texto, { quien, volumen: 0.5, ...voz, ...donde }).catch(() => 0) : Promise.resolve(0); }
+  callarVoz(quien) { if (this.lugares) this.lugares.callar(quien); }
+  alternarVoces() {
+    this.conVoces = !this.conVoces;
+    try { localStorage.setItem(CLAVE_VOCES, this.conVoces ? 'si' : 'no'); } catch (e) { /* sin almacenamiento */ }
+    if (this.lugares) { this.lugares.conVoces = this.conVoces; if (!this.conVoces) for (const q of [...this.lugares.voces.keys()]) this.lugares.callar(q); }
   }
 
   // 'calma' | 'noche' | 'combate' | 'jefe' | null
@@ -58,6 +73,8 @@ export class AudioAventura {
 
   detener() {
     if (!this.ctx) return;
+    document.removeEventListener('visibilitychange', this._visible);
+    if (this.lugares) this.lugares.destruir(); this.lugares = null;
     try { this.ctx.close(); } catch (e) { /* nada */ }
     this.ctx = null; this.master = null; this._amb = null; this._zumbido = null; this.musica = null;
   }

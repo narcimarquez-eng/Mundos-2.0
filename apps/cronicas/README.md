@@ -241,6 +241,23 @@ donde está. Con el encargo, Rosario te presta a **Trufa**, su perra pastora: va
 enemigos a menos de 30 m que aún no te han visto —salen 7 s en la brújula con 🐾— y hacia las ovejas que faltan, y el rebaño anda
 más ligero. No pelea ni la atacan. Hablando con Rosario puedes dejarla en el molino o llevártela otra vez.
 
+### La gente de la Ciudadela (`js/ciudadanos.js`)
+
+Diez habitantes con nombre: guardias en la puerta sur (uno hace la ronda), panadera, aprendiz, mercader con su puesto, tejedora,
+hortelana, herrero y carretero. **Vuelven con la historia**: tres o cuatro al empezar, más con cada Sello, todos al final, y
+en la plaza saludan en la escena de cierre. Van solos de un sitio a otro por las calles, se paran, charlan entre ellos, saludan,
+de noche se meten en casa y, si se acerca un enemigo, corren a refugiarse; los guardias, no. Al pasar cerca dicen algo en un
+bocadillo; con E (o ✋) se paran y siguen hablando. La primera frase de cada tramo orienta hacia lo que toca hacer.
+
+**Sonidos** (`_actualizarSonidos`; motor: `js/sonido-lugares.js`): la fuente, las hogueras, el gentío del mercado y de la plaza (más
+fuerte cuanta más gente ha vuelto; de noche o en combate, callado), los grillos de noche, el martillo de Bruno en su yunque y la
+campana de la torre, que toca tres veces al anochecer y dos al alba. Se oyen según la distancia y el lado. Al hablar, cada uno
+murmura con su voz (`VOCES`) siguiendo el ritmo del texto: habitantes, vecinos y escenas. En la pausa, «Voces: sí/no». Todo se
+sintetiza en el navegador, y al cambiar de aplicación el juego se calla.
+
+En calidad Baja solo salen cinco. Para añadir a alguien: una entrada en `CIUDADANOS` (cinco listas de frases, una por tramo),
+su sitio en `PUBLICO` y, si estrena modelo, `herramientas/aldeanos/` y `MODELOS` con `aparte: true`.
+
 ## Poni, día y noche, música
 
 - **Poni** (`js/montura.js`): espera cerca de la puerta de la ciudadela y acude al silbido desde cualquier sitio. Va a
@@ -305,6 +322,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `guia.js` | Columna de luz sobre el destino de la historia |
 | `encargos.js` | Vecinos, diálogos y encargos: datos y lógica pura (probada en `test/encargos.test.js`) |
 | `vecinos.js` | Modelos de los vecinos animados por código, avisos «!» y sacos de grano |
+| `ciudadanos.js` | La gente de la Ciudadela: quién vive en ella, por dónde anda y qué dice en cada tramo (lógica pura, `test/ciudadanos.test.js`). La anima el motor: `js/habitantes.js` |
 | `pastoreo.js` | Las ovejas perdidas y Trufa, la perra pastora, sobre `escena.animales` del motor |
 | `montura.js` | El poni: llamada, animación y postura del jinete |
 | `mapa.js` | Mapa del reino: marcadores según lo explorado (lógica probada en `test/mapa.test.js`) y panel |
@@ -354,6 +372,7 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/poni.glb` | Poni | Poni de Salón 3D con el esqueleto recolocado (`preparar.mjs --poni`): 5.300 triángulos, 0,3 MB |
 | `modelos/jabali.glb`, `oso.glb`, `ciervoEspectral.glb` | Fieras corrompidas | Jabalí, oso pardo y ciervo rojo de [animaJS](https://github.com/maxliebscher/animaJS) (MIT, © 2026 maxliebscher; `modelos/LICENCIA-animaJS.txt`), mutados y horneados con [`tools/animales/`](../../tools/animales/hornear.mjs): 8.000 triángulos, 0,3 MB cada uno |
 | `modelos/{curro,rosario,ermitano}.glb` | Vecinos | Del estudio de Armaduras-glb (caras de MakeHuman, CC0; pelo y ropa del propio proyecto): una malla con ocho huesos y dos materiales, 30 000–36 000 triángulos, 0,7–0,8 MB cada uno. Ver [`herramientas/aldeanos/`](herramientas/aldeanos/README.md) |
+| `modelos/{guardia,herrero,panadera,mercader,mozo,tejedora}.glb` | Gente de la Ciudadela | Del mismo estudio: con piernas, 12 000–18 000 triángulos y otra malla de 2 400 para verlos de lejos, 0,3–0,4 MB cada uno. Se descargan con el juego ya en marcha |
 | `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
 | `modelos/guerrero_leon.glb` | **Jugador** (alternativo): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |

@@ -20,6 +20,8 @@ import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, gua
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { Navegacion } from '../../../js/navegacion.js';
+import { Habitantes } from '../../../js/habitantes.js';
+import { CIUDADANOS, PUBLICO, VOCES, CHARLAS, SONIDOS, CAMPANARIO, gentio, frase, presentes, tramo } from './ciudadanos.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { ESCENAS, PLAZA, duracion } from './escenas.js';
@@ -204,7 +206,11 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
-    navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; });
+    this.gente = new Habitantes({ scene: this.scene, escena: this.escena, alturaEn, al: {
+      golpe: h => { const b = h.banco; if (this.audio.lugares) this.audio.lugares.sonar('martillo', { x: b.x, z: b.z, alcance: 62, volumen: 0.3, tono: 0.97 + Math.random() * 0.06, eco: 0.25 }); this.vfx.emitir(b.x, b.malla.position.y + 0.95, b.z, { n: 6, color: '#ffb04a', vel: 1.8, subida: 1.2, vida: 0.35, tam: 0.07 }); },
+      charla: h => { if (!(this._tPelea > 0) && this.estado === 'juego') this.audio.voz(h.id, CHARLAS[Math.floor(Math.random() * CHARLAS.length)], VOCES[h.id], { x: h.x, z: h.z, alcance: 15, volumen: 0.26 }); }
+    } }); this._modelosGente = {}; this._dichos = {};
+    navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; if (this.gente) this.gente.nav = n; });
     this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
     this.jugador.setVisible(false);
@@ -281,7 +287,7 @@ export class ModoAventura {
     this.hud.setJuegoVisible(true);
     this.hud.ecosListos(hayMejoraDisponible(this.partida));
     this._pasoVisto = undefined; this._capVisto = undefined; this._tCapitulo = nueva ? 0 : 1.2; this._destinoGuia = null; this._escenaCap = !!nueva;
-    this.vecinos.reunir(null);
+    this.vecinos.reunir(null); this.gente.reunir(null); this._cargarGente(); this._poblarCiudad();
     this.hud.aviso(nueva ? 'El Umbral se resquebraja…' : 'Retomas tu travesía…', 3);
     this.guardar();
     this._bloquearPuntero();
@@ -314,7 +320,7 @@ export class ModoAventura {
     const c = this.ciclo; c.activo = this.fase !== 'jefe2';
     c.actualizar(dt); this.partida.hora = Math.round(c.hora * 100) / 100;
     if (c.esNoche === this._nocheAntes || this.fase) return;
-    this._nocheAntes = c.esNoche;
+    this._nocheAntes = c.esNoche; this._campanas(c.esNoche ? 3 : 2);
     if (c.esNoche) { this._poblarNoche(); this.hud.aviso('Cae la noche: salen más criaturas y sus ecos valen más', 3.5); if (this.audio.aullido) this.audio.aullido(); }
     else {
       const p = this.jugador.pos;
@@ -354,6 +360,7 @@ export class ModoAventura {
     if (this.enemigos) this.enemigos.destruir();
     if (this.nav) this.nav.destruir();
     liberarModelos();
+    if (this.gente) this.gente.destruir();
     if (this.vecinos) this.vecinos.destruir();
     if (this.guia) this.guia.destruir();
     if (this.pastoreo) this.pastoreo.destruir();
@@ -513,6 +520,7 @@ export class ModoAventura {
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
+      { texto: this.audio.conVoces ? 'Voces: sí' : 'Voces: no', secundario: true, accion: () => { this.audio.alternarVoces(); this.pausa(); } },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
@@ -641,9 +649,10 @@ export class ModoAventura {
       const p = planos[i], m = p.miraA || p.mira;
       this.foco = this.enemigos.foco = { x: m[0], z: m[1] };
       this.hud.escena(p.quien ? VECINOS[p.quien].nombre : '', p.texto);
+      this.audio.callarVoz('escena'); if (p.quien) this.audio.voz('escena', p.texto, VOCES[p.quien]);
     });
     this._alFinCine = () => {
-      this.foco = this.enemigos.foco = null; this.vecinos.enEscena = false; this.hud.escena(null); this.cola.length = 0; this.teclas.clear();
+      this.foco = this.enemigos.foco = null; this.vecinos.enEscena = false; this.hud.escena(null); this.audio.callarVoz('escena'); this.cola.length = 0; this.teclas.clear();
       if (!document.pointerLockElement) { this._lockIntentado = false; this._bloquearPuntero(); }
       if (alFin) alFin();
     };
@@ -667,7 +676,7 @@ export class ModoAventura {
   _pisarRegion(r) { if (r && !this.partida.regiones.includes(r.id)) this.partida.regiones.push(r.id); }
 
   reanudar() {
-    this.hud.cerrarPanel();
+    this.hud.cerrarPanel(); this.audio.callarVoz('vecino'); this._vozDe = null;
     this.estado = 'juego';
     this._bloquearPuntero();
   }
@@ -753,7 +762,7 @@ export class ModoAventura {
     }
     if (this.estado === 'cargando') return;
     if (this.estado !== 'titulo') this._actualizarMusica(dt);
-    if (this.estado === 'titulo') { this.audio.ponerMusica(null); this._panorama(dt); this.vfx.actualizar(dt); return; }
+    if (this.estado === 'titulo') { this.audio.ponerMusica(null); if (this.audio.lugares) this.audio.lugares.silenciar(); this._panorama(dt); this.vfx.actualizar(dt); return; }
     if (this.estado === 'pausa') { this.hud.prompt(null); return; }
 
     const dtJ = this.hitStop > 0 ? dt * 0.06 : dt;
@@ -789,10 +798,11 @@ export class ModoAventura {
     const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
     if (r.pisada) this.audio.paso(this.jugador.superficie);
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
-    this.vecinos.apartar(this.jugador.pos);
+    this.vecinos.apartar(this.jugador.pos); this.gente.apartar(this.jugador.pos);
     this.apagadas.apartar(this.jugador.pos);
     // en una escena los vecinos que salen miran a la cámara; en la plaza, al héroe
     this.vecinos.actualizar(dtJ, this.partida, this.foco && !this.vecinos.reunidos ? this.camara.position : this.jugador.pos, this.vfx);
+    this._actualizarGente(dtJ);
     this.escena.espantarAnimales(this.jugador, this.jugador.pos, { fuerza: this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1 }); // los animales los lleva el motor
     this.pastoreo.actualizar(dtJ, this.partida, this.jugador, this.enemigos.lista, { yawCamara: this.camAv.yaw, fuera: !!this.fase });
     this._actualizarHora(dtJ);
@@ -833,6 +843,7 @@ export class ModoAventura {
     this.vfx.ambiente(this.jugador.pos, this.regionActual ? this.regionActual.id : 'valle', dt, this.fase === 'jefe2' ? 0.4 : 1);
     this.vfx.actualizar(dtM); // al mismo ritmo que los enemigos: los avisos del suelo siguen a sus golpes
     this._actualizarFiesta(dt);
+    this._actualizarSonidos(dt);
     this._actualizarGuia(dt);
     this._actualizarHud();
 
@@ -1288,7 +1299,7 @@ export class ModoAventura {
   _epilogo() {
     const h = PLAZA.heroe;
     this.jugador.colocar(h.x, h.z, h.yaw); this.camAv.yaw = h.yaw + Math.PI; this.camAv.pitch = 0.2;
-    this.vecinos.reunir(PLAZA); this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay);
+    this._poblarCiudad(); this.vecinos.reunir(PLAZA); this.gente.reunir(PUBLICO); this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay);
     this._pisarRegion(regionEn(h.x, h.z)); this.guardar();
     this._fiesta = 0;
     this._escena(ESCENAS.final, () => {
@@ -1314,7 +1325,7 @@ export class ModoAventura {
   }
   // Las doce, de noche, junto al Ermitaño
   _nocheDeLasDoce() {
-    this.hud.cerrarPanel(); this.vecinos.reunir(null); acabarDoce(this.partida);
+    this.hud.cerrarPanel(); this.vecinos.reunir(null); this.gente.reunir(null); acabarDoce(this.partida);
     this.jugador.colocar(105.5, 123.5, 2.4); this.camAv.yaw = 2.6; this.camAv.pitch = 0.2;
     this.ciclo.ponerHora(21.2); this._nocheAntes = true; this._faros = true;
     this._escena(ESCENAS.doce, () => { this._faros = false; this.obtenerReliquia('llama'); });
@@ -1395,6 +1406,7 @@ export class ModoAventura {
     if (!obj) return;
     if (obj.tipo === 'vecino') { this._hablar(obj.id); return; }
     if (obj.tipo === 'poni') { this._montar(); return; }
+    if (obj.tipo === 'gente') { this._decir(obj.h, true); return; }
     if (obj.tipo === 'oveja') { this.pastoreo.llamar(obj.o, this.jugador.pos); this.hud.aviso('La oveja te sigue: llévala al corral del molino', 2.4); return; }
     if (obj.tipo === 'saco') {
       const av = avanzarEncargo(this.partida, 'saco', obj.i);
@@ -1417,8 +1429,73 @@ export class ModoAventura {
     if (m) return m;
     const a = this.apagadas.interactuable(p);
     if (a) return a;
+    const g = !this.jugador.montado && this.gente.cerca(p, 2.3);
+    if (g && !(this._dicho && this._dicho.h === g) && frase(g.id, this.partida)) return { tipo: 'gente', h: g, texto: E + 'Hablar con ' + g.nombre.split(',')[0] };
     if (this.poni && !this.jugador.montado && this.poni.distancia(p) < PONI.cerca) return { tipo: 'poni', texto: E + 'Montar' };
     return null;
+  }
+
+  // ---- La gente de la Ciudadela (js/ciudadanos.js) ----
+  // Sus modelos llegan de uno en uno con el juego en marcha: no alargan la carga
+  async _cargarGente() {
+    if (this._cargandoGente) return; this._cargandoGente = true;
+    for (const k of new Set(CIUDADANOS.map(c => c.modelo))) {
+      const m = await cargarModelo(k).catch(() => null);
+      if (!this.activo) return;
+      if (!m) continue;
+      const tex = new Set(); m.scene.traverse(o => { if (o.material) for (const q of Object.values(o.material)) if (q && q.isTexture) tex.add(q); });
+      for (const t of tex) { this.renderer.initTexture(t); await new Promise(r => setTimeout(r, 40)); if (!this.activo) return; }
+      this._modelosGente[k] = m; this._poblarCiudad();
+    }
+  }
+  // Pone a los que ya han vuelto según la historia y quita a los que aún no
+  _poblarCiudad() {
+    this._tramoGente = tramo(this.partida); this._dichos = {};
+    const l = presentes(this.partida, this.nivelCalidad === 'baja' ? 5 : 99), g = this.gente;
+    for (const h of [...g.lista]) if (!l.some(c => c.id === h.id)) g.quitar(h.id);
+    for (const c of l) if (this._modelosGente[c.modelo] && !g.lista.some(h => h.id === c.id)) g.poner({ ...c, datos: this._modelosGente[c.modelo] });
+  }
+  _actualizarGente(dt) {
+    if (this._tramoGente !== tramo(this.partida)) this._poblarCiudad();
+    if ((this._tPeligros = (this._tPeligros || 0) - dt) <= 0) { this._tPeligros = 0.3; this._peligros = this.enemigos.lista.filter(e => !e.muerto).map(e => e.pos); }
+    const p = this.jugador.pos;
+    this.gente.actualizar(dt, { pos: this.foco && !this.gente.reunidos ? this.camara.position : p, camara: this.camara, noche: this.ciclo.esNoche, peligros: this._peligros });
+    // al pasar a su lado dicen algo, sin tener que parar
+    const d = this._dicho;
+    if (d && ((d.t -= dt) <= 0 || d.h.dentro || Math.hypot(d.h.x - p.x, d.h.z - p.z) > 9)) this._dicho = null;
+    if (!this._dicho && this.estado === 'juego' && !(this._tPelea > 0)) {
+      const h = this.gente.cerca(p, 3.2);
+      if (h && h.estado !== 'huye' && !(this._dichos[h.id] && this.gente.t - this._dichos[h.id].t < 45)) this._decir(h, false);
+    }
+    const q = this.estado === 'juego' && this._dicho, v = this._v2;
+    if (!q) { this.hud.dicho(null); return; }
+    v.set(q.h.x, q.h.y + 2.15, q.h.z).project(this.camara);
+    if (v.z > 1) { v.x = 0; v.y = 0; } // a la espalda de la cámara: en el centro
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.hud.dicho(q.h.nombre, q.texto, r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height);
+  }
+  // Lo que suena alrededor: la fuente, el mercado (según la hora y cuánta gente haya vuelto), las hogueras, los grillos
+  _actualizarSonidos(dt) {
+    const L = this.audio.lugares; if (!L) return;
+    if (this._sonidosDe !== L) { this._sonidosDe = L; for (const s of SONIDOS) L.poner({ ...s }); L.poner({ id: 'grillos', tipo: 'grillos', volumen: 0.16, k: 0 }); for (const h of this.mundo.hogueras) L.poner({ id: 'f-' + h.id, tipo: 'fuego', x: h.x, z: h.z, alcance: 17, volumen: 0.5 }); L.preparar(['martillo', 'campana']); }
+    if ((this._tSonidos = (this._tSonidos || 0) - dt) <= 0) {
+      this._tSonidos = 0.5; const n = this.ciclo.esNoche, g = gentio(this.partida, n, this._tPelea > 0);
+      L.nivel('gentio_mercado', g); L.nivel('gentio_plaza', g); L.nivel('grillos', n && !this.fase && !(this._tPelea > 0) && !['cumbre', 'agujas', 'bastion'].includes(this.regionActual && this.regionActual.id) ? 1 : 0);
+    }
+    for (const q of L.voces.keys()) { const h = this.gente.lista.find(x => x.id === q); if (h) L.mover(q, h.x, h.z); }
+    const v = this.camara.getWorldDirection(this._v2), p = this.foco ? this.camara.position : this.jugador.pos;
+    L.actualizar({ x: p.x, z: p.z, rumbo: Math.atan2(v.x, v.z) });
+  }
+  // La campana de la torre avisa del anochecer y del alba
+  _campanas(n) { for (let i = 0; i < n; i++) setTimeout(() => { if (this.activo && this.audio.lugares && this.estado !== 'titulo') this.audio.lugares.sonar('campana', { ...CAMPANARIO, alcance: 230, volumen: 0.5, eco: 0.3 }); }, i * 2300); }
+
+  _decir(h, parar) {
+    const s = this._dichos[h.id] || (this._dichos[h.id] = { n: 0 }), texto = frase(h.id, this.partida, s.n++);
+    if (!texto) return;
+    const d = { h, texto, t: 2.2 + texto.length * 0.045 };
+    s.t = this.gente.t; this._dicho = d;
+    this.audio.voz(h.id, texto, VOCES[h.id], { x: h.x, z: h.z, alcance: 18, volumen: 0.85, urgente: true }).then(seg => { if (seg > d.t) d.t = seg + 0.4; });
+    this.gente.hablar(h, this._dicho.t, parar); if (parar) this.audio.ui();
   }
 
   _avisoEncargo(a) {
@@ -1459,6 +1536,7 @@ export class ModoAventura {
       if (id === 'rosario' && p.perro) botones.push({ texto: p.perro === 'contigo' ? 'Que Trufa se quede aquí' : 'Vente, Trufa', secundario: true, accion: () => { p.perro = p.perro === 'contigo' ? 'molino' : 'contigo'; this.audio.ladrido(1); this.guardar(); this._hablar(id, null, p.perro === 'contigo' ? '¡Mírala, qué contenta! Cuidaos mucho.' : 'Aquí la tienes cuando quieras. Las ovejas lo agradecen.'); } });
       botones.push({ texto: '¿Qué pasó aquí?', secundario: true, accion: () => this._hablar(id, 0) }, adios);
     }
+    if (this._vozDe !== txt) { this._vozDe = txt; this.audio.voz('vecino', txt, VOCES[id], { urgente: true }); }
     this.hud.panel(v.nombre, `<p class="av-dicho">«${txt}»</p>${pie}`, botones, 'av-vitrina');
   }
 

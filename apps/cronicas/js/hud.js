@@ -57,6 +57,7 @@ export class HUD {
         <button class="av-mini av-b-salir" title="Pausa / volver al título">☰ Menú</button>
       </div>
       <div class="av-fps"></div>
+      <div class="av-voz av-oculto"><b></b><span></span></div>
       <div class="av-velo"></div>
       <div class="av-escena av-oculto"><p><b></b><span></span></p><button title="Enter o Esc">Saltar escena ▸▸</button></div>
       <div class="av-titulo av-oculto">
@@ -76,7 +77,7 @@ export class HUD {
       reticula: q('.av-reticula'), fijo: q('.av-fijo'), region: q('.av-region'),
       aviso: q('.av-aviso'), prompt: q('.av-prompt'), jefe: q('.av-jefe'),
       estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'), hora: q('.av-hora'),
-      sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'), escena: q('.av-escena'),
+      sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'), escena: q('.av-escena'), voz: q('.av-voz'),
       panel: q('.av-panel'), caja: q('.av-caja'), fps: q('.av-fps'), mute: q('.av-b-mute')
     };
     // Cinta de la brújula: cardinales y marcas cada 15°
@@ -197,6 +198,14 @@ export class HUD {
 
   aviso(txt, dur) { this.$.aviso.textContent = txt; this.$.aviso.classList.add('av-ver'); this._tAviso = dur || 2.6; }
 
+  // Lo que dice alguien, en un bocadillo sobre su cabeza: x, y en píxeles; null lo quita
+  dicho(nombre, texto, x, y) {
+    const d = this.$.voz; d.classList.toggle('av-oculto', !texto);
+    if (!texto) return;
+    if (d._t !== texto) { d._t = texto; d.firstChild.textContent = nombre; d.lastChild.textContent = texto; d._alto = d.offsetHeight; }
+    const m = Math.min(170, innerWidth * 0.4);
+    d.style.left = Math.max(m, Math.min(innerWidth - m, x)) + 'px'; d.style.top = Math.max(d._alto + 112, Math.min(innerHeight * 0.62, y)) + 'px';
+  }
   prompt(txt) {
     const p = this.$.prompt;
     if (!txt) { p.classList.add('av-oculto'); return; }
