@@ -9,6 +9,8 @@ const PLAZA = [{ x: 6.4, z: 148, mira: F }, { x: -5.6, z: 146.4, mira: F }, { x:
 const MERCADO = [{ x: 3.4, z: 88, mira: [7, 86] }, { x: -4, z: 92, mira: M }, { x: 11, z: 78, mira: M }, { x: -11, z: 80, mira: [-8, 86] }, { x: 4, z: 66, mira: [8, 69] }];
 const CALLE = [{ x: 7, z: 113, mira: [0, 112] }, { x: 3, z: 138, mira: F }, { x: 28, z: 145, mira: [20, 151] }, { x: -24, z: 138, mira: [-31, 126] }, { x: -3, z: 156, mira: [-3, 170] }];
 
+const YUNQUE = { x: -17.4, z: 150.4, mira: [-10, 148.4], oficio: 'yunque' }; // detrás del puesto de Samir
+
 // frases: una lista por tramo de la historia (0–3 Sellos brillando, y 4 cuando cae el Guardián). La primera orienta.
 export const CIUDADANOS = [
   { id: 'anselmo', nombre: 'Anselmo, guardia', modelo: 'guardia', papel: 'guardia', x: 2.6, z: 166.6, mira: [2, 200], desde: 0, frases: [
@@ -58,7 +60,7 @@ export const CIUDADANOS = [
     ['Con el agua de la cascada han vuelto a brotar las coles.', 'Los ciervos del lago vuelven a beber. Buena señal.'],
     ['Cuando se abrió el Arco se callaron los pájaros.', 'Hay un viejo en las Agujas que sabe más de lo que cuenta.'],
     ['Este año habrá cosecha. ¡Este año habrá de todo!']] },
-  { id: 'bruno', nombre: 'Bruno, herrero', modelo: 'herrero', casa: CASA.muralla, desde: 2, sitios: [MERCADO[2], MERCADO[1], CALLE[3], CALLE[0]], frases: [
+  { id: 'bruno', nombre: 'Bruno, herrero', modelo: 'herrero', casa: CASA.muralla, desde: 2, sitios: [YUNQUE, MERCADO[2], CALLE[3], CALLE[0]], frases: [
     [], [],
     ['Tu acero está mellado. Pasa por la forja de una hoguera.', 'He vuelto a encender la fragua. Ya la echaba de menos.'],
     ['Al Guardián no se le vence a golpes: espera a que falle y pega entonces.', 'Forjé una lanza para cada Guardián. Once volvieron sin dueño.'],
@@ -68,6 +70,24 @@ export const CIUDADANOS = [
     ['Los caminos están limpios. ¡He venido desde el lago sin correr ni una vez!', 'Al norte no llevo a nadie. Ni por el doble.'],
     ['¡Suban, suban! Próxima parada: donde quieran. ¡Ya se puede!']] }
 ];
+
+// Cómo murmura cada uno (js/sonidos-sintesis.js): tono en Hz; garganta 1 de hombre, 1,15 de mujer, 1,28 de niño
+export const VOCES = {
+  anselmo: { tono: 112 }, benito: { tono: 98, ritmo: 0.92 }, gonzalo: { tono: 124 }, casilda: { tono: 196, garganta: 1.13 }, nico: { tono: 252, garganta: 1.28, ritmo: 1.15 },
+  samir: { tono: 132, ritmo: 1.08 }, jimena: { tono: 218, garganta: 1.17 }, elvira: { tono: 178, garganta: 1.14, ritmo: 0.94 }, bruno: { tono: 88, garganta: 0.95, ritmo: 0.92 }, lope: { tono: 140, ritmo: 1.1 },
+  curro: { tono: 126, ritmo: 1.05 }, rosario: { tono: 206, garganta: 1.15 }, ermitano: { tono: 94, ritmo: 0.85, temblor: 0.7 }
+};
+// Trozos de conversación entre ellos: solo se oye el murmullo
+export const CHARLAS = ['¿Y tú qué le dijiste?', 'Pues que vuelva mañana, claro.', 'Con este tiempo, cualquiera sabe.', 'Eso mismo decía mi abuela.', '¡No me digas!', 'Que sí, que lo vi yo.', 'Ya veremos, ya veremos.', '¿Cuánto pide por eso?'];
+// Lo que suena en la Ciudadela (js/sonido-lugares.js). El gentío depende de cuánta gente ha vuelto: gentio()
+export const SONIDOS = [
+  { id: 'fuente', tipo: 'agua', x: 0, z: 150, alcance: 32, volumen: 0.34 },
+  { id: 'gentio_mercado', tipo: 'gentio', x: 0, z: 78, alcance: 64, volumen: 0.42 },
+  { id: 'gentio_plaza', tipo: 'gentio', x: 4, z: 146, alcance: 40, volumen: 0.2 }
+];
+export const CAMPANARIO = { x: 0, z: 78 };
+// 0–1: de noche nadie; al principio, apenas unas voces; tras el final, la plaza llena
+export const gentio = (p, noche, pelea) => (noche || pelea ? 0 : [0.12, 0.4, 0.65, 0.8, 1][tramo(p)]);
 
 // Sitios de cada uno en la plaza para el final: detrás del héroe y los vecinos, saludando
 export const PUBLICO = {

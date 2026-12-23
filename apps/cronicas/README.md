@@ -249,6 +249,12 @@ en la plaza saludan en la escena de cierre. Van solos de un sitio a otro por las
 de noche se meten en casa y, si se acerca un enemigo, corren a refugiarse; los guardias, no. Al pasar cerca dicen algo en un
 bocadillo; con E (o ✋) se paran y siguen hablando. La primera frase de cada tramo orienta hacia lo que toca hacer.
 
+**Sonidos** (`_actualizarSonidos`; motor: `js/sonido-lugares.js`): la fuente, las hogueras, el gentío del mercado y de la plaza (más
+fuerte cuanta más gente ha vuelto; de noche o en combate, callado), los grillos de noche, el martillo de Bruno en su yunque y la
+campana de la torre, que toca tres veces al anochecer y dos al alba. Se oyen según la distancia y el lado. Al hablar, cada uno
+murmura con su voz (`VOCES`) siguiendo el ritmo del texto: habitantes, vecinos y escenas. En la pausa, «Voces: sí/no». Todo se
+sintetiza en el navegador, y al cambiar de aplicación el juego se calla.
+
 En calidad Baja solo salen cinco. Para añadir a alguien: una entrada en `CIUDADANOS` (cinco listas de frases, una por tramo),
 su sitio en `PUBLICO` y, si estrena modelo, `herramientas/aldeanos/` y `MODELOS` con `aparte: true`.
 

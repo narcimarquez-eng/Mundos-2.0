@@ -12,6 +12,8 @@
 // (D e I, sin giro de reposo, mirando a +Z). Si trae una malla «Lejos», se usa a distancia. Se sacan con
 // apps/cronicas/herramientas/aldeanos/.
 // Cada habitante: papel 'paseo' (va de un sitio a otro) | 'quieto' | 'guardia' (con lanza; con `sitios` hace la ronda),
+// Un sitio con oficio: 'yunque' pone allí un yunque y quien va se queda un rato dándole al martillo.
+// al: { golpe(h), charla(h) } (opción del constructor) avisa de cada martillazo y de cuándo toma la palabra: para el sonido.
 // casa: a dónde se recoge de noche o si hay peligro (sin casa, se queda); si no tiene x y z, empieza en el primero de sus sitios, falda: true (pasos más cortos), alto: 0,95–1,05.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -47,8 +49,34 @@ function lanza() {
   return o;
 }
 
+// Yunque sobre su tocón, y martillo para la mano. Mallas propias de cada uno: hay uno o dos en todo el mapa
+const mat = (color, metal) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.42 : 0.85, metalness: metal ? 0.75 : 0 });
+const pieza = (g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; return q; };
+function yunque() {
+  const o = new THREE.Group(), hierro = mat('#4a4d52', true);
+  o.add(pieza(new THREE.CylinderGeometry(0.27, 0.31, 0.58, 12).translate(0, 0.29, 0), mat('#5b412a')));
+  o.add(pieza(new THREE.BoxGeometry(0.34, 0.09, 0.24).translate(0, 0.625, 0), hierro), pieza(new THREE.BoxGeometry(0.17, 0.13, 0.14).translate(0, 0.735, 0), hierro), pieza(new THREE.BoxGeometry(0.44, 0.12, 0.17).translate(0.02, 0.86, 0), hierro));
+  o.add(pieza(new THREE.ConeGeometry(0.075, 0.26, 10).rotateZ(Math.PI / 2).translate(-0.33, 0.875, 0), hierro));
+  const ascua = pieza(new THREE.BoxGeometry(0.2, 0.025, 0.045).translate(0.03, 0.933, 0), new THREE.MeshStandardMaterial({ color: '#ff7a2a', emissive: '#ff4a10', emissiveIntensity: 2.2 }));
+  o.add(ascua);
+  return o;
+}
+function martillo() {
+  const o = new THREE.Group();
+  o.add(pieza(new THREE.CylinderGeometry(0.014, 0.017, 0.4, 7).rotateX(Math.PI / 2).translate(0, 0, 0.12), mat('#6b4a2c')), pieza(new THREE.BoxGeometry(0.06, 0.15, 0.065).translate(0, 0, 0.32), mat('#5b5e63', true)));
+  return o;
+}
+const soltar = o => o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } });
+const TAJO = 1.05; // segundos por martillazo; tras cada cuatro, uno de respiro
+// Brazo del martillo en la fracción u (0–1) del golpe: sube despacio y cae de golpe. Impacta en u = 0,72
+export function golpeMartillo(u) {
+  const k = u < 0.58 ? THREE.MathUtils.smoothstep(u, 0, 0.58) : u < 0.72 ? 1 - ((u - 0.58) / 0.14) ** 2 : 0;
+  return { brazo: lerp(-0.42, -1.0, k), antebrazo: lerp(-0.6, -1.55, k), k };
+}
+
 export class Habitantes {
-  constructor({ scene, escena, alturaEn, azar = Math.random }) {
+  constructor({ scene, escena, alturaEn, azar = Math.random, al = {} }) {
+    this.al = al;
     this.scene = scene; this.escena = escena; this.alturaEn = alturaEn; this.azar = azar; this.nav = null; this.t = 0; this.reunidos = false;
     this.grupo = new THREE.Group(); this.grupo.name = 'habitantes'; scene.add(this.grupo);
     this.lista = [];
@@ -70,6 +98,12 @@ export class Habitantes {
     for (const m of h.lejos3d) m.visible = false;
     h.raiz.add(obj);
     if (h.papel === 'guardia') { h.lanza = lanza(); h.raiz.add(h.lanza); }
+    for (const s of h.sitios) if (s.oficio === 'yunque') {
+      const l = Math.hypot(s.mira[0] - s.x, s.mira[1] - s.z) || 1, u = [(s.mira[0] - s.x) / l, (s.mira[1] - s.z) / l], b = yunque();
+      h.banco = { x: s.x + u[0] * 0.66, z: s.z + u[1] * 0.66 }; b.position.set(h.banco.x, this.alturaEn(h.banco.x, h.banco.z), h.banco.z); b.rotation.y = Math.atan2(u[0], u[1]);
+      b.userData.recorte = { radio: 0.6, alto: 0.5, distancia: 90 }; this.grupo.add(b); h.banco.malla = b;
+      h.martillo = martillo(); h.martillo.scale.setScalar(1 / e); h.martillo.rotation.x = 1.2; h.martillo.visible = false; if (h.n.ManoD) h.n.ManoD.add(h.martillo);
+    }
     h.raiz.userData.recorte = RECORTE; h.raiz.position.set(h.x, h.y, h.z); h.raiz.rotation.y = h.yaw;
     this.grupo.add(h.raiz); this.lista.push(h);
     return h;
@@ -79,6 +113,7 @@ export class Habitantes {
     const i = this.lista.findIndex(h => h.id === id); if (i < 0) return;
     const [h] = this.lista.splice(i, 1); this._soltar(h); this.grupo.remove(h.raiz);
     h.raiz.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
+    if (h.banco) { this.grupo.remove(h.banco.malla); soltar(h.banco.malla); soltar(h.martillo); }
   }
 
   // El más cercano a menos de r metros (los que están en casa no cuentan), o null
@@ -90,6 +125,8 @@ export class Habitantes {
 
   // Que el jugador no los atraviese
   apartar(pos, radio = 0.6) {
+    const aparta = (x, z, r) => { const dx = pos.x - x, dz = pos.z - z, d = Math.hypot(dx, dz); if (d < r && d > 1e-3) { pos.x = x + dx / d * r; pos.z = z + dz / d * r; } };
+    for (const h of this.lista) if (h.banco && Math.abs(pos.y - h.banco.malla.position.y) < 1) aparta(h.banco.x, h.banco.z, radio + 0.12);
     for (const h of this.lista) { if (h.dentro) continue; const dx = pos.x - h.x, dz = pos.z - h.z, d = Math.hypot(dx, dz); if (d < radio && d > 1e-3 && Math.abs(pos.y - h.y) < 2) { pos.x = h.x + dx / d * radio; pos.z = h.z + dz / d * radio; } }
   }
 
@@ -126,6 +163,7 @@ export class Habitantes {
   // Otro sitio, mejor si nadie lo tiene ocupado
   _elegir(h) {
     if (h.papel === 'guardia') { h.vuelta = ((h.vuelta || 0) + 1) % h.sitios.length; return h.sitios[h.vuelta]; }
+    const taller = h.sitios.find(s => s.oficio && s !== h.lugar); if (taller && this.azar() < 0.65) return taller;
     const l = h.sitios.filter(s => s !== h.lugar && !this.lista.some(o => o !== h && !o.dentro && o.lugar && Math.hypot(o.lugar.x - s.x, o.lugar.z - s.z) < 0.5));
     return l.length ? l[Math.floor(this.azar() * l.length)] : null;
   }
@@ -172,14 +210,15 @@ export class Habitantes {
       if (a.llego || h.tAtasco > 3) {
         const casa = h.estado !== 'anda'; this._soltar(h);
         if (casa && !(h.tAtasco > 3 && Math.hypot(h.x - h.casa.x, h.z - h.casa.z) > 5)) { h.dentro = true; h.raiz.visible = false; h.tEstado = h.estado === 'huye' ? 12 + this.azar() * 10 : 20; h.estado = 'quieto'; return; }
-        h.estado = 'quieto'; h.tEstado = h.papel === 'guardia' ? 4 + this.azar() * 4 : 5 + this.azar() * 11;
+        h.estado = 'quieto'; h.tEstado = h.papel === 'guardia' ? 4 + this.azar() * 4 : h.lugar && h.lugar.oficio ? 30 + this.azar() * 25 : 5 + this.azar() * 11;
       } else if (quiereCasa && h.estado === 'anda') { if (this._ir(h, h.casa, h.velocidad)) h.estado = 'casa'; }
       return;
     }
     h.vel += (0 - h.vel) * suave(8, dt);
     // parado: mira al jugador si está al lado, a quien tenga cerca o a lo que haya en ese sitio
     const amigo = this.lista.find(o => o !== h && !o.dentro && o.estado !== 'anda' && o.estado !== 'huye' && Math.hypot(o.x - h.x, o.z - h.z) < 2.6);
-    h.amigo = d > 4 && !malo ? amigo : null;
+    h.trabaja = !!(h.lugar && h.lugar.oficio) && h.estado === 'quieto' && d > 3.2 && !malo && !(h.hablando > 0) && Math.hypot(h.lugar.x - h.x, h.lugar.z - h.z) < 0.7;
+    h.amigo = d > 4 && !malo && !h.trabaja ? amigo : null;
     const rumbo = malo ? Math.atan2(malo.x - h.x, malo.z - h.z) : d < 3.4 ? Math.atan2(pos.x - h.x, pos.z - h.z) : h.amigo && h.papel !== 'guardia' ? Math.atan2(amigo.x - h.x, amigo.z - h.z) : h.lugar && h.lugar.mira ? this._rumbo(h, h.lugar) : h.papel === 'paseo' ? h.yaw : h.yaw0;
     h.yaw += dif(rumbo, h.yaw) * suave(3.5, dt);
     if (d < 2.4) h.tEstado = Math.max(h.tEstado, 1.5);
@@ -211,15 +250,24 @@ export class Habitantes {
     else if (d < 6 && !h.visto && h.papel !== 'guardia' && h.estado !== 'huye') { h.visto = true; h.saludo = 2.2; } else if (d > 20) h.visto = false;
     const alza = h.saludo > 0 ? THREE.MathUtils.smoothstep(Math.min(1, h.saludo * 2.2, (h.saludo > 2.2 ? 1 : (2.4 - h.saludo) * 3)), 0, 1) * (1 - corre) : 0;
     const charla = (h.hablando > 0 || (h.amigo && Math.sin(this.t * 0.5 + (h.id < h.amigo.id ? 0 : Math.PI)) > 0)) ? 1 : 0;
+    if (charla && !h.hablaba && h.amigo && this.al.charla) this.al.charla(h);
+    h.hablaba = charla;
     h.hablando = Math.max(0, (h.hablando || 0) - dt); h.habla += (charla * qu * (1 - alza) - h.habla) * suave(3, dt);
     const g = h.habla * (0.55 + 0.3 * Math.sin(this.t * 1.9 + h.velocidad * 30) + 0.15 * Math.sin(this.t * 4.3));
     n.BrazoI.rotation.set(p.brazoI - alza * 0.25 - g * 0.12, 0, alza * 0.95 - (1 - alza) * (0.13 + s * 0.01));
     n.AntebrazoI.rotation.set(-0.16 * (1 - alza) - g * 0.75 - h.pose * 0.18 - corre * 0.9, 0, alza * (1.45 + Math.sin(this.t * 9) * 0.28));
+    if (h.martillo) h.martillo.visible = !!h.trabaja;
     if (h.lanza) { // la lanza, a plomo junto a la mano; en alerta la adelanta
       const al = h.al = lerp(h.al || 0, h.alerta ? 1 : 0, suave(5, dt));
       n.BrazoD.rotation.set(-0.35 - al * 0.35, 0, -0.32); n.AntebrazoD.rotation.set(-1.05 + al * 0.2, 0, 0);
       r.updateMatrixWorld(true); n.ManoD.getWorldPosition(V); r.worldToLocal(V);
       h.lanza.position.set(V.x + 0.01, 0.06 * h.pose + al * 0.55, V.z + 0.07 - al * 0.9); h.lanza.rotation.x = al * 0.75;
+    } else if (h.martillo && h.trabaja && h.pose < 0.1) {
+      const antes = h.tajo || 0, t = h.tajo = antes + dt / TAJO, u = t % 1, da = Math.floor(t) % 5 < 4, m = golpeMartillo(da ? u : 0);
+      if (da && u >= 0.72 && (antes % 1 < 0.72 || Math.floor(antes) !== Math.floor(t)) && this.al.golpe) this.al.golpe(h);
+      n.BrazoD.rotation.set(m.brazo, 0, 0.1); n.AntebrazoD.rotation.set(m.antebrazo, 0, 0);
+      n.BrazoI.rotation.set(-0.5, 0, -0.02); n.AntebrazoI.rotation.set(-0.75, 0, 0); // con la otra mano sujeta la pieza
+      n.Cuerpo.rotation.x += 0.1 - m.k * 0.06; n.Cabeza.rotation.set(0.3, 0, 0);
     } else { n.BrazoD.rotation.set(p.brazoD - g * 0.06, 0, -0.13 + s * 0.01); n.AntebrazoD.rotation.set(-0.18 - g * 0.35 - h.pose * 0.18 - corre * 0.9, 0, 0); }
   }
 

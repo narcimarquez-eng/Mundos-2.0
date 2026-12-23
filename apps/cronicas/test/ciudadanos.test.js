@@ -23,3 +23,11 @@ test('al andar los pies no patinan ni se hunden', async () => {
     assert.ok(Math.abs(avance - z) < 0.02, `${avance} y ${z}`);
   }
 });
+
+test('todos los que hablan tienen voz, y el gentío crece con la historia y calla de noche', async () => {
+  const { CIUDADANOS, VOCES, gentio } = await cargar('../js/ciudadanos.js'), { VECINOS } = await cargar('../js/encargos.js');
+  for (const id of [...CIUDADANOS.map(c => c.id), ...Object.keys(VECINOS)]) assert.ok(VOCES[id] && VOCES[id].tono > 80 && VOCES[id].tono < 280, id);
+  const n = [0, 1, 2, 3].map(k => gentio(partida(k), false, false)).concat(gentio(partida(3, true), false, false));
+  for (let i = 1; i < n.length; i++) assert.ok(n[i] > n[i - 1]);
+  assert.strictEqual(gentio(partida(3), true, false), 0); assert.strictEqual(gentio(partida(3), false, true), 0);
+});

@@ -21,7 +21,7 @@ import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaComple
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { Navegacion } from '../../../js/navegacion.js';
 import { Habitantes } from '../../../js/habitantes.js';
-import { CIUDADANOS, PUBLICO, frase, presentes, tramo } from './ciudadanos.js';
+import { CIUDADANOS, PUBLICO, VOCES, CHARLAS, SONIDOS, CAMPANARIO, gentio, frase, presentes, tramo } from './ciudadanos.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { ESCENAS, PLAZA, duracion } from './escenas.js';
@@ -206,7 +206,10 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
-    this.gente = new Habitantes({ scene: this.scene, escena: this.escena, alturaEn }); this._modelosGente = {}; this._dichos = {};
+    this.gente = new Habitantes({ scene: this.scene, escena: this.escena, alturaEn, al: {
+      golpe: h => { const b = h.banco; if (this.audio.lugares) this.audio.lugares.sonar('martillo', { x: b.x, z: b.z, alcance: 62, volumen: 0.3, tono: 0.97 + Math.random() * 0.06, eco: 0.25 }); this.vfx.emitir(b.x, b.malla.position.y + 0.95, b.z, { n: 6, color: '#ffb04a', vel: 1.8, subida: 1.2, vida: 0.35, tam: 0.07 }); },
+      charla: h => { if (!(this._tPelea > 0) && this.estado === 'juego') this.audio.voz(h.id, CHARLAS[Math.floor(Math.random() * CHARLAS.length)], VOCES[h.id], { x: h.x, z: h.z, alcance: 15, volumen: 0.26 }); }
+    } }); this._modelosGente = {}; this._dichos = {};
     navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; if (this.gente) this.gente.nav = n; });
     this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
@@ -317,7 +320,7 @@ export class ModoAventura {
     const c = this.ciclo; c.activo = this.fase !== 'jefe2';
     c.actualizar(dt); this.partida.hora = Math.round(c.hora * 100) / 100;
     if (c.esNoche === this._nocheAntes || this.fase) return;
-    this._nocheAntes = c.esNoche;
+    this._nocheAntes = c.esNoche; this._campanas(c.esNoche ? 3 : 2);
     if (c.esNoche) { this._poblarNoche(); this.hud.aviso('Cae la noche: salen más criaturas y sus ecos valen más', 3.5); if (this.audio.aullido) this.audio.aullido(); }
     else {
       const p = this.jugador.pos;
@@ -517,6 +520,7 @@ export class ModoAventura {
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
+      { texto: this.audio.conVoces ? 'Voces: sí' : 'Voces: no', secundario: true, accion: () => { this.audio.alternarVoces(); this.pausa(); } },
       { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
@@ -645,9 +649,10 @@ export class ModoAventura {
       const p = planos[i], m = p.miraA || p.mira;
       this.foco = this.enemigos.foco = { x: m[0], z: m[1] };
       this.hud.escena(p.quien ? VECINOS[p.quien].nombre : '', p.texto);
+      this.audio.callarVoz('escena'); if (p.quien) this.audio.voz('escena', p.texto, VOCES[p.quien]);
     });
     this._alFinCine = () => {
-      this.foco = this.enemigos.foco = null; this.vecinos.enEscena = false; this.hud.escena(null); this.cola.length = 0; this.teclas.clear();
+      this.foco = this.enemigos.foco = null; this.vecinos.enEscena = false; this.hud.escena(null); this.audio.callarVoz('escena'); this.cola.length = 0; this.teclas.clear();
       if (!document.pointerLockElement) { this._lockIntentado = false; this._bloquearPuntero(); }
       if (alFin) alFin();
     };
@@ -671,7 +676,7 @@ export class ModoAventura {
   _pisarRegion(r) { if (r && !this.partida.regiones.includes(r.id)) this.partida.regiones.push(r.id); }
 
   reanudar() {
-    this.hud.cerrarPanel();
+    this.hud.cerrarPanel(); this.audio.callarVoz('vecino'); this._vozDe = null;
     this.estado = 'juego';
     this._bloquearPuntero();
   }
@@ -757,7 +762,7 @@ export class ModoAventura {
     }
     if (this.estado === 'cargando') return;
     if (this.estado !== 'titulo') this._actualizarMusica(dt);
-    if (this.estado === 'titulo') { this.audio.ponerMusica(null); this._panorama(dt); this.vfx.actualizar(dt); return; }
+    if (this.estado === 'titulo') { this.audio.ponerMusica(null); if (this.audio.lugares) this.audio.lugares.silenciar(); this._panorama(dt); this.vfx.actualizar(dt); return; }
     if (this.estado === 'pausa') { this.hud.prompt(null); return; }
 
     const dtJ = this.hitStop > 0 ? dt * 0.06 : dt;
@@ -838,6 +843,7 @@ export class ModoAventura {
     this.vfx.ambiente(this.jugador.pos, this.regionActual ? this.regionActual.id : 'valle', dt, this.fase === 'jefe2' ? 0.4 : 1);
     this.vfx.actualizar(dtM); // al mismo ritmo que los enemigos: los avisos del suelo siguen a sus golpes
     this._actualizarFiesta(dt);
+    this._actualizarSonidos(dt);
     this._actualizarGuia(dt);
     this._actualizarHud();
 
@@ -1468,10 +1474,27 @@ export class ModoAventura {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.hud.dicho(q.h.nombre, q.texto, r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height);
   }
+  // Lo que suena alrededor: la fuente, el mercado (según la hora y cuánta gente haya vuelto), las hogueras, los grillos
+  _actualizarSonidos(dt) {
+    const L = this.audio.lugares; if (!L) return;
+    if (this._sonidosDe !== L) { this._sonidosDe = L; for (const s of SONIDOS) L.poner({ ...s }); L.poner({ id: 'grillos', tipo: 'grillos', volumen: 0.16, k: 0 }); for (const h of this.mundo.hogueras) L.poner({ id: 'f-' + h.id, tipo: 'fuego', x: h.x, z: h.z, alcance: 17, volumen: 0.5 }); L.preparar(['martillo', 'campana']); }
+    if ((this._tSonidos = (this._tSonidos || 0) - dt) <= 0) {
+      this._tSonidos = 0.5; const n = this.ciclo.esNoche, g = gentio(this.partida, n, this._tPelea > 0);
+      L.nivel('gentio_mercado', g); L.nivel('gentio_plaza', g); L.nivel('grillos', n && !this.fase && !(this._tPelea > 0) && !['cumbre', 'agujas', 'bastion'].includes(this.regionActual && this.regionActual.id) ? 1 : 0);
+    }
+    for (const q of L.voces.keys()) { const h = this.gente.lista.find(x => x.id === q); if (h) L.mover(q, h.x, h.z); }
+    const v = this.camara.getWorldDirection(this._v2), p = this.foco ? this.camara.position : this.jugador.pos;
+    L.actualizar({ x: p.x, z: p.z, rumbo: Math.atan2(v.x, v.z) });
+  }
+  // La campana de la torre avisa del anochecer y del alba
+  _campanas(n) { for (let i = 0; i < n; i++) setTimeout(() => { if (this.activo && this.audio.lugares && this.estado !== 'titulo') this.audio.lugares.sonar('campana', { ...CAMPANARIO, alcance: 230, volumen: 0.5, eco: 0.3 }); }, i * 2300); }
+
   _decir(h, parar) {
     const s = this._dichos[h.id] || (this._dichos[h.id] = { n: 0 }), texto = frase(h.id, this.partida, s.n++);
     if (!texto) return;
-    s.t = this.gente.t; this._dicho = { h, texto, t: 2.2 + texto.length * 0.045 };
+    const d = { h, texto, t: 2.2 + texto.length * 0.045 };
+    s.t = this.gente.t; this._dicho = d;
+    this.audio.voz(h.id, texto, VOCES[h.id], { x: h.x, z: h.z, alcance: 18, volumen: 0.85, urgente: true }).then(seg => { if (seg > d.t) d.t = seg + 0.4; });
     this.gente.hablar(h, this._dicho.t, parar); if (parar) this.audio.ui();
   }
 
@@ -1513,6 +1536,7 @@ export class ModoAventura {
       if (id === 'rosario' && p.perro) botones.push({ texto: p.perro === 'contigo' ? 'Que Trufa se quede aquí' : 'Vente, Trufa', secundario: true, accion: () => { p.perro = p.perro === 'contigo' ? 'molino' : 'contigo'; this.audio.ladrido(1); this.guardar(); this._hablar(id, null, p.perro === 'contigo' ? '¡Mírala, qué contenta! Cuidaos mucho.' : 'Aquí la tienes cuando quieras. Las ovejas lo agradecen.'); } });
       botones.push({ texto: '¿Qué pasó aquí?', secundario: true, accion: () => this._hablar(id, 0) }, adios);
     }
+    if (this._vozDe !== txt) { this._vozDe = txt; this.audio.voz('vecino', txt, VOCES[id], { urgente: true }); }
     this.hud.panel(v.nombre, `<p class="av-dicho">«${txt}»</p>${pie}`, botones, 'av-vitrina');
   }
 
