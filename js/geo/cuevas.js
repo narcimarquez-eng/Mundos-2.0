@@ -543,18 +543,29 @@ function construirParedesCueva(esp, tunel, semilla, escalaTex, perfilBoveda, pue
     coserAnillo(segV, true);
   } else {
     const mLast = ms[segV];
+    // Pared del fondo: anillos que van del último arco al centro de su base. Así queda cerrada también la parte de abajo
+    // (con un abanico a media altura quedaba un hueco triangular entre los pies del arco) y la foto no sale en remolino.
     const cerrarFondo = (baseRow, invertir, empuje, brillo) => {
-      const cIdx = pos.length / 3;
-      const cx = mLast.x + mLast.tx * empuje;
-      const cy = mLast.alto * 0.44;
-      const cz = mLast.z + mLast.tz * empuje;
-      pos.push(cx, cy, cz);
-      uv.push(mLast.halfW / esc, (mLast.dist + empuje) / esc);
-      col.push(brillo, brillo * 0.98, brillo * 0.96);
-      for (let iu = 0; iu < segU; iu++) {
-        const a = baseRow + iu, b = a + 1;
-        if (invertir) idx.push(cIdx, a, b);
-        else idx.push(cIdx, b, a);
+      const ANILLOS = 5, fin = baseRow + segU;
+      const cx = (pos[baseRow * 3] + pos[fin * 3]) / 2, cy = Math.min(pos[baseRow * 3 + 1], pos[fin * 3 + 1]), cz = (pos[baseRow * 3 + 2] + pos[fin * 3 + 2]) / 2;
+      const base = pos.length / 3;
+      for (let a = 0; a <= ANILLOS; a++) {
+        const s = 1 - a / ANILLOS;
+        for (let iu = 0; iu <= segU; iu++) {
+          const o = (baseRow + iu) * 3;
+          const dx = pos[o] - cx, dz = pos[o + 2] - cz, y = cy + (pos[o + 1] - cy) * s;
+          const lat = (dx * mLast.nx + dz * mLast.nz) * s;
+          const hondo = empuje * (1 - s * s) + (a === 0 ? 0 : N(lat * 0.5, y * 0.5, s * 3) * 0.28);
+          pos.push(cx + dx * s + mLast.tx * hondo, y, cz + dz * s + mLast.tz * hondo);
+          uv.push(lat / esc, y / esc);
+          const b = brillo * (y < 0.5 ? 0.9 : 1);
+          col.push(b, b * 0.98, b * 0.96);
+        }
+      }
+      for (let a = 0; a < ANILLOS; a++) for (let iu = 0; iu < segU; iu++) {
+        const p = base + a * (segU + 1) + iu, q = p + segU + 1; // p: anillo de fuera, q: el de dentro
+        if (invertir) idx.push(p, p + 1, q, p + 1, q + 1, q);
+        else idx.push(p, q, p + 1, p + 1, q, q + 1);
       }
     };
     cerrarFondo(tInt.baseV + segV * tInt.stride, false, 1.35, 0.78);

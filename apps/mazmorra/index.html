@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#07080c">
+  <title>Mazmorra · Mundos 3D</title>
+  <base href="../../">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="apps/mazmorra/mazmorra.css">
+</head>
+<body>
+  <div id="vista"></div>
+  <div id="hud" hidden>
+    <canvas id="plano" width="300" height="300" aria-label="Plano de lo descubierto"></canvas>
+    <div id="datos"><b id="sala"></b><span id="cuenta"></span><span id="fps"></span></div>
+    <div id="mira"></div>
+    <div id="aviso" role="status"></div>
+    <button id="usar" type="button" hidden></button>
+    <button id="menu" type="button" aria-label="Menú">☰</button>
+    <div id="palanca" hidden><i></i></div>
+  </div>
+  <section id="panel">
+    <h1>Mazmorra</h1>
+    <p id="nota">Encuentra la llave, abre la verja del tesoro y llega al salón final.</p>
+    <form id="opciones">
+      <label>Semilla <input name="semilla" type="number" min="1" max="99999" value="7" inputmode="numeric"></label>
+      <label>Salas <select name="salas"><option>12</option><option selected>30</option><option>60</option><option>120</option></select></label>
+      <label>Pisos <select name="pisos"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      <button id="entrar" type="submit">Entrar</button>
+      <button id="seguir" type="button" hidden>Seguir</button>
+      <button id="azar" type="button">Otra al azar</button>
+    </form>
+    <div id="carga" hidden><div><i></i></div><span></span></div>
+    <p class="ayuda">Móvil: pulgar izquierdo para andar (a tope, corre) y derecho para mirar. Teclado: WASD, Mayús, ratón y E.</p>
+    <a href="./">← Volver a la portada</a>
+  </section>
+  <script src="js/escenario-core.js"></script>
+  <script src="js/rally-disenado.js"></script>
+  <script src="js/pradera-atlas.js"></script>
+  <script src="js/texturas-lib.js"></script>
+  <script src="js/catalogo-rpg.js"></script>
+  <script src="js/almacen.js"></script>
+  <script type="module" src="apps/mazmorra/js/main.js"></script>
+</body>
+</html>

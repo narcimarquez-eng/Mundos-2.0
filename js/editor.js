@@ -1320,8 +1320,8 @@ function panelSeleccion() {
     );
   }
   if (el.tipo === 'mazmorra') {
-    cuerpo.append(titulo('Interior'), ayuda('La entrada se coloca aquí; el interior (salas, jefe, élites, trampas) se diseña en el Creador de Mazmorras.'),
-      botones(boton('🕳 Abrir en el Creador de Mazmorras', () => abrirCreadorMazmorras(el), 'primario')));
+    cuerpo.append(titulo('Interior'), ayuda('La entrada se coloca aquí y el interior se genera solo bajo el mapa con la semilla, las salas y los pisos. Para recorrerla: Modo Prueba, acércate a la puerta y pulsa E.'),
+      botones(boton('🕳 Abrir en el Creador de Mazmorras', () => abrirCreadorMazmorras(el))));
   }
   if (el.tipo === 'zona') panelEnemigosZona(el, rehacerEl);
   if (el.tipo === 'lago') cuerpo.append(botones(boton('⛏ Excavar lecho', () => excavarLago(el, true))), ayuda('Excava un vaso de orilla irregular (cambia «Semilla de la forma» para otra orilla) y pone el agua un poco por debajo de la orilla más baja.'));

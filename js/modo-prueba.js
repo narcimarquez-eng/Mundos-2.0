@@ -281,6 +281,7 @@ export class ModoPrueba {
     sdk.reiniciarTriggers('prueba');
 
     this.activo = true;
+    if (this.escena.setJugador) this.escena.setJugador(this.pos);
     this.tipo = tipoInicial === 'vehiculo' ? 'vehiculo' : 'personaje';
 
     // Guardar cámara exacta del editor/visor para restaurarla al salir
@@ -617,7 +618,12 @@ export class ModoPrueba {
     let mejor = null; // { tipo, grp, wrap, txt, dist }
     let mejorDist = Infinity;
 
-    for (const wrap of this.escena.objetos.values()) {
+    // Dentro de una mazmorra se usan sus cofres, verjas y salida, no lo del mapa
+    const dentro = this.escena.interiorEn ? this.escena.interiorEn(this.pos) : null;
+    const uso = dentro && !this._entrando ? dentro.cerca(this.pos) : null, firme = dentro && dentro.rescate(this.pos);
+    if (firme) { this.pos.copy(firme); this.vel.set(0, 0, 0); this._ultimoTrigger = '🕳 Caíste al abismo'; this._tBanner = 2; this._refrescarBannerHUD(); }
+    if (uso) mejor = { tipo: 'interior', dentro, uso, txt: uso.tipo === 'cofre' ? '🧰 [E] Abrir cofre' : uso.tipo === 'reja' ? (uso.conLlave ? '🔑 [E] Abrir la verja' : '🔒 Cerrada: busca su llave') : '🌀 [E] Salir de la mazmorra' };
+    if (!dentro) for (const wrap of this.escena.objetos.values()) {
       const grp = wrap && wrap.children && wrap.children[0];
       if (!grp || !grp.userData) continue;
       const escS = wrap.scale ? wrap.scale.x : 1;
@@ -640,6 +646,11 @@ export class ModoPrueba {
           const accion = est.abierta ? 'Cerrar' : 'Abrir';
           mejor = { tipo: 'puerta', grp, wrap, txt: `🚪 [E] ${accion} ${est.nombre || 'Puerta'}` };
           mejorDist = dist;
+        }
+      } else if (grp.userData.esMazmorra) {
+        if (this.tipo === 'personaje' && distXZ < 3.6 * escS && distXZ < mejorDist && Math.abs(this.pos.y - wrap.position.y) < 4) {
+          mejor = { tipo: 'mazmorra', grp, wrap, txt: this._entrando ? '⏳ Abriendo la mazmorra…' : '🕳 [E] Entrar en la mazmorra' };
+          mejorDist = distXZ;
         }
       } else if (grp.userData.esPortalMagico && grp.userData.portalEstado) {
         const est = grp.userData.portalEstado;
@@ -691,6 +702,7 @@ export class ModoPrueba {
 
   _interactuarPuerta() {
     const it = this._interactuable;
+    if (it && (it.tipo === 'interior' || it.tipo === 'mazmorra')) { this._usarMazmorra(it); return; }
     if (!it || !it.grp || !it.grp.userData) return;
 
     if (it.tipo === 'puerta') {
@@ -753,6 +765,20 @@ export class ModoPrueba {
     this._refrescarBannerHUD();
     this._ultimoTxtPuerta = '';
     this._actualizarPuertas();
+  }
+
+  // Entrar y salir de una mazmorra (js/interiores.js) y usar lo que hay dentro
+  async _usarMazmorra(it) {
+    if (this._entrando) return;
+    const llevar = d => { this.pos.copy(d.pos); this.pos.y += 0.05; this.vel.set(0, 0, 0); this.yaw = this.camYaw = d.rumbo; this._posicionarCamara(1); };
+    if (it.tipo === 'mazmorra') {
+      const id = [...this.escena.objetos].find(([, w]) => w === it.wrap)[0]; this._entrando = true;
+      try { const e = await this.escena.entrarMazmorra(id); if (this.activo) { llevar(e); this._ultimoTrigger = `🕳 ${e.mazmorra.stats.salas} salas · ${e.mazmorra.plano.pisos} piso(s)`; } } catch (err) { console.error(err); this._ultimoTrigger = '🕳 No se pudo abrir la mazmorra'; }
+      this._entrando = false;
+    } else if (it.uso.tipo === 'salida') llevar(this.escena.salirMazmorra(it.dentro, 7.5));
+    else if (it.uso.tipo === 'cofre') this._ultimoTrigger = it.dentro.abrirCofre(it.uso.cofre).llave ? '🔑 ¡Has encontrado una llave!' : '🧰 ¡Cofre abierto!';
+    else this._ultimoTrigger = it.dentro.abrirPuerta(it.uso.puerta) ? '🔑 La verja se abre' : '🔒 Está cerrada: busca su llave en un cofre';
+    this._tBanner = 2.8; this._refrescarBannerHUD(); this._ultimoTxtPuerta = '';
   }
 
   _actualizarPersonaje(dt, sdk) {
@@ -987,8 +1013,14 @@ export class ModoPrueba {
       this.pos.z - Math.cos(this.camYaw) * horiz
     );
 
-    const enCuevaCam = sdk && sdk.estaEnCueva ? sdk.estaEnCueva(_camObj.x, _camObj.y, _camObj.z, 2.2) : null;
-    if (enCuevaCam) {
+    const interior = sdk && sdk.interiorEn ? sdk.interiorEn(this.pos.x, this.pos.y, this.pos.z) : null;
+    if (interior) { // en una mazmorra la cámara se acerca hasta donde deje el muro
+      const o = { x: this.pos.x, y: this.pos.y + altObj, z: this.pos.z }, d = { x: _camObj.x - o.x, y: _camObj.y - o.y, z: _camObj.z - o.z }, l = Math.hypot(d.x, d.y, d.z), h = interior.raycast(o, d, l + 0.3);
+      const f = h ? Math.max(0.15, (h.distancia - 0.3) / l) : 1;
+      if (f < 1) _camObj.set(o.x + d.x * f, o.y + d.y * f, o.z + d.z * f);
+    }
+    const enCuevaCam = !interior && sdk && sdk.estaEnCueva ? sdk.estaEnCueva(_camObj.x, _camObj.y, _camObj.z, 2.2) : null;
+    if (interior) { /* ya colocada */ } else if (enCuevaCam) {
       // Mantener la cámara dentro de las paredes y bóveda de la cueva, nunca sobre la montaña
       const q = enCuevaCam.q;
       const limCam = Math.max(0.4, q.halfW - 0.55);
