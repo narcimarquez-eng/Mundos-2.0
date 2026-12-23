@@ -34,7 +34,7 @@ export const AJUSTES = {
   multContra: 1.6,          // el primer tajo tras una esquiva perfecta
   tiempoContra: 2.6,        // s para aprovecharlo
   tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
-  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60, raigon: 150, ondina: 180 },
+  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60, raigon: 150, ondina: 180, gromak: 210 },
   ecosNoche: 1.5            // de noche hay más criaturas y sus ecos valen más
 };
 
@@ -106,6 +106,7 @@ export function crearEstadoJugador(guardado, heroe) {
     costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
     costeLanza: (est.costeLanza || 1) * (rel.includes('perla') ? 0.7 : 1),
     multCura: rel.includes('savia') ? 1.25 : 1, // lo que curan los viales
+    multSobrecargaDura: rel.includes('cuerno') ? 1.4 : 1,
     multContra: est.multContra || AJUSTES.multContra,
     ritmo: est.ritmo || 1, alcance: est.alcance || 0, remate: est.remate || 0, espalda: est.espalda || 1, flechas: !!est.flechas, rebotes: est.rebotes || 0,
     contra: 0,         // s que queda disponible el contraataque
@@ -126,7 +127,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes']) j[k] = n[k];
   return j;
 }
 
@@ -199,7 +200,7 @@ export function puedeSobrecarga(j) { return j.esencia >= j.esenciaMax && j.sobre
 export function activarSobrecarga(j) {
   if (!puedeSobrecarga(j)) return false;
   j.esencia = 0;
-  j.sobrecarga = AJUSTES.duracionSobrecarga;
+  j.sobrecarga = AJUSTES.duracionSobrecarga * (j.multSobrecargaDura || 1);
   return true;
 }
 

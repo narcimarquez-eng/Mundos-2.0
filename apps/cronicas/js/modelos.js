@@ -13,12 +13,14 @@ const base = new URL('../modelos/', import.meta.url).href;
 // altura: metros en el juego. golpe: fracción del clip de ataque en la que el arma impacta (medida sobre los clips).
 export const MODELOS = {
   esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
-  orco: { url: base + 'orco_hacha.glb', altura: 2.4, ataque: 'Attack', golpe: 0.55, nombre: 'Saqueador del Umbral' },
-  chaman: { url: base + 'orco_chaman.glb', altura: 2.35, ataque: 'ElementalShot', golpe: 0.49, nombre: 'Chamán del Umbral' },
-  // Arqueros: su clip Attack trae dos tiros (la flecha sale a los 0,55 s); el juego usa el primero y lanza su propia flecha.
+  // Los orcos salen todos de Gromak, del estudio de Armaduras-glb (herramientas/heroes/). mide: la persona, sin cuernos ni arma
+  orco: { url: base + 'orco_saqueador.glb', altura: 2.35, mide: 2.06, centrarCadera: true, ataque: 'Attack', golpe: 0.45, nombre: 'Saqueador del Umbral' },
+  gromak: { url: base + 'gromak.glb', altura: 3.1, mide: 2.06, centrarCadera: true, nombre: 'Gromak' },
+  chaman: { url: base + 'orco_brujo.glb', altura: 2.3, mide: 2.06, centrarCadera: true, ataque: 'ElementalShot', golpe: 0.45, nombre: 'Chamán del Umbral' },
+  // Arqueros. Esqueleto: su clip Attack trae dos tiros (la flecha sale a los 0,55 s); el juego usa el primero y lanza su propia flecha.
   // Preparados con herramientas/arqueros/unir-piezas.mjs
   esqueletoArquero: { url: base + 'esqueleto_arquero.glb', altura: 2.2, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero Caído' },
-  orcoArquero: { url: base + 'orco_arquero.glb', altura: 2.35, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero del Umbral' },
+  orcoArquero: { url: base + 'orco_flechero.glb', altura: 2.3, mide: 2.06, centrarCadera: true, ataque: 'Attack', golpe: 0.69, nombre: 'Arquero del Umbral' },
   bestia: { url: base + 'bestia_acorazada.glb', altura: 1.75, ataque: 'Pounce', golpe: 0.85, cuadrupedo: true, nombre: 'Bestia Acorazada' },
   // Lobo, dragona y poni: una malla y un material cada uno (herramientas/fauna/preparar.mjs)
   lobo: { url: base + 'lobo.glb', altura: 1.15, ataque: 'Pounce', golpe: 0.62, cuadrupedo: true, nombre: 'Lobo del Umbral' },

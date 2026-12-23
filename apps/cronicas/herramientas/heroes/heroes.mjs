@@ -7,5 +7,12 @@ export const HEROES = {
   caballero_dragon: { persona: 'p_darian', conjunto: 'c_SR_pesada', clips: { ...base, sword_heavy_cleave: 'golpe1', normal_heavy: 'golpe2', overhead_cleave: 'golpe3', ultimate_beam: 'ElementalShot' } },
   arquera_alba: { persona: 'p_aelis', conjunto: 'c_A_ligera', clips: { ...base, archery: 'tiro' } },
   sombra_carmesi: { persona: 'p_zuri', conjunto: 'c_SR_ligera', clips: { ...base, normal_slash: 'golpe1', dagger_zigzag_blitz: 'golpe2', sword_double_cross: 'golpe3', ultimate_beam: 'ElementalShot' } },
-  maga_vitral: { persona: 'p_lyra', conjunto: 'c_B_mago', baston: ['Idle', 'Walk', 'run'], clips: { ...base, normal_slash: 'golpe1', normal_heavy: 'golpe2', overhead_cleave: 'golpe3', ultimate_beam: 'ElementalShot' } }
+  maga_vitral: { persona: 'p_lyra', conjunto: 'c_B_mago', baston: ['Idle', 'Walk', 'run'], clips: { ...base, normal_slash: 'golpe1', normal_heavy: 'golpe2', overhead_cleave: 'golpe3', ultimate_beam: 'ElementalShot' } },
+  // Los orcos: todos salen de Gromak. piel y pelo: los suyos; de: partes de otro conjunto; sin: lo que se quita; arma: número
+  // del arma en el estudio (21 a 30, hachas; 22, 26, 27 y 29 son de dos manos); ropa: [de, a, tono, luz]: los tonos
+  // entre de y a (grados) pasan a tono, más oscuros
+  gromak: { persona: 'p_gromak', conjunto: 'c_SR_pesada', sin: ['blenderWeapon'], arma: 29, clips: { idle: 'Idle', walk: 'Walk', run: 'run', hit: 'Hit', victory: 'ruge', greataxe_titan_arc: 'tajo', earthshaker_combo: 'sismo', overhead_cleave: 'salto' } },
+  orco_saqueador: { persona: 'p_gromak', conjunto: 'c_D_ligera', piel: '#6b7a3e', de: { hombreras: 'c_D_pesada' }, sin: ['blenderBow', 'blenderQuiver', 'blenderHelmet'], arma: 23, clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', overhead_cleave: 'Attack' } },
+  orco_flechero: { persona: 'p_gromak', conjunto: 'c_D_ligera', piel: '#7d8650', clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', archery: 'Attack' } },
+  orco_brujo: { persona: 'p_gromak', conjunto: 'c_D_mago', piel: '#5f7350', ropa: [70, 175, 285, 0.8], baston: ['Idle', 'Walk'], clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', ultimate_beam: 'ElementalShot' } }
 };

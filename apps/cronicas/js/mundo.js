@@ -7,6 +7,7 @@ import {
   encenderAntorcha, actualizarAgujas, N_ANTORCHAS
 } from './estado.js';
 import { selloAbierto, DORMIDO } from './historia.js';
+import { PEBETEROS } from './jefes.js';
 
 export const REGIONES = [
   { id: 'cumbre', nombre: 'Cumbre del Umbral', sub: 'Donde el cielo se quiebra', x: 0, z: -190, r: 80 },
@@ -38,7 +39,8 @@ const RELIQUIAS = {
   escama: { nombre: 'Escama de Brasa', desc: 'Recibes un 10 % menos de daño' },
   llama: { nombre: 'Llama de los Doce', desc: '+25 % de daño' },
   savia: { nombre: 'Savia de Raigón', desc: 'Los viales curan un 25 % más' },
-  perla: { nombre: 'Perla de Ondina', desc: 'La Lanza Arcana cuesta un 30 % menos de aliento' }
+  perla: { nombre: 'Perla de Ondina', desc: 'La Lanza Arcana cuesta un 30 % menos de aliento' },
+  cuerno: { nombre: 'Cuerno de Gromak', desc: 'La Sobrecarga dura un 40 % más' }
 };
 
 // Braseros del Juramento (Bastión) y Antorchas del Viento (Desfiladero de las Agujas)
@@ -241,6 +243,9 @@ export class MundoAventura {
   // ---------------------------------------------------------------------------
   _crearBraseros() {
     this.braseros = POS_BRASEROS.map(([x, z]) => this._crearFuego(x, z, { llama: [2.4, 1.1, 0.3], brasa: '#ff5a1a' }));
+    // Los pebeteros del duelo con Gromak: ocultos hasta que arden los tres braseros. `t`: s que le quedan apagado; `sube`: 0–1
+    this.pebeteros = PEBETEROS.map(([x, z]) => Object.assign(this._crearFuego(x, z, { llama: [2.4, 1.1, 0.3], brasa: '#ff5a1a' }), { t: 0, sube: 0 }));
+    for (const b of this.pebeteros) b.g.visible = false;
   }
 
   // Brasero de piedra y hierro (2,3 m) con llama de conos aditivos (sin PointLight, para no alterar el número de luces
@@ -285,7 +290,7 @@ export class MundoAventura {
 
   // Las construcciones (KonstruktJS) llegan al cabo de unos segundos: recoloca los fuegos sobre su suelo real
   _asentarFuegos() {
-    for (const b of this.braseros.concat(this.antorchas)) {
+    for (const b of this.braseros.concat(this.antorchas, this.pebeteros)) {
       const y = this._sueloEn(b.x, b.z);
       if (Math.abs(y - b.y) > 0.02) { b.y = y; b.g.position.y = y; b.p.y = y + 2.2; }
     }
@@ -309,6 +314,20 @@ export class MundoAventura {
     this._tAsentar = (this._tAsentar || 0) + dt;
     if (this.t < 40 && this._tAsentar > 1) { this._tAsentar = 0; this._asentarFuegos(); }
     for (let i = 0; i < this.braseros.length; i++) this._animarFuego(this.braseros[i], partida.braseros.encendidos[i], i, dt);
+    const ver = !!partida.braseros.resuelto;
+    this.pebeteros.forEach((b, i) => {
+      b.g.visible = ver; if (!ver) { b.sube = b.t = 0; return; }
+      if (b.sube < 1) { b.sube = Math.min(1, b.sube + dt / 1.6); if (Math.random() < dt * 30) this.vfx.emitir(b.x, b.y + 0.2, b.z, { n: 3, color: '#a5855c', vel: 2.5, subida: 1.5, vida: 0.8, tam: 0.35, gravedad: 7, dispersion: 1.4 }); }
+      b.g.position.y = b.y - Math.pow(1 - b.sube, 2) * 2.8;
+      if (b.t > 0 && (b.t -= dt) <= 0) { b.t = 0; if (this.duelo === 'bastion') { this.audio && this.audio.fuego(); this.vfx.emitir(b.x, b.y + 2.2, b.z, { n: 30, color: '#ff9a3a', vel: 3, subida: 3, vida: 0.9, tam: 0.45 }); } }
+      this._animarFuego(b, b.sube >= 1 && !b.t, i + 5, dt);
+    });
+  }
+  pebeteroArde(i) { const b = this.pebeteros[i]; return b.sube >= 1 && !b.t; }
+  // Gromak se ha estrellado contra él: se vuelca y se apaga `s` segundos
+  apagarPebetero(i, s) {
+    const b = this.pebeteros[i]; b.t = s; this.audio && this.audio.fuego();
+    this.vfx.emitir(b.x, b.y + 2, b.z, { n: 90, color: '#ff9a3a', vel: 8, subida: 3, vida: 1.1, tam: 0.5, gravedad: 6 }); this.vfx.emitir(b.x, b.y + 2, b.z, { n: 40, color: '#ffd36a', vel: 6, subida: 4, vida: 1.3, tam: 0.3, gravedad: 4 });
   }
 
   // ---------------------------------------------------------------------------
@@ -584,6 +603,7 @@ export class MundoAventura {
   sincronizar(partida) {
     // en los dos sentidos: al empezar otra partida sin recargar, el mundo vuelve a su principio
     for (const c of this.cofres) { c.abierto = partida.cofres.includes(c.id); c.tAbrir = c.abierto ? 1 : 0; c.tapaPiv.rotation.x = c.abierto ? -1.9 : 0; }
+    for (const b of this.pebeteros) b.t = 0;
     this.secuenciaDemo = null; this._hazGastado = 0; this.duelo = null; this.callar();
     this.sincronizarVelos(partida);
     if (!this.barreraArco && !Object.values(partida.sellos).every(Boolean)) this._crearBarreras();

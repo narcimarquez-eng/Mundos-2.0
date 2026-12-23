@@ -1,20 +1,23 @@
-// Raigón y Ondina, los jefes de los Sellos (datos y reglas en jefes.js): sus modelos, hechos aquí por código, y lo que hacen.
+// Los jefes de los Sellos (datos y reglas en jefes.js). Aquí, lo común a todos y Raigón y Ondina: sus modelos, hechos por
+// código, y lo que hacen. Gromak está en jefes-gromak.js.
 // `G` es el GestorEnemigos (enemigos.js), que los trata como a un enemigo más: fijarlos, herirlos, barra y sombras. Lo que
 // necesitan del mundo (el haz de los tótems, los cristales) está en `G.mundo`; lo que pasa se cuenta con `G.al.jefeSello`.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JEFES, CORAZA, parte, distanciaATramo, componerCancion, responder } from './jefes.js';
+import { crearGromak, iaGromak, morirGromak, despedirSecuaces } from './jefes-gromak.js';
 
 const { clamp, lerp } = THREE.MathUtils, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const de = s => ({ sello: s, vida: JEFES[s].vida, dano: JEFES[s].dano, vel: 0, aggro: 0, rango: 7 });
 export const TIPOS_JEFES = {
   raigon: { ...de('bosque'), radio: 2.1, velPersigue: 3.5, crear: crearRaigon },
-  ondina: { ...de('cascada'), radio: 1.9, velPersigue: 5.5, crear: crearOndina }
+  ondina: { ...de('cascada'), radio: 1.9, velPersigue: 5.5, crear: crearOndina },
+  gromak: { ...de('bastion'), radio: 1.1, velPersigue: 4.4, crear: crearGromak } // enemigos.js le pone su modelo animado
 };
 export const RECORTE_JEFES = { radio: 13, alto: 3, distancia: { movil: 190, equilibrado: 240, cinematografico: 300 } };
 
-const pasar = (e, s) => { e.estado = s; e.tEstado = 0; };
-const contar = (G, e, que, dato) => { if (G.al.jefeSello) G.al.jefeSello(e, que, dato); };
+export const pasar = (e, s) => { e.estado = s; e.tEstado = 0; };
+export const contar = (G, e, que, dato) => { if (G.al.jefeSello) G.al.jefeSello(e, que, dato); };
 function azarDe(semilla) { let s = semilla; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
 // ===================================================================================================================
@@ -404,14 +407,14 @@ export function tocarCristal(G, i) {
 // ===================================================================================================================
 // Lo común a los dos
 // ===================================================================================================================
-function despertar(G, e, otraVez) {
+export function despertar(G, e, otraVez) {
   pasar(e, 'despierta'); G.duelo = e; if (G.audio) (e.tipo === 'ondina' ? G.audio.bramido : G.audio.rugido).call(G.audio); G.vfx.onda(e.pos.x, e.pos.z, { radio: 10, dur: 0.8, color: JEFES[e.sello].color });
   if (!otraVez) { e.turno = 0; if (e.tipo === 'raigon' && G.mundo) G.mundo.gastarHaz(5); contar(G, e, 'despierta'); }
 }
 // Si te alejas, vuelve a su sitio y se cura
-function dormir(G, e) {
+export function dormir(G, e) {
   G._cancelarTelegrafo(e); G.pinchos.limpiar(); G.zarzas.limpiar(); G.chorros.parar(); olvidar(G, e); pasar(e, 'dormido');
-  e.vida = e.vidaMax; e.pos.x = e.home.x; e.pos.z = e.home.z; if (G.duelo === e) G.duelo = null; contar(G, e, 'duerme');
+  e.vida = e.vidaMax; e.pos.x = e.home.x; e.pos.z = e.home.z; if (G.duelo === e) G.duelo = null; if (e.tipo === 'gromak') despedirSecuaces(G); contar(G, e, 'duerme');
 }
 // Sale del suelo en la escena que lo presenta
 function emerger(G, e, dt, hondo, color) {
@@ -419,7 +422,7 @@ function emerger(G, e, dt, hondo, color) {
   if (k < 1 && Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 0.3, e.pos.z, { n: 3, color, vel: 4, subida: 2, vida: 1, tam: 0.45, gravedad: 9, dispersion: 4, dispY: 0.1 });
 }
 
-export function iaJefe(G, e, dt, jugador, dist, dx, dz) { (e.tipo === 'raigon' ? iaRaigon : iaOndina)(G, e, dt, jugador, dist, dx, dz); }
+export function iaJefe(G, e, dt, jugador, dist, dx, dz) { ({ raigon: iaRaigon, ondina: iaOndina, gromak: iaGromak })[e.tipo](G, e, dt, jugador, dist, dx, dz); }
 
 // Lo que le llega de un golpe. Avisa la primera vez que se da en duro.
 export function filtroJefe(G, e, dano) {
@@ -433,7 +436,8 @@ export function filtroJefe(G, e, dano) {
 export function morirJefe(G, e, dt) {
   if (e.tMuerto <= dt * 1.5) { G.pinchos.limpiar(); G.zarzas.limpiar(); G.chorros.parar(); olvidar(G, e); if (G.duelo === e) G.duelo = null; }
   const u = e.modelo.userData, t = e.tMuerto;
-  if (e.tipo === 'raigon') {
+  if (e.tipo === 'gromak') morirGromak(G, e, dt);
+  else if (e.tipo === 'raigon') {
     e.estado = 'dormido'; e.flash = 0; animarRaigon(G, e, dt, 'dormido', 0, 2); u.savia.emissiveIntensity = Math.max(0, 3 - t) * 2; e.modelo.position.y = e.pos.y - Math.pow(clamp((t - 1.6) / 2.4, 0, 1), 2) * 7;
     if (t < 3.6 && Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 1 + Math.random() * 4, e.pos.z, { color: Math.random() < 0.7 ? '#a8ff7a' : '#e8ffc0', vel: 1, subida: 1.6, vida: 1.8, tam: 0.24, dispersion: 4, dispY: 0.4 });
   } else {
