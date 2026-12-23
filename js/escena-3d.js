@@ -23,6 +23,7 @@ import { crearConstruccion } from './geo/construcciones.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, setLuzPueblos } from './pueblos3d.js';
 import { setLuzFaroles, encendidoPorDia, focoDeFarol, crearHalos } from './farolas.js';
+import { sombraSencilla } from './pieza-sencilla.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
@@ -4795,7 +4796,7 @@ export class Escena3D {
             }
             im.instanceMatrix.needsUpdate = true;
             im.computeBoundingSphere();
-            this.gAssetsInstanciados.add(im);
+            this.gAssetsInstanciados.add(sombraSencilla(im));
           }
 
           // Proxy invisible en gElementos para selección/gizmo en el editor sin duplicar draw calls visibles
@@ -4824,8 +4825,9 @@ export class Escena3D {
             const sombras = !(el.props && el.props.sombras === false);
             obj.traverse(n => {
               if (n.isMesh) {
-                n.castShadow = sombras;
+                n.castShadow = sombras && n.castShadow;
                 n.receiveShadow = true;
+                sombraSencilla(n);
                 if (n.geometry && n.geometry.userData) n.geometry.userData.compartida = true;
               }
             });

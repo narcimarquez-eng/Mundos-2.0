@@ -8,6 +8,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { prepararFarol, focoDeFarol, crearHalos } from './farolas.js';
+import { anexarSencilla, sombraSencilla } from './pieza-sencilla.js';
 
 export const POLYHAVEN_API_BASE = 'https://api.polyhaven.com';
 export const POLYHAVEN_THUMB_BASE = 'https://cdn.polyhaven.com/asset_img/thumbs';
@@ -312,7 +313,7 @@ export function normalizeAsset(object3D, options = {}) {
     for (const mat of mats) {
       if (!mat) continue;
       if ('fog' in mat) mat.fog = opts.fog !== false;
-      if (prepararFarol(mat) === 'cristal') node.castShadow = false; // js/farolas.js: el cristal no tapa la luz
+      if (prepararFarol(mat)) node.castShadow = false; // js/farolas.js: ni el cristal ni la bombilla dan sombra
       if ('envMapIntensity' in mat && Number.isFinite(Number(opts.envMapIntensity))) {
         mat.envMapIntensity = Number(opts.envMapIntensity);
       }
@@ -723,6 +724,11 @@ export class AssetRegistry {
 
         if (!gltf || !gltf.scene) return null;
 
+        // Sombra sencilla que traiga el modelo (js/pieza-sencilla.js)
+        const conSombra = [];
+        gltf.scene.traverse(n => { if (n.isMesh && Number.isInteger(n.geometry.userData.sombra) && !n.geometry.userData.nCompleta) conSombra.push(n.geometry); });
+        for (const g of new Set(conSombra)) anexarSencilla(g, (await gltf.parser.getDependency('accessor', g.userData.sombra)).array);
+
         const normalized = normalizeAsset(gltf.scene, {
           targetHeight,
           castShadow: options.castShadow !== false,
@@ -929,7 +935,7 @@ export class AssetRegistry {
 
 export const assetRegistry = new AssetRegistry();
 
-Object.assign(assetRegistry, { focoDeFarol, crearHalos }); // para js/village-core.js, que solo ve este global
+Object.assign(assetRegistry, { focoDeFarol, crearHalos, sombraSencilla }); // para js/village-core.js, que solo ve este global
 
 if (typeof window !== 'undefined') {
   window.AssetRegistry = assetRegistry;
