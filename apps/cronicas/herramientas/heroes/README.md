@@ -1,6 +1,6 @@
-# Héroes del estudio de Armaduras-glb
+# Héroes y orcos del estudio de Armaduras-glb
 
-Caballero Dragón, Arquera del Alba, Sombra Carmesí y Tejedora de Vitral salen del estudio de
+Caballero Dragón, Arquera del Alba, Sombra Carmesí y Tejedora de Vitral, y los orcos (Gromak, saqueador, arquero y chamán), salen del estudio de
 [Armaduras-glb](https://github.com/narcimarquez-eng/Armaduras-glb) (rama `main`): caras de MakeHuman (CC0) y armaduras del propio proyecto.
 
 | Archivo | Qué hace |
@@ -20,3 +20,8 @@ node componer.mjs caballero_dragon dragon.bruto.glb caballero_dragon.glb 45000 2
 Para otro héroe: una entrada en `heroes.mjs`; otra en `MODELOS` (`js/modelos.js`), con `mide` (lo que mide la persona en el
 archivo) y `animacion` (sus golpes: `impacto` es el segundo del clip en el que el arma da, `adelanto` cuánto antes empieza);
 otra en `PERSONAJES` (`js/personajes.js`) y otra en `ESTILOS` (`js/estado.js`), donde se decide cómo juega.
+
+Para otro orco: una entrada en `heroes.mjs` a partir de `p_gromak`. Además de la cara y la armadura admite `piel` (color), `de` (partes de
+otro conjunto), `sin` (lo que se le quita), `arma` (número del arma en el estudio) y `ropa` (cambia un rango de tonos). Los enemigos se
+componen con `13000 1024` y Gromak con `36000 2048`; sus clips llevan los nombres del juego (`Idle`, `Walk`, `Attack`, `Hit`, `Death`) y el
+golpe se dice en `MODELOS` con `golpe` (fracción del clip en que da el arma).

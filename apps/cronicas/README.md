@@ -193,7 +193,7 @@ Los encargos de los vecinos y la misión principal son una sola historia, en cua
 |---|---|
 | I · El pan del valle | Curro y sus sacos → **Runa de Savia** → primera mejora en la forja → los tótems → **Raigón** → Sello del Bosque |
 | II · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → los cristales → **Ondina** → Sello de la Cascada |
-| III · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → Sello del Bastión |
+| III · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
 | IV · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
 
 - La prueba de cada Sello duerme tras una cortina de runas hasta que el vecino entrega lo que la despierta (`selloAbierto`,
@@ -206,21 +206,23 @@ Los encargos de los vecinos y la misión principal son una sola historia, en cua
   en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
 - Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
 
-## Los jefes de los Sellos (`js/jefes.js`, `js/jefes-ia.js`)
+## Los jefes de los Sellos (`js/jefes.js`, `js/jefes-ia.js`, `js/jefes-gromak.js`)
 
-Las pruebas del Bosque y de la Cascada despiertan a un jefe, y el Sello brilla al vencerlo. Cada uno se vence con lo que su prueba enseñó:
+Las pruebas de los tres Sellos despiertan a un jefe, y el Sello brilla al vencerlo. Cada uno se vence con lo que su prueba enseñó:
 
 | Jefe | Está protegido por | Cómo herirlo | Ataques | Reliquia |
 |---|---|---|---|---|
 | Raigón, el Primer Roble | Su corteza | Atraerlo hasta el haz de luz de los tótems (una franja en el suelo marca por dónde pasa), que se la quema 7 s. El haz tarda 13 s en volver | Zarpazo, raíces en línea, semillas que dejan zarzas | Savia de Raigón: los viales curan un 25 % más |
 | Ondina, la Voz Ahogada | Ser de agua | Devolverle su canción: disparar la Lanza a los cristales que ha encendido, en orden. Cuaja 7,5 s | Chorros bajo los pies, agujas de agua, coletazo y ola (se salta) | Perla de Ondina: la Lanza cuesta un 30 % menos |
+| Gromak, Caudillo del Umbral | Su armadura | Esquivar su embestida delante de un pebetero encendido (la franja del suelo se vuelve dorada si va a chocar). Se estrella y el fuego le pone la armadura al rojo 7 s. Ese pebetero tarda 9 s más en volver a arder | Tajo de hacha, sismo (se salta), embestida y, desde los dos tercios, salto | Cuerno de Gromak: la Sobrecarga dura un 40 % más |
 
-- A los dos tercios y al tercio de su vida atacan más deprisa, Raigón echa más raíces y la canción de Ondina gana una nota (1, 2 y 3).
+- A los dos tercios y al tercio de su vida atacan más deprisa, Raigón echa más raíces y la canción de Ondina gana una nota (1, 2 y 3). Gromak llama entonces a dos orcos, que caen con él.
 - Protegidos les llega el 18 % del daño (`CORAZA`), así que insistir no sirve. La barra azul indica que lo están; la naranja, que se les puede herir.
 - Al morir, descansar o alejarse se curan y vuelven a dormir junto a su prueba. La prueba no se repite.
 - El jefe pendiente **no se guarda**: se deduce de la prueba hecha y el Sello apagado (`jefesPendientes`). Un Sello que ya brillaba sigue brillando.
 - Mientras pelean, las demás criaturas de alrededor se apartan (`_apartarse` en `enemigos.js`).
-- Los modelos se hacen por código (corteza con la textura de Poly Haven del motor; Ondina, un tubo que se rehace en cada fotograma). No añaden descargas ni luces.
+- Los modelos de Raigón y Ondina se hacen por código (corteza con la textura de Poly Haven del motor; Ondina, un tubo que se rehace en cada fotograma). No añaden descargas ni luces.
+- Gromak (`js/jefes-gromak.js`) usa un modelo animado, `modelos/gromak.glb`. Su explanada y sus tres pebeteros, que salen del suelo al arder los braseros, están en `FRAGUA` y `PEBETEROS` (`js/jefes.js`).
 
 ## Las doce hogueras (`js/doce.js`, `js/apagadas.js`)
 
@@ -368,7 +370,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb`, Guerrero León `modelos/guerrero_leon.glb` o los cuatro de `herramientas/heroes/`, un clip por acción del combate: `CLIPS_CABALLERO` y lo que cambie `animacion` en `MODELOS`) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
-| `jefes.js`, `jefes-ia.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
+| `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
@@ -421,10 +423,11 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | Archivo | Enemigo | Origen en Salón 3D |
 |---|---|---|
 | `modelos/esqueleto_guerrero.glb` | Centinela Caído (Bastión de las Ruinas, cumbre) | `esqueleto_guerrero/esqueleto_guerrero_ligero_animado.glb` |
-| `modelos/orco_hacha.glb` | Saqueador del Umbral (valle, bosque, cascada) | `orco_hacha/orco_hacha_animado.glb` |
-| `modelos/orco_chaman.glb` | Chamán del Umbral (lanza orbes) | `orco_chaman/orco_chaman_animado.glb` |
+| `modelos/orco_saqueador.glb` | Saqueador del Umbral (valle, bosque, cascada) y Grom | Del estudio de Armaduras-glb, como los héroes: Gromak con otras pieles y armas. 18.000 triángulos, una malla, 0,4 MB. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
+| `modelos/orco_brujo.glb` | Chamán del Umbral (lanza orbes) | Igual: 17.000 triángulos, 0,4 MB |
 | `modelos/esqueleto_arquero.glb` | Arquero Caído (arco de los titanes, Bastión) | `esqueleto_arquero/esqueleto_arquero_animado.glb`: piezas unidas (16 → 3 órdenes de dibujo), de 45.000 a 18.000 triángulos y de 2,8 a 0,6 MB. Ver [`herramientas/arqueros/`](herramientas/arqueros/unir-piezas.mjs) |
-| `modelos/orco_arquero.glb` | Arquero del Umbral (bosque, cascada, agujas) | `orco_arquero/orco_arquero_animado.glb`, igual: 13 → 3 órdenes, 10.000 triángulos, 0,3 MB |
+| `modelos/orco_flechero.glb` | Arquero del Umbral (bosque, cascada, agujas) | Igual: 18.000 triángulos, 0,4 MB |
+| `modelos/gromak.glb` | Gromak, jefe del Sello del Bastión | Igual: 38.000 triángulos, 0,9 MB |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
 | `modelos/lobo.glb` | Lobo del Umbral | Lobo de Salón 3D: una malla, 8.000 triángulos, 0,3 MB. Ver [`herramientas/fauna/`](herramientas/fauna/preparar.mjs) |
 | `modelos/dragon.glb` | Brasa, la última dragona | Dragón de Salón 3D, igual: 8.200 triángulos, 0,5 MB |

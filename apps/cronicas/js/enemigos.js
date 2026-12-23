@@ -136,7 +136,7 @@ function crearGuardian() {
 }
 
 // Modelo animado por defecto de cada tipo (clave de MODELOS en modelos.js)
-const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon', jabali: 'jabali', oso: 'oso', ciervo: 'ciervoEspectral' };
+const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', gromak: 'gromak', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon', jabali: 'jabali', oso: 'oso', ciervo: 'ciervoEspectral' };
 
 function crearAnimado(datos) {
   const anim = new ModeloAnimado(datos);
@@ -443,7 +443,7 @@ export class GestorEnemigos {
     }
     if (e.estado === 'patrulla' || e.estado === 'caza') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
-    if (an && e.vida > 0 && e.tipo !== 'dragon' && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
+    if (an && e.vida > 0 && e.tipo !== 'dragon' && !e.def.sello && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
@@ -702,7 +702,7 @@ export class GestorEnemigos {
       if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
         this._posar(e, dt, 0, dist > 140 && !enFoco); continue;
       }
-      if (this.duelo && e.tipo !== 'dragon' && this._apartarse(e, dt, dist)) { /* no se mete en el duelo */ }
+      if (this.duelo && e.tipo !== 'dragon' && !e.secuaz && this._apartarse(e, dt, dist)) { /* no se mete en el duelo */ }
       else if (e.meta && this._aMeta(e, dt, dist)) { /* a por su objetivo */ }
       else if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
@@ -816,7 +816,7 @@ export class GestorEnemigos {
     if (e._px != null && dt > 0) { const v = Math.hypot(e.pos.x - e._px, e.pos.z - e._pz) / dt; e._vel = (e._vel || 0) + (Math.min(v, 12) - (e._vel || 0)) * Math.min(1, dt * 8); }
     e._px = e.pos.x; e._pz = e.pos.z;
     if (lejos) return; // fuera de la vista: sin coste de esqueleto
-    if (e.tipo === 'dragon' || e.def.fiera) { an.actualizar(dt); return; } // sus clips los elige su IA
+    if (e.tipo === 'dragon' || e.def.fiera || e.def.sello) { an.actualizar(dt); return; } // sus clips los elige su IA
     if (e._animBloqueo > 0) e._animBloqueo -= dt;
     const def = an.def;
     const nuevo = e._animEstado !== e.estado;

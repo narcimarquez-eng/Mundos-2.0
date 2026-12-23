@@ -30,7 +30,7 @@ import { DICHOS, TOTAL_HOGUERAS, APAGADAS, estadoDoce, aceptarDoce, acabarDoce, 
 import { Apagadas } from './apagadas.js';
 import { FAVORES, TINTES, favorDe, favorListo, aceptarFavor, avanzarFavor, cobrarFavor, favoresHechos, ausentes } from './favores.js';
 import { Favores } from './favores-escena.js';
-import { JEFES, jefesPendientes, lejosDelHaz } from './jefes.js';
+import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
 import { tocarCristal } from './jefes-ia.js';
 import { Guia } from './guia.js';
 import { DIFICULTADES, leerDificultad, guardarDificultad } from './dificultad.js';
@@ -1308,34 +1308,35 @@ export class ModoAventura {
   }
 
   // ---------------------------------------------------------------------------
-  // Jefes de los Sellos del Bosque y de la Cascada (jefes.js, jefes-ia.js)
+  // Jefes de los Sellos (jefes.js, jefes-ia.js)
   // ---------------------------------------------------------------------------
   // Un Sello con su prueba hecha: brilla, o despierta al jefe que lo guarda
   _pruebaResuelta(s) {
     const J = JEFES[s]; if (!J) { this.activarSello(s); return; }
     this.audio.sello(); this.guardar();
-    const e = this._crearJefeSello(s), planos = ESCENAS[J.escena], P = this.jugador.pos, dx = P.x - e.pos.x, dz = P.z - e.pos.z, l = Math.hypot(dx, dz) || 1, X = dx / l, Z = dz / l, H = s === 'bosque' ? 5 : 6;
+    const e = this._crearJefeSello(s), planos = ESCENAS[J.escena], P = this.jugador.pos, dx = P.x - e.pos.x, dz = P.z - e.pos.z, l = Math.hypot(dx, dz) || 1, X = dx / l, Z = dz / l, H = J.alto, K = J.plano || 1;
     e.estado = 'nace'; e.tEstado = 0.6 - duracion(planos[0].texto); e.yaw = Math.atan2(dx, dz); // sale en el segundo plano
     this.enemigos.duelo = e; // las criaturas de alrededor se apartan ya
     const pto = (a, b, h) => [e.pos.x + X * a + Z * b, e.pos.z + Z * a - X * b, h];
-    this._escena(planos.map(p => (p.jefe ? { ...p, de: pto(15, 6, 2.2), a: pto(12.5, 1.5, 2.8), mira: pto(0, 0, 1.5), miraA: pto(0, 0, H) } : p)), () => { if (!e.muerto && e.estado === 'nace') { e.estado = 'dormido'; e.tEstado = 0; } this.enemigos.duelo = null; });
+    this._escena(planos.map(p => (p.jefe ? { ...p, de: pto(15 * K, 6 * K, 2.2), a: pto(12.5 * K, 1.5 * K, 2.8 * K), mira: pto(0, 0, 1.5), miraA: pto(0, 0, H) } : p)), () => { if (!e.muerto && e.estado === 'nace') { e.estado = 'dormido'; e.tEstado = 0; } this.enemigos.duelo = null; });
   }
 
   _crearJefeSello(s) {
     const J = JEFES[s]; this.mundo._actualizarTotems(this.partida, 0);
-    const [x, z] = s === 'bosque' ? lejosDelHaz([[-182, 33], [-170, 10], [-195, 11], [-169, 30], [-195, 30]], this.mundo.tramosHaz()) : [158, -38];
+    const [x, z] = s === 'bastion' ? [FRAGUA.x, FRAGUA.z] : s === 'bosque' ? lejosDelHaz([[-182, 33], [-170, 10], [-195, 11], [-169, 30], [-195, 30]], this.mundo.tramosHaz()) : [158, -38];
     const e = this.enemigos.crear(J.tipo, x, z); e.yaw = Math.atan2(this.jugador.pos.x - x, this.jugador.pos.z - z);
     return e;
   }
 
   // Lo que cuenta el jefe mientras pelea
   _sucesoJefe(e, que, n) {
-    const s = e.sello, J = JEFES[s], B = s === 'bosque', di = (t, d = 3.2) => this.hud.aviso(t, d);
+    const s = e.sello, J = JEFES[s], di = (t, d = 3.2) => this.hud.aviso(t, d);
     if (que === 'despierta') { this.mundo.duelo = s; this.hud.region(J.nombre, J.lema); this.audio.setAmbiente({ tension: 1 }); this.camAv.sacudir(0.9); }
-    else if (que === 'duerme') { this.mundo.duelo = null; this.hud.jefe(null); this.audio.setAmbiente({ tension: 0 }); di(`${J.nombre.split(',')[0]} vuelve a su letargo`); }
+    else if (que === 'duerme') { this.mundo.duelo = null; this.hud.jefe(null); this.audio.setAmbiente({ tension: 0 }); di(J.duerme || `${J.nombre.split(',')[0]} vuelve a su letargo`); }
     else if (que === 'duro') di(J.duro, 4);
-    else if (que === 'herido') { this.hitStop = 0.14; this.camAv.sacudir(1); this.audio.cristal(3); di(B ? '¡El haz le quema la corteza! Golpéalo ahora' : '¡Ha cuajado! Golpéala antes de que vuelva a ser agua', 3.4); }
-    else if (que === 'crece') di(B ? 'Le crece otra corteza. El haz tardará en volver' : 'Ondina vuelve a ser agua', 2.8);
+    else if (que === 'herido') { this.hitStop = 0.14; this.camAv.sacudir(1); this.audio.cristal(3); di(J.herido, 3.4); }
+    else if (que === 'crece') di(J.crece, 2.8);
+    else if (que === 'llama') { this.camAv.sacudir(0.6); di('¡Gromak llama a los suyos!', 2.6); }
     else if (que === 'canta') { this.fijado = null; di(n === 1 ? 'Ondina canta: mira de qué cristal sale la luz' : `Ondina canta ${n} notas: recuerda el orden de los cristales`, 3); }
     else if (que === 'responde') di(n === 1 ? '¡Dispara la Lanza a ese cristal!' : '¡Responde a los cristales en el mismo orden!', 3);
     else if (que === 'fallo') { this.audio.error(); di('Esa no era la nota… Volverá a cantar'); }
