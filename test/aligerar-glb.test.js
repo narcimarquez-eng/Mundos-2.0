@@ -29,3 +29,23 @@ test('aligerarGLB baja los triángulos y deja un archivo coherente', async () =>
   const igual = await aligerarGLB(glb, 1500);
   assert.strictEqual(igual.glb, glb);
 });
+
+test('las rocas del catálogo son ligeras', () => {
+  for (const [id, tope] of [['boulder_01', 8000], ['namaqualand_boulder_02', 8000], ['rock_moss_set_01', 4000], ['rock_moss_set_02', 4000]]) {
+    const { json } = abrir(fs.readFileSync(`assets/models/cc0/${id}.glb`));
+    for (const p of json.meshes.flatMap(m => m.primitives)) { const t = json.accessors[p.indices].count / 3; assert.ok(t > tope * 0.8 && t <= tope, id + ' ' + t); }
+  }
+});
+
+test('la farola trae una sombra mínima, con vértices que existen, y se elige qué tramo se dibuja', async () => {
+  const { json, bin } = abrir(fs.readFileSync(RUTA)), p = json.meshes.flatMap(m => m.primitives).find(q => q.extras && q.extras.sombra != null);
+  const a = json.accessors[p.extras.sombra], v = json.bufferViews[a.bufferView], n = json.accessors[p.attributes.POSITION].count;
+  assert.ok(a.count / 3 > 100 && a.count / 3 <= 400 && v.byteOffset + v.byteLength <= bin.length);
+  const ind = Array.from({ length: a.count }, (_, k) => bin.readUInt16LE(v.byteOffset + k * 2));
+  assert.ok(Math.max(...ind) < n);
+  const THREE = await import('three'), S = await import('../js/pieza-sencilla.js'), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setIndex([0, 1, 2, 2, 3, 0]);
+  const m = S.sombraSencilla(new THREE.Mesh(S.anexarSencilla(geo, ind)));
+  m.onBeforeShadow(null, m); assert.deepStrictEqual([geo.drawRange.start, geo.drawRange.count], [6, ind.length]);
+  m.onAfterShadow(null, m); assert.deepStrictEqual([geo.drawRange.start, geo.drawRange.count], [0, 6]);
+});

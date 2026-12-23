@@ -13,6 +13,7 @@ import { MatorralDesierto } from './matorral-desierto.js';
 import { MatorralLadera } from './matorral-ladera.js';
 import { HierbaPisada, HUELLAS } from './hierba-pisada.js';
 import { PlantasSilvestres } from './plantas-silvestres.js';
+import { anexarSencilla, usarTramo } from './pieza-sencilla.js';
 
 const E = window.Escenario;
 const L = window.PraderaAtlasLib;
@@ -35,8 +36,10 @@ const SEMIANCHO_SOMBRA_MAX = 220;
 function antesSombra(_r, o, _c, camSombra) {
   o.userData.nReal = o.count;
   if (camSombra.isOrthographicCamera && (camSombra.right - camSombra.left) / 2 > SEMIANCHO_SOMBRA_MAX) o.count = 0;
+  usarTramo(o.geometry, true); // la sombra no distingue los tramos de una brizna ni los pétalos
 }
-function trasSombra(_r, o) { o.count = o.userData.nReal; }
+function trasSombra(_r, o) { o.count = o.userData.nReal; usarTramo(o.geometry, false); }
+function antesDibujo(_r, _s, _c, geo) { usarTramo(geo, !!this.userData.sencilla); }
 const LOTE_CERCA = 2, LOTE_LEJOS = 4; // teselas por lado de cada lote
 // Color según el suelo donde crece (hierba ligeramente desaturada hacia oliva natural, hierba seca más dorada…)
 const TINTE_SUELO = { 1: [1.06, 0.94, 0.77], 2: [2.15, 1.30, 0.95], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
@@ -49,6 +52,24 @@ function hash(ix, iz, k) {
 
 // Parte una mata de briznas 3D en dos geometrías que comparten vértices: [base, detalle]. Las briznas (y las flores
 // enteras, con su tallo) se reconocen por su fase (aBlade.y) y se reparten alternas, para que la base quede uniforme.
+// Detrás de sus triángulos cada geometría lleva la mata sencilla, para las sombras y para lotes a más de DETALLE metros:
+// un triángulo por brizna o tallo y tres por flor (js/pieza-sencilla.js).
+function mataSencilla(fase, lista) {
+  const piezas = new Map(), sal = [];
+  const pieza = f => piezas.get(f) || piezas.set(f, { brizna: new Set(), flor: new Set() }).get(f);
+  for (let i = 0; i < lista.length; i += 3) {
+    const t = lista.slice(i, i + 3), esFlor = t.every(v => fase.getX(v) === 1), p = pieza(fase.getY(t[0]));
+    for (const v of t) (esFlor ? p.flor : p.brizna).add(v);
+  }
+  for (const { brizna, flor } of piezas.values()) {
+    const b = [...brizna].sort((x, y) => x - y);
+    if (b.length) sal.push(b[0], b[1], b[b.length - 1]); // los dos vértices de la raíz y la punta
+    // flor: centro y, por pétalo, borde, punta y borde. Un abanico con las puntas
+    const f = [...flor].sort((x, y) => x - y), puntas = f.filter((_, k) => k % 3 === 2);
+    for (let k = 2; k < puntas.length; k++) sal.push(puntas[0], puntas[k - 1], puntas[k]);
+  }
+  return sal;
+}
 export function partirMata(geo) {
   const fase = geo.attributes.aBlade, idx = geo.index;
   if (!fase || !idx) return null;
@@ -63,7 +84,7 @@ export function partirMata(geo) {
     const g = new THREE.BufferGeometry();
     for (const k in geo.attributes) if (k !== 'aCell') g.setAttribute(k, geo.attributes[k]);
     g.setIndex(l);
-    return g;
+    return anexarSencilla(g, mataSencilla(fase, l));
   });
 }
 
@@ -138,6 +159,7 @@ export class Pradera {
     m.name = molde.name; m.receiveShadow = molde.receiveShadow; m.castShadow = false;
     if (molde.customDepthMaterial) m.customDepthMaterial = molde.customDepthMaterial;
     m.onBeforeShadow = antesSombra; m.onAfterShadow = trasSombra;
+    if (geo.userData.nCompleta) m.onBeforeRender = antesDibujo;
     m.userData = Object.assign({}, molde.userData);
     m.matrixAutoUpdate = false;
     m.boundingSphere = new THREE.Sphere();
@@ -203,6 +225,7 @@ export class Pradera {
         if (tipo === 'camino') { malla.visible = d < this.dRelleno; if (detalle) detalle.visible = malla.visible && d < this.dDetalle; continue; }
         malla.castShadow = sombra;
         if (detalle) detalle.visible = d < this.dDetalle;
+        malla.userData.sencilla = d > this.dDetalle;
       }
     }
   }

@@ -80,12 +80,14 @@ test('la mata se parte en base y detalle sin perder ni repetir triángulos, con 
   const THREE = await import('three');
   const { partirMata } = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'pradera.js')).href);
   const g = new THREE.BufferGeometry(), fases = [];
-  for (let brizna = 0; brizna < 6; brizna++) for (let v = 0; v < 6; v++) fases.push(0, brizna * 0.7);
+  for (let brizna = 0; brizna < 6; brizna++) for (let v = 0; v < 6; v++) fases.push(v === 5 ? 1 : 0, brizna * 0.7);
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(36 * 3), 3));
   g.setAttribute('aBlade', new THREE.Float32BufferAttribute(fases, 2));
   g.setIndex([...Array(36).keys()]);
   const [base, detalle] = partirMata(g);
-  assert.strictEqual(base.index.count + detalle.index.count, 36);
+  assert.strictEqual(base.userData.nCompleta + detalle.userData.nCompleta, 36);
+  assert.strictEqual(base.userData.nSencilla, 9); // un triángulo por brizna
+  assert.strictEqual(base.drawRange.count, base.userData.nCompleta);
   const de = x => new Set(Array.from(x.index.array, i => Math.floor(i / 6)));
   assert.deepStrictEqual([...de(base)], [0, 2, 4]); assert.deepStrictEqual([...de(detalle)], [1, 3, 5]);
 });

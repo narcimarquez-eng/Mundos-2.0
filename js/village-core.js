@@ -3225,6 +3225,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             im.instanceMatrix.needsUpdate = true;
             im.computeBoundingSphere();
             if (esfera) im.boundingSphere = esfera;
+            if (reg.sombraSencilla) reg.sombraSencilla(im);
             this.scene.add(im);
             this.objects.push(im);
           }
