@@ -12,9 +12,10 @@
 
   <div id="hud" hidden>
     <div class="hud-izq">
-      <div class="chip" id="hud-vidas" title="Vidas"><span class="icono-robot">🤖</span>×<b>3</b></div>
+      <div class="chip" id="hud-vidas" title="Vidas"><svg class="ala" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 2 11 2 7a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 8-10 13z"/></svg><b>3</b></div>
       <div class="chip" id="hud-monedas" title="Monedas"><i class="moneda"></i><b>0</b></div>
       <div class="chip gemas" id="hud-gemas" title="Gemas"></div>
+      <div class="chip escudo" id="hud-escudo" title="Escudo: aguanta un golpe" hidden>🛡</div>
       <div class="chip pluma" id="hud-pluma" title="Pluma: doble salto" hidden>🪶<b>0</b></div>
     </div>
     <div class="hud-der">
@@ -23,6 +24,11 @@
       <button id="btn-pausa" title="Pausa (P / Esc)">⏸</button>
     </div>
   </div>
+  <div id="avance" aria-hidden="true"></div>
+  <div id="racha" aria-hidden="true"><b></b><small>racha</small></div>
+  <div id="jefe" hidden><span id="jefe-nombre"></span><div id="jefe-vida"></div></div>
+  <div id="titulo-nivel" aria-hidden="true"><small></small><b></b></div>
+  <div id="vineta" aria-hidden="true"></div>
   <div id="aviso"></div>
   <div id="depuracion" hidden></div>
 
@@ -44,12 +50,12 @@
       <h1>Robot Alado</h1>
       <p class="sub">Plataformas 2.5D sobre el motor de <b>Mundos 3D</b> · <span id="nombre-nivel">Valle del Robot</span></p>
       <div class="niveles" id="niveles" role="group" aria-label="Nivel"></div>
-      <div class="columnas">
+      <details class="ayuda"><summary>Cómo se juega</summary><div class="columnas">
         <ul class="controles solo-tactil">
           <li><i class="bt">◀</i><i class="bt">▶</i> <span>moverse</span></li>
           <li><i class="bt grande">⤒</i> <span>saltar · mantén para saltar más; en el aire, mantén: <b>planear</b></span></li>
           <li><i class="bt">▼</i> <span>agacharse · en el aire: <b>picado</b> · en el agua: <b>bucear</b></span></li>
-          <li><i class="bt">🌀</i> <span>ataque giratorio</span></li>
+          <li><i class="bt">🌀</i> <span>ataque giratorio · en el aire: <b>impulso alado</b></span></li>
           <li><i class="bt">💨</i> <span>correr siempre (actívalo o desactívalo)</span></li>
           <li><i class="bt grande">⤒</i> <span>en el agua: brazada; asomado, <b>salta fuera</b></span></li>
           <li><i class="bt grande">⤒</i> <span>salta al cable de una <b>tirolina</b>; colgado, suéltate con ⤒ o ▼</span></li>
@@ -60,20 +66,21 @@
           <li><kbd>Espacio</kbd> <span>en el aire, mantén: <b>planear</b> con las alas</span></li>
           <li><kbd>Shift</kbd> <span>correr</span> <em>(L)</em></li>
           <li><kbd>↓</kbd> <span>agacharse · en el aire: <b>picado</b> · en el agua: <b>bucear</b></span></li>
-          <li><kbd>J</kbd> <span>ataque giratorio</span> <em>(X / F)</em></li>
+          <li><kbd>J</kbd> <span>ataque giratorio · en el aire: <b>impulso alado</b></span> <em>(X / F)</em></li>
           <li><kbd>Espacio</kbd> <span>en el agua: brazada; asomado, <b>salta fuera</b></span></li>
           <li><kbd>Espacio</kbd> <span>salta al cable de una <b>tirolina</b>; colgado, suéltate con Espacio o ↓</span></li>
           <li><kbd>P</kbd> <span>pausa · <kbd>M</kbd> sonido · <kbd>R</kbd> reintentar</span></li>
         </ul>
         <ul class="reglas">
-          <li>Pisa a los bichos, o derríbalos girando o con un picado.</li>
-          <li>Si te golpean <b>con monedas</b>, las pierdes y sigues; <b>sin monedas</b>, pierdes una vida.</li>
-          <li>Cada 100 monedas, una vida extra.</li>
+          <li>Pisa a los enemigos, o derríbalos con el giro, el picado o el impulso.</li>
+          <li>Si te golpean <b>con monedas</b>, pierdes unas cuantas y sigues; <b>sin monedas</b>, pierdes una vida.</li>
+          <li>12 monedas <b>seguidas</b> dan un escudo 🛡. Cada 100, una vida.</li>
+          <li>Un enemigo con <b>!</b> va a embestir: sáltalo, o písalo cuando se canse.</li>
           <li>Hay <b>3 gemas</b> escondidas: <span id="pista-gemas">una seta, unos bloques y una corriente de aire</span>.</li>
           <li>Golpea desde abajo los bloques con estrella.</li>
           <li>La <b>pluma</b> 🪶 da un segundo salto en el aire durante un rato. La <b>lava</b> quema.</li>
         </ul>
-      </div>
+      </div></details>
       <div class="acciones">
         <button id="btn-jugar" class="primario">▶ Jugar</button>
         <button id="btn-editor" title="Guarda el nivel y lo abre en el Creador de Escenarios">✏️ Abrir el nivel en el editor</button>
@@ -89,6 +96,7 @@
       <div class="acciones columna">
         <button id="btn-seguir" class="primario">▶ Seguir</button>
         <button id="btn-reiniciar-pausa">↺ Empezar el nivel de nuevo</button>
+        <button id="btn-musica">🎵 Música: sí</button>
         <button id="btn-editor-pausa">✏️ Abrir el nivel en el editor</button>
       </div>
     </div>
@@ -98,10 +106,12 @@
     <div class="caja estrecha">
       <h2 id="final-titulo">¡Nivel completado!</h2>
       <p class="sub" id="final-sub"></p>
+      <div id="final-estrellas" class="estrellas" hidden></div>
       <div id="final-datos" class="datos"></div>
       <div class="acciones columna">
+        <button id="btn-continuar" class="primario" hidden>⚑ Seguir desde el último faro</button>
         <button id="btn-siguiente" class="primario" hidden>▶ Siguiente nivel</button>
-        <button id="btn-otra" class="primario">↺ Jugar otra vez</button>
+        <button id="btn-otra">↺ Jugar otra vez</button>
         <button id="btn-editor-final">✏️ Abrir el nivel en el editor</button>
       </div>
     </div>

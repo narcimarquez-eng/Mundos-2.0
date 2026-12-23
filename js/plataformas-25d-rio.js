@@ -121,6 +121,8 @@
     const t = esc.terreno, r = t.res, paso = t.tam / (r - 1), m = t.tam / 2;
     const N = E.crearRuido((t.gen && t.gen.semilla ? t.gen.semilla : 1) * 7919 + 29);
     t.gen = Object.assign({}, t.gen, { tipo: 'plano', altura: 0 });
+    // el motor adorna los riscos con bloques de roca: ninguno sobre el carril ni entre el carril y la cámara
+    t.sinBloques = [[-TAM / 2, TAM / 2, -(CARRIL.medio + 8), 40]];
     t.bordes = 'infinito';
     t.agua = { activa: true, nivel: AGUA, color: null };
     t.hierbaAuto = 0.6;
@@ -181,6 +183,7 @@
         movimiento: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: amp, periodo: 2 * Math.PI * amp / vel, fase: fase || 0 }
       }, extra || {}), pez ? y : null);
     };
+    const enemigo = (criatura, xa, xb, y, fase, extra) => poner('peligro', (xa + xb) / 2, 0, P.propsEnemigo(criatura, xa, xb, y, fase, extra));
     // Lámina de agua de una cuenca: de x0 a x1 y desde detrás (atras) hasta el corte de delante (z = 4,5)
     const agua = (c, extra) => {
       const zDetras = -(CARRIL.medio + c.atras + 4), zDelante = 4.5;
@@ -203,7 +206,7 @@
     arcoMonedas(-200, -182, 4.2, 2.4, 5);
 
     // C · Pradera
-    patrulla(-173, -163, 4, 0.2);
+    enemigo('jabali', -174, -162, 4, 0.2);
     lineaMonedas(-174, -162, 4, 1.5);
 
     // D · Garganta con puente colgante y una cascada al fondo
@@ -213,7 +216,7 @@
     ids.cascada1 = cascada(-144, -37, AGUA, { alto: 29, ancho: 9, salto: 3.2, cantidadRocas: 18 }).id;
 
     // E · Pradera, bloques y primer punto de control
-    poner('checkpoint', -121, 0, { orden: 1, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', -121, -2.7, { orden: 1, color: '#5fe0c0', estilo: 'faro' });
     caja(-116, 8, 2, 2, { textura: 'madera/t05' });
     caja(-114, 8, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 6 });
     caja(-112, 8, 2, 2, { textura: 'madera/t05' });
@@ -244,7 +247,7 @@
       const esp = E.calcularEspinaCueva(cueva, { conEscala: true }), boca = cv.x0;
       const tramo = k => { const b = esp.camaras[k]; return [boca + b.distInicio, boca + b.distFin]; };
       const [v1a, v1b] = tramo(0), [v3a, v3b] = tramo(2);
-      patrulla(v1a + 2, v1b - 2, CUEVA.suelo, 0.1);
+      enemigo('bestia', v1a + 2, v1b - 2, CUEVA.suelo, 0.1, { conducta: 'patrulla' });
       lineaMonedas(v1a + 1, v1b - 1, 4, 1.5);
       for (const pb of cv.puentes) for (let k = 1; k <= 5; k++) { const u = k / 6, x = pb.xa + (pb.xb - pb.xa) * u; moneda(x, CUEVA.suelo - 4 * pb.flecha * u * (1 - u) + 1.5); }
       poner('peligro', (v3a + v3b) / 2 - 3, 0, { clase: 'pinchos', aspecto: 'obsidiana', ancho: 2.4, fondo: 3, alto: 0.7, suelo: CUEVA.suelo, ciclo: { periodo: 2.4, fuera: 0.45, fase: 0 } });
@@ -259,7 +262,7 @@
 
     // I · Salida de la cueva y punto de control
     const xSalida = cv ? cv.x1 : 9;
-    poner('checkpoint', Math.min(20, xSalida + 6), 0, { orden: 2, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', Math.min(20, xSalida + 6), -2.7, { orden: 2, color: '#5fe0c0', estilo: 'faro' });
     poner('cartel', 22, -2.6, { texto: 'La Gran Cascada', color: '#8b5a2b' });
 
     // J · Gran poza bajo la Gran Cascada: nenúfares de piedra, un géiser en el fondo (gema 3) y un pez
@@ -276,7 +279,7 @@
     ids.cascada3 = cascada(40, -13, 4, { alto: 34, ancho: 12, salto: 4, bruma: 1, cantidadRocas: 22 }).id;
 
     // K · Orilla
-    patrulla(61, 71, 5, 0.5, 'erizo');
+    enemigo('bestia', 60, 73, 5, 0.5);
     arcoMonedas(60, 72, 7, 2.5, 5);
 
     // L · Río con puente de madera (y un pez); su cascada nace al fondo
@@ -291,18 +294,18 @@
     caja(114, 9, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 5 });
     caja(116, 9, 2, 2, { textura: 'madera/t05' });
     caja(118, 9, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 3 });
-    patrulla(122, 132, 5, 0.3);
+    enemigo('jabali', 121, 134, 5, 0.3);
     poner('trampolin', 138, 0, { radio: 1.3, alto: 0.6, impulso: 9, forma: 'seta' });
     for (const y of [10, 12, 14]) moneda(138, y);
-    poner('checkpoint', 150, 0, { orden: 3, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', 150, -2.7, { orden: 3, color: '#5fe0c0', estilo: 'faro' });
     poner('geiser', 160, 0, { radio: 1.2, impulso: 8, periodo: 3, activo: 1.2, fase: 0, agua: true });
     poner('geiser', 168, 0, { radio: 1.2, impulso: 8, periodo: 3, activo: 1.2, fase: 0.5, agua: true });
     arcoMonedas(158, 170, 8, 4, 6);
-    patrulla(176, 186, 5, 0.6, 'erizo');
+    enemigo('bestia', 174, 188, 5, 0.6); enemigo('jabali', 194, 208, 5, 0.2);
     lineaMonedas(190, 212, 6, 1.5);
     poner('agua', 218, -16, { ancho: 38, largo: 18, color: '#2f7f8f', corriente: 0.3, nadable: false }, ENSENADAS[1].agua);
     ids.cascada5 = cascada(218, -21, ENSENADAS[1].agua, { alto: 20, ancho: 8, salto: 2.6 }).id;
-    poner('meta', 226, 0, { ancho: 9, alto: 6.5 }, null, { rotY: 90 });
+    ids.portal = poner('portal_magico', 226, -4.2, { estilo: 'feerico', color: '#5fe0c0', ancho: 4.4, alto: 6.4, canal: 'meta', luz: true, semilla: 5, meta: true }, null, { nombre: 'Portal de la Cascada' }).id;
 
     decorar(E, esc, poner);
 

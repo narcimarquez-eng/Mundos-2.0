@@ -52,7 +52,7 @@ test('la plantilla de las cumbres crea el nivel 4 nevado: hielo, placas, agua he
   assert.ok(m.inicio && m.meta && m.meta.x > m.inicio.x + 400, 'inicio y meta, nivel largo');
   assert.strictEqual(m.meta.puerta, ids.puerta, 'la meta es la puerta del monasterio');
   assert.strictEqual(m.gemas.length, 3);
-  assert.strictEqual(m.controles.length, 3);
+  assert.strictEqual(m.controles.length, 4);
   assert.ok(m.monedas.length >= 50);
   assert.strictEqual(m.hielos.length, 3, 'tobogán y lago, salida del lago y rampa helada');
   assert.deepStrictEqual(m.lavas.map(l => [l.id, l.helada]), [[ids.agujero, true]], 'el agujero del lago es agua helada');

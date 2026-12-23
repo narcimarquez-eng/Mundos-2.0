@@ -98,8 +98,9 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 - Plataformas de scroll lateral en el que el mundo 3D completo del motor (terreno, agua, cielo, árboles EZ-Tree, pueblo, plataformas y peligros) es el escenario y el robot alado `glb/personajes/robot_alado.glb` es el protagonista, con sus animaciones (andar, correr, saltar, planear con las alas, picado, ataque giratorio, daño y victoria).
 - El nivel es un escenario normal (`plantilla: 'plataformas_25d'`): se abre y edita en el editor y **`🎮 Probar` lo juega en el juego 2.5D**.
 - Cuatro niveles: *Valle del Robot*, *Río de las Cascadas* (pozas donde se nada, peces, cascadas, puentes colgante y de madera, y una cueva-túnel vista en corte con un abismo y su puente) y *Ruinas del Ocaso* (del atardecer a la noche mientras se juega: tirolina, doble salto, lava, llamaradas, puente de piedra, cofre, cristales y una puerta rúnica) y *Cumbres Heladas* (bioma nevado, de la noche al amanecer con nieve por tramos: tobogán de hielo, placas de hielo que se hunden en agua helada, poza termal con géiser, ventisca que frena y empuja, puente de cuerda y un monasterio en la cumbre).
+- Enemigos animados que avisan y cargan, un combate final contra una dragona, impulso alado, rachas con escudo, estrellas, récord con fantasma y música generada.
 - Física 2D propia (salto variable, *coyote time*, pendientes, plataformas de un solo sentido y móviles, bloques con estrella, setas trampolín, géiseres, corrientes de aire, planeo, picado, nado, hielo, placas que se hunden y ventisca) con pruebas en `test/juego25d*.test.js`.
-- Controles: `←/→` o `A/D` moverse · `Espacio` saltar (mantener en el aire: planear) · `Shift` correr · `↓` agacharse / picado · `J` ataque giratorio · `P` pausa · `R` reintentar. También mando y controles táctiles.
+- Controles: `←/→` o `A/D` moverse · `Espacio` saltar (mantener en el aire: planear) · `Shift` correr · `↓` agacharse / picado · `J` ataque giratorio (en el aire: impulso alado) · `P` pausa · `R` reintentar. También mando y controles táctiles.
 - Guía completa en **[`docs/JUEGO-25D.md`](docs/JUEGO-25D.md)**.
 
 ---

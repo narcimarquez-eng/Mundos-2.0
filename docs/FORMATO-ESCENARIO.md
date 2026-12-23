@@ -102,7 +102,7 @@ Los puntos son de control: la línea real es una curva Catmull-Rom que pasa por 
 | `adorno` | punto | Decoración que solo se ve (sin sólido ni colisión): `tipo` (`valla`, `murete`, `ruina`, `carro`, `pozo`, `farol`, `tendedero`, `banderines`, `seta`, `tronco`, `hito`, `cantos`, `huesos`, `fumarola`, `cactus`), `largo` (m, para vallas, muretes, ruinas, cuerdas y troncos), `detalle` (1 siempre; 2 no se dibuja en calidad baja) y `semilla`. La plantilla de plataformas en el mundo pequeño los pone fuera de la parte pisable. |
 | `inicio` | punto | `color`. Salida del jugador, mirando a `rotY`. |
 | `meta` | punto | `ancho, alto`. Arco de meta. |
-| `checkpoint` | punto | `orden, ancho, alto, color` |
+| `checkpoint` | punto | `orden, ancho, alto, color`, `estilo` (`arco` o `faro`: pilar alado con un cristal que se enciende) |
 | `moneda` | punto | `color, tam`. Coleccionable. |
 | `luz` | punto | `color, intensidad, alcance` |
 | `cartel` | punto | `texto, color` |
@@ -131,6 +131,8 @@ usan el dibujo y el juego. `frac(v) = v − ⌊v⌋`. `props.suelo` es la altura
   (`eje` unitario en 3D, sigue la cuesta; `periodo = 2π · amplitud / vel`). `y` es el centro del cuerpo
   (`suelo + eje.y · amplitud · sen(w) + alto / 2`); `giro` = 0 si va hacia `b` (cos(w) ≥ 0) y π si vuelve. Radio ≤ 0,7 m y
   alto ≤ 1 m: se salta por encima o se rodea; si se le cae encima, rebota y el juego lo quita (por `id`).
+  Con `criatura` (`jabali`, `lobo`, `oso`, `orco`, `bestia`, `dragon`) se dibuja un animal animado; `conducta`, `vida`, `velCarga`
+  y `vuelo` los usa el juego 2.5D (ver `docs/JUEGO-25D.md`).
 - **`rodante`** (roca, castaña, rodadora, bola de nieve, roca de lava): `puntos` (`[{x, y, z}]`, sobre el suelo, de arriba abajo de
   una rampa), `largo` (m del recorrido), `radio` (≤ 0,6), `vel`, `periodo`, `fase`. Con `d = vel · frac(t / periodo + fase) · periodo`:
   si `d > largo`, no está (`visible: false`); si no, el centro está a `d` m de `puntos[0]` por la polilínea, `radio` m por encima;

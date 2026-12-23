@@ -15,9 +15,9 @@ Hay cuatro niveles de serie, que se eligen en la portada o con `?nivel=`:
 | 1 · *Valle del Robot* | `plataformas_25d` (`js/plataformas-25d.js`) | Colinas, fosos, un lago, una meseta con troncos rodantes y péndulos, un cañón con corriente de aire. |
 | 2 · *Río de las Cascadas* | `plataformas_25d_rio` (`js/plataformas-25d-rio.js`) | Pozas y un lago donde se **nada** (con peces), una garganta con **puente colgante** y cascada, una **cueva-túnel** que se recorre por dentro (con un abismo y su puente), la **Gran Cascada** con un géiser bajo el agua, un **río con puente de madera** y cinco cascadas. |
 | 3 · *Ruinas del Ocaso* | `plataformas_25d_ocaso` (`js/plataformas-25d-ocaso.js`) | Se juega **del atardecer a la noche** (la hora avanza con el recorrido): campamento con hoguera, círculo de menhires, una **tirolina** sobre un barranco (con una corriente de aire y una cascada), un templo en ruinas con braseros, **llamaradas** y la **pluma del doble salto**, un **lago de lava** al pie de un volcán con una cascada de lava, un **puente de piedra** sobre una grieta de lava, un bosque de cristales con luciérnagas, un portal, un **cofre** con la gema 3, **péndulos con hachas** y una **puerta rúnica** que se abre al llegar. |
-| 4 · *Cumbres Heladas* | `plataformas_25d_cumbres` (`js/plataformas-25d-cumbres.js`), bioma `nevado` | Se juega **de la noche al amanecer** (de las 5:12 a las 8:42) con **nieve que cae más o menos según el tramo**: un refugio con hoguera, una cuesta con **avalancha de bolas de nieve**, un **tobogán de hielo**, un lago helado con un **agujero de agua helada** que se cruza por **placas de hielo que crujen y se hunden**, una cascada congelada, **fuentes termales** (una poza templada donde se nada y un **géiser**), un **paso con ventisca** que frena y empuja hacia atrás (con grietas, péndulos de troncos helados y un pilar de hielo al que se sube por un bloque de hielo), un **puente de cuerda** sobre un glaciar, una **rampa helada** y la puerta de un monasterio en la cumbre. |
+| 4 · *Cumbres Heladas* | `plataformas_25d_cumbres` (`js/plataformas-25d-cumbres.js`), bioma `nevado` | Se juega **de la noche al amanecer** (de las 5:27 a las 8:42) con **nieve que cae más o menos según el tramo**: un refugio con hoguera, una cuesta con **avalancha de bolas de nieve**, un **tobogán de hielo**, un lago helado con un **agujero de agua helada** que se cruza por **placas de hielo que crujen y se hunden**, una cascada congelada, **fuentes termales** (una poza templada donde se nada y un **géiser**), un **paso con ventisca** que frena y empuja hacia atrás (con grietas, péndulos de troncos helados y un pilar de hielo al que se sube por un bloque de hielo), un **puente de cuerda** sobre un glaciar, una **rampa helada** y la puerta de un monasterio en la cumbre. |
 
-Al completar los niveles 1, 2 y 3, el panel final ofrece **▶ Siguiente nivel**.
+El nivel 4 acaba en un combate con la **Dragona de hielo**. Al completar los niveles 1, 2 y 3, el panel final ofrece **▶ Siguiente nivel**.
 
 Parámetros de la URL:
 
@@ -94,7 +94,7 @@ Un nivel puede llevar `esc.juego.horas = [[x, hora], …]`: el juego interpola l
 llama a `escena.setHora()` unas pocas veces por segundo (recalcula cielo, sol, niebla, vegetación y la luz de los
 elementos). En el nivel 3 se pasa de las 16:54 a las 20:48. Al anochecer el robot enciende una luz cálida, y las
 antorchas, braseros, hogueras, cristales, runas, la lava y el portal quedan como únicas luces (el motor reparte un
-máximo de 10 luces puntuales, las más cercanas a la cámara). El nivel usa `esc.ambiente.luna = 0.8`: de noche la
+máximo de 10 luces puntuales, las más cercanas a la cámara). El nivel usa `esc.ambiente.luna = 1.5`: de noche la
 luz direccional del motor pasa del sol, ya bajo el horizonte, a la luna que pinta el cielo dinámico (fría y suave,
 con sombras tenues), así el relieve se sigue leyendo. Con `luna` a 0 (o sin ella) la noche es la de siempre; en el
 editor es el deslizador «Luz de luna (noche)». Las luces sueltas (`luz`) solo se ven como poste y bombilla en el
@@ -132,11 +132,49 @@ sobre el hielo).
   agujero queda abierto con agua helada que mata. Las paredes y riscos usan la piedra `nevada` (roca con nieve en
   las repisas) y el suelo de hielo del carril, la textura HD de hielo.
 - **Sin bloques de roca en una zona**: el motor ya no pone bloques de acantilado bajo las láminas de agua, y
-  `esc.terreno.sinBloques = [[x0, x1, z0, z1], …]` los quita de otras zonas (el nivel 4 lo usa en el lago helado).
+  `esc.terreno.sinBloques = [[x0, x1, z0, z1], …]` los quita de otras zonas (los cuatro niveles lo usan a lo largo del carril, para que ninguna roca tape al robot).
   El juego entiende además `esc.juego.sinRocas` con el mismo formato, por si un nivel solo quiere quitarlos al jugar.
 - **Agujero hondo**: el agujero del lago vuelve a bajar hasta el foso; las paredes casi verticales del terreno ya se
   texturizan con proyección triplanar y no salen rayas. La ventisca se ve: el `viento` dibuja ráfagas finas en su
   dirección y desvía la nieve dentro de su volumen. El hielo del lago usa `escarcha: 0.45` (menos blanco en la orilla).
+
+### Enemigos con conducta
+
+Un `peligro` de clase `patrulla` con `props.criatura` se dibuja con un modelo animado (`js/criaturas.js`: `jabali`,
+`lobo`, `oso`, `orco`, `bestia`, `dragon`; los GLB son de animaJS y están en `assets/models/criaturas/`, con su licencia) y en el juego
+piensa por su cuenta (`js/juego25d/enemigos.mjs`). `props.conducta`:
+
+- `patrulla`: va y viene entre `a` y `b`.
+- `embiste`: si te ve a su altura avisa con un **!**, carga hacia ti sin salir de su zona y se queda sin aliento;
+  en ese rato no hace daño.
+- `vuela`: planea a `vuelo` metros y se lanza en picado cuando pasas por debajo.
+
+`props.vida` son los golpes que aguanta. `Plataformas25D.propsEnemigo(criatura, xa, xb, y, fase, extra)` da todas las
+propiedades con las medidas de cada criatura. Los peces y las patrullas sin `criatura` siguen el reloj del motor.
+
+### La jefa
+
+`esc.juego.jefe = { x0, x1, y, xEspera, titulo, nombre, tinte }` pone una dragona en una arena llana (la lógica está en
+`js/juego25d/jefe.mjs`, con sus ajustes en `JEFE`). Al entrar se cierran los límites, sale su barra de vida y la música
+cambia. Escupe bolas de hielo, avisa, cruza la arena a ras de suelo y se posa cansada: ahí se le pega. Una bola devuelta
+con el giro o el impulso la derriba antes. Con tres golpes cae y se abre el paso; si mueres, empieza de nuevo desde el
+último faro. El combate empieza siempre con un escudo.
+
+### Estrellas, récord y fantasma
+
+`js/juego25d/progreso.mjs` guarda en el navegador, por nivel, las tres estrellas (llegar, todas las gemas y el 80 % de las
+monedas; se pueden ganar en partidas distintas), el mejor tiempo y el **rastro** de esa carrera. La siguiente vez, una
+luz violeta recorre tu récord para que compitas contra ti.
+
+### Luz, efectos y música
+
+- `NIVELES` (en `juego.js`) fija por nivel la exposición, cuánto se aclara la noche (`noche`), el color del contorno del
+  robot y las partículas de ambiente (`petalos`, `hojas`, `luciernagas`, `ascuas`).
+- `js/juego25d/visuales.js`: contorno luminoso, sombra que marca dónde vas a caer, estela, escudo, fantasma, bolas de
+  hielo. `js/juego25d/efectos.js`: polvo, chispas, ondas, avisos y fuegos artificiales.
+- La música se compone en marcha (`js/musica-generativa.js`): `aventura`, `noche` (de noche y en cuevas), `jefe` y `calma`
+  en los menús. Se apaga aparte de los efectos en el menú de pausa.
+- El juego no se enseña hasta que el mundo está cargado y compilado (`escena.preparar`).
 
 ### Cámara
 
@@ -157,13 +195,16 @@ desde el robot y no desde la cámara, que está lejos, de lado), y un viento sua
 `js/juego25d/jugador.js` carga el GLB con el `GLTFLoader` del motor (Draco/Meshopt) y elige animación según el
 estado de la física: `idle`, `walk`, `run`, `jump` (controlada a mano: subida, ápice y caída; también colgado de la
 tirolina), `crouch`, `swim` (nado y planeo con las alas), `backflip` (doble salto), `aerial_plunge` (picado),
-`spin_slash` (ataque), `hit` y `victory`. Gira el cuerpo hacia
+`spin_slash` (ataque), `thrust_lunge` (impulso alado), `hit` y `victory`. Gira el cuerpo hacia
 la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 
 ## Reglas
 
-- Pisa a los bichos o derríbalos con el ataque giratorio o un picado.
-- Si te golpean **con monedas**, las pierdes (salen despedidas y puedes recoger algunas) y sigues. **Sin
+- Pisa a los enemigos o derríbalos con el ataque giratorio, el impulso o un picado. Los osos y los orcos aguantan dos golpes.
+- **Impulso alado**: el botón de ataque en el aire da un tirón recto (`vImpulso`, `tImpulso`). Uno por salto; se recupera al
+  pisar suelo, rebotar o agarrarse. Sirve para cruzar huecos y para derribar.
+- **Racha**: monedas y enemigos seguidos, con menos de 2,2 s entre uno y otro. A las 12 da un **escudo** que aguanta un golpe.
+- Si te golpean **con monedas**, pierdes hasta 20 (salen despedidas y puedes recoger algunas) y sigues. **Sin
   monedas**, pierdes una vida. Caer al agua también cuesta una vida.
 - Cada 100 monedas, una vida extra. Hay 3 gemas escondidas en cada nivel. En el 1: sobre una seta, sobre unos
   bloques y en lo alto de una corriente de aire. En el 2: en el fondo del lago, en una repisa de la cueva y sobre
@@ -183,7 +224,8 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 - **En el agua** no se muere: se flota con el pecho fuera, `↓` bucea, `Espacio` da una brazada y, asomado, salta
   fuera del agua (hasta una orilla de ~2 m). Cuidado con los peces. Caer al río del fondo de una garganta o a un
   abismo sí cuesta una vida.
-- Los arcos de control guardan el punto de reaparición. Al llegar a la meta se muestran el tiempo, las monedas,
+- Sin vidas se puede **seguir desde el último faro** (con el contador de monedas a cero) o empezar de nuevo.
+- Los faros alados guardan el punto de reaparición. Al llegar a la meta se muestran el tiempo, las monedas,
   las gemas y los enemigos derribados; el mejor tiempo se guarda en el navegador.
 
 ## Controles
@@ -198,7 +240,7 @@ la dirección de la marcha, un poco hacia la cámara, y se aplasta al aterrizar.
 | En el agua: brazada · salir de un salto (asomado) | `Espacio` | A |
 | Tirolina: agarrarse (saltando) · soltarse | `Espacio` · `Espacio` / `↓` | A · A / abajo |
 | Doble salto (con la pluma) | `Espacio` en el aire | A |
-| Ataque giratorio | `J` / `X` / `F` | X / Y |
+| Ataque giratorio · en el aire: impulso alado | `J` / `X` / `F` | X / Y |
 | Pausa · sonido · reintentar | `P` / `Esc` · `M` · `R` | Start |
 
 En pantallas táctiles aparecen botones en pantalla y un interruptor para correr.
@@ -236,13 +278,14 @@ En pantallas táctiles aparecen botones en pantalla y un interruptor para correr
   llueva por tramos, `esc.juego.clima` (ver `js/plataformas-25d-cumbres.js`).
 - **Qué entiende el juego** (`extraerMundo2D`): `plataforma`, `caja`, `cilindro`, `trampolin`, `moneda`, `gema`
   (con `props.cofre` = id de un cofre, queda dentro hasta abrirlo), `checkpoint`, `meta` (o una `puerta_monumental`
-  con `props.meta`), `inicio`, `peligro`, `geiser`, `viento`, `cartel`, `agua` (`props.lava` quema;
+  o un `portal_magico` con `props.meta`), `inicio`, `peligro`, `geiser`, `viento`, `cartel`, `agua` (`props.lava` quema;
   `props.helada` congela; `props.nadable: false` es decorado), `zona_deslizar` con `superficie: 'hielo'` (suelo
   que resbala), `puente_colgante`, `puente`, `cueva`, `tirolina`, `potenciador`
   (`doble_salto`) y `cofre_tesoro`. En las plataformas, `props.cae`/`props.vuelve` (placas que se hunden) y
   `props.hielo` (resbalan).
 - **Ajustar el tacto**: todas las constantes de movimiento están en `AJUSTES` (`js/juego25d/fisica.mjs`):
   gravedad, velocidad de salto, aceleraciones, planeo, picado…
+- **Probar sin jugar**: en la consola, `__juego25d.teletransportar(x)` y `__juego25d.simular(segundos, (c, t) => entrada)`.
 - **Otro personaje**: cambia `RUTA_ROBOT` en `js/juego25d/jugador.js` y los nombres de las animaciones en
   `jugador.js` si el GLB usa otros.
 - **Nuevos enemigos u objetos**: añade el caso en `extraerMundo2D()` y su regla en `juego.js`. Si el motor aún no
