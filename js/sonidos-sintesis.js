@@ -1,7 +1,7 @@
 // Síntesis de sonidos de ambiente y voces murmuradas, sin archivos ni servicios. Funciones puras: devuelven un Float32Array
 // mono entre -1 y 1 y no tocan Web Audio, así que se prueban en Node (test/sonidos.test.js). Las reproduce y las coloca en el
 // mapa js/sonido-lugares.js.
-//   sintetizar('agua' | 'fuego' | 'gentio' | 'grillos', { sr, semilla })   bucles: el final empalma con el principio
+//   sintetizar('agua' | 'cascada' | 'fuego' | 'gentio' | 'grillos', { sr, semilla })   bucles: el final empalma con el principio
 //   sintetizar('martillo' | 'campana', { sr, semilla, tono })             golpes sueltos
 //   sintetizarVoz('Hola, forastero.', { sr, semilla, tono, garganta })     murmullo con el ritmo y las vocales del texto
 import { azarDe } from './musica-generativa.js';
@@ -40,6 +40,13 @@ const BUCLES = {
       const i0 = Math.floor(az() * n), f = 420 + az() ** 2 * 2300, dur = 0.012 + az() * 0.05, v = 0.02 + az() ** 3 * 0.16, l = Math.min(n - i0, Math.floor(dur * 5 * sr)); let fase = 0;
       for (let i = 0; i < l; i++) { const t = i / sr; fase += TAU * f * (1 + t * 7) / sr; d[i0 + i] += Math.sin(fase) * v * Math.exp(-t / dur) * Math.min(1, t * 900); }
     }
+    return nivelar(d, 0.16);
+  },
+  // Cascada: rugido grave de la masa de agua, siseo del rocío y golpes sueltos contra la poza
+  cascada(sr, seg, az) {
+    const n = sr * seg, d = new Float32Array(n), lp = grave(sr, 340), b1 = new Banda(sr).poner(620, 0.45), b2 = new Banda(sr).poner(2600, 0.5); let e = 0.8, ve = 0.8;
+    for (let i = 0; i < n; i++) { if (i % 900 === 0) ve = 0.65 + az() * 0.4; e += (ve - e) * 0.0006; const r = az() * 2 - 1; d[i] = lp(r) * 1.5 * e + b1.paso(r) * 0.34 + b2.paso(az() * 2 - 1) * 0.13 * (1.5 - e); }
+    for (let k = 0; k < seg * 16; k++) { const i0 = Math.floor(az() * n), f = 110 + az() * 190, dur = 0.05 + az() * 0.09, v = 0.05 + az() * 0.13, l = Math.min(n - i0, Math.floor(dur * 5 * sr)); for (let i = 0; i < l; i++) { const t = i / sr; d[i0 + i] += Math.sin(TAU * f * t) * v * Math.exp(-t / dur) * Math.min(1, t * 200); } }
     return nivelar(d, 0.16);
   },
   // Fuego: soplo grave que respira y chasquidos sueltos, a veces en racimo
@@ -89,7 +96,7 @@ const GOLPES = {
 
 export function sintetizar(tipo, { sr = SR, semilla = 7, seg, tono = 1 } = {}) {
   const az = azarDe(semilla);
-  if (BUCLES[tipo]) { const s = seg || { agua: 5, fuego: 6, gentio: 9, grillos: 6 }[tipo], cola = Math.floor(sr * 0.4); return empalmar(BUCLES[tipo](sr, s + 0.5, az), Math.floor(sr * s), cola); }
+  if (BUCLES[tipo]) { const s = seg || { agua: 5, cascada: 7, fuego: 6, gentio: 9, grillos: 6 }[tipo], cola = Math.floor(sr * 0.4); return empalmar(BUCLES[tipo](sr, s + 0.5, az), Math.floor(sr * s), cola); }
   const G = GOLPES[tipo]; if (!G) throw new Error('Sonido desconocido: ' + tipo);
   const n = Math.floor(sr * G.seg), d = new Float32Array(n), hp = new Banda(sr).poner(3400, 0.7);
   for (const [r, v, s] of G.p) { const w = TAU * G.f * tono * r * (1 + (az() - 0.5) * 0.004) / sr, f0 = az() * TAU; for (let i = 0; i < n; i++) d[i] += Math.sin(w * i + f0) * v * Math.exp(-i / sr / s); }

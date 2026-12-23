@@ -5,7 +5,7 @@ const nivel = (d, a = 0, b = d.length) => { let s = 0; for (let i = a; i < b; i+
 
 test('bucles y golpes: sin cortes, sin saturar y siempre iguales con la misma semilla', async () => {
   const { sintetizar } = await cargar('sonidos-sintesis.js'), sr = 12000;
-  for (const k of ['agua', 'fuego', 'gentio', 'grillos', 'martillo', 'campana']) {
+  for (const k of ['agua', 'cascada', 'fuego', 'gentio', 'grillos', 'martillo', 'campana']) {
     const d = sintetizar(k, { sr }), e = sintetizar(k, { sr }); assert.deepStrictEqual(d, e, k);
     assert.ok(d.every(v => Number.isFinite(v) && Math.abs(v) <= 1), k); assert.ok(nivel(d) > 0.04, k + ' ' + nivel(d));
     if (k === 'martillo' || k === 'campana') assert.ok(Math.abs(d[0]) < 0.01 && Math.abs(d[d.length - 1]) < 0.01 && nivel(d, 0, 1000) > 3 * nivel(d, d.length - 1000), k);

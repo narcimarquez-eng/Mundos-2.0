@@ -43,9 +43,9 @@ export const CIUDADANOS = [
     ['De noche se recogen todos. Todos menos yo.', 'La torre del mercado es más vieja que la muralla.'],
     ['Si cae el Guardián, cuelgo la lanza y pongo una huerta.', 'La gente está asustada con el Arco. No se lo digas, pero yo también.'],
     ['He plantado tomates. La lanza hace de tutor.']] },
-  { id: 'samir', nombre: 'Samir, mercader', modelo: 'mercader', papel: 'quieto', falda: true, x: -10, z: 151.6, mira: F, casa: CASA.oeste, desde: 1, frases: [
+  { id: 'samir', nombre: 'Samir, mercader', modelo: 'mercader', papel: 'quieto', falda: true, x: -10, z: 151.6, mira: F, casa: CASA.oeste, comercio: 'puesto', trasnocha: true, desde: 1, frases: [
     [],
-    ['La primera caravana en un año. ¡Y casi no la cuento!', 'Gasta tus ecos en la forja de la hoguera: no se los comen los lobos porque no saben.'],
+    ['La primera caravana en un año. ¡Y casi no la cuento!', 'Aquí se paga con ecos. Tú los tienes y yo tengo hambre: nos vamos a entender.'],
     ['Compro cuentos de dragones. Pago poco, pero escucho bien.', 'En las antorchas del desfiladero hay algo que vale más que mi carro.'],
     ['He visto ciudades enormes caer por grietas más pequeñas que esa.', 'Me quedo hasta que vuelvas. Es mala época para vender, pero buena para esperar.'],
     ['¡Doce caravanas en el camino! Voy a necesitar otra mesa.', 'He contado tu historia en tres mercados. En el tercero ya medías tres metros.']] },
@@ -60,9 +60,9 @@ export const CIUDADANOS = [
     ['Con el agua de la cascada han vuelto a brotar las coles.', 'Los ciervos del lago vuelven a beber. Buena señal.'],
     ['Cuando se abrió el Arco se callaron los pájaros.', 'Hay un viejo en las Agujas que sabe más de lo que cuenta.'],
     ['Este año habrá cosecha. ¡Este año habrá de todo!']] },
-  { id: 'bruno', nombre: 'Bruno, herrero', modelo: 'herrero', casa: CASA.muralla, desde: 2, sitios: [YUNQUE, MERCADO[2], CALLE[3], CALLE[0]], frases: [
+  { id: 'bruno', nombre: 'Bruno, herrero', modelo: 'herrero', casa: CASA.muralla, comercio: 'herreria', trasnocha: true, desde: 2, sitios: [YUNQUE, MERCADO[2], CALLE[3], CALLE[0]], frases: [
     [], [],
-    ['Tu acero está mellado. Pasa por la forja de una hoguera.', 'He vuelto a encender la fragua. Ya la echaba de menos.'],
+    ['Tráeme el trofeo de un campeón y te grabo una runa en la hoja.', 'He vuelto a encender la fragua. Ya la echaba de menos.'],
     ['Al Guardián no se le vence a golpes: espera a que falle y pega entonces.', 'Forjé una lanza para cada Guardián. Once volvieron sin dueño.'],
     ['Ahora solo hago rejas y herraduras. Y tan contento.']] },
   { id: 'lope', nombre: 'Lope, carretero', modelo: 'mozo', alto: 1.04, casa: CASA.oeste, desde: 3, sitios: [CALLE[3], PLAZA[4], PLAZA[3], CALLE[4]], frases: [
@@ -81,6 +81,7 @@ export const VOCES = {
 export const CHARLAS = ['¿Y tú qué le dijiste?', 'Pues que vuelva mañana, claro.', 'Con este tiempo, cualquiera sabe.', 'Eso mismo decía mi abuela.', '¡No me digas!', 'Que sí, que lo vi yo.', 'Ya veremos, ya veremos.', '¿Cuánto pide por eso?'];
 // Lo que suena en la Ciudadela (js/sonido-lugares.js). El gentío depende de cuánta gente ha vuelto: gentio()
 export const SONIDOS = [
+  { id: 'cascada', tipo: 'cascada', x: 179.4, z: -63.2, alcance: 190, volumen: 0.4 },
   { id: 'fuente', tipo: 'agua', x: 0, z: 150, alcance: 32, volumen: 0.34 },
   { id: 'gentio_mercado', tipo: 'gentio', x: 0, z: 78, alcance: 64, volumen: 0.42 },
   { id: 'gentio_plaza', tipo: 'gentio', x: 4, z: 146, alcance: 40, volumen: 0.2 }
@@ -97,8 +98,12 @@ export const PUBLICO = {
 
 export const tramo = p => (p.jefeDerrotado ? 4 : ['bosque', 'cascada', 'bastion'].filter(s => p.sellos[s]).length);
 
-// Los que están en la calle ahora. En calidad baja, como mucho `tope`
-export const presentes = (p, tope = 99) => CIUDADANOS.filter(c => c.desde <= tramo(p)).slice(0, tope);
+// Los que están en la calle ahora. En calidad baja, como mucho `tope`; quienes comercian no faltan nunca
+export function presentes(p, tope = 99) {
+  const l = CIUDADANOS.filter(c => c.desde <= tramo(p)), hueco = tope - l.filter(c => c.comercio).length;
+  let n = 0;
+  return l.filter(c => c.comercio || n++ < hueco);
+}
 
 // Lo que dice al encontrarse: primero lo que orienta; luego va rotando. n: veces que ha hablado en este tramo
 export function frase(id, p, n = 0) {

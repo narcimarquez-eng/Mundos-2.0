@@ -22,6 +22,7 @@ import { MapaReino, marcadoresMapa } from './mapa.js';
 import { Navegacion } from '../../../js/navegacion.js';
 import { Habitantes } from '../../../js/habitantes.js';
 import { CIUDADANOS, PUBLICO, VOCES, CHARLAS, SONIDOS, CAMPANARIO, gentio, frase, presentes, tramo } from './ciudadanos.js';
+import { COMIDAS, FRASCOS_MAX, COSTE_RUMOR, RUNAS, NIVEL_RUNA_MAX, EFECTO, comidaDe, costeFrasco, comprarFrasco, comprarComida, digerir, rumorNuevo, comprarRumor, nivelRuna, costeRuna, tieneTrofeo, grabarRuna, ponerRuna, runaPuesta, trofeoDe } from './comercio.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { ESCENAS, PLAZA, duracion } from './escenas.js';
@@ -200,7 +201,7 @@ export class ModoAventura {
         danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
         muerte: e => this.alMorirEnemigo(e),
         salvada: (presa, lobo) => { const n = this._ganarEcos('presa'); this._numero(lobo, `+${n} ❖`, 'av-eco'); this.hud.aviso(`Has espantado la caza: ${['cierva', 'liebre'].includes(presa.especie) ? 'la' : 'el'} ${presa.m.C.n.toLowerCase()} escapa`, 2.6); },
-        golpe: (e, dano, critico) => this._numeroDano(e, dano, critico),
+        golpe: (e, dano, critico, fuente) => this._numeroDano(e, dano, critico, fuente),
         esquivado: () => { if (this.estado === 'juego' && this.tEsquiva > 0) this._esquivaPerfecta(); },
         golpeJefe: () => this.camAv.sacudir(0.7),
         faseJefe: n => this.faseJefe(n)
@@ -547,6 +548,7 @@ export class ModoAventura {
     const p = this.partida, ju = this.jugador, yo = { x: ju.pos.x, z: ju.pos.z, yaw: ju.yaw };
     const campeones = SPAWNS.filter(s => s[4]).map(s => ({ id: s[4], nombre: CAMPEONES[s[4]].nombre, x: s[1], z: s[2] }));
     const otros = Object.entries(VECINOS).map(([id, v]) => ({ id, tipo: 'vecino', icono: v.icono, x: v.x, z: v.z, nombre: v.nombre, hecho: p.encargos[encargoDe(p, id)].estado === 'cobrado' }));
+    for (const h of this.gente.lista) if (h.comercio) otros.push({ id: h.id, tipo: 'saco', icono: h.comercio === 'puesto' ? '🏺' : '⚒️', x: h.x, z: h.z, nombre: h.nombre, hecho: false });
     for (const q of sacosPendientes(p)) otros.push({ id: 'saco-' + q.i, tipo: 'saco', icono: '🌾', x: q.x, z: q.z, nombre: 'Saco de grano', hecho: false });
     for (const o of this.pastoreo.perdidas) otros.push({ id: 'oveja-' + o.i, tipo: 'saco', icono: '🐑', x: o.x, z: o.z, nombre: 'Oveja perdida', hecho: false });
     if (this.poni && !ju.montado) otros.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni', hecho: false });
@@ -812,6 +814,7 @@ export class ModoAventura {
       lw.vadear(this.jugador.pos.x, this.jugador.pos.z, this.jugador.dash > 0 ? 1.4 : r.corriendo ? 1.1 : 0.7);
     }
     actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
+    if (digerir(this.partida, dtJ)) { recalcularJugador(this.j, this.partida, this.personaje); this.hud.aviso('Se te ha pasado el efecto de la comida', 2.4); }
     if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);
     if (this.j.sobrecarga > 0 && Math.random() < dt * 30) {
       const p = this.jugador.pos;
@@ -948,7 +951,7 @@ export class ModoAventura {
     if (this.enemigos.cortarFlechas(ju.pos, sc ? 3.4 : 2.6)) { this.hud.aviso('¡Flecha cortada!', 0.9); ganarEsencia(this.j, 'golpe'); }
     if (r.empieza) {
       a.contra = usarContraataque(this.j);
-      this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra);
+      this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra, (a.runa = runaPuesta(this.partida)) && a.runa.color);
       this.audio.tajo(a.paso, sc);
       const n = this.enemigos.reflejarOrbes(ju.pos, ju.yaw, sc ? 4.2 : 3.2);
       if (n) { this.hud.aviso('¡Orbe devuelto!', 1); this.hitStop = 0.05; }
@@ -972,11 +975,29 @@ export class ModoAventura {
       const dano = danoGolpe(this.j, a.paso, a.contra);
       const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos, a.contra);
       if (ok) {
-        ganarEsencia(this.j, 'golpe');
+        ganarEsencia(this.j, 'golpe'); this._runa(a, e, dano);
         const fuerte = a.paso === 2 || a.contra;
         this.hitStop = fuerte ? 0.11 : 0.065;
         this.camAv.sacudir(fuerte ? 0.45 : 0.22);
       }
+    }
+  }
+
+  // Lo que añade la runa de Bruno a un tajo que acierta
+  _runa(a, e, dano) {
+    const r = a.runa; if (!r) return;
+    if (r.id === 'ascua') this.enemigos.quemar(e, dano * r.valor, EFECTO.quema);
+    else if (r.id === 'escarcha') this.enemigos.enfriar(e, r.valor, EFECTO.frio);
+    else if (r.id === 'sangre') {
+      const j = this.j; if (j.muerto) return;
+      j.vida = Math.min(j.vidaMax, j.vida + dano * r.valor);
+      const p = this.jugador.pos; this.vfx.emitir(p.x, p.y + 1.2, p.z, { n: 5, color: '#ff4a5e', vel: 0.6, subida: 1.2, vida: 0.6, tam: 0.2, dispersion: 0.5 });
+    } else if (r.id === 'trueno' && a.paso === 2 && !a.rayo) {
+      a.rayo = true;
+      const p = e.pos, d = q => Math.hypot(q.pos.x - p.x, q.pos.z - p.z);
+      const l = this.enemigos.lista.filter(q => !q.muerto && q.estado !== 'dormido' && d(q) < EFECTO.radioTrueno).sort((x, y) => d(x) - d(y)).slice(0, r.valor);
+      if (l.length) this.audio.rayo();
+      for (const q of l) { this.vfx.rayo(q.pos.x, q.pos.y, q.pos.z, r.color); this.enemigos.golpear(q, Math.round(dano * EFECTO.trueno), 'trueno', this.jugador.pos); }
     }
   }
 
@@ -1137,7 +1158,7 @@ export class ModoAventura {
   }
 
   // Número de daño sobre el enemigo
-  _numeroDano(e, dano, critico) { this._numero(e, String(Math.round(dano)), critico ? 'av-critico' : ''); }
+  _numeroDano(e, dano, critico, fuente) { this._numero(e, String(Math.round(dano)), critico ? 'av-critico' : fuente === 'quema' ? 'av-quema' : fuente === 'trueno' ? 'av-trueno' : ''); }
   _numero(e, txt, clase) {
     const v = this._vNum || (this._vNum = new THREE.Vector3());
     v.set(e.pos.x, e.pos.y + Math.min(3.2, e.modelo.userData.altura * 0.85), e.pos.z).project(this.camara);
@@ -1202,7 +1223,9 @@ export class ModoAventura {
     if (e.campeon) {
       this.partida.campeones.push(e.campeon);
       this.audio.sello();
+      const tr = trofeoDe(e.campeon);
       this.hud.region('Campeón derrotado', e.nombre);
+      if (tr) setTimeout(() => { if (this.activo) this.hud.aviso(`Te llevas ${tr.trofeo}: Bruno, el herrero, ${tramo(this.partida) >= 2 ? 'puede grabarte una runa con él' : 'sabrá qué hacer con él cuando vuelva'}`, 4.5); }, 3800);
       this.hitStop = 0.16;
       this.guardar();
     }
@@ -1406,7 +1429,7 @@ export class ModoAventura {
     if (!obj) return;
     if (obj.tipo === 'vecino') { this._hablar(obj.id); return; }
     if (obj.tipo === 'poni') { this._montar(); return; }
-    if (obj.tipo === 'gente') { this._decir(obj.h, true); return; }
+    if (obj.tipo === 'gente') { if (obj.h.comercio) this._comerciar(obj.h); else this._decir(obj.h, true); return; }
     if (obj.tipo === 'oveja') { this.pastoreo.llamar(obj.o, this.jugador.pos); this.hud.aviso('La oveja te sigue: llévala al corral del molino', 2.4); return; }
     if (obj.tipo === 'saco') {
       const av = avanzarEncargo(this.partida, 'saco', obj.i);
@@ -1430,6 +1453,7 @@ export class ModoAventura {
     const a = this.apagadas.interactuable(p);
     if (a) return a;
     const g = !this.jugador.montado && this.gente.cerca(p, 2.3);
+    if (g && g.comercio) return { tipo: 'gente', h: g, texto: E + (g.comercio === 'puesto' ? 'Comprar a ' : 'Pedir una runa a ') + g.nombre.split(',')[0] };
     if (g && !(this._dicho && this._dicho.h === g) && frase(g.id, this.partida)) return { tipo: 'gente', h: g, texto: E + 'Hablar con ' + g.nombre.split(',')[0] };
     if (this.poni && !this.jugador.montado && this.poni.distancia(p) < PONI.cerca) return { tipo: 'poni', texto: E + 'Montar' };
     return null;
@@ -1480,6 +1504,7 @@ export class ModoAventura {
     if (this._sonidosDe !== L) { this._sonidosDe = L; for (const s of SONIDOS) L.poner({ ...s }); L.poner({ id: 'grillos', tipo: 'grillos', volumen: 0.16, k: 0 }); for (const h of this.mundo.hogueras) L.poner({ id: 'f-' + h.id, tipo: 'fuego', x: h.x, z: h.z, alcance: 17, volumen: 0.5 }); L.preparar(['martillo', 'campana']); }
     if ((this._tSonidos = (this._tSonidos || 0) - dt) <= 0) {
       this._tSonidos = 0.5; const n = this.ciclo.esNoche, g = gentio(this.partida, n, this._tPelea > 0);
+      L.nivel('cascada', this.partida.sellos.cascada ? 1 : 0.16); // casi muda hasta que recuperas su Sello
       L.nivel('gentio_mercado', g); L.nivel('gentio_plaza', g); L.nivel('grillos', n && !this.fase && !(this._tPelea > 0) && !['cumbre', 'agujas', 'bastion'].includes(this.regionActual && this.regionActual.id) ? 1 : 0);
     }
     for (const q of L.voces.keys()) { const h = this.gente.lista.find(x => x.id === q); if (h) L.mover(q, h.x, h.z); }
@@ -1496,6 +1521,55 @@ export class ModoAventura {
     s.t = this.gente.t; this._dicho = d;
     this.audio.voz(h.id, texto, VOCES[h.id], { x: h.x, z: h.z, alcance: 18, volumen: 0.85, urgente: true }).then(seg => { if (seg > d.t) d.t = seg + 0.4; });
     this.gente.hablar(h, this._dicho.t, parar); if (parar) this.audio.ui();
+  }
+
+  // El puesto de Samir y la herrería de Bruno (js/comercio.js)
+  _comerciar(h, dicho) {
+    const p = this.partida, puesto = h.comercio === 'puesto', s = this._dichos[h.id] || (this._dichos[h.id] = { n: 0 });
+    const txt = dicho || frase(h.id, p, s.n++) || '¿Qué va a ser?';
+    this._dicho = null; s.t = this.gente.t; this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
+    this._vozDe = txt; this.audio.voz('vecino', txt, VOCES[h.id], { urgente: true }); this.gente.hablar(h, 3, true);
+    const fila = (id, titulo, sub, pie, no, clase = '') => `<button data-c="${id}"${no ? ' disabled' : ''}${clase}><b>${titulo}</b><br><small>${sub}<br><i>${pie}</i></small></button>`, faltan = c => p.ecos < c;
+    let filas, nota = '';
+    if (puesto) {
+      const n = p.frascos, tope = n >= FRASCOS_MAX, sitio = this._rumor(), comida = comidaDe(p);
+      filas = fila('frasco', `🏺 Frasco de vidrio <span class="av-pips">${'◆'.repeat(n)}${'◇'.repeat(FRASCOS_MAX - n)}</span>`, '+1 vial de curación, para siempre', tope ? 'No quedan' : costeFrasco(n) + ' ❖', tope || faltan(costeFrasco(n)))
+        + fila('rumor', '🗺 Un rumor', 'Marca en tu mapa un cofre o un campeón', sitio ? COSTE_RUMOR + ' ❖' : 'Ya lo conoces todo', !sitio || faltan(COSTE_RUMOR))
+        + Object.entries(COMIDAS).map(([k, c]) => fila(k, `${c.icono} ${c.nombre}`, `${c.texto} durante 8 min`, comida === c ? `Comido · quedan ${Math.ceil(p.comida.t / 60)} min` : c.coste + ' ❖', faltan(c.coste), comida === c ? ' class="av-puesta"' : '')).join('');
+      nota = 'Solo hace efecto una comida a la vez.';
+    } else {
+      filas = Object.entries(RUNAS).map(([k, r]) => {
+        const n = nivelRuna(p, k), tope = n >= NIVEL_RUNA_MAX, trofeo = tieneTrofeo(p, k), puesta = p.runa === k, c = costeRuna(n);
+        const titulo = `${r.icono} ${r.nombre} <span class="av-pips">${'◆'.repeat(n)}${'◇'.repeat(NIVEL_RUNA_MAX - n)}</span>`, efecto = r.texto(r.valores[Math.max(0, n - 1)]);
+        if (n && !puesta) return fila('poner-' + k, titulo, efecto, 'Ponerla · gratis', false);
+        return fila(k, titulo, efecto, tope ? 'Puesta · al máximo' : !trofeo ? `🔒 Falta ${r.trofeo}. ${r.donde}` : `${n ? `Puesta · mejorar: ${r.texto(r.valores[n]).match(/\d+( %)?/)[0]}` : 'Grabar'} · ${c} ❖`, tope || !trofeo || faltan(c), puesta ? ' class="av-puesta"' : '');
+      }).join('');
+      nota = 'El arma lleva una runa a la vez; cambiarla no cuesta nada.';
+    }
+    this.hud.panel(h.nombre, `<p class="av-dicho">«${txt}»</p><p class="av-nota">Tienes <b>${p.ecos} ❖</b>. ${nota}</p><div class="av-forja${puesto ? ' av-tres' : ''}">${filas}</div>`, [{ texto: 'Adiós', secundario: true, accion: () => { this.guardar(); this.reanudar(); } }], 'av-tienda');
+    for (const b of this.hud.$.caja.querySelectorAll('[data-c]')) b.addEventListener('click', ev => { ev.stopPropagation(); const r = this._comprar(b.dataset.c); if (r) this._comerciar(h, r); });
+  }
+  // Hace la compra y devuelve lo que contesta quien vende, o null si no se puede
+  _comprar(id) {
+    const p = this.partida; let r = null;
+    if (id === 'frasco') { if (comprarFrasco(p)) r = 'Vidrio del bueno. Si se rompe, no me conoces.'; }
+    else if (id === 'rumor') { const s = this._rumor(); if (comprarRumor(p, s)) { p.marca = { x: Math.round(s.x), z: Math.round(s.z) }; r = s.dicho; } }
+    else if (COMIDAS[id]) { if (comprarComida(p, id)) r = { hogaza: 'Recién hecha. Casilda me la cambia por especias.', estofado: 'Pesa en el estómago, pero en el buen sentido.', guindillas: 'Cuidado: la última persona que las probó corrió hasta el lago.' }[id]; }
+    else if (id.startsWith('poner-')) { if (ponerRuna(p, id.slice(6))) r = 'Hecho. La hoja se acuerda de todas.'; }
+    else if (grabarRuna(p, id)) r = nivelRuna(p, id) === 1 ? `Con ${RUNAS[id].trofeo} basta. Mira cómo brilla: no la toques aún, que quema.` : 'Más honda. Ahora sí que muerde.';
+    if (!r) return null;
+    recalcularJugador(this.j, p, this.personaje);
+    if (RUNAS[id] && this.audio.lugares) this.audio.lugares.sonar('martillo', { x: this.jugador.pos.x, z: this.jugador.pos.z, alcance: 60, volumen: 0.35, eco: 0.25 }); else this.audio.cristal(1);
+    this.hud.ecosListos(hayMejoraDisponible(p)); this.guardar();
+    return r;
+  }
+  // Lo próximo que puede contar Samir: el cofre o el campeón más cercano que aún no sale en tu mapa (de la dragona habla el Ermitaño)
+  _rumor() {
+    const visto = s => { const r = regionEn(s.x, s.z); return !!r && this.partida.regiones.includes(r.id); }, donde = s => { const r = regionEn(s.x, s.z); return r ? r.nombre : 'el valle'; };
+    const l = this.mundo.cofres.map(c => ({ id: c.id, tipo: 'cofre', x: c.x, z: c.z })).concat(SPAWNS.filter(s => s[4] && s[4] !== 'brasa').map(s => ({ id: s[4], tipo: 'campeon', x: s[1], z: s[2] })));
+    const s = rumorNuevo(this.partida, l, visto);
+    if (s) s.dicho = s.tipo === 'cofre' ? `Un cofre viejo, sin abrir. ${donde(s)}. Te lo he marcado en el mapa.` : `${CAMPEONES[s.id].nombre}. Anda por ${donde(s)}. Te lo he marcado, pero yo no iría.`;
+    return s;
   }
 
   _avisoEncargo(a) {
@@ -1687,6 +1761,7 @@ export class ModoAventura {
     this.hud.actualizar(this.j, this.partida, n);
     const o = objetivo(this.partida, this.fase), dg = this._destinoGuia;
     this.hud.objetivo(o.capitulo, o.texto, this.fase ? '' : [this._pista(), textoEncargos(this.partida, encargosAparte(this.partida))].filter(Boolean).join('\n'));
+    const plato = comidaDe(this.partida); this.hud.comida(plato && plato.icono, plato && this.partida.comida.t);
     this.hud.hora(this.ciclo.hora, this.ciclo.esNoche);
     // Brújula
     const fx = Math.sin(this.camAv.yaw), fz = Math.cos(this.camAv.yaw);
@@ -1718,6 +1793,7 @@ export class ModoAventura {
       const id = encargoDe(this.partida, v.id), e = this.partida.encargos[id], listo = encargoListo(this.partida, id);
       if (listo || (e.estado === 'disponible' && encargoAbierto(this.partida, id) && cerca(v.x, v.z, 130))) add('v-' + v.id, listo ? '✅' : '❗', v.x, v.z);
     }
+    for (const h of this.gente.lista) if (h.comercio && !h.dentro && cerca(h.x, h.z, 60)) add('c-' + h.id, h.comercio === 'puesto' ? '🏺' : '⚒️', h.x, h.z, true);
     for (const q of sacosPendientes(this.partida)) add('saco-' + q.i, '🌾', q.x, q.z);
     for (const o of this.pastoreo.perdidas) add('oveja-' + o.i, '🐑', o.x, o.z, o.sigue);
     if (this.pastoreo.alerta && !this.pastoreo.alerta.e.muerto) { const e = this.pastoreo.alerta.e; add('trufa', '🐾', e.pos.x, e.pos.z); }

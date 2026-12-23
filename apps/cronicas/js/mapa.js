@@ -6,10 +6,10 @@ import { estadoDoce, apagadas } from './doce.js';
 const SELLO = { bosque: ['🌿', 'Sello del Bosque'], cascada: ['💧', 'Sello de la Cascada'], bastion: ['🔥', 'Sello del Bastión'] };
 
 // Marcadores: [{ id, tipo, icono, x, z, nombre, hecho }]. Los sellos se ven siempre (son el objetivo); las hogueras,
-// al descubrirlas; los campeones y los cofres, al pisar su región. campeones: [{ id, nombre, x, z }]
+// al descubrirlas; los campeones y los cofres, al pisar su región o por un rumor de Samir. campeones: [{ id, nombre, x, z }]
 // otros: marcadores ya hechos (vecinos, sacos, el poni)
 export function marcadoresMapa(partida, mundo, campeones, regionEn, otros = []) {
-  const l = [], visto = (x, z) => { const r = regionEn(x, z); return !!r && partida.regiones.includes(r.id); };
+  const l = [], rumor = id => (partida.rumores || []).includes(id), visto = (x, z) => { const r = regionEn(x, z); return !!r && partida.regiones.includes(r.id); };
   for (const [s, [icono, nombre]] of Object.entries(SELLO)) {
     const a = mundo.altarSellos[s];
     l.push({ id: 's-' + s, tipo: 'sello', icono, x: a.x, z: a.z, nombre, hecho: !!partida.sellos[s] });
@@ -18,8 +18,8 @@ export function marcadoresMapa(partida, mundo, campeones, regionEn, otros = []) 
   if (abiertos) l.push({ id: 'portal', tipo: 'jefe', icono: '✦', x: mundo.portal.x, z: mundo.portal.z, nombre: 'Portal Ancestral', hecho: !!partida.jefeDerrotado });
   for (const h of mundo.hogueras) if (partida.hogueras.includes(h.id)) l.push({ id: h.id, tipo: 'hoguera', icono: '🕯️', x: h.x, z: h.z, nombre: h.nombre, hecho: false });
   if (estadoDoce(partida) === 'buscar') for (const h of apagadas(partida)) l.push({ id: h.id, tipo: 'apagada', icono: '🌑', x: h.x, z: h.z, nombre: `${h.nombre} (apagada). ${h.hacer}`, hecho: false });
-  for (const c of mundo.cofres) if (partida.cofres.includes(c.id) || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'cofre', icono: '◈', x: c.x, z: c.z, nombre: 'Cofre', hecho: partida.cofres.includes(c.id) });
-  for (const c of campeones) { const hecho = partida.campeones.includes(c.id); if (hecho || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'campeon', icono: '☠', x: c.x, z: c.z, nombre: c.nombre, hecho }); }
+  for (const c of mundo.cofres) if (partida.cofres.includes(c.id) || rumor(c.id) || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'cofre', icono: '◈', x: c.x, z: c.z, nombre: 'Cofre', hecho: partida.cofres.includes(c.id) });
+  for (const c of campeones) { const hecho = partida.campeones.includes(c.id); if (hecho || rumor(c.id) || visto(c.x, c.z)) l.push({ id: c.id, tipo: 'campeon', icono: '☠', x: c.x, z: c.z, nombre: c.nombre, hecho }); }
   return l.concat(otros);
 }
 
