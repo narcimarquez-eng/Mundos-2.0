@@ -29,7 +29,7 @@ export const MODELOS = {
   oso: { url: base + 'oso.glb', altura: 2.3, cuadrupedo: true, paso: 1.5, carrera: 6.8, nombre: 'Oso del Umbral' },
   ciervoEspectral: { url: base + 'ciervoEspectral.glb', altura: 2.9, cuadrupedo: true, paso: 1.4, carrera: 9, nombre: 'Ciervo Espectral' },
   // Vecinos: del estudio de Armaduras-glb, con ocho huesos que mueve js/vecinos.js (herramientas/aldeanos/). mide: lo que
-  // mide la persona en el archivo, sin contar el bastón
+  // mide la persona en el archivo, sin contar el bastón ni el sombrero
   curro: { url: base + 'curro.glb', altura: 1.84, mide: 2.05, nombre: 'Curro' },
   rosario: { url: base + 'rosario.glb', altura: 1.7, mide: 2.03, nombre: 'Rosario' },
   ermitano: { url: base + 'ermitano.glb', altura: 1.8, mide: 2.08, nombre: 'Ermitaño' },
@@ -41,6 +41,8 @@ export const MODELOS = {
   mercader: { url: base + 'mercader.glb', altura: 1.8, mide: 2.07, aparte: true, nombre: 'Mercader' },
   mozo: { url: base + 'mozo.glb', altura: 1.7, mide: 2.05, aparte: true, nombre: 'Aprendiz' },
   tejedora: { url: base + 'tejedora.glb', altura: 1.7, mide: 2.04, aparte: true, nombre: 'Tejedora' },
+  carretero: { url: base + 'carretero.glb', altura: 1.82, mide: 2.06, aparte: true, nombre: 'Carretero' },
+  hortelana: { url: base + 'hortelana.glb', altura: 1.64, mide: 2.04, aparte: true, nombre: 'Hortelana' },
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
   // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.
@@ -53,7 +55,17 @@ export const MODELOS = {
   elfo: { url: base + 'elfo_mago.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, aura: '#2f8cff', nombre: 'Mago Elfo' },
   // Cuarto personaje: armadura negra y oro con la espada del soldado trasplantada a su mano (herramientas/guerrero/).
   // Cuerpo, cabeza y espada en 3 primitivas; aura dorada en la Sobrecarga.
-  leon: { url: base + 'guerrero_leon.glb', altura: 1.88, centrarCadera: true, jugable: true, capa: false, aura: '#ffb02e', nombre: 'Guerrero León' }
+  leon: { url: base + 'guerrero_leon.glb', altura: 1.88, centrarCadera: true, jugable: true, capa: false, aura: '#ffb02e', nombre: 'Guerrero León' },
+  // Héroes del estudio de Armaduras-glb (herramientas/heroes/): una malla con 17 huesos y dos materiales. mide: lo que mide
+  // la persona, sin cuernos ni tiara. animacion: lo que cambia de CLIPS_CABALLERO (jugador.js); los golpes, medidos en cada clip.
+  draconico: { url: base + 'caballero_dragon.glb', altura: 1.86, mide: 2.06, centrarCadera: true, jugable: true, capa: false, aura: '#ff4a14', nombre: 'Caballero Dragón',
+    animacion: { golpes: [{ clip: 'golpe1', impacto: 1.06, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.2 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
+  arquera: { url: base + 'arquera_alba.glb', altura: 1.76, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#ffd45a', nombre: 'Arquera del Alba',
+    animacion: { golpes: [{ clip: 'tiro', impacto: 2.35, adelanto: 0.12, velocidad: 4 }], lanzar: { clip: 'tiro', desde: 2.1, velocidad: 1.6 } } },
+  sombra: { url: base + 'sombra_carmesi.glb', altura: 1.72, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#ff2a3a', nombre: 'Sombra Carmesí',
+    animacion: { golpes: [{ clip: 'golpe1', impacto: 0.24, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.58, adelanto: 0.13 }, { clip: 'golpe3', impacto: 1.53, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
+  vitral: { url: base + 'maga_vitral.glb', altura: 1.74, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#7a5cff', nombre: 'Tejedora de Vitral',
+    animacion: { golpes: [{ clip: 'golpe1', impacto: 0.26, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } }
 };
 
 const cache = new Map();

@@ -220,7 +220,7 @@ export function distanciaTramo(p, ax, az, bx, bz) {
 }
 
 let _piezasFlecha = null;
-function crearFlecha() {
+export function crearFlecha() {
   const P = _piezasFlecha || (_piezasFlecha = {
     asta: new THREE.CylinderGeometry(0.022, 0.022, 1, 6).rotateX(Math.PI / 2), punta: new THREE.ConeGeometry(0.06, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, 0.58),
     plumas: new THREE.BoxGeometry(0.16, 0.012, 0.22).translate(0, 0, -0.42), estela: new THREE.CylinderGeometry(0.045, 0.005, 2.6, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, -1.6),

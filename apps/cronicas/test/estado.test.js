@@ -179,3 +179,24 @@ test('guardado: ecos, mejoras y campeones se conservan; las partidas antiguas si
   assert.ok(v.ecos === 0 && v.mejoras.vigor === 0 && v.campeones.length === 0);
   assert.strictEqual(S.deserializarPartida(Object.assign({}, vieja, { mejoras: { filo: 99 } })).mejoras.filo, S.NIVEL_MEJORA_MAX);
 });
+
+test('estilos: la Sombra es más rápida y el Dragón más lento pero con más alcance; cambiar de héroe lo recalcula', async () => {
+  const S = await cargar();
+  const p = S.crearPartida(), so = S.crearEstadoJugador(p, 'sombra'), dr = S.crearEstadoJugador(p, 'draconico'), el = S.crearEstadoJugador(p, 'elfo');
+  assert.ok(so.ritmo > 1 && dr.ritmo < 1 && dr.alcance > 0 && dr.remate > 0);
+  assert.ok(el.ritmo === 1 && el.alcance === 0 && el.espalda === 1 && !el.flechas && el.rebotes === 0);
+  // daño por segundo parecido: nadie deja atrás a los demás
+  const dps = k => { const j = S.crearEstadoJugador(p, k); return S.danoGolpe(j, 0) * j.ritmo; }, base = dps('soldado');
+  for (const k of Object.keys(S.ESTILOS)) assert.ok(dps(k) > base * 0.65 && dps(k) < base * 1.35, k + ' ' + dps(k));
+  S.recalcularJugador(so, p, 'arquera');
+  assert.ok(so.flechas && so.ritmo === 1 && so.espalda === 1);
+  S.recalcularJugador(so, p, 'vitral');
+  assert.ok(!so.flechas && so.rebotes === 2);
+});
+
+test('por la espalda: solo si el enemigo mira hacia el mismo lado que el golpe', async () => {
+  const S = await cargar();
+  assert.ok(S.porLaEspalda(0, 0, 2));            // mira a +Z y el golpe le llega desde -Z
+  assert.ok(!S.porLaEspalda(Math.PI, 0, 2));     // de cara
+  assert.ok(!S.porLaEspalda(Math.PI / 2, 0, 2)); // de lado
+});
