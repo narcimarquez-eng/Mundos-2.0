@@ -16,8 +16,8 @@ await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }), raiz = (await io.read(entrada)).getRoot();
 const LADO = 2048, MEDIO = 1024, ligero = !!V.anda, MENOS = ligero ? 0.4 : 1;
 // [nombre, lado en la lámina, triángulos que se dejan por pieza]
-const CUPO = [['Piel_Rostro', 1024, 5200], ['Tunica|Jubon|Peto', 1024, 3800], ['Falda', 1024, 2600], ['Manga|Guantelete', 512, 1300], ['Bota', 512, 1500], ['Faja|Cinturon', 512, 1500], ['Corona|Capucha', 256, 1200], ['Hombrera|Muslera', 256, 900], ['Piel_Manos', 256, 700], ['Guante_', 64, 700], ['Piel_cuello', 128, 500], ['pantalon', 128, 500], ['torso', 128, 700], ['forro', 128, 420], ['baston', 128, 900], ['ojo', 128, 420], ['liso', 16, 300]];
-const cupo = n => CUPO.find(c => new RegExp('^(' + c[0] + ')').test(n));
+const CUPO = [['Piel_Rostro', 1024, 5200], ['Tunica|Jubon|Peto|Camisa', 1024, 4600], ['Falda', 1024, 6500], ['Manga', 256, 1300], ['Guantelete', 256, 1300], ['Bota', 256, 1500], ['Faja|Cinturon', 512, 2200], ['Boina|Sombrero', 512, 4000], ['Corona|Capucha|Panuelo', 512, 1800], ['Hombrera|Muslera', 256, 1000], ['Calzon', 256, 900], ['Piel_Manos', 256, 700], ['Guante_', 64, 700], ['Piel_antebrazo', 128, 300], ['Piel_cuello', 128, 500], ['Piel_torso', 64, 400], ['Calzas', 32, 500], ['pantalon', 64, 500], ['torso', 64, 500], ['forro', 64, 420], ['baston', 128, 900], ['ojo', 128, 420], ['liso', 16, 300]];
+const cupo = n => { const c = CUPO.find(c => new RegExp('^(' + c[0] + ')').test(n)); if (!c) throw new Error('pieza sin cupo: ' + n); return c; };
 const lin = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = v => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), lim = v => Math.max(0, Math.min(1, v)), paso = (a, b, x) => { const t = lim((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const aHsl = (r, g, b) => { const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; if (!d) return [0, 0, l]; const h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, d / (1 - Math.abs(2 * l - 1)), l]; };
@@ -63,7 +63,8 @@ for (const k in mundo) mundo[k][1] -= suelo;
 
 for (const p of piezas) { // menos triángulos, respetando normales, dibujo y costuras
   const pelo = p.mat.nombre === 'Cabello', meta = (pelo ? 9000 * (ligero ? 0.33 : 1) : MENOS * cupo(p.mat.nombre)[2] * (p.mat.nombre === 'Bota' || /^Bota/.test(p.mat.nombre) ? 2 : p.h === 'Cuerpo' && p.mat.nombre === 'forro' ? 1.5 : 1)) * 3 | 0;
-  if (p.idx.length > meta) { const sold = new Map(), u = new Uint32Array(p.pos.length / 3); for (let i = 0; i < u.length; i++) { const k = [0, 1, 2].map(q => Math.round(p.pos[i * 3 + q] * 2e4)).join() + '|' + [3, 4].map(q => Math.round(p.at[i * 8 + q] * 4096)).join(); if (!sold.has(k)) sold.set(k, i); u[i] = sold.get(k); }
+  if (p.idx.length > meta) { for (let i = 0; i < p.pos.length; i++) p.pos[i] = Math.round(p.pos[i] * 2e4) / 2e4; // sin esto, las costuras se abren al simplificar
+    const sold = new Map(), u = new Uint32Array(p.pos.length / 3); for (let i = 0; i < u.length; i++) { const k = [0, 1, 2].map(q => Math.round(p.pos[i * 3 + q] * 2e4)).join() + '|' + [3, 4].map(q => Math.round(p.at[i * 8 + q] * 4096)).join(); if (!sold.has(k)) sold.set(k, i); u[i] = sold.get(k); }
     [p.idx] = MeshoptSimplifier.simplifyWithAttributes(p.idx.map(i => u[i]), p.pos, 3, p.at, 8, [0.4, 0.4, 0.4, 0.6, 0.6, 0.1, 0.1, 0.1], null, Math.floor(meta / 3) * 3, pelo ? 0.06 : 0.03, pelo ? [] : ['Prune']); }
 }
 
@@ -83,8 +84,8 @@ for (const u of usados) {
 // --- una malla con huesos
 const out = new Document(), buf = out.createBuffer(), esc = out.createScene('Vecino'), tex = async (n, d, w, q, sale = w) => out.createTexture(n).setMimeType('image/webp').setImage(await sharp(d, { raw: { width: w, height: w, channels: 3 } }).resize(sale, sale).webp({ quality: q }).toBuffer());
 const { EXTTextureWebP } = await import('@gltf-transform/extensions'); out.createExtension(EXTTextureWebP).setRequired(true);
-const cuerpoM = out.createMaterial('Vecino').setBaseColorTexture(await tex('color', col, LADO, 82, ligero ? 1024 : 1536)).setNormalTexture(await tex('relieve', nor, MEDIO, 78, ligero ? 512 : 1024)).setMetallicRoughnessTexture(await tex('brillo', mr, MEDIO, 74, ligero ? 256 : 512)).setRoughnessFactor(1).setMetallicFactor(1);
-const mp = [...mats.values()].find(m => m.nombre === 'Cabello').m, peloM = out.createMaterial('Pelo').setAlphaMode('MASK').setAlphaCutoff(0.35).setDoubleSided(true).setRoughnessFactor(0.6).setMetallicFactor(0).setBaseColorFactor(mp.getBaseColorFactor())
+const cuerpoM = out.createMaterial('Vecino').setDoubleSided(true).setBaseColorTexture(await tex('color', col, LADO, 82, ligero ? 1024 : 1536)).setNormalTexture(await tex('relieve', nor, MEDIO, 78, ligero ? 512 : 1024)).setMetallicRoughnessTexture(await tex('brillo', mr, MEDIO, 74, ligero ? 256 : 512)).setRoughnessFactor(1).setMetallicFactor(1);
+const mp = [...mats.values()].find(m => m.nombre === 'Cabello')?.m, peloM = mp && out.createMaterial('Pelo').setAlphaMode('MASK').setAlphaCutoff(0.35).setDoubleSided(true).setRoughnessFactor(0.6).setMetallicFactor(0).setBaseColorFactor(mp.getBaseColorFactor())
   .setBaseColorTexture(out.createTexture('pelo').setMimeType('image/webp').setImage(await sharp(Buffer.from(mp.getBaseColorTexture().getImage())).resize(ligero ? 256 : 512, ligero ? 256 : 512).webp({ quality: 82, alphaQuality: 90 }).toBuffer()));
 const LISTA = ['Cuerpo', 'Cabeza', 'BrazoD', 'BrazoI', 'AntebrazoD', 'AntebrazoI', 'ManoD', 'ManoI'], sitio = { Cuerpo: [0, 0, 0], Cabeza: mundo.Head }; if (V.anda) LISTA.push('MusloD', 'MusloI', 'PantorrillaD', 'PantorrillaI'); for (const [a, b] of HUESO) if (b !== 'Cuello') sitio[b] = mundo[a];
 const padre = { Cabeza: 'Cuerpo', BrazoD: 'Cuerpo', BrazoI: 'Cuerpo', AntebrazoD: 'BrazoD', AntebrazoI: 'BrazoI', ManoD: 'AntebrazoD', ManoI: 'AntebrazoI', MusloD: 'Cuerpo', MusloI: 'Cuerpo', PantorrillaD: 'MusloD', PantorrillaI: 'MusloI' }, nodo = {};
@@ -108,6 +109,7 @@ for (const pelo of [false, true]) {
       } I.push(nuevo.get(i));
     }
   }
+  if (!I.length) continue; // con almófar no hay pelo
   if (lejos) { const f = new Float32Array(P), at = new Float32Array(P.length / 3 * 5); for (let i = 0; i < P.length / 3; i++) at.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2], U[i * 2 + 1]], i * 5); let [q] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(I), f, 3, at, 5, [0.15, 0.15, 0.15, 0.5, 0.5], null, (pelo ? 500 : 1900) * 3, 0.2, ['Permissive', 'Prune']); I.length = 0; for (const i of q) I.push(i); }
   tri += I.length / 3; malla.addPrimitive(out.createPrimitive().setMaterial(pelo ? peloM : cuerpoM).setIndices(acc('SCALAR', P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I))).setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(U)))
     .setAttribute('COLOR_0', acc('VEC3', new Float32Array(C))).setAttribute('JOINTS_0', acc('VEC4', new Uint8Array(J))).setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array(W))));

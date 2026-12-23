@@ -14,7 +14,7 @@ const YUNQUE = { x: -17.4, z: 150.4, mira: [-10, 148.4], oficio: 'yunque' }; // 
 // frases: una lista por tramo de la historia (0–3 Sellos brillando, y 4 cuando cae el Guardián). La primera orienta.
 export const CIUDADANOS = [
   { id: 'anselmo', nombre: 'Anselmo, guardia', modelo: 'guardia', papel: 'guardia', x: 2.6, z: 166.6, mira: [2, 200], desde: 0, frases: [
-    ['El alcalde está ahí fuera, junto al camino. Lleva la chistera puesta hasta para dormir.', 'De los cuarenta que hacíamos guardia quedamos tres.'],
+    ['El alcalde está ahí fuera, junto al camino. Lleva la boina puesta hasta para dormir.', 'De los cuarenta que hacíamos guardia quedamos tres.'],
     ['Desde el torreón se ve brillar el bosque. ¡Has sido tú!', 'La molinera preguntaba por ti. Vive ahí al este.'],
     ['Hoy la cascada se oía desde la muralla.', 'Si vas a las Agujas, busca al viejo ermitaño antes que a la dragona.'],
     ['Se ha abierto el Arco, al norte. No envidio al que tenga que cruzarlo.', 'Los tres Sellos… Mi abuelo no llegó a verlos.'],
@@ -43,7 +43,7 @@ export const CIUDADANOS = [
     ['De noche se recogen todos. Todos menos yo.', 'La torre del mercado es más vieja que la muralla.'],
     ['Si cae el Guardián, cuelgo la lanza y pongo una huerta.', 'La gente está asustada con el Arco. No se lo digas, pero yo también.'],
     ['He plantado tomates. La lanza hace de tutor.']] },
-  { id: 'samir', nombre: 'Samir, mercader', modelo: 'mercader', papel: 'quieto', falda: true, x: -10, z: 151.6, mira: F, casa: CASA.oeste, comercio: 'puesto', trasnocha: true, desde: 1, frases: [
+  { id: 'samir', nombre: 'Samir, mercader', modelo: 'mercader', papel: 'quieto', x: -10, z: 151.6, mira: F, casa: CASA.oeste, comercio: 'puesto', trasnocha: true, desde: 1, frases: [
     [],
     ['La primera caravana en un año. ¡Y casi no la cuento!', 'Aquí se paga con ecos. Tú los tienes y yo tengo hambre: nos vamos a entender.'],
     ['Compro cuentos de dragones. Pago poco, pero escucho bien.', 'En las antorchas del desfiladero hay algo que vale más que mi carro.'],
@@ -55,7 +55,7 @@ export const CIUDADANOS = [
     ['Tejo la bandera de los tres Sellos. Me falta un color.', 'El ermitaño lleva la misma túnica desde que yo era niña.'],
     ['Una bandera dice a los de fuera que aquí dentro hay alguien.', 'Vuelve de una pieza, que coser personas no se me da bien.'],
     ['Todo el mundo quiere cintas para la fiesta. ¡No doy abasto!', 'Voy a bordar la cumbre, contigo dentro.']] },
-  { id: 'elvira', nombre: 'Elvira, hortelana', modelo: 'tejedora', falda: true, alto: 0.95, casa: CASA.mercado, desde: 2, sitios: [MERCADO[0], MERCADO[3], MERCADO[4], CALLE[0]], frases: [
+  { id: 'elvira', nombre: 'Elvira, hortelana', modelo: 'hortelana', falda: true, casa: CASA.mercado, desde: 2, sitios: [MERCADO[0], MERCADO[3], MERCADO[4], CALLE[0]], frases: [
     [], [],
     ['Con el agua de la cascada han vuelto a brotar las coles.', 'Los ciervos del lago vuelven a beber. Buena señal.'],
     ['Cuando se abrió el Arco se callaron los pájaros.', 'Hay un viejo en las Agujas que sabe más de lo que cuenta.'],
@@ -65,7 +65,7 @@ export const CIUDADANOS = [
     ['Tráeme el trofeo de un campeón y te grabo una runa en la hoja.', 'He vuelto a encender la fragua. Ya la echaba de menos.'],
     ['Al Guardián no se le vence a golpes: espera a que falle y pega entonces.', 'Forjé una lanza para cada Guardián. Once volvieron sin dueño.'],
     ['Ahora solo hago rejas y herraduras. Y tan contento.']] },
-  { id: 'lope', nombre: 'Lope, carretero', modelo: 'mozo', alto: 1.04, casa: CASA.oeste, desde: 3, sitios: [CALLE[3], PLAZA[4], PLAZA[3], CALLE[4]], frases: [
+  { id: 'lope', nombre: 'Lope, carretero', modelo: 'carretero', casa: CASA.oeste, desde: 3, sitios: [CALLE[3], PLAZA[4], PLAZA[3], CALLE[4]], frases: [
     [], [], [],
     ['Los caminos vuelven a llevar a alguna parte. Ya era hora.', 'Al norte no llevo a nadie. Ni por el doble.'],
     ['¡Suban, suban! Próxima parada: donde quieran. ¡Ya se puede!']] }

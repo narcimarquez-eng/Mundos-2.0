@@ -1,5 +1,5 @@
-// Saca un vecino del estudio de Armaduras-glb (rama claude/wonderful-meitner-kg19oz) con la cara, el pelo y las piezas de
-// vecinos.mjs, en la postura en que se ve, y lo guarda en bruto para componer.mjs.
+// Saca un vecino del estudio de Armaduras-glb (rama main) con la cara, el pelo y la ropa de vecinos.mjs, en la postura en
+// que se ve, y lo guarda en bruto para componer.mjs.
 // Uso: node estudio.mjs <carpeta de Armaduras-glb> <carpeta de three 0.186.1> <vecino> <salida.glb>
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 import { VECINOS } from './vecinos.mjs';
@@ -29,13 +29,17 @@ try {
     const talla = JSON.parse(JSON.stringify({ torso: CH.CONFIG.torso, brazos: CH.CONFIG.brazos, piernas: CH.CONFIG.piernas })), poner = CH.applyArchetype;
     CH.applyArchetype = (a, o) => { poner.call(CH, a, o); for (const k in talla) Object.assign(CH.CONFIG[k], talla[k]); CH.CONFIG.items.outfit = 'shorts'; CH.CONFIG.items.accessory = 'ninguno'; };
     I.ponerPersona('vecino'); CH.applyArchetype = poner; await espera(1500);
-    const carta = [...document.querySelectorAll('h4')].find(h => h.textContent.includes(v.conjunto)); carta.click();
+    if (v.ropa) { // un oficio de la aldea; las prendas y colores que diga vecinos.mjs cambian los suyos
+      const M = window.__motor, F = E.STATE.fit, de = JSON.parse(JSON.stringify(M.FIT_DEFAULTS)), o = M.VILLAGER_PROFESSIONS.find(q => q.id === v.ropa.id);
+      for (const k in F) if (!(k in de)) delete F[k]; Object.assign(F, de);
+      M.applyVillagerOutfit({ professionId: o.id, professionName: o.name, ...o.outfit, ...v.ropa });
+    } else window.__tarjetasConjunto.find(q => q[1].name.includes(v.conjunto))[0].click();
     Object.assign(E.STATE.fit, v.fit); Object.assign(E.STATE.equipment, v.equipo); I.updateWardrobePieces();
     for (let i = 0; i < 60 && (i < 8 || I.faltanBlender()); i++) await espera(500);
     const raiz = E.mannequinRoot, fuera = [];
     // lo que añade el estudio de armadura, y el cuerpo que tapa la ropa
     raiz.traverse(m => { if (!m.isMesh) return; let ruta = ''; for (let q = m; q && q !== raiz; q = q.parent) ruta += q.name + '<';
-      if (/Spaulder|SweepWings|Armor_|cornea|Hand_._(Finger|Thumb|Palm)|Foot_[LR]_|PielPie|^<foot_|^<hand_/.test(ruta) || (!v.pantalon && /(Thigh|Shin)_[LR]_/.test(ruta))) { m.visible = false; fuera.push(m.name); } });
+      if (/Spaulder|SweepWings|Armor_|cornea|Hand_._(Finger|Thumb|Palm)|Foot_[LR]_|PielPie|^<foot_|^<hand_/.test(ruta) ) { m.visible = false; fuera.push(m.name); } });
     const nodos = ['Neck', 'Head', 'UpperArm_L', 'UpperArm_R', 'Forearm_L', 'Forearm_R', 'hand_L', 'hand_R'].concat(v.anda ? ['Thigh_L', 'Thigh_R', 'Shin_L', 'Shin_R'] : []);
     const o = I.buildLightweightExportScene({ maxTex: 1024, simplifyRatio: 1, clips: [{ tracks: nodos.map(n => ({ name: n + '.quaternion' })) }] });
     const glb = await new Promise((ok, no) => new THREE.GLTFExporter().parse(o.scene, ok, no, { binary: true, maxTextureSize: 1024 }));
