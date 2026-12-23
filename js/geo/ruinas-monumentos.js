@@ -710,7 +710,7 @@ export function crearMonolitoReal(el, ctx) {
         clearcoat: 1.0, clearcoatRoughness: 0.04,
         transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide
       });
-      m.customProgramCacheKey = () => 'fuente-antigua-agua-v2-' + rImp.toFixed(2);
+      m.customProgramCacheKey = () => 'fuente-antigua-agua-v2'; // los radios van en uniforms: un solo programa
       m.onBeforeCompile = sh => {
         sh.uniforms.uTime = uTiempoF;
         sh.uniforms.tNorm = { value: tNormF };

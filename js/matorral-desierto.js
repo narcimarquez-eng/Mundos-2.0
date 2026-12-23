@@ -59,13 +59,14 @@ function crearMaterial(tex, uTiempo, viento, fade) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTiempo = uTiempo;
     sh.uniforms.uFade = fade;
-    sh.vertexShader = 'attribute vec4 aRect;\nuniform float uTiempo;\nvarying float vDistCam;\n' + sh.vertexShader
+    sh.uniforms.uViento = { value: viento };
+    sh.vertexShader = 'attribute vec4 aRect;\nuniform float uTiempo, uViento;\nvarying float vDistCam;\n' + sh.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = aRect.xy + uv * aRect.zw;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec3 oI = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
         float fI = oI.x * 0.31 + oI.z * 0.17;
-        transformed.x += sin(uTiempo * 1.7 + fI) * 0.05 * ${viento.toFixed(2)} * transformed.y * transformed.y;
-        transformed.z += cos(uTiempo * 1.3 + fI) * 0.04 * ${viento.toFixed(2)} * transformed.y * transformed.y;`)
+        transformed.x += sin(uTiempo * 1.7 + fI) * 0.05 * uViento * transformed.y * transformed.y;
+        transformed.z += cos(uTiempo * 1.3 + fI) * 0.04 * uViento * transformed.y * transformed.y;`)
       .replace('#include <project_vertex>', '#include <project_vertex>\n  vDistCam = -mvPosition.z;');
     // Las caras de atrás no se oscurecen; al final del radio, las tarjetas se deshacen con un tramado
     sh.fragmentShader = 'uniform vec2 uFade;\nvarying float vDistCam;\n' + sh.fragmentShader
@@ -74,7 +75,7 @@ function crearMaterial(tex, uTiempo, viento, fade) {
         float fD = clamp((vDistCam - uFade.x) / max(1.0, uFade.y - uFade.x), 0.0, 1.0);
         if (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < fD) discard;`);
   };
-  mat.customProgramCacheKey = () => 'matorralDesierto' + viento;
+  mat.customProgramCacheKey = () => 'matorralDesierto';
   return mat;
 }
 

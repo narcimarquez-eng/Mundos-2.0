@@ -153,7 +153,7 @@ export class MontesBorde {
       g.setAttribute('position', aPos); g.setAttribute('normal', nor); g.setAttribute('color', aCol); g.setIndex(idx[l]);
       for (const i of idx[l]) caja.expandByPoint(v.fromBufferAttribute(aPos, i));
       g.boundingBox = caja; g.boundingSphere = caja.getBoundingSphere(new THREE.Sphere());
-      const malla = new THREE.Mesh(g, this.material); malla.receiveShadow = true; malla.name = 'monte'; malla.userData.sinRecorte = true;
+      const malla = new THREE.Mesh(g, this.material); malla.receiveShadow = true; malla.name = 'monte'; malla.renderOrder = 1; malla.userData.sinRecorte = true;
       this.grupo.add(malla);
     }
 

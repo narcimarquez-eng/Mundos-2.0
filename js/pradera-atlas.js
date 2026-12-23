@@ -10,6 +10,9 @@
 
   const ATLAS_TIPOS = ['hierba', 'trigo', 'flores'];
 
+  // Número corto que identifica un texto (para las claves de los programas)
+  function huellaTexto(t) { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return a.toString(36) + b.toString(36); }
+
   const ATLAS_META = {
     hierba: {
       id: 'hierba',
@@ -2178,6 +2181,9 @@
     // Hierba pisada (js/hierba-pisada.js): solo en las matas cercanas y si la pradera da la textura de huellas
     const uPisada = !esLejana && terrainU.uPisada ? terrainU.uPisada : null;
     const flexPisada = { bambu: 0.3, juncos: 0.6, trigo: 0.85 }[meta.id] || 1;
+    // Lo que cambia de una especie a otra va aquí y no escrito en el shader: así comparten programa (compilarlo es
+    // lo que más tarda al cargar). x, y: largo de las briznas · z: cuánto las aparta el héroe · w: cuánto se tumban
+    const uFormaMata = { value: meta.id === 'flores' ? new THREE.Vector4(0.72, 1.18, Number(pushAmp), flexPisada) : new THREE.Vector4(0.52, 1.28, Number(pushAmp), flexPisada) };
 
     const bloqueDesplazamientoViento = [
       '#ifdef USE_INSTANCING',
@@ -2199,7 +2205,7 @@
         'vec3 azB = fract(sin(vec3(aBlade.y * 7.13 + azM * 91.7) + vec3(0.0, 2.1, 4.7)) * vec3(437.585, 284.13, 197.31));',
         'float giB = (azB.x - 0.5) * 2.4, coB = cos(giB), siB = sin(giB);',
         'mat2 roB = mat2(coB, siB, -siB, coB);',
-        `float laB = mix(${meta.id === 'flores' ? '0.72, 1.18' : '0.52, 1.28'}, azB.y);\nif (aBlade.y > 9.0) laB = 0.70 + 0.22 * azB.y;`, // las espigas, sin pasarse de altas
+        'float laB = mix(uFormaMata.x, uFormaMata.y, azB.y);\nif (aBlade.y > 9.0) laB = 0.70 + 0.22 * azB.y;', // las espigas, sin pasarse de altas
         'transformed.xz = aRaiz * mix(0.68, 1.42, azM) + roB * (transformed.xz - aRaiz) * laB * mix(0.55, 1.5, azM2);',
         'transformed.y *= laB * mix(1.10, 0.86, azM2);',
         'latB = roB * latB;'
@@ -2221,7 +2227,7 @@
         'vec2 pisV = vec2(0.0);',
         'if (uPisadaViva > 0.5 && dHeroG < 31.0) {', // sin nada pisado no se lee la textura
         '\tpisV = (texture2D(uPisada, wPosG.xz / 64.0).rg * 255.0 - 128.0) / 127.0 * (1.0 - smoothstep(27.0, 31.0, dHeroG));',
-        `\tpisV *= step(0.02, length(pisV)) * ${flexPisada.toFixed(2)};`,
+        '\tpisV *= step(0.02, length(pisV)) * uFormaMata.w;',
         '}',
         'float pisM = min(1.0, length(pisV));',
         'vientoTotal *= 1.0 - pisM * 0.75;'
@@ -2230,7 +2236,7 @@
       'worldShift += vec2(-0.54, 0.84) * (rafaga * uSwayAmp * 0.42 * bend);',
       (esLejana || sinFadeDistancia) ? '' : [
         'vec2 toG = wPosG.xz - uHeroXZ;',
-        `float pushH = (1.0 - smoothstep(0.22, 1.35, dHeroG)) * ${Number(pushAmp).toFixed(3)} * bend;`,
+        'float pushH = (1.0 - smoothstep(0.22, 1.35, dHeroG)) * uFormaMata.z * bend;',
         'worldShift += (toG / max(dHeroG, 0.001)) * pushH;'
       ].join('\n'),
       // Tumbada: la punta se va hacia el lado (en proporción a lo que mide la mata) y la mata pierde altura
@@ -2261,10 +2267,14 @@
     mat.userData = Object.assign(mat.userData || {}, {
       fadeUniforms: { uFadeInStart, uFadeInEnd, uFadeStart, uFadeEnd }
     });
-    mat.customProgramCacheKey = () => (esGeo3D ? 'pradera-3d-v8-' : 'pradera-atlas-v6-') + meta.id + (esLejana ? '-far' : '-near') + (sinFadeDistancia ? '-nofade' : '') + (uPisada ? '-pisada' : '');
+    // La clave sale de lo que de verdad cambia el código (el bloque de viento y el color), no del nombre de la especie
+    const claveBloque = huellaTexto(bloqueDesplazamientoViento) + (esGeo3D ? '-3d' : '-atlas') + (uPisada ? '-pisada' : '');
+    const claveMata = 'pradera-v9-' + (meta.id === 'flores' ? 'flores-' : esCueva ? 'cueva-' : 'hierba-') + claveBloque;
+    mat.customProgramCacheKey = () => claveMata;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uTime = uTime;
       shader.uniforms.uHeroXZ = uHeroXZ;
+      shader.uniforms.uFormaMata = uFormaMata;
       if (uPisada) { shader.uniforms.uPisada = uPisada; shader.uniforms.uPisadaViva = terrainU.uPisadaViva; }
       shader.uniforms.uSwayAmp = uSwayAmp;
       shader.uniforms.uSwayFreq = uSwayFreq;
@@ -2280,7 +2290,7 @@
         .replace('#include <common>', [
           '#include <common>',
           'uniform float uTime;',
-          'uniform vec2 uHeroXZ;' + (uPisada ? '\nuniform sampler2D uPisada;\nuniform float uPisadaViva;' : ''),
+          'uniform vec2 uHeroXZ;\nuniform vec4 uFormaMata;' + (uPisada ? '\nuniform sampler2D uPisada;\nuniform float uPisadaViva;' : ''),
           'uniform float uSwayAmp;',
           'uniform float uSwayFreq;',
           'uniform float uAltoBase;',
@@ -2373,10 +2383,11 @@
             alphaTest: Math.max(0.24, alphaTest - 0.04),
             side: THREE.DoubleSide
           });
-      depthMat.customProgramCacheKey = () => (esGeo3D ? 'pradera-depth3d-v5-' : 'pradera-depth-v3-') + meta.id + (sinFadeDistancia ? '-nofade' : '') + (uPisada ? '-pisada' : '');
+      depthMat.customProgramCacheKey = () => 'pradera-sombra-v6-' + claveBloque;
       depthMat.onBeforeCompile = shader => {
         shader.uniforms.uTime = uTime;
         shader.uniforms.uHeroXZ = uHeroXZ;
+        shader.uniforms.uFormaMata = uFormaMata;
         if (uPisada) { shader.uniforms.uPisada = uPisada; shader.uniforms.uPisadaViva = terrainU.uPisadaViva; }
         shader.uniforms.uSwayAmp = uSwayAmp;
         shader.uniforms.uSwayFreq = uSwayFreq;
@@ -2390,7 +2401,7 @@
           .replace('#include <common>', [
             '#include <common>',
             'uniform float uTime;',
-            'uniform vec2 uHeroXZ;' + (uPisada ? '\nuniform sampler2D uPisada;\nuniform float uPisadaViva;' : ''),
+            'uniform vec2 uHeroXZ;\nuniform vec4 uFormaMata;' + (uPisada ? '\nuniform sampler2D uPisada;\nuniform float uPisadaViva;' : ''),
             'uniform float uSwayAmp;',
             'uniform float uSwayFreq;',
             'uniform float uAltoBase;',
