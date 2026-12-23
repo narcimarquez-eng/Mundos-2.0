@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { prepararFarol, focoDeFarol, crearHalos } from './farolas.js';
 
 export const POLYHAVEN_API_BASE = 'https://api.polyhaven.com';
 export const POLYHAVEN_THUMB_BASE = 'https://cdn.polyhaven.com/asset_img/thumbs';
@@ -311,6 +312,7 @@ export function normalizeAsset(object3D, options = {}) {
     for (const mat of mats) {
       if (!mat) continue;
       if ('fog' in mat) mat.fog = opts.fog !== false;
+      if (prepararFarol(mat) === 'cristal') node.castShadow = false; // js/farolas.js: el cristal no tapa la luz
       if ('envMapIntensity' in mat && Number.isFinite(Number(opts.envMapIntensity))) {
         mat.envMapIntensity = Number(opts.envMapIntensity);
       }
@@ -926,6 +928,8 @@ export class AssetRegistry {
 }
 
 export const assetRegistry = new AssetRegistry();
+
+Object.assign(assetRegistry, { focoDeFarol, crearHalos }); // para js/village-core.js, que solo ve este global
 
 if (typeof window !== 'undefined') {
   window.AssetRegistry = assetRegistry;

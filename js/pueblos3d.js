@@ -37,7 +37,18 @@ export function cargarGeneradorPueblos() {
 const kits = {};
 function kit(V, estilo) {
   const k = V.ARCHITECTURAL_STYLES[estilo] ? estilo : 'l2_fantasy';
-  return kits[k] || (kits[k] = V.createKit(k));
+  if (!kits[k]) { kits[k] = V.createKit(k); encender(kits[k]); }
+  return kits[k];
+}
+
+// Encendido de farolas, charcos de luz y ventanas (0 de día, 1 de noche). Lo ajusta Escena3D.setHora
+let luzPueblos = 0;
+const mezcla = (a, b) => a + (b - a) * luzPueblos;
+function encender(k) { k.setLevels({ glow: mezcla(0.5, 5), window: mezcla(0.15, 0.9), pool: luzPueblos, plaza: mezcla(1.2, 3.8), forge: mezcla(2, 4) }); }
+export function setLuzPueblos(v) {
+  if (v === luzPueblos) return;
+  luzPueblos = v;
+  for (const k of Object.values(kits)) encender(k);
 }
 
 // Construye el pueblo de un elemento «pueblo» dentro de «grupo» (en coordenadas del elemento).

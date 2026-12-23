@@ -21,7 +21,8 @@ import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { crearAfloramiento } from './geo/afloramientos.js';
 import { crearConstruccion } from './geo/construcciones.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
-import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo } from './pueblos3d.js';
+import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, setLuzPueblos } from './pueblos3d.js';
+import { setLuzFaroles, encendidoPorDia, focoDeFarol, crearHalos } from './farolas.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
@@ -2316,6 +2317,7 @@ export class Escena3D {
     const sueloHemi = bioma === 'nevado' ? '#9bb2c9' : bioma === 'desierto' ? '#8f724d' : bioma === 'otono' ? '#7a5c3c' : bioma === 'volcanico' ? '#494240' : '#4f6443';
     this.hemi.groundColor.set(sueloHemi).lerp(new THREE.Color('#4a5e78'), horaDorada * 0.22).lerp(new THREE.Color('#161b26'), 1 - diaLuz);
     this._dia = diaLuz; this._ocaso = ocaso; this._calidezTarde = calidezTarde;
+    setLuzPueblos(setLuzFaroles(encendidoPorDia(dia)));
     this._horaDorada = horaDorada; this._mediodia = mediodia;
     const niebla = this._calcularColorHorizonte(diaLuz, ocaso, calidezTarde, horaDorada);
     this._colorNiebla.copy(niebla);
@@ -4659,6 +4661,7 @@ export class Escena3D {
     if (!this.gAssetsInstanciados) return;
     for (const child of this.gAssetsInstanciados.children.slice()) {
       this.gAssetsInstanciados.remove(child);
+      if (child.isPoints) child.geometry.dispose();
       if (child.isInstancedMesh && typeof child.dispose === 'function') {
         child.dispose();
       }
@@ -4763,6 +4766,14 @@ export class Escena3D {
             p._altoCol = Math.round(size.y * 100) / 100;
             sdkNecesitaActualizar = true;
           }
+        }
+
+        const foco = focoDeFarol(rec.parts); // farolas y faroles: un resplandor de noche (js/farolas.js)
+        if (foco) {
+          this.gAssetsInstanciados.add(crearHalos(grp.elementos.map(el => {
+            const sc = el.escala != null ? el.escala : 1, p = foco.clone().multiplyScalar(sc).applyAxisAngle(yAxis, (el.rotY || 0) * DEG);
+            return { x: el.x + p.x, y: this._baseY(el) + p.y, z: el.z + p.z, escala: sc };
+          }), Math.max(0.9, Math.min(2.2, size.y * 0.6))));
         }
 
         if (usarInstancing) {
