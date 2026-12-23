@@ -3229,6 +3229,19 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             this.objects.push(im);
           }
 
+          // Resplandor alrededor de cada farol, encendido según la hora (js/farolas.js)
+          const foco = reg.focoDeFarol && reg.focoDeFarol(rec.parts);
+          if (foco) {
+            const halos = reg.crearHalos(lampSpecs.map(l => {
+              const sc = Number.isFinite(l.scale) ? l.scale : 1;
+              const p = foco.clone().multiplyScalar(sc).applyAxisAngle(yAxis, l.rot || 0);
+              return { x: l.x + p.x, y: l.y - 0.04 + p.y, z: l.z + p.z, escala: sc };
+            }));
+            halos.userData.esFarolaCC0 = true;
+            this.scene.add(halos);
+            this.objects.push(halos);
+          }
+
           // Foco interior cálido dentro del farol de cristal (reacciona a setLevels al anochecer)
           const bulbGeo = new THREE.OctahedronGeometry(0.105, 1);
           bulbGeo.scale(0.85, 1.38, 0.85);
