@@ -24,6 +24,7 @@ import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, setLuzPueblos } from './pueblos3d.js';
 import { setLuzFaroles, encendidoPorDia, focoDeFarol, crearHalos } from './farolas.js';
 import { sombraSencilla } from './pieza-sencilla.js';
+import { RepartoLejano } from './reparto-lejano.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
@@ -2938,7 +2939,9 @@ export class Escena3D {
   // bloqueando) y sube las texturas por tandas. Se puede repetir tras añadir cosas: lo ya preparado no cuesta.
   // Mientras tanto no se debe dibujar. opciones: { maximo: ms que se espera como mucho en cada fase }
   async preparar(camara, opciones) {
-    const maximo = (opciones && opciones.maximo) || 12000;
+    const maximo = (opciones && opciones.maximo) || 12000, tiempos = this.tiemposPreparar = {}; // ms de cada fase
+    let tFase = performance.now();
+    const fase = n => { const t = performance.now(); tiempos[n] = Math.round(t - tFase); tFase = t; };
     const ceder = () => new Promise(r => setTimeout(r, 0));
     camara.updateMatrixWorld();
     this.actualizar(0.05, camara);
@@ -2951,16 +2954,27 @@ export class Escena3D {
       await new Promise(r => setTimeout(r, 15));
     }
     for (const fin = performance.now() + Math.min(6000, maximo); this.animales.pendientes && performance.now() < fin;) { this.animales.actualizar(0.02, camara); await new Promise(r => setTimeout(r, 15)); }
+    await this._escenaCompleta(camara, Math.min(4000, maximo));
+    const retirarHierba = this.pradera.muestras ? this.pradera.muestras() : null;
+    if (this.pradera.plantas && this.pradera.plantas.densidad(this.esc)) await this.pradera.plantas.preparar(ceder);
+    fase('piezas');
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
     this.scene.updateMatrixWorld();
     // El programa depende de adónde se dibuja (con efectos, a un búfer sin corrección de color): se compila para ese
-    const r = this.renderer, antes = r.getRenderTarget();
-    r.setRenderTarget(this.post.usaComposer() ? this.post.composer.readBuffer : null);
+    // (sin efectos pero con agua realista, para el búfer del agua, que es quien dibuja la escena)
+    const r = this.renderer, antes = r.getRenderTarget(), w = this.lagosWatery, conEfectos = this.post.usaComposer();
+    const bufferAgua = !conEfectos && w && (w.activos.length || w._lamina) ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+    r.setRenderTarget(conEfectos ? this.post.composer.readBuffer : bufferAgua);
     let listos;
     try { listos = r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); }
     await Promise.race([listos, new Promise(res => setTimeout(res, maximo))]);
+    if (bufferAgua) bufferAgua.dispose();
+    fase('programas');
 
+    // El agua clásica de los lagos realistas está oculta, pero saldrá cuando un monte los tape: se prepara también
+    const conAgua = w && w.estado === 'listo' && w.activos.length;
+    if (conAgua) w._mostrarClasicos(new Set());
     const texturas = new Set();
     this.scene.traverseVisible(o => {
       if (!o.material) return;
@@ -2975,6 +2989,57 @@ export class Escena3D {
       if (t.isRenderTargetTexture || t.isVideoTexture || t.isDepthTexture || !t.version || !img || Array.isArray(img) || img.complete === false || !(img.width > 0)) continue;
       r.initTexture(t);
       if (performance.now() - t0 > 12) { await ceder(); t0 = performance.now(); }
+    }
+    fase('texturas');
+    this._calentar(camara);
+    fase('sombras');
+    if (conAgua) { w._mostrarClasicos(new Set(w.activos)); w._clasicas = false; }
+    if (retirarHierba) retirarHierba();
+  }
+  // Espera a que terminen de llegar las piezas que se cargan aparte (casas y farolas de los pueblos, modelos) y a que
+  // la hierba esté sembrada alrededor
+  async _escenaCompleta(camara, maximo) {
+    const cuantos = () => { let n = 0; this.scene.traverse(() => { n++; }); return n; };
+    const fin = performance.now() + maximo;
+    for (let n = -1, quieta = 0; quieta < 6 && performance.now() < fin;) {
+      this.actualizar(0.05, camara);
+      const m = cuantos(), sembrando = this.o.pradera !== false && this.pradera._pendiente;
+      quieta = m === n && !sembrando && !(this.lagosWatery && this.lagosWatery.estado === 'cargando') ? quieta + 1 : 0;
+      n = m;
+      await new Promise(r => setTimeout(r, sembrando ? 0 : 40));
+    }
+  }
+  // Un fotograma que no se ve: pasa por la gráfica una malla de cada material, también las que ahora quedan fuera de
+  // cuadro, sin dibujar ningún triángulo. Compila lo que compile() no alcanza (los programas de las sombras y los del agua)
+  _calentar(camara) {
+    const r = this.renderer, muestra = new Map(), vistos = new Set();
+    this.scene.traverseVisible(o => {
+      if (!o.isMesh || !o.material) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const clave = [m.uuid, o.isInstancedMesh ? 1 : 0, o.instanceColor ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0].join();
+      if (vistos.has(clave)) return;
+      vistos.add(clave);
+      muestra.set(o, { mascara: o.layers.mask, recorte: o.frustumCulled });
+    });
+    const dibujar = r.renderBufferDirect;
+    try {
+      for (const o of muestra.keys()) { o.frustumCulled = false; o.layers.enable(0); }
+      r.renderBufferDirect = function (cam, escena, geo, mat, obj, grupo) {
+        if (!muestra.has(obj)) return dibujar.call(this, cam, escena, geo, mat, obj, grupo);
+        const rango = geo.drawRange, n = rango.count;
+        rango.count = -1; // el programa y sus texturas se preparan; el dibujo no llega a hacerse
+        try { return dibujar.call(this, cam, escena, geo, mat, obj, grupo); } finally { rango.count = n; }
+      };
+      if (this.csm) this.csm._turnoForzado = true;
+      if (this.lagosWatery) this.lagosWatery.siempre = true;
+      this.render(camara);
+    } catch (e) {
+      console.warn('[Escena3D] preparar:', e);
+    } finally {
+      if (this.lagosWatery) this.lagosWatery.siempre = false;
+      r.renderBufferDirect = dibujar;
+      for (const [o, a] of muestra) { o.layers.mask = a.mascara; o.frustumCulled = a.recorte; }
+      if (this.csm) this.csm._turnoForzado = true; // las sombras de ese fotograma salen incompletas: se rehacen todas
     }
   }
 
@@ -3893,34 +3958,52 @@ export class Escena3D {
         if (!celdas.has(key)) celdas.set(key, []);
         celdas.get(key).push(m);
       }
+      // Muestras a menos de una celda de (x, z), en una sola lista por celda (null si no hay): la pradera pregunta por
+      // cada mata y por cada camino, y casi siempre está lejos de todos
+      const juntas = new Map();
+      const vecinas = (x, z) => {
+        const cx = Math.floor(x / 10), cz = Math.floor(z / 10), key = (cx + 32768) * 65536 + cz + 32768;
+        let r = juntas.get(key);
+        if (r === undefined) {
+          r = [];
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = celdas.get((cx + a) + ',' + (cz + b)); if (l) r.push(...l); }
+          if (!r.length) r = null;
+          juntas.set(key, r);
+        }
+        return r;
+      };
+      const masCercana = (l, x, z) => {
+        let mejor = null, d2 = Infinity;
+        for (let i = 0; i < l.length; i++) { const m = l[i], dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz; if (d < d2) { d2 = d; mejor = m; } }
+        return mejor;
+      };
       return {
         esRio: rio,
         ancho: c.ancho,
         cerca(x, z, extra) {
-          const cx = Math.floor(x / 10), cz = Math.floor(z / 10), L = lim + (extra || 0), n = Math.ceil(L / 10);
+          const L = lim + (extra || 0);
+          if (L <= 10) {
+            const l = vecinas(x, z);
+            if (l) for (let i = 0; i < l.length; i++) { const dx = l[i].x - x, dz = l[i].z - z; if (dx * dx + dz * dz < L * L) return true; }
+            return false;
+          }
+          const cx = Math.floor(x / 10), cz = Math.floor(z / 10), n = Math.ceil(L / 10);
           for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const l = celdas.get((cx + a) + ',' + (cz + b)); if (l) for (const m of l) if (Math.hypot(m.x - x, m.z - z) < L) return true; }
           return false;
         },
         // distancia al borde del camino (hasta ~10 m; más allá, 99)
         borde(x, z) {
-          const cx = Math.floor(x / 10), cz = Math.floor(z / 10);
-          let d = Infinity;
-          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = celdas.get((cx + a) + ',' + (cz + b)); if (l) for (const m of l) d = Math.min(d, Math.hypot(m.x - x, m.z - z)); }
-          return d === Infinity ? 99 : d - c.ancho / 2;
+          const l = vecinas(x, z);
+          if (!l) return 99;
+          const m = masCercana(l, x, z);
+          return Math.hypot(m.x - x, m.z - z) - c.ancho / 2;
         },
         // información ribereña para juncos en ríos: distancia al eje, al borde y nivel de agua más cercano
         infoRio: rio ? (x, z) => {
-          const cx = Math.floor(x / 10), cz = Math.floor(z / 10);
-          let dMin = Infinity, nivMin = -Infinity;
-          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-            const l = celdas.get((cx + a) + ',' + (cz + b));
-            if (l) for (const m of l) {
-              const d = Math.hypot(m.x - x, m.z - z);
-              if (d < dMin) { dMin = d; nivMin = m.niv; }
-            }
-          }
-          if (dMin === Infinity) return null;
-          return { d: dMin, borde: dMin - c.ancho / 2, nivel: nivMin, ancho: c.ancho };
+          const l = vecinas(x, z);
+          if (!l) return null;
+          const m = masCercana(l, x, z), d = Math.hypot(m.x - x, m.z - z);
+          return { d, borde: d - c.ancho / 2, nivel: m.niv, ancho: c.ancho };
         } : null
       };
     });
@@ -4660,6 +4743,7 @@ export class Escena3D {
   }
   _limpiarAssetsInstanciados() {
     if (!this.gAssetsInstanciados) return;
+    this._repartosAssets = [];
     for (const child of this.gAssetsInstanciados.children.slice()) {
       this.gAssetsInstanciados.remove(child);
       if (child.isPoints) child.geometry.dispose();
@@ -4797,6 +4881,10 @@ export class Escena3D {
             im.instanceMatrix.needsUpdate = true;
             im.computeBoundingSphere();
             this.gAssetsInstanciados.add(sombraSencilla(im));
+            if (im.geometry.userData.nCompleta && !this.o.editor) { // un modelo con versión ligera: la usa de lejos
+              const r = new RepartoLejano(THREE, im, { distancia: 35 * Math.max(1, ...grp.elementos.map(e => e.escala || 1)), lejos: 'sencilla' });
+              this._repartosAssets.push(r); this.gAssetsInstanciados.add(r.lejana);
+            }
           }
 
           // Proxy invisible en gElementos para selección/gizmo en el editor sin duplicar draw calls visibles
@@ -5313,6 +5401,7 @@ export class Escena3D {
     const tj = this.tiempoJuego();
     this.gElementos.traverse(o => { if (o.userData.girar) o.rotation.y += dt * 2; if (o.userData.animar) o.userData.animar(tj, dt, camara); });
     this.gCaminos.traverse(o => { if (o.userData.animar) o.userData.animar(tj, dt, camara); });
+    if (camara && this._repartosAssets) for (const r of this._repartosAssets) r.actualizar(camara.position);
     if (this.pueblosVivos && this.pueblosVivos.size) {
       for (const vivo of this.pueblosVivos.values()) {
         if (vivo && vivo.pueblo) {

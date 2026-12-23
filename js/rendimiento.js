@@ -4,7 +4,7 @@
 // No envía nada: el resultado se queda en la pantalla y se puede copiar.
 //   rendimiento.html?blueprint=<ruta .json>   otro mapa      ?id=<id>   un escenario guardado en este navegador
 import { crearMundo } from './runtime.js';
-import { NIVELES_PRUEBA, ORDEN, resumir, seguir, recomendar, calidadJuegos, paradas, informe } from './rendimiento-nucleo.js';
+import { NIVELES_PRUEBA, ORDEN, DESGLOSE, resumir, seguir, recomendar, calidadJuegos, paradas, informe } from './rendimiento-nucleo.js';
 import { guardarMedida } from './calidad-dispositivo.js';
 
 const $ = id => document.getElementById(id), E = window.Escenario, A = window.Almacen, CLAVE = 'mundos.prueba-rendimiento';
@@ -60,7 +60,7 @@ async function probar(estado, clave) {
   await mundo.preparar();
   const carga = (performance.now() - t0) / 1000;
 
-  const ms = [], cpu = [];
+  const ms = [], cpu = [], porSitio = sitios.map(() => []);
   let sitio = 0, desde = 0, prev = 0, tCpu = 0, midiendo = false, oculta = false;
   document.addEventListener('visibilitychange', () => { oculta = true; });
   const dibujar = mundo.escena.render.bind(mundo.escena);
@@ -73,7 +73,7 @@ async function probar(estado, clave) {
       if (!desde) desde = t;
       let seg = (t - desde) / 1000;
       const dura = calentar ? Math.min(0.5, SEG) : SEG;
-      if (midiendo && !oculta && dt > 0) ms.push(dt);
+      if (midiendo && !oculta && dt > 0) { ms.push(dt); porSitio[sitio].push(dt); }
       oculta = false;
       if (seg >= dura) {
         sitio++; desde = t; seg = 0; midiendo = false;
@@ -86,12 +86,50 @@ async function probar(estado, clave) {
     });
     desde = 0; mundo.dibujar = true;
   });
+  const desglose = clave === 'media' && ms.length ? await desglosar(mundo, () => colocar(sitios[0], 0), sitios[0].nombre, () => decir(`${n.nombre}: midiendo qué pesa más…`, 1)) : null;
   if (bloqueo) bloqueo.release().catch(() => {});
   const r = resumir(ms, cpu);
   if (!r) throw new Error('No se ha podido medir: ¿se ha ocultado la página?');
   const c = mundo.renderer.domElement;
   estado.equipo = equipo(mundo.renderer);
-  return Object.assign(r, { carga, ancho: c.width, alto: c.height });
+  r.lugares = porSitio.map((l, i) => ({ nombre: sitios[i].nombre, ...resumir(l) })).filter(l => l.fps).map(({ nombre, fps, fpsPeor }) => ({ nombre, fps, fpsPeor }));
+  return Object.assign(r, { carga, carga3d: mundo.escena.tiemposPreparar, desglose, ancho: c.width, alto: c.height });
+}
+
+// Quieto en el primer lugar, quita una cosa cada vez y mide el fotograma: lo que baja es lo que cuesta. Una pantalla de
+// 60 Hz no baja de 16,7 ms, así que solo dice algo si el equipo va justo
+async function desglosar(mundo, colocar, lugar, decir) {
+  const e = mundo.escena, r = mundo.renderer, pr = r.getPixelRatio(), dura = Math.min(1500, SEG * 375), sal = [];
+  const pueblos = e.esc.elementos.filter(q => q.tipo === 'pueblo').map(q => e.objetos.get(q.id)).filter(Boolean), bloom = e.post && e.post.bloomPass;
+  const poner = {
+    sombras: v => { r.shadowMap.autoUpdate = v; },
+    hierba: v => { if (e.pradera && e.pradera.setVisible) e.pradera.setVisible(v); },
+    pueblo: v => { for (const g of pueblos) g.visible = v; },
+    'árboles': v => { e.vegetacion.grupo.visible = v; },
+    efectos: v => { if (bloom) bloom.enabled = v; },
+    'la mitad de píxeles': v => { r.setPixelRatio(v ? pr : pr * Math.SQRT1_2); }
+  };
+  decir();
+  for (const nombre of DESGLOSE) {
+    if (nombre === 'pueblo' && !pueblos.length || nombre === 'efectos' && !(bloom && bloom.enabled)) continue;
+    if (poner[nombre]) poner[nombre](false);
+    const v = [];
+    await new Promise(ok => {
+      let t0 = 0, prev = 0;
+      const quitar = mundo.alFotograma(() => {
+        const t = performance.now();
+        colocar();
+        if (!t0) t0 = t; else if (t - t0 > dura * 0.3) v.push(t - prev);
+        prev = t;
+        if (t - t0 > dura) { quitar(); ok(); }
+      });
+      mundo.dibujar = true;
+    });
+    if (poner[nombre]) poner[nombre](true);
+    if (v.length) sal.push({ lugar, nombre, ms: v.reduce((a, b) => a + b, 0) / v.length });
+  }
+  mundo.dibujar = false;
+  return sal;
 }
 
 // Prueba terminada: los juegos del motor empezarán con esta calidad (si el jugador no ha elegido otra)

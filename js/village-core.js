@@ -1,4 +1,5 @@
 import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './muralla-fortificada.js';
+import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
 
 (function () {
   const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/)/i.test(r) ? (globalThis.MUNDOS_BASE || '') : '') + r; // MUNDOS_BASE: carpeta de esta copia (p. ej. 'vendor/mundos/')
@@ -517,8 +518,10 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
     function treeAsset(especie, nivel) {
       const key = especie + ':' + nivel;
       if (treeGeo[key]) return treeGeo[key];
-      const d = typeof TreeLib !== 'undefined' ? TreeLib.datos(especie, nivel) : null;
+      // 'fondo': para más de TREE_FONDO_M, el nivel «lejos» con la cuarta parte de hojas (más grandes) y sin ramas finas
+      let d = typeof TreeLib !== 'undefined' ? TreeLib.datos(especie, nivel === 'fondo' ? 'lejos' : nivel) : null;
       if (!d) return null;
+      if (nivel === 'fondo') d = { hojas: ralearHojas(d.hojas, 4), ramas: ramasGruesas(d.ramas, 160) };
       const geoDe = (p) => {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
@@ -543,25 +546,25 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
       });
     }
     // Detalle de los árboles por distancia a la cámara: dentro de TREE_LOD_M se ven con el nivel «cerca»
-    const TREE_LOD_M = 70;
+    const TREE_LOD_M = 70, TREE_FONDO_M = 100;
     const treeLodInv = new THREE.Matrix4(), treeLodCam = new THREE.Vector3();
     // Reparte los árboles de un grupo entre «cerca» y «lejos». Sin cámara (cz null) todos van en «cerca»
     // nivel: 'cerca' (con la cámara, de cerca o de lejos según la distancia), 'silueta' (una forma sencilla por
     // árbol, para el pueblo a más de 40 m de su muralla) o 'nada'. Sin cámara (cz null) todos van en «cerca».
     function repartirArboles(grupo, cx, cz, nivel = 'cerca') {
-      const R2 = TREE_LOD_M * TREE_LOD_M;
-      let nc = 0, nl = 0, ns = 0;
+      const R2 = TREE_LOD_M * TREE_LOD_M, F2 = TREE_FONDO_M * TREE_FONDO_M;
+      let nc = 0, nl = 0, nf = 0, ns = 0;
       grupo.arboles.forEach(a => {
         if (nivel === 'nada') return;
         if (nivel === 'silueta') { grupo.sil.setMatrixAt(ns, a.m); grupo.sil.setColorAt(ns, a.color); ns++; return; }
-        const cerca = cz === null || (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz) < R2;
-        const parte = cerca ? grupo.cerca : grupo.lejos;
-        const k = cerca ? nc++ : nl++;
+        const d2 = cz === null ? 0 : (a.x - cx) * (a.x - cx) + (a.z - cz) * (a.z - cz);
+        const parte = d2 < R2 ? grupo.cerca : d2 < F2 ? grupo.lejos : grupo.fondo;
+        const k = d2 < R2 ? nc++ : d2 < F2 ? nl++ : nf++;
         parte.ramas.setMatrixAt(k, a.m);
         parte.hojas.setMatrixAt(k, a.m);
         parte.hojas.setColorAt(k, a.color);
       });
-      [[grupo.cerca, nc], [grupo.lejos, nl]].forEach(([parte, n]) => {
+      [[grupo.cerca, nc], [grupo.lejos, nl], [grupo.fondo, nf]].forEach(([parte, n]) => {
         [parte.ramas, parte.hojas].forEach(m => { m.count = n; m.visible = n > 0; if (n > 0) m.instanceMatrix.needsUpdate = true; });
         if (n > 0) parte.hojas.instanceColor.needsUpdate = true;
       });
@@ -2688,6 +2691,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
       constructor(scene, opts) {
         this.scene = scene;
         this.objects = [];
+        this.repartos = [];
         this.colliders = [];
         this.animatedCrystals = [];
         this.animatedFountains = [];
@@ -2709,17 +2713,26 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
       // Reparte los árboles entre «cerca» y «lejos» según la distancia a la cámara (solo si el visor lo pide).
       // Se recalcula al moverse la cámara más de 1 m.
       updateTreeLod(camera) {
-        if (!this.treeLod && !this._casasGLB) return;
+        if (!this.treeLod && !this._casasGLB && !this.repartos.length) return;
         treeLodInv.copy(this.scene.matrixWorld).invert();
         treeLodCam.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(treeLodInv);
         // Casas GLB: versión de cerca o de lejos según la distancia a la cámara
         if (this._casasGLB) this._casasGLB.actualizar(treeLodCam);
+        this.repartos.forEach(r => r.actualizar(treeLodCam));
         if (!this.treeLod) return;
         const nivel = this.nivelArboles || 'cerca';
         if (this.treeLodPos && this.treeLodPos.distanceToSquared(treeLodCam) < 1 && this.treeLodNivel === nivel) return;
         this.treeLodPos = (this.treeLodPos || new THREE.Vector3()).copy(treeLodCam);
         this.treeLodNivel = nivel;
         this.treeLod.forEach(g => repartirArboles(g, treeLodCam.x, treeLodCam.z, nivel));
+      }
+
+      // Copias de esta malla a más de `distancia` m de la cámara, con una versión ligera (js/reparto-lejano.js)
+      repartirLejos(malla, distancia, lejos) {
+        if (!malla.count) return;
+        const r = new RepartoLejano(THREE, malla, { distancia, lejos });
+        this.repartos.push(r);
+        if (r.lejana) { this.scene.add(r.lejana); this.objects.push(r.lejana); }
       }
 
       // Nivel de detalle de los árboles del pueblo ('cerca', 'silueta' o 'nada'); lo fija el visor según la distancia a la muralla
@@ -2769,7 +2782,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             }
           });
         });
-        this.objects = [];
+        this.objects = []; this.repartos = [];
         this._casasGLB = null; this._fichaGLB = null;
         this.colliders = [];
         this.animatedCrystals = [];
@@ -3228,6 +3241,9 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             if (reg.sombraSencilla) reg.sombraSencilla(im);
             this.scene.add(im);
             this.objects.push(im);
+            // de lejos, el poste ligero; el cristal y la bombilla del modelo no se distinguen (quedan el bulbo y el halo)
+            if (part.geometry.userData.nCompleta) this.repartirLejos(im, 35, 'sencilla');
+            else if (/_(glass|bulb)$/i.test(part.material.name)) this.repartirLejos(im, /bulb$/i.test(part.material.name) ? 35 : 70, null);
           }
 
           // Resplandor alrededor de cada farol, encendido según la hora (js/farolas.js)
@@ -6426,7 +6442,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
           const lanternPiedraG = new THREE.CylinderGeometry(0.24, 0.20, 0.48, 8); lanternPiedraG.translate(0, 3.88, 0);
 
           const poolG = new THREE.PlaneGeometry(7.5, 7.5); poolG.rotateX(-Math.PI / 2);
-          const createOrganicHedgeGeometry = () => {
+          const createOrganicHedgeGeometry = (lejos) => {
             const parts = [];
             const tri = t => {
               const f = ((t % 2) + 2) % 2;
@@ -6468,7 +6484,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
               { x:  0.50, y: 0.45, z:  0.06, rx: 0.55, ry: 0.50, rz: 0.43, p: 4.1 },
               { x:  0.96, y: 0.40, z: -0.05, rx: 0.53, ry: 0.44, rz: 0.39, p: 5.3 }
             ];
-            lobes.forEach(l => addVolumetricCluster(l.x, l.y, l.z, l.rx, l.ry, l.rz, l.p, 9, 6, 1.0));
+            lobes.forEach(l => (lejos ? addVolumetricCluster(l.x, l.y * 1.1, l.z, l.rx * 1.08, l.ry * 1.16, l.rz * 1.2, l.p, 7, 4, 1.0) : addVolumetricCluster(l.x, l.y, l.z, l.rx, l.ry, l.rz, l.p, 9, 6, 1.0)));
             // Brotes secundarios asimétricos en cresta, caras laterales y extremos para silueta natural
             const buds = [
               [-0.86, 0.72,  0.10, 0.30, 0.25, 0.26, 0.9],
@@ -6483,7 +6499,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
               [-1.24, 0.34,  0.04, 0.28, 0.26, 0.27, 0.6],
               [ 1.24, 0.33, -0.04, 0.28, 0.25, 0.27, 5.9]
             ];
-            buds.forEach(b => addVolumetricCluster(b[0], b[1], b[2], b[3], b[4], b[5], b[6], 6, 4, 1.15));
+            if (!lejos) buds.forEach(b => addVolumetricCluster(b[0], b[1], b[2], b[3], b[4], b[5], b[6], 6, 4, 1.15));
 
             const merged = mergeGeometriesList(parts);
             const mPos = merged.attributes.position;
@@ -6499,7 +6515,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             merged.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
             return merged;
           };
-          const hedgeG = createOrganicHedgeGeometry();
+          const hedgeG = createOrganicHedgeGeometry(), hedgeLejosG = createOrganicHedgeGeometry(true);
           const fenceG = new THREE.BoxGeometry(4.5, 1.0, 0.16); mapUVBand(fenceG, 0.0, 0.25); fenceG.translate(0, 0.5, 0);
           kitProto = {
             plinthG: reg(plinthG),
@@ -6535,11 +6551,11 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             armPiedraG: reg(armPiedraG),
             lanternPiedraG: reg(lanternPiedraG),
             poolG: reg(poolG),
-            hedgeG: reg(hedgeG),
+            hedgeG: reg(hedgeG), hedgeLejosG: reg(hedgeLejosG),
             fenceG: reg(fenceG)
           };
         }
-        const { plinthG, wallG, roofShellG, roofTrimG, gableG, winGlassG, winFrameG, doorG, chimG, balcG, stallG, barrelG, postG, armG, lanternG, postMaderaG, armMaderaG, lanternMaderaG, postPiedraG, armPiedraG, lanternPiedraG, poolG, hedgeG, fenceG } = kitProto;
+        const { plinthG, wallG, roofShellG, roofTrimG, gableG, winGlassG, winFrameG, doorG, chimG, balcG, stallG, barrelG, postG, armG, lanternG, postMaderaG, armMaderaG, lanternMaderaG, postPiedraG, armPiedraG, lanternPiedraG, poolG, hedgeG, hedgeLejosG, fenceG } = kitProto;
 
         // Reparto urbano con más sentido: cerca de la plaza predominan casas de piedra y GLB alternadas sin repetir
         // seguidas; hacia las afueras aumentan las cabañas de madera. También admite elegir un único modelo.
@@ -6812,7 +6828,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
             hojas: makeInstanced(asset.hojas.geo, asset.hojas.mat, n, { castShadow: sombra })
           });
           const sombraCerca = esp !== 'arbusto' && esp !== 'seto';
-          const grupo = { cerca: parte(assetCerca, sombraCerca), lejos: parte(assetLejos, false), sil: makeInstanced(siluetaArbol(assetCerca), matSilueta, n, { castShadow: false }), arboles: [] };
+          const grupo = { cerca: parte(assetCerca, sombraCerca), lejos: parte(assetLejos, false), fondo: parte(treeAsset(esp, 'fondo'), false), sil: makeInstanced(siluetaArbol(assetCerca), matSilueta, n, { castShadow: false }), arboles: [] };
           porEspecie[esp].forEach(({ t, idx }) => {
             const sc = t.scale * (TREE_SCALE[t.especie] || 1);
             dPos.set(t.x, t.y - 0.15, t.z);
@@ -6901,7 +6917,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
           iPlinth, iWall, iRoofTrim, ...roofMeshes, iGable, iWinGlass, iWinFrame, iDoor, iChim, iBalc,
           iBarrel,
           ...lampMeshes, iLightPool,
-          ...this.treeLod.reduce((acc, g) => acc.concat([g.cerca.ramas, g.cerca.hojas, g.lejos.ramas, g.lejos.hojas, g.sil]), []), ...hedgeMeshes, iFence, iRock, iEdgePebble
+          ...this.treeLod.reduce((acc, g) => acc.concat([g.cerca.ramas, g.cerca.hojas, g.lejos.ramas, g.lejos.hojas, g.fondo.ramas, g.fondo.hojas, g.sil]), []), ...hedgeMeshes, iFence, iRock, iEdgePebble
         ];
 
         allInstanced.forEach(m => {
@@ -6913,6 +6929,7 @@ import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './mu
           this.scene.add(m);
           this.objects.push(m);
         });
+        hedgeMeshes.forEach(m => this.repartirLejos(m, 32, hedgeLejosG));
 
         // Sustituye todas las farolas del pueblo (calles + plaza) por el modelo Poly Haven `street_lamp_01` instanciado
         const todasFarolasPoly = lampsAll

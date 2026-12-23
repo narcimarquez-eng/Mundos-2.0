@@ -51,13 +51,13 @@ export function calidadJuegos(resultados) {
   return r.limitado && r.nivel === 'alta' ? 'media' : r.nivel;
 }
 
-// Sitios del recorrido: el inicio y los lugares más separados entre sí. [{ x, z, mira: [x, z], dir: [x, z] }]: la cámara
+// Sitios del recorrido: el inicio y los lugares más separados entre sí. [{ nombre, x, z, mira: [x, z], dir: [x, z] }]: la cámara
 // sale de (x, z) hacia dir mirando a mira. Vale para cualquier escenario, aunque esté vacío
 const NO_LUGARES = new Set(['camara', 'viento', 'bosque', 'fauna', 'animales', 'pedregal', 'arbol', 'roca']);
 export function paradas(E, esc, cuantas = 5) {
   const t = esc.terreno, m = t.tam * 0.45, els = esc.elementos || [], dentro = e => Math.abs(e.x) < m && Math.abs(e.z) < m;
   const ini = els.find(e => e.tipo === 'inicio' && dentro(e)), lugares = els.filter(e => !NO_LUGARES.has(e.tipo) && e.tipo !== 'inicio' && dentro(e));
-  const elegidos = [ini ? { x: ini.x, z: ini.z } : { x: 0, z: 0 }];
+  const elegidos = [ini ? { x: ini.x, z: ini.z, nombre: 'inicio' } : { x: 0, z: 0, nombre: 'centro' }];
   const relleno = [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ x: Math.cos(k * Math.PI / 4) * m * 0.6, z: Math.sin(k * Math.PI / 4) * m * 0.6 }));
   for (const grupo of [lugares, relleno]) {
     const quedan = grupo.slice();
@@ -79,16 +79,22 @@ export function paradas(E, esc, cuantas = 5) {
       if (!mejor || nota < mejor.nota) mejor = { nota, x, z, a };
     }
     if (!mejor) mejor = { x: l.x * 0.9, z: l.z * 0.9, a: 0 };
-    return { x: mejor.x, z: mejor.z, mira: [l.x, l.z], dir: [-Math.sin(mejor.a), Math.cos(mejor.a)] };
+    return { nombre: String((l.props && l.props._bpId) || l.nombre || l.tipo || 'campo').replace(/_/g, ' '), x: mejor.x, z: mejor.z, mira: [l.x, l.z], dir: [-Math.sin(mejor.a), Math.cos(mejor.a)] };
   });
 }
+
+// Lo que se quita, de una en una, para saber cuánto cuesta cada cosa (solo en Media, js/rendimiento.js)
+export const DESGLOSE = ['todo', 'sombras', 'hierba', 'pueblo', 'árboles', 'efectos', 'la mitad de píxeles'];
 
 // Texto para copiar y pegar
 export function informe({ mapa, equipo, resultados }) {
   const f = v => String(Math.round(v * 10) / 10).replace('.', ',');
   const filas = ORDEN.filter(n => resultados[n]).map(n => {
     const r = resultados[n], N = NIVELES_PRUEBA[n].nombre;
-    return r.fallo ? `${N}: ${r.fallo}` : `${N}: ${f(r.fps)} FPS (peores momentos ${f(r.fpsPeor)}), tirones: ${r.tirones}, ${r.cpu == null ? '?' : f(r.cpu)} ms de programa, ${r.ancho}×${r.alto}, carga ${f(r.carga)} s`;
+    const donde = !r.fallo && r.lugares && r.lugares.length ? `\n  FPS por lugar (peores): ${r.lugares.map(l => `${l.nombre} ${Math.round(l.fps)} (${Math.round(l.fpsPeor)})`).join(' · ')}` : '';
+    const s = v => f(v / 1000), c = r.carga3d, fases = !r.fallo && c ? ` (piezas ${s(c.piezas)}, programas ${s(c.programas)}, texturas ${s(c.texturas)}, sombras ${s(c.sombras)})` : '';
+    const partes = !r.fallo && r.desglose && r.desglose.length > 1 ? `\n  Milisegundos por fotograma en ${r.desglose[0].lugar}: ${r.desglose.map((d, i) => `${i ? (d.nombre.startsWith('la mitad') ? 'con ' : 'sin ') : ''}${d.nombre} ${f(d.ms)}`).join(' · ')}` : '';
+    return r.fallo ? `${N}: ${r.fallo}` : `${N}: ${f(r.fps)} FPS (peores momentos ${f(r.fpsPeor)}), tirones: ${r.tirones}, ${r.cpu == null ? '?' : f(r.cpu)} ms de programa, ${r.ancho}×${r.alto}, carga ${f(r.carga)} s${fases}${donde}${partes}`;
   });
   return [`Prueba de rendimiento · ${mapa}`, ...filas, `Conclusión: ${recomendar(resultados).titulo}`, `Equipo: ${equipo}`].join('\n');
 }

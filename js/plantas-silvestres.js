@@ -34,6 +34,22 @@ export function elegirEspecie(lista, u) {
   return lista[lista.length - 1][0];
 }
 
+// Matrices de las plantas de una tesela: se calculan una vez y al girar la cámara solo se copian
+const MATRICES = new WeakMap();
+function matricesDe(l) {
+  let r = MATRICES.get(l);
+  if (r) return r;
+  r = new Float32Array(l.length / 5 * 16);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  for (let i = 0, o = 0; i < l.length; i += 5, o += 16) {
+    const g = l[i + 3];
+    eu.set(Math.sin(g * 3) * 0.09, g, Math.cos(g * 5) * 0.09);
+    m4.compose(v.set(l[i], l[i + 1], l[i + 2]), q.setFromEuler(eu), s.setScalar(l[i + 4])).toArray(r, o);
+  }
+  MATRICES.set(l, r);
+  return r;
+}
+
 export class PlantasSilvestres {
   constructor({ calidad, uTiempo }) {
     const c = RADIO[calidad] ? calidad : 'media';
@@ -101,6 +117,13 @@ export class PlantasSilvestres {
       .map(e => ({ x: e.x, z: e.z, r: e.tipo === 'casa_pueblo' ? 4.5 * (e.escala || 1) : Math.min(8, E.radioElemento(e) * 0.8) }));
   }
 
+  // Construye de antemano las geometrías de todas las especies: en marcha, cada una que aparece cuesta un tirón
+  async preparar(ceder) {
+    for (const sp of new Set(Object.values(LUGARES).flatMap(l => l.map(e => Array.isArray(e) ? e[0] : e)))) {
+      for (const nivel of PESADAS.has(sp) ? ['far'] : ['mid', 'far']) { geoPlanta(sp, nivel, 0, 0.5); await ceder(); }
+    }
+  }
+
   _malla(sp, nivel, n) {
     const k = sp + '|' + nivel; let m = this.mallas.get(k);
     if (m && m.instanceMatrix.count >= n) return m;
@@ -130,30 +153,31 @@ export class PlantasSilvestres {
     const R = this.radio + 5, por = new Map(), teselas = this.teselas;
     for (const t of teselas) for (const sp in t) {
       const l = t[sp];
+      let listaMid = null, listaFar = null;
       for (let i = 0; i < l.length; i += 5) {
         const d = Math.hypot(l[i] - cx, l[i + 2] - cz);
         if (d > R) continue;
         // 5 m de más a cada lado: la cámara avanza hasta 4 m antes de que se vuelva a repartir
         if (cono && d > 5 && (l[i] - cx + cono.x * 5) * cono.x + (l[i + 2] - cz + cono.z * 5) * cono.z < cono.cos * Math.hypot(l[i] - cx + cono.x * 5, l[i + 2] - cz + cono.z * 5)) continue;
-        const k = sp + '|' + (d < this.dCerca && !PESADAS.has(sp) ? 'mid' : 'far');
-        if (!por.has(k)) por.set(k, []);
-        por.get(k).push([d, l, i]);
+        const cerca = d < this.dCerca && !PESADAS.has(sp);
+        if (cerca) { if (!listaMid) por.set(sp + '|mid', listaMid = por.get(sp + '|mid') || []); listaMid.push([d, l, i / 5]); }
+        else { if (!listaFar) por.set(sp + '|far', listaFar = por.get(sp + '|far') || []); listaFar.push([d, l, i / 5]); }
       }
     }
     for (const [k, m] of this.mallas) if (!por.has(k)) { m.visible = false; m.count = 0; }
     this.n = 0;
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), caja = new THREE.Box3();
+    const v = new THREE.Vector3(), caja = new THREE.Box3();
     for (let [k, lista] of por) {
       const [sp, nivel] = k.split('|');
       if (PESADAS.has(sp) && lista.length > TOPE) lista = lista.sort((a, b) => a[0] - b[0]).slice(0, TOPE);
       const m = this._malla(sp, nivel, lista.length);
       caja.makeEmpty();
-      lista.forEach(([, l, i], j) => {
-        const g = l[i + 3], t = l[i + 4];
-        eu.set(Math.sin(g * 3) * 0.09, g, Math.cos(g * 5) * 0.09);
-        m4.compose(v.set(l[i], l[i + 1], l[i + 2]), q.setFromEuler(eu), s.setScalar(t));
-        m.setMatrixAt(j, m4); caja.expandByPoint(v);
-      });
+      const arr = m.instanceMatrix.array;
+      for (let j = 0; j < lista.length; j++) {
+        const l = lista[j][1], o = lista[j][2] * 16, mats = matricesDe(l);
+        for (let e = 0; e < 16; e++) arr[j * 16 + e] = mats[o + e];
+        caja.expandByPoint(v.set(mats[o + 12], mats[o + 13], mats[o + 14]));
+      }
       m.count = lista.length; m.visible = true; m.instanceMatrix.needsUpdate = true;
       caja.getBoundingSphere(m.boundingSphere); m.boundingSphere.radius += 2.5;
       this.n += lista.length;

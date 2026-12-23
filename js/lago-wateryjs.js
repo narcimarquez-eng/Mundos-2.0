@@ -26,6 +26,32 @@ const PENDIENTE_MAX = 0.14;   // pendiente máxima del tramo de rápidos
 const DESNIVEL_MAX = 0.3;     // m que puede separarse el agua del río del plano de la lámina
 const G = 9.81;
 
+const _vista = new THREE.Frustum(), _m4 = new THREE.Matrix4(), _v3 = new THREE.Vector3();
+
+// Caja de una masa de agua (honda, para que valga también con la cámara sumergida)
+const cajaDe = b => ({ id: b.id, y: b.offset || 0, caja: new THREE.Box3(new THREE.Vector3(b.minX, (b.offset || 0) - 40, b.minZ), new THREE.Vector3(b.maxX, (b.offset || 0) + 2, b.maxZ)) });
+
+// true si el relieve tapa toda la lámina vista desde p: se miran el centro y tres anillos de la elipse, y basta con que
+// un punto asome para darla por visible. alto(x, z): altura del terreno
+export function aguaTapada(b, p, alto) {
+  const { min, max } = b.caja, cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2, rx = (max.x - min.x) / 2, rz = (max.z - min.z) / 2;
+  if (((p.x - cx) / rx) ** 2 + ((p.z - cz) / rz) ** 2 < 1.1) return false; // sobre el agua o en la orilla
+  const tapa = (x, z) => {
+    const d = Math.hypot(x - p.x, z - p.z), n = Math.min(80, Math.max(8, Math.ceil(d / 4))), y = b.y + 0.5;
+    for (let k = 1; k < n; k++) {
+      const f = k / n, qx = p.x + (x - p.x) * f, qz = p.z + (z - p.z) * f;
+      if (alto(qx, qz) > p.y + (y - p.y) * f + 0.6) return true;
+    }
+    return false;
+  };
+  if (!tapa(cx, cz)) return false;
+  for (const f of [0.95, 0.7, 0.35]) for (let k = 0; k < 12; k++) {
+    const a = k / 12 * Math.PI * 2;
+    if (!tapa(cx + Math.cos(a) * rx * f, cz + Math.sin(a) * rz * f)) return false;
+  }
+  return true;
+}
+
 let _modulo = null, _salto = null, _rapidos = null;
 const cargarWatery = () => (_modulo ||= import('./vendor/wateryjs/src/water.js'));
 const cargarSalto = () => (_salto ||= import('./vendor/wateryjs/src/plunge.js'));
@@ -297,8 +323,19 @@ export class LagosWatery {
 
   _ponerLamina(c) {
     this._lamina = c;
+    if (c) c.esfera = this._esferaLamina(c);
     this.cascadaActiva = c && c.tipo === 'cascada' ? c.id : null;
     this.rapidosActivos = c && c.tipo === 'rapidos' ? { rio: c.id, desde: c.d0, largo: c.L } : null;
+  }
+
+  // Esfera que encierra la lámina libre (salto o tramo de rápidos), para saber si está en cuadro
+  _esferaLamina(c) {
+    if (c.tipo === 'rapidos') return new THREE.Sphere(new THREE.Vector3().setFromMatrixPosition(c.inv.clone().invert()), c.L + 20);
+    const el = this._cascadas().find(q => q.id === c.id), g = el && this.e.objetos.get(el.id);
+    if (!g) return null;
+    const s = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere());
+    s.radius += 12;
+    return s;
   }
 
   _quitarLamina() {
@@ -500,8 +537,10 @@ export class LagosWatery {
       this._firma = firma;
       this.activos = bodies.map(b => b.id).filter(id => !String(id).startsWith('cascada:'));
       this._hayCuerpos = bodies.length > 0;
+      this._cajas = bodies.map(cajaDe);
+      this._tapada = null;
       try { this.agua.set({ bodies }); } catch (err) { console.warn('WateryJS bodies:', err); }
-      this._mostrarClasicos(new Set(this.activos));
+      this._mostrarClasicos(new Set(this.activos)); this._clasicas = false;
     }
     this._tAjuste += dt;
     if (this._tAjuste > 0.5) { this._tAjuste = 0; this._ajustarLuz(elegidos[0] && elegidos[0].el); }
@@ -534,9 +573,36 @@ export class LagosWatery {
     try { this.agua.set(ajustes); } catch (err) { console.warn('WateryJS ajustes:', err); }
   }
 
+  // ¿Se ve ahora algo del agua realista? Componerla cuesta una pasada cara a pantalla completa, aunque el lago quede
+  // detrás de la cámara o al otro lado de un monte. Fuera de cuadro se mira en cada fotograma; tras el relieve, cada
+  // 0,25 s y con margen. Por si acaso, mientras está tapada se deja puesta el agua clásica.
+  aLaVista(camara) {
+    if (camara.parent === null && camara.matrixWorldAutoUpdate) camara.updateMatrixWorld();
+    _vista.setFromProjectionMatrix(_m4.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse));
+    const l = this._lamina;
+    let enCuadro = !!(l && (!l.esfera || _vista.intersectsSphere(l.esfera))), tapada = !enCuadro;
+    const cajas = [];
+    for (const b of this._cajas || []) if (_vista.intersectsBox(b.caja)) { enCuadro = true; cajas.push(b); }
+    if (!enCuadro) return false;
+    if (tapada) {
+      const p = _v3.setFromMatrixPosition(camara.matrixWorld), t = this._tapada;
+      const firma = cajas.map(b => b.id).join('|');
+      if (!t || t.firma !== firma || this._tiempo - t.tiempo > 0.25 || t.p.distanceToSquared(p) > 9) {
+        const E = window.Escenario, esc = this.e.esc, alto = (x, z) => E.alturaEn(esc, x, z);
+        this._tapada = { firma, tiempo: this._tiempo, p: p.clone(), si: cajas.every(b => aguaTapada(b, p, alto)) };
+      }
+      tapada = this._tapada.si;
+    }
+    if (tapada !== !!this._clasicas) { this._clasicas = tapada; this._mostrarClasicos(tapada ? new Set() : new Set(this.activos)); }
+    return !tapada;
+  }
+
   // Dibuja la escena con el agua compuesta encima. Devuelve false si no toca (el motor dibuja como siempre).
   dibujar(scene, camara, destino) {
     if (this.estado !== 'listo' || !(this.activos.length || this._lamina) || !camara || !camara.isPerspectiveCamera) return false;
+    // Sin efectos (destino nulo) se dibuja siempre: directo a la pantalla, la niebla y los bordes salen algo distintos y
+    // se notaría el salto al girar. `siempre` lo pone Escena3D._calentar al preparar la escena
+    if (destino && !this.siempre && !this.aLaVista(camara)) return false;
     const info = this.e.renderer.info, auto = info.autoReset;
     try {
       // cuenta el fotograma entero (escena + pasadas del agua) en renderer.info, no solo la última pasada

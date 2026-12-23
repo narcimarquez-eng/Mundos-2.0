@@ -68,3 +68,17 @@ test('la huella de los árboles queda en su sitio y no se sale de la textura', a
   const lejos = pintarHuellas([0, 0, 3], new Uint8Array(n * n), n, 2000); // mapa enorme: se ve, pero tenue
   assert.ok(Math.max(...lejos) < 30);
 });
+
+test('el informe dice cuánto da cada lugar', async () => {
+  const { informe } = await cargar('js/rendimiento-nucleo.js');
+  const t = informe({ mapa: 'x', equipo: 'y', resultados: { baja: r(60), media: r(40, { lugares: [{ nombre: 'inicio', fps: 44.6, fpsPeor: 20 }, { nombre: 'cascada', fps: 31, fpsPeor: 12.2 }] }) } });
+  assert.match(t, /FPS por lugar \(peores\): inicio 45 \(20\) · cascada 31 \(12\)/);
+  assert.strictEqual(t.match(/por lugar/g).length, 1);
+});
+
+test('el informe cuenta en qué se va la carga y cuánto cuesta cada cosa', async () => {
+  const { informe } = await cargar('js/rendimiento-nucleo.js');
+  const t = informe({ mapa: 'x', equipo: 'y', resultados: { baja: r(60), media: r(40, { carga3d: { piezas: 2000, programas: 4500, texturas: 1000, sombras: 500 }, desglose: [{ lugar: 'inicio', nombre: 'todo', ms: 31.4 }, { lugar: 'inicio', nombre: 'sombras', ms: 25 }] }) } });
+  assert.match(t, /carga 3 s \(piezas 2, programas 4,5, texturas 1, sombras 0,5\)/);
+  assert.match(t, /Milisegundos por fotograma en inicio: todo 31,4 · sin sombras 25/);
+});
