@@ -60,7 +60,7 @@ async function probar(estado, clave) {
   await mundo.preparar();
   const carga = (performance.now() - t0) / 1000;
 
-  const ms = [], cpu = [];
+  const ms = [], cpu = [], porSitio = sitios.map(() => []);
   let sitio = 0, desde = 0, prev = 0, tCpu = 0, midiendo = false, oculta = false;
   document.addEventListener('visibilitychange', () => { oculta = true; });
   const dibujar = mundo.escena.render.bind(mundo.escena);
@@ -73,7 +73,7 @@ async function probar(estado, clave) {
       if (!desde) desde = t;
       let seg = (t - desde) / 1000;
       const dura = calentar ? Math.min(0.5, SEG) : SEG;
-      if (midiendo && !oculta && dt > 0) ms.push(dt);
+      if (midiendo && !oculta && dt > 0) { ms.push(dt); porSitio[sitio].push(dt); }
       oculta = false;
       if (seg >= dura) {
         sitio++; desde = t; seg = 0; midiendo = false;
@@ -91,6 +91,7 @@ async function probar(estado, clave) {
   if (!r) throw new Error('No se ha podido medir: ¿se ha ocultado la página?');
   const c = mundo.renderer.domElement;
   estado.equipo = equipo(mundo.renderer);
+  r.lugares = porSitio.map((l, i) => ({ nombre: sitios[i].nombre, ...resumir(l) })).filter(l => l.fps).map(({ nombre, fps, fpsPeor }) => ({ nombre, fps, fpsPeor }));
   return Object.assign(r, { carga, ancho: c.width, alto: c.height });
 }
 

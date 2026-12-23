@@ -68,3 +68,10 @@ test('la huella de los árboles queda en su sitio y no se sale de la textura', a
   const lejos = pintarHuellas([0, 0, 3], new Uint8Array(n * n), n, 2000); // mapa enorme: se ve, pero tenue
   assert.ok(Math.max(...lejos) < 30);
 });
+
+test('el informe dice cuánto da cada lugar', async () => {
+  const { informe } = await cargar('js/rendimiento-nucleo.js');
+  const t = informe({ mapa: 'x', equipo: 'y', resultados: { baja: r(60), media: r(40, { lugares: [{ nombre: 'inicio', fps: 44.6, fpsPeor: 20 }, { nombre: 'cascada', fps: 31, fpsPeor: 12.2 }] }) } });
+  assert.match(t, /FPS por lugar \(peores\): inicio 45 \(20\) · cascada 31 \(12\)/);
+  assert.strictEqual(t.match(/por lugar/g).length, 1);
+});

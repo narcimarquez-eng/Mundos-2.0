@@ -177,6 +177,23 @@ export class Pradera {
     if (detalle) { detalle.boundingSphere = malla.boundingSphere; malla.userData.detalle = detalle; }
     return { clave, cap, malla, detalle };
   }
+  // Una malla de cada clase de hierba que puede salir en este mapa, para compilar sus programas antes de empezar.
+  // Devuelve la función que las retira (quedan guardadas para usarlas luego)
+  muestras() {
+    if (!this.capas) return () => {};
+    const auto = this._autoCfg(), hay = this.esc.terreno.hierbaAuto > 0, veg = new Set(this.esc.terreno.vegetacion || []);
+    const puestas = [];
+    for (const tipo of TIPOS) {
+      if ((tipo === 'trigo' || tipo === 'bambu') && !(hay && auto[tipo]) && !(this.cuenta && this.cuenta[tipo].cerca + this.cuenta[tipo].lejos)) continue;
+      if (!hay && !veg.size) continue;
+      for (const k of ['cerca', 'lejos']) {
+        const p = this._tomarMalla(tipo, k, 1);
+        for (const m of [p.malla, p.detalle]) if (m) { m.count = 0; m.visible = true; m.castShadow = k === 'cerca' && tipo !== 'camino' && m === p.malla; this.grupo.add(m); }
+        puestas.push(p);
+      }
+    }
+    return () => { for (const p of puestas) this._soltarMalla(p); };
+  }
   _soltarMalla(p) {
     this.grupo.remove(p.malla); if (p.detalle) this.grupo.remove(p.detalle);
     const pila = this.libres[p.clave];
@@ -236,7 +253,7 @@ export class Pradera {
   invalidar(reg) {
     this.desierto.invalidar();
     this.ladera.invalidar();
-    if (!reg || !this.esc) { this.cache.clear(); this.centro = null; return; }
+    if (!reg || !this.esc) { this.cache.clear(); this._aMedias = null; this.centro = null; return; }
     const p = E.paso(this.esc), m = this.esc.terreno.tam / 2;
     const x0 = Math.floor((-m + reg.i0 * p) / TESELA) - 1, x1 = Math.floor((-m + reg.i1 * p) / TESELA) + 1;
     const z0 = Math.floor((-m + reg.j0 * p) / TESELA) - 1, z1 = Math.floor((-m + reg.j1 * p) / TESELA) + 1;
@@ -424,10 +441,13 @@ export class Pradera {
     let t = this.cache.get(clave);
     if (t) return t;
     // Presupuesto por fotograma: lo que no da tiempo se calcula en los siguientes (primero lo más cercano)
+    // y una tesela a medias sigue por la fila en que se quedó
     if (performance.now() > this._limite) { this._pendiente = true; return null; }
+    const previa = this._aMedias && this._aMedias.clave === clave ? this._aMedias : null;
+    this._aMedias = null;
     const esc = this.esc, pasoC = lejos ? this.r.pasoLejos : this.r.paso;
     const n = Math.ceil(TESELA / pasoC), pasoR = TESELA / n;
-    const listas = {};
+    const listas = previa ? previa.listas : {}, fila0 = previa ? previa.fila : 0;
     const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), m4 = new THREE.Matrix4(), eje = new THREE.Vector3(0, 1, 0);
     const vegArr = esc.terreno.vegetacion, resT = esc.terreno.res;
 
@@ -455,7 +475,12 @@ export class Pradera {
     const auto = this._autoCfg();
     const N = this._N;
 
-    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+    for (let a = fila0; a < n; a++) for (let b = 0; b < n; b++) {
+      if (b === 0 && a > fila0 && performance.now() > this._limite) {
+        this._aMedias = { clave, listas, fila: a };
+        this._pendiente = true;
+        return null;
+      }
       const ix = tx * n + a, iz = tz * n + b;
       const r1 = hash(ix, iz, lejos ? 7 : 1), r2 = hash(ix, iz, 2), r3 = hash(ix, iz, 3), r4 = hash(ix, iz, 4);
       // Desplazamiento orgánico con distorsión de dominio para romper cualquier patrón de cuadrícula
@@ -646,7 +671,7 @@ export class Pradera {
       + '#' + this._cuevas.map(c => c.firma).join('|')
       + '#' + this._fuentes.map(f => [f.x.toFixed(1), f.z.toFixed(1), f.r.toFixed(2)].join()).join('|')
       + '#' + [this.esc.terreno.hierbaAuto || 0, pa.hierba, pa.flores, pa.hierbaAlta, pa.juncos, pa.trigo, pa.bambu, this.plantas.densidad(this.esc)].join(',');
-    if (firma !== this._firma) { this._firma = firma; this.cache.clear(); }
+    if (firma !== this._firma) { this._firma = firma; this.cache.clear(); this._aMedias = null; }
     const sem = (this.esc.terreno.gen && this.esc.terreno.gen.semilla) || 1;
     if (!this._N || this._N.sem !== sem) { this._N = E.crearRuido(sem * 7 + 101); this._N.sem = sem; const a = this._N.ruido(3.3, 7.7) * Math.PI * 2; this._viento = { x: Math.cos(a), z: Math.sin(a) }; }
     this._areas = this.esc.elementos.filter(e => e.tipo === 'pueblo').map(e => ({ x: e.x, z: e.z, r: e.props.radio * 0.3 }))
