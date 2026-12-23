@@ -2057,7 +2057,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         side: THREE.DoubleSide
       }, THREE.MeshPhysicalMaterial ? { clearcoat: 1.0, clearcoatRoughness: 0.04, reflectivity: 0.9 } : {}));
       if (THREE.ShaderChunk) {
-        m.customProgramCacheKey = () => 'fountain-water-v2-' + impactRadius.toFixed(2);
+        m.customProgramCacheKey = () => 'fountain-water-v2'; // los radios van en uniforms: un solo programa
         m.onBeforeCompile = shader => {
           shader.uniforms.uTime = waterU.uTime;
           shader.uniforms.tNorm = { value: waterNormTex };

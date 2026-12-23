@@ -127,9 +127,10 @@ export function crearFabricaMaterialesMuralla(THREE) {
     const snowMix = opts.snowMix || 0;
     const rainStrength = opts.rainStrength != null ? opts.rainStrength : 0.22;
     const macroStrength = opts.macroStrength != null ? opts.macroStrength : 0.16;
-    const key = `fort-wall-w-${snowMix.toFixed(2)}-${rainStrength.toFixed(2)}-${macroStrength.toFixed(2)}`;
+    const key = 'fort-wall-w2' + (snowMix > 0.01 ? '-nieve' : ''); // las cantidades van en un uniform: un solo programa
     mat.customProgramCacheKey = () => key;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uDesgaste = { value: new THREE.Vector3(macroStrength, rainStrength, snowMix) };
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -149,6 +150,7 @@ export function crearFabricaMaterialesMuralla(THREE) {
           `#include <common>
           varying vec3 vFortWorldPos;
           varying vec3 vFortWorldNrm;
+          uniform vec3 uDesgaste;
           float fortHash(vec2 p) {
             p = fract(p * vec2(127.1, 311.7));
             p += dot(p, p + 43.21);
@@ -170,19 +172,19 @@ export function crearFabricaMaterialesMuralla(THREE) {
           // Variación macro en espacio mundo para eliminar cualquier repetición de sillería
           float fMacro = fortNoise(vFortWorldPos.xz * 0.14 + vec2(vFortWorldPos.y * 0.11, 2.7)) * 0.65
                        + fortNoise(vFortWorldPos.xz * 0.42 - vec2(1.3, vFortWorldPos.y * 0.35)) * 0.35;
-          diffuseColor.rgb *= (1.0 - ${macroStrength.toFixed(3)} * 0.5) + fMacro * ${macroStrength.toFixed(3)};
+          diffuseColor.rgb *= (1.0 - uDesgaste.x * 0.5) + fMacro * uDesgaste.x;
 
           // Sutiles escorrentías verticales de lluvia en paredes verticales (proyectadas sobre la tangente del lienzo)
           float wallVert = 1.0 - abs(vFortWorldNrm.y);
           vec2 wallTan = normalize(vec2(-vFortWorldNrm.z, vFortWorldNrm.x) + vec2(1e-4, 0.0));
           float streakCoord = dot(vFortWorldPos.xz, wallTan) * 1.35;
           float streak = fortNoise(vec2(streakCoord, vFortWorldPos.y * 0.14)) * fortNoise(vec2(streakCoord * 2.7, vFortWorldPos.y * 0.38));
-          float rainDark = smoothstep(0.42, 0.85, streak) * wallVert * ${rainStrength.toFixed(3)};
+          float rainDark = smoothstep(0.42, 0.85, streak) * wallVert * uDesgaste.y;
           diffuseColor.rgb *= (1.0 - rainDark);
 
           // Acumulación de nieve en remates superiores para bioma nevado
           ${snowMix > 0.01 ? `
-          float snowMask = smoothstep(0.58, 0.86, vFortWorldNrm.y + (fMacro - 0.5) * 0.16) * ${snowMix.toFixed(3)};
+          float snowMask = smoothstep(0.58, 0.86, vFortWorldNrm.y + (fMacro - 0.5) * 0.16) * uDesgaste.z;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.90, 0.94), snowMask);
           ` : ''}`
         )

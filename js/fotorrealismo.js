@@ -267,6 +267,7 @@ export class SistemaSombrasCascada {
     };
     this.sol1 = crearSecundaria('csm-cascada-media', 1024, 0.55);
     this.sol2 = crearSecundaria('csm-cascada-lejana', 1024, 1.15);
+    this.sol1.shadow.camera.userData.sombraBasta = 1; this.sol2.shadow.camera.userData.sombraBasta = 2; // js/recorte-sombras.js
     this.luces = [this.sol0, this.sol1, this.sol2];
     this._intensidadTotal = solPrincipal.intensity || 2.4;
     this._color = solPrincipal.color.clone();

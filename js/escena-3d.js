@@ -53,6 +53,8 @@ import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
 import { LagosWatery, lagoEsRealista } from './lago-wateryjs.js';
 import { unirPiezas, TIPOS_UNIBLES } from './unir-piezas.js';
 import { RecorteLejano } from './recorte-lejano.js';
+import { unaPasada } from './una-pasada.js';
+import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
 import {
   crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
@@ -2958,6 +2960,8 @@ export class Escena3D {
     await this._escenaCompleta(camara, Math.min(4000, maximo));
     const retirarHierba = this.pradera.muestras ? this.pradera.muestras() : null;
     if (this.pradera.plantas && this.pradera.plantas.densidad(this.esc)) await this.pradera.plantas.preparar(ceder);
+    if (this.o.recorteLejano && !this.o.editor) aligerarSombras(this.gElementos);
+    unaPasada(this.scene);
     fase('piezas');
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
@@ -3069,7 +3073,7 @@ export class Escena3D {
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
     if (this.o.recorteLejano && !this.o.editor) {
-      if (!this.recorte) this.recorte = new RecorteLejano(this.scene, this.gElementos);
+      if (!this.recorte) { this.recorte = new RecorteLejano(this.scene, this.gElementos); if (this.csm) this.csm.luces.forEach(ajustarRecorte); }
       this.recorte.actualizar(camara, this.fotorrealismo.perfil, performance.now() / 1000);
     }
     // Las sombras se calculan una sola vez por fotograma, aunque la escena se dibuje varias (SSAO, agua realista):
@@ -4975,6 +4979,7 @@ export class Escena3D {
     g.userData.elId = el.id;
     if (fn) { try { g.add(fn(el, this._ctx(el))); if (TIPOS_UNIBLES.has(el.tipo) && this.o.unirPiezas !== false) unirPiezas(g); } catch (e) { console.error('Error dibujando', el, e); g.add(marcadorFalta('Error: ' + el.tipo)); } }
     else g.add(marcadorFalta('Tipo sin dibujo: ' + el.tipo));
+    unaPasada(g);
     this.colocar(el, g);
     this.gElementos.add(g);
     this.objetos.set(el.id, g);
@@ -5047,6 +5052,7 @@ export class Escena3D {
         const rs = reservasDePueblo(this.esc, el, E.dentroTerrenoPueblo);
         const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null);
         p.firmaReservas = rs.firma;
+        unaPasada(p.grupo);
         p._ver = (this._verPueblos = (this._verPueblos || 0) + 1);
         // Asegura uv2 en mallas del pueblo para soportar aoMap y PBR
         p.grupo.traverse(o => { if (o.isMesh && o.geometry) asegurarUV2(o.geometry); });
