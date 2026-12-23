@@ -184,12 +184,12 @@ export class VFX {
 
   // Estela de espada: arco de anillo parcial orientado según el golpe
   // contra: contraataque, del tamaño normal pero blanca
-  estela(origen, yaw, paso, sobrecarga, contra) {
+  estela(origen, yaw, paso, sobrecarga, contra, tinte) {
     const radioInt = sobrecarga ? 0.6 : 0.9, radioExt = sobrecarga ? 4.0 : 2.7;
     const arco = paso === 2 ? Math.PI * 0.55 : Math.PI * 1.05;
     const geo = new THREE.RingGeometry(radioInt, radioExt, 36, 1, -arco / 2, arco);
     const mat = new THREE.MeshBasicMaterial({
-      color: sobrecarga ? new THREE.Color(2.4, 1.6, 0.5) : contra ? new THREE.Color(1.7, 1.7, 1.5) : new THREE.Color(0.9, 1.6, 2.2),
+      color: sobrecarga ? new THREE.Color(2.4, 1.6, 0.5) : contra ? new THREE.Color(1.7, 1.7, 1.5) : tinte ? new THREE.Color(tinte).multiplyScalar(2) : new THREE.Color(0.9, 1.6, 2.2),
       transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       depthWrite: false, toneMapped: false, alphaMap: this._texGrad
     });
@@ -297,6 +297,20 @@ export class VFX {
     });
     e.radio = 0.5;
     return e;
+  }
+
+  // Rayo quebrado que cae sobre (x, y, z)
+  rayo(x, y, z, color) {
+    const p = [], alto = 6, n = 7, q = () => Math.random() - 0.5; let a = [x + q() * 1.6, y + alto, z + q() * 1.6];
+    for (let i = 1; i <= n; i++) { // dos cintas cruzadas por tramo: se ven desde cualquier lado
+      const k = i / n, b = i === n ? [x, y + 0.2, z] : [x + q() * 1.3 * (1 - k * 0.5), y + alto * (1 - k), z + q() * 1.3 * (1 - k * 0.5)], g = 0.05;
+      for (const [dx, dz] of [[g, 0], [0, g]]) p.push(a[0] - dx, a[1], a[2] - dz, a[0] + dx, a[1], a[2] + dz, b[0], b[1], b[2], b[0] - dx, b[1], b[2] - dz, a[0] + dx, a[1], a[2] + dz, b[0] + dx, b[1], b[2] + dz);
+      a = b;
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+    this.emitir(x, y + 0.8, z, { n: 24, color, vel: 5, vida: 0.4, tam: 0.2, gravedad: 6 });
+    return this._agregar(new THREE.Mesh(geo, mat), 0.26, (e, k) => { mat.opacity = (1 - k) * (Math.random() < 0.25 ? 0.4 : 1); });
   }
 
   destello(p, color, escala) {

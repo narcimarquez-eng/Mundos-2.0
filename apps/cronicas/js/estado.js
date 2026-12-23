@@ -2,6 +2,7 @@
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
 import { crearEncargos, sanearEncargos } from './encargos.js';
+import { comercioNuevo, sanearComercio, comidaDe } from './comercio.js';
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
 
@@ -81,17 +82,17 @@ export function ganarEcos(partida, motivo) {
 // heroe: clave de ESTILOS; sin ella, valores base
 export function crearEstadoJugador(guardado, heroe) {
   const g = guardado || {};
-  const est = ESTILOS[heroe] || {};
+  const est = ESTILOS[heroe] || {}, plato = comidaDe(g) || {}; // lo que ha comido en el puesto de Samir
   const rel = g.reliquias || [];
-  const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor');
-  const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento');
+  const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
+  const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
   const esenciaMax = AJUSTES.esenciaBase;
-  const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length;
+  const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (g.frascos || 0);
   return {
     vida: vidaMax, vidaMax,
     estamina: estaminaMax, estaminaMax,
     esencia: Math.min(esenciaMax, g.esencia || 0), esenciaMax,
-    danoExtra: rel.filter(r => r === 'filo').length * 0.2 + (rel.includes('llama') ? 0.25 : 0),
+    danoExtra: rel.filter(r => r === 'filo').length * 0.2 + (rel.includes('llama') ? 0.25 : 0) + (plato.dano || 0),
     multEspada: (est.espada || 1) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo')),
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
     armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido
@@ -329,6 +330,7 @@ export function crearPartida() {
     esencia: 0,
     ecos: 0,
     mejoras: sinMejoras(),
+    ...comercioNuevo(),  // compras a Samir y runas de Bruno (comercio.js)
     campeones: [],       // campeones derrotados: no vuelven
     regiones: [],        // regiones pisadas (mapa)
     encargos: crearEncargos(),
@@ -367,6 +369,7 @@ export function deserializarPartida(texto) {
     p.campeones = Array.isArray(o.campeones) ? o.campeones : [];
     p.regiones = Array.isArray(o.regiones) ? o.regiones : [];
     p.encargos = sanearEncargos(o.encargos);
+    Object.assign(p, sanearComercio(o));
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;

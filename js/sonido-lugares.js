@@ -3,7 +3,7 @@
 //
 //   import { SonidoLugares } from '<ruta-del-motor>/js/sonido-lugares.js';
 //   const son = new SonidoLugares(audioCtx, salida, { eco });
-//   son.poner({ id: 'fuente', tipo: 'agua', x: 0, z: 150, alcance: 30, volumen: 0.5 });   // 'agua' | 'fuego' | 'gentio' | 'grillos'
+//   son.poner({ id: 'fuente', tipo: 'agua', x: 0, z: 150, alcance: 30, volumen: 0.5 });   // 'agua' | 'cascada' | 'fuego' | 'gentio' | 'grillos'
 //   son.nivel('fuente', 0.5);                       // 0–1, cambia poco a poco (p. ej. el mercado, de noche, 0)
 //   son.sonar('martillo', { x, z, alcance: 60, volumen: 0.5, tono: 1 });                    // 'martillo' | 'campana'
 //   son.voz('Hola, forastero.', { quien: 'ana', x, z, tono: 200, garganta: 1.15 });         // murmullo; otra de `quien` la corta

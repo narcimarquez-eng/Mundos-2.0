@@ -261,6 +261,13 @@ export class AudioAventura {
     }
   }
 
+  // Descarga de la Runa de Trueno: chasquido agudo y cola grave
+  rayo() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    for (const [tipo, f, v, d] of [['highpass', 2600, 0.24, 0.12], ['lowpass', 420, 0.4, 0.55]]) { const s = this._fuenteRuido(false), b = c.createBiquadFilter(), g = this._salida(true); b.type = tipo; b.frequency.value = f; this._env(g, t, 0.003, v, d); s.connect(b); b.connect(g); s.start(t, 0, d + 0.1); }
+  }
+
   onda() {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;

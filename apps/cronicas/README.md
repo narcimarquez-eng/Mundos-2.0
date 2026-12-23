@@ -249,7 +249,7 @@ en la plaza saludan en la escena de cierre. Van solos de un sitio a otro por las
 de noche se meten en casa y, si se acerca un enemigo, corren a refugiarse; los guardias, no. Al pasar cerca dicen algo en un
 bocadillo; con E (o ✋) se paran y siguen hablando. La primera frase de cada tramo orienta hacia lo que toca hacer.
 
-**Sonidos** (`_actualizarSonidos`; motor: `js/sonido-lugares.js`): la fuente, las hogueras, el gentío del mercado y de la plaza (más
+**Sonidos** (`_actualizarSonidos`; motor: `js/sonido-lugares.js`): la cascada (casi muda hasta recuperar su Sello), la fuente, las hogueras, el gentío del mercado y de la plaza (más
 fuerte cuanta más gente ha vuelto; de noche o en combate, callado), los grillos de noche, el martillo de Bruno en su yunque y la
 campana de la torre, que toca tres veces al anochecer y dos al alba. Se oyen según la distancia y el lado. Al hablar, cada uno
 murmura con su voz (`VOCES`) siguiendo el ritmo del texto: habitantes, vecinos y escenas. En la pausa, «Voces: sí/no». Todo se
@@ -257,6 +257,21 @@ sintetiza en el navegador, y al cambiar de aplicación el juego se calla.
 
 En calidad Baja solo salen cinco. Para añadir a alguien: una entrada en `CIUDADANOS` (cinco listas de frases, una por tramo),
 su sitio en `PUBLICO` y, si estrena modelo, `herramientas/aldeanos/` y `MODELOS` con `aparte: true`.
+
+### El puesto de Samir y la herrería de Bruno (`js/comercio.js`)
+
+Se paga con ecos (❖). Los dos salen en el mapa y, de cerca, en la brújula (🏺 y ⚒️); atienden también de noche y en calidad Baja.
+
+- **Samir**, en la plaza desde el primer Sello: dos frascos (+1 vial cada uno, para siempre), comida que dura 8 minutos de juego
+  (+30 de aliento, +30 de vida o +20 % de daño; solo una a la vez) y rumores, que marcan en el mapa el cofre o el campeón más cercano
+  que no conoces.
+- **Bruno**, junto a su yunque desde el segundo Sello: graba una runa en el arma a cambio de ecos y del trofeo de un campeón. Hay cuatro,
+  con tres niveles; se lleva una puesta y cambiarla es gratis. Vharek da la de Ascua (el tajo sigue quemando), Colmillo Gris la de
+  Sangre (recuperas vida), Grom la de Escarcha (los enemigos van más lentos; el Guardián y la dragona, la mitad) y Zarpa Negra la de
+  Trueno (el tercer tajo descarga rayos). La estela de la espada toma el color de la runa.
+
+Los campeones vencidos en una partida anterior cuentan como trofeo. Los efectos sobre los enemigos están en `Enemigos.quemar` y
+`Enemigos.enfriar`; los del jugador, en `_runa` (`aventura.js`).
 
 ## Poni, día y noche, música
 
@@ -307,6 +322,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | Módulo | Responsabilidad |
 |---|---|
 | `estado.js` | Lógica pura (sin Three.js ni DOM): estadísticas, daño, Sobrecarga, viales, puzles y guardado. Probado en `test/estado.test.js` |
+| `comercio.js` | Lógica pura del puesto de Samir y la herrería de Bruno: precios, comidas, rumores, runas y su guardado |
 | `audio.js` | Web Audio procedural: música (`js/musica-generativa.js`), viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
 | `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb` o Guerrero León `modelos/guerrero_leon.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |

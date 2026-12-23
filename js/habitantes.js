@@ -14,7 +14,7 @@
 // Cada habitante: papel 'paseo' (va de un sitio a otro) | 'quieto' | 'guardia' (con lanza; con `sitios` hace la ronda),
 // Un sitio con oficio: 'yunque' pone allí un yunque y quien va se queda un rato dándole al martillo.
 // al: { golpe(h), charla(h) } (opción del constructor) avisa de cada martillazo y de cuándo toma la palabra: para el sonido.
-// casa: a dónde se recoge de noche o si hay peligro (sin casa, se queda); si no tiene x y z, empieza en el primero de sus sitios, falda: true (pasos más cortos), alto: 0,95–1,05.
+// casa: a dónde se recoge de noche o si hay peligro (sin casa, se queda; con trasnocha: true solo huye a ella); si no tiene x y z, empieza en el primero de sus sitios, falda: true (pasos más cortos), alto: 0,95–1,05.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
@@ -174,7 +174,7 @@ export class Habitantes {
     const activo = this.lista.some(h => Math.hypot(pos.x - h.x, pos.z - h.z) < ACTIVO);
     if (activo && this.nav && this.nav.lista) this.nav.actualizar(dt);
     for (const h of this.lista) {
-      const d = Math.hypot(pos.x - h.x, pos.z - h.z), cerca = d < ACTIVO, quiereCasa = noche && h.casa && h.papel !== 'guardia' && !h.fiesta;
+      const d = Math.hypot(pos.x - h.x, pos.z - h.z), cerca = d < ACTIVO, quiereCasa = noche && h.casa && !h.trasnocha && h.papel !== 'guardia' && !h.fiesta;
       if (!cerca) { // nadie lo ve: directamente donde le toque
         if (h.fiesta) continue;
         if (quiereCasa !== h.dentro) { this._soltar(h); if (quiereCasa) { h.dentro = true; h.raiz.visible = false; } else { const q = h.puesto || h; this._salir(h, q.x, q.z); h.lugar = h.puesto || h.lugar; h.estado = 'quieto'; } }

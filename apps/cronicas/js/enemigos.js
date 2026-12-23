@@ -385,17 +385,37 @@ export class GestorEnemigos {
   }
 
   // Daño al enemigo. fuente: 'espada' | 'lanza' | 'onda'
+  // fuente: 'espada' | 'lanza' | 'onda' | 'trueno' | 'quema' (daño que sigue tras el tajo: ni empuja ni interrumpe)
   golpear(e, dano, fuente, desde, critico) {
     if (e.muerto) return false;
+    const leve = fuente === 'quema';
     if (e.invulnerable) {
+      if (leve) return false;
       this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.6, e.pos.z), '#9fe6ff', 10);
       this.audio && this.audio.impactoMetal(false);
       return false;
     }
     e.vida -= dano;
-    if (this.al.golpe) this.al.golpe(e, dano, !!critico);
-    e.flash = 0.12;
+    if (this.al.golpe) this.al.golpe(e, dano, !!critico, fuente);
     const alto = e.modelo.userData.altura;
+    if (!leve) this._acusar(e, dano, fuente, desde, alto);
+    if (e.vida <= 0) {
+      e.vida = 0; e.muerto = true; e.tMuerto = 0;
+      this._cancelarTelegrafo(e);
+      this.vfx.emitir(e.pos.x, e.pos.y + alto * 0.5, e.pos.z, { n: e.tipo === 'guardian' ? 220 : 50, color: e.tipo === 'acolito' ? '#7fe0ff' : '#ffb24a', vel: e.tipo === 'guardian' ? 14 : 6, vida: 1.4, tam: 0.35, gravedad: 4, dispersion: alto * 0.4 });
+      if (this.al.muerte) this.al.muerte(e);
+    } else if (e.tipo === 'guardian' && e.fase === 1 && e.vida <= e.vidaMax * 0.5) {
+      e.fase = 2; e.fase2Lista = false;
+      this._cancelarTelegrafo(e);
+      e.estado = 'transicion'; e.tEstado = 0;
+      if (this.al.faseJefe) this.al.faseJefe(2);
+    } else if (e.tipo === 'guardian' && e.fase === 2 && e.vida <= e.vidaMax * 0.25) { e.fase = 3; e.siguiente = 'lluvia'; if (this.al.faseJefe) this.al.faseJefe(3); }
+    return true;
+  }
+
+  // Cómo encaja un golpe: chispas, sonido, interrupciones y empuje
+  _acusar(e, dano, fuente, desde, alto) {
+    e.flash = 0.12;
     this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + alto * 0.55, e.pos.z), fuente === 'lanza' ? '#8fe8ff' : '#ffd27a', fuente === 'onda' ? 30 : 18);
     if (this.audio) { if (e.tipo === 'acolito') this.audio.cristal(2); else this.audio.impactoMetal(dano > 25); }
     // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
@@ -418,18 +438,27 @@ export class GestorEnemigos {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
-    if (e.vida <= 0) {
-      e.vida = 0; e.muerto = true; e.tMuerto = 0;
-      this._cancelarTelegrafo(e);
-      this.vfx.emitir(e.pos.x, e.pos.y + alto * 0.5, e.pos.z, { n: e.tipo === 'guardian' ? 220 : 50, color: e.tipo === 'acolito' ? '#7fe0ff' : '#ffb24a', vel: e.tipo === 'guardian' ? 14 : 6, vida: 1.4, tam: 0.35, gravedad: 4, dispersion: alto * 0.4 });
-      if (this.al.muerte) this.al.muerte(e);
-    } else if (e.tipo === 'guardian' && e.fase === 1 && e.vida <= e.vidaMax * 0.5) {
-      e.fase = 2; e.fase2Lista = false;
-      this._cancelarTelegrafo(e);
-      e.estado = 'transicion'; e.tEstado = 0;
-      if (this.al.faseJefe) this.al.faseJefe(2);
-    } else if (e.tipo === 'guardian' && e.fase === 2 && e.vida <= e.vidaMax * 0.25) { e.fase = 3; e.siguiente = 'lluvia'; if (this.al.faseJefe) this.al.faseJefe(3); }
-    return true;
+  }
+
+  // Efectos de las runas de Bruno (comercio.js). quemar: `total` de daño repartido en `dur` segundos; enfriar: `k` más lento
+  quemar(e, total, dur) { if (e.muerto || e.invulnerable) return; const q = e.quema || (e.quema = { queda: 0, tic: 0.5, t: 0 }); q.queda += total; q.t = dur; }
+  enfriar(e, k, dur) { if (e.muerto || e.invulnerable) return; e.frio = { k: e.tipo === 'guardian' || e.tipo === 'dragon' ? k / 2 : k, t: dur }; } // a los grandes, la mitad
+  // Devuelve cuánto le corre el tiempo a este enemigo (1 = normal)
+  _efectos(e, dt) {
+    const q = e.quema, f = e.frio, y = e.pos.y + e.modelo.userData.altura * 0.5;
+    if (q) {
+      q.t -= dt; q.tic -= dt;
+      if (Math.random() < dt * 22) this.vfx.emitir(e.pos.x, y, e.pos.z, { color: '#ff8a3a', vel: 0.5, subida: 2, vida: 0.6, tam: 0.24, dispersion: e.radio * 1.4 });
+      if (q.tic <= 0 || q.t <= 0) { // lo que queda, a partes iguales hasta apagarse
+        const d = Math.round(q.t < 0.25 ? q.queda : q.queda * 0.5 / (q.t + 0.5));
+        q.tic += 0.5; q.queda -= d; if (d > 0) this.golpear(e, d, 'quema');
+      }
+      if (q.t <= 0 || e.muerto) e.quema = null;
+    }
+    if (!f) return 1;
+    if (Math.random() < dt * 14) this.vfx.emitir(e.pos.x, y, e.pos.z, { color: '#bfeeff', vel: 0.3, subida: -0.6, vida: 0.8, tam: 0.18, dispersion: e.radio * 1.6 });
+    if ((f.t -= dt) <= 0) e.frio = null;
+    return 1 - f.k;
   }
 
   _cancelarTelegrafo(e) {
@@ -612,7 +641,9 @@ export class GestorEnemigos {
   actualizar(dt, jugador, cam) {
     const jp = jugador.pos;
     this._reloj = (this._reloj || 0) + dt;
+    const dtReal = dt;
     for (const e of this.lista) {
+      dt = !e.muerto && (e.quema || e.frio) ? dtReal * this._efectos(e, dtReal) : dtReal; // entumecido, su tiempo corre más despacio
       e.t += dt; e.tEstado += dt;
       if (e.flash > 0) e.flash -= dt;
       if (e.muerto) {
@@ -652,6 +683,7 @@ export class GestorEnemigos {
       this._barra(e, cam, dist);
       if (e.campeon && dist < 60 && Math.random() < dt * 14) this.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.5, e.pos.z, { color: e.color, vel: 0.5, subida: 1.3, vida: 1, tam: 0.2, dispersion: 1.1 });
     }
+    dt = dtReal;
     this._actualizarOrbes(dt, jugador);
     this._actualizarFlechas(dt, jugador);
     this._actualizarBolas(dt, jugador);
