@@ -33,6 +33,14 @@ export const MODELOS = {
   curro: { url: base + 'curro.glb', altura: 1.84, mide: 2.05, nombre: 'Curro' },
   rosario: { url: base + 'rosario.glb', altura: 1.7, mide: 2.03, nombre: 'Rosario' },
   ermitano: { url: base + 'ermitano.glb', altura: 1.8, mide: 2.08, nombre: 'Ermitaño' },
+  // Gente de la Ciudadela (js/ciudadanos.js): como los vecinos, pero con piernas y una malla ligera de lejos. No se
+  // cargan con el resto (aparte: true), sino uno a uno con el juego ya en marcha
+  guardia: { url: base + 'guardia.glb', altura: 1.86, mide: 2.05, aparte: true, nombre: 'Guardia' },
+  herrero: { url: base + 'herrero.glb', altura: 1.86, mide: 2.06, aparte: true, nombre: 'Herrero' },
+  panadera: { url: base + 'panadera.glb', altura: 1.68, mide: 2.09, aparte: true, nombre: 'Panadera' },
+  mercader: { url: base + 'mercader.glb', altura: 1.8, mide: 2.07, aparte: true, nombre: 'Mercader' },
+  mozo: { url: base + 'mozo.glb', altura: 1.7, mide: 2.05, aparte: true, nombre: 'Aprendiz' },
+  tejedora: { url: base + 'tejedora.glb', altura: 1.7, mide: 2.04, aparte: true, nombre: 'Tejedora' },
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
   // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.
@@ -55,7 +63,7 @@ let loader = null;
 // personajes se cargan al elegirlos). Devuelve { clave: { scene, clips, escala, def } } con todos los cargados.
 export async function cargarModelos(alProgreso, personaje = 'caballero') {
   if (!loader) loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const claves = Object.keys(MODELOS).filter(k => !MODELOS[k].jugable || k === personaje);
+  const claves = Object.keys(MODELOS).filter(k => (!MODELOS[k].jugable && !MODELOS[k].aparte) || k === personaje);
   let hechos = 0;
   await Promise.all(claves.map(async k => {
     if (cache.has(k)) { hechos++; return; }

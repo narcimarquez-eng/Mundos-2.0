@@ -20,6 +20,8 @@ import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, gua
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { Navegacion } from '../../../js/navegacion.js';
+import { Habitantes } from '../../../js/habitantes.js';
+import { CIUDADANOS, PUBLICO, frase, presentes, tramo } from './ciudadanos.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto } from './historia.js';
 import { ESCENAS, PLAZA, duracion } from './escenas.js';
@@ -204,7 +206,8 @@ export class ModoAventura {
         faseJefe: n => this.faseJefe(n)
       }
     });
-    navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; });
+    this.gente = new Habitantes({ scene: this.scene, escena: this.escena, alturaEn }); this._modelosGente = {}; this._dichos = {};
+    navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; if (this.gente) this.gente.nav = n; });
     this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
     this.jugador.setVisible(false);
@@ -281,7 +284,7 @@ export class ModoAventura {
     this.hud.setJuegoVisible(true);
     this.hud.ecosListos(hayMejoraDisponible(this.partida));
     this._pasoVisto = undefined; this._capVisto = undefined; this._tCapitulo = nueva ? 0 : 1.2; this._destinoGuia = null; this._escenaCap = !!nueva;
-    this.vecinos.reunir(null);
+    this.vecinos.reunir(null); this.gente.reunir(null); this._cargarGente(); this._poblarCiudad();
     this.hud.aviso(nueva ? 'El Umbral se resquebraja…' : 'Retomas tu travesía…', 3);
     this.guardar();
     this._bloquearPuntero();
@@ -354,6 +357,7 @@ export class ModoAventura {
     if (this.enemigos) this.enemigos.destruir();
     if (this.nav) this.nav.destruir();
     liberarModelos();
+    if (this.gente) this.gente.destruir();
     if (this.vecinos) this.vecinos.destruir();
     if (this.guia) this.guia.destruir();
     if (this.pastoreo) this.pastoreo.destruir();
@@ -789,10 +793,11 @@ export class ModoAventura {
     const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
     if (r.pisada) this.audio.paso(this.jugador.superficie);
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
-    this.vecinos.apartar(this.jugador.pos);
+    this.vecinos.apartar(this.jugador.pos); this.gente.apartar(this.jugador.pos);
     this.apagadas.apartar(this.jugador.pos);
     // en una escena los vecinos que salen miran a la cámara; en la plaza, al héroe
     this.vecinos.actualizar(dtJ, this.partida, this.foco && !this.vecinos.reunidos ? this.camara.position : this.jugador.pos, this.vfx);
+    this._actualizarGente(dtJ);
     this.escena.espantarAnimales(this.jugador, this.jugador.pos, { fuerza: this.jugador.montado ? 1.35 : r.corriendo ? 1.2 : 1 }); // los animales los lleva el motor
     this.pastoreo.actualizar(dtJ, this.partida, this.jugador, this.enemigos.lista, { yawCamara: this.camAv.yaw, fuera: !!this.fase });
     this._actualizarHora(dtJ);
@@ -1288,7 +1293,7 @@ export class ModoAventura {
   _epilogo() {
     const h = PLAZA.heroe;
     this.jugador.colocar(h.x, h.z, h.yaw); this.camAv.yaw = h.yaw + Math.PI; this.camAv.pitch = 0.2;
-    this.vecinos.reunir(PLAZA); this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay);
+    this._poblarCiudad(); this.vecinos.reunir(PLAZA); this.gente.reunir(PUBLICO); this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay);
     this._pisarRegion(regionEn(h.x, h.z)); this.guardar();
     this._fiesta = 0;
     this._escena(ESCENAS.final, () => {
@@ -1314,7 +1319,7 @@ export class ModoAventura {
   }
   // Las doce, de noche, junto al Ermitaño
   _nocheDeLasDoce() {
-    this.hud.cerrarPanel(); this.vecinos.reunir(null); acabarDoce(this.partida);
+    this.hud.cerrarPanel(); this.vecinos.reunir(null); this.gente.reunir(null); acabarDoce(this.partida);
     this.jugador.colocar(105.5, 123.5, 2.4); this.camAv.yaw = 2.6; this.camAv.pitch = 0.2;
     this.ciclo.ponerHora(21.2); this._nocheAntes = true; this._faros = true;
     this._escena(ESCENAS.doce, () => { this._faros = false; this.obtenerReliquia('llama'); });
@@ -1395,6 +1400,7 @@ export class ModoAventura {
     if (!obj) return;
     if (obj.tipo === 'vecino') { this._hablar(obj.id); return; }
     if (obj.tipo === 'poni') { this._montar(); return; }
+    if (obj.tipo === 'gente') { this._decir(obj.h, true); return; }
     if (obj.tipo === 'oveja') { this.pastoreo.llamar(obj.o, this.jugador.pos); this.hud.aviso('La oveja te sigue: llévala al corral del molino', 2.4); return; }
     if (obj.tipo === 'saco') {
       const av = avanzarEncargo(this.partida, 'saco', obj.i);
@@ -1417,8 +1423,56 @@ export class ModoAventura {
     if (m) return m;
     const a = this.apagadas.interactuable(p);
     if (a) return a;
+    const g = !this.jugador.montado && this.gente.cerca(p, 2.3);
+    if (g && !(this._dicho && this._dicho.h === g) && frase(g.id, this.partida)) return { tipo: 'gente', h: g, texto: E + 'Hablar con ' + g.nombre.split(',')[0] };
     if (this.poni && !this.jugador.montado && this.poni.distancia(p) < PONI.cerca) return { tipo: 'poni', texto: E + 'Montar' };
     return null;
+  }
+
+  // ---- La gente de la Ciudadela (js/ciudadanos.js) ----
+  // Sus modelos llegan de uno en uno con el juego en marcha: no alargan la carga
+  async _cargarGente() {
+    if (this._cargandoGente) return; this._cargandoGente = true;
+    for (const k of new Set(CIUDADANOS.map(c => c.modelo))) {
+      const m = await cargarModelo(k).catch(() => null);
+      if (!this.activo) return;
+      if (!m) continue;
+      const tex = new Set(); m.scene.traverse(o => { if (o.material) for (const q of Object.values(o.material)) if (q && q.isTexture) tex.add(q); });
+      for (const t of tex) { this.renderer.initTexture(t); await new Promise(r => setTimeout(r, 40)); if (!this.activo) return; }
+      this._modelosGente[k] = m; this._poblarCiudad();
+    }
+  }
+  // Pone a los que ya han vuelto según la historia y quita a los que aún no
+  _poblarCiudad() {
+    this._tramoGente = tramo(this.partida); this._dichos = {};
+    const l = presentes(this.partida, this.nivelCalidad === 'baja' ? 5 : 99), g = this.gente;
+    for (const h of [...g.lista]) if (!l.some(c => c.id === h.id)) g.quitar(h.id);
+    for (const c of l) if (this._modelosGente[c.modelo] && !g.lista.some(h => h.id === c.id)) g.poner({ ...c, datos: this._modelosGente[c.modelo] });
+  }
+  _actualizarGente(dt) {
+    if (this._tramoGente !== tramo(this.partida)) this._poblarCiudad();
+    if ((this._tPeligros = (this._tPeligros || 0) - dt) <= 0) { this._tPeligros = 0.3; this._peligros = this.enemigos.lista.filter(e => !e.muerto).map(e => e.pos); }
+    const p = this.jugador.pos;
+    this.gente.actualizar(dt, { pos: this.foco && !this.gente.reunidos ? this.camara.position : p, camara: this.camara, noche: this.ciclo.esNoche, peligros: this._peligros });
+    // al pasar a su lado dicen algo, sin tener que parar
+    const d = this._dicho;
+    if (d && ((d.t -= dt) <= 0 || d.h.dentro || Math.hypot(d.h.x - p.x, d.h.z - p.z) > 9)) this._dicho = null;
+    if (!this._dicho && this.estado === 'juego' && !(this._tPelea > 0)) {
+      const h = this.gente.cerca(p, 3.2);
+      if (h && h.estado !== 'huye' && !(this._dichos[h.id] && this.gente.t - this._dichos[h.id].t < 45)) this._decir(h, false);
+    }
+    const q = this.estado === 'juego' && this._dicho, v = this._v2;
+    if (!q) { this.hud.dicho(null); return; }
+    v.set(q.h.x, q.h.y + 2.15, q.h.z).project(this.camara);
+    if (v.z > 1) { v.x = 0; v.y = 0; } // a la espalda de la cámara: en el centro
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.hud.dicho(q.h.nombre, q.texto, r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height);
+  }
+  _decir(h, parar) {
+    const s = this._dichos[h.id] || (this._dichos[h.id] = { n: 0 }), texto = frase(h.id, this.partida, s.n++);
+    if (!texto) return;
+    s.t = this.gente.t; this._dicho = { h, texto, t: 2.2 + texto.length * 0.045 };
+    this.gente.hablar(h, this._dicho.t, parar); if (parar) this.audio.ui();
   }
 
   _avisoEncargo(a) {

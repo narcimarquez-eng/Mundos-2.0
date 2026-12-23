@@ -1099,6 +1099,7 @@
       { k: 'cfg.casaVar', n: 'Variación de casas', t: 'sel', op: [['alta', 'Variada (texturas, tamaños y giros)'], ['libre', 'Orientación libre (90°/360°)'], ['alineada', 'Alineadas a la calle']] },
       { k: 'cfg.seed', n: 'Semilla', t: 'num', min: 1, max: 99999, paso: 1 },
       { k: 'cfg.hasWalls', n: 'Murallas defensivas', t: 'bool' },
+      { k: 'puertasCaminos', n: 'Puertas donde llegan los caminos', t: 'bool' },
       { k: 'cfg.hasRiver', n: 'Río interior', t: 'bool' },
       NUM('nivel', 'Nivel RPG', 1, 99, 1),
       { k: 'notas', n: 'Notas', t: 'texto' }

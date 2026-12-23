@@ -35,8 +35,8 @@ try {
     const raiz = E.mannequinRoot, fuera = [];
     // lo que añade el estudio de armadura, y el cuerpo que tapa la ropa
     raiz.traverse(m => { if (!m.isMesh) return; let ruta = ''; for (let q = m; q && q !== raiz; q = q.parent) ruta += q.name + '<';
-      if (/Spaulder|SweepWings|Armor_torso_upperarm|cornea|Hand_._(Finger|Thumb|Palm)|(Thigh|Shin|Foot)_[LR]_|PielPie|^<foot_|^<hand_/.test(ruta)) { m.visible = false; fuera.push(m.name); } });
-    const nodos = ['Neck', 'Head', 'UpperArm_L', 'UpperArm_R', 'Forearm_L', 'Forearm_R', 'hand_L', 'hand_R'];
+      if (/Spaulder|SweepWings|Armor_|cornea|Hand_._(Finger|Thumb|Palm)|Foot_[LR]_|PielPie|^<foot_|^<hand_/.test(ruta) || (!v.pantalon && /(Thigh|Shin)_[LR]_/.test(ruta))) { m.visible = false; fuera.push(m.name); } });
+    const nodos = ['Neck', 'Head', 'UpperArm_L', 'UpperArm_R', 'Forearm_L', 'Forearm_R', 'hand_L', 'hand_R'].concat(v.anda ? ['Thigh_L', 'Thigh_R', 'Shin_L', 'Shin_R'] : []);
     const o = I.buildLightweightExportScene({ maxTex: 1024, simplifyRatio: 1, clips: [{ tracks: nodos.map(n => ({ name: n + '.quaternion' })) }] });
     const glb = await new Promise((ok, no) => new THREE.GLTFExporter().parse(o.scene, ok, no, { binary: true, maxTextureSize: 1024 }));
     const b = new Uint8Array(glb); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));

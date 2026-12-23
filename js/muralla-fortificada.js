@@ -405,6 +405,25 @@ function pintarDesgasteVertical(THREE, mesh, invParentMatrix, getGroundY, profil
 }
 
 // --- Planta poligonal fortificada ligeramente irregular ---
+// Gira la planta lo justo para que los caminos del mapa la crucen por mitad de un lienzo y no por una torre.
+// caminos: [{ pts: [{ x, z }], width }] en coordenadas del pueblo
+export function giroParaCaminos(verts, caminos) {
+  const nv = verts.length, paso = Math.PI * 2 / nv, lado = (vs, k) => [vs[k], vs[(k + 1) % nv]];
+  const girar = g => verts.map(v => ({ x: v.x * Math.cos(g) - v.z * Math.sin(g), z: v.x * Math.sin(g) + v.z * Math.cos(g), r: v.r, ang: v.ang + g }));
+  let mejor = null;
+  for (let i = 0; i < 48; i++) {
+    const vs = girar((i % 2 ? 1 : -1) * Math.ceil(i / 2) / 48 * paso); // de menos a más giro
+    let holgura = 99, suma = 0;
+    for (const c of caminos) for (let q = 1; q < c.pts.length; q++) for (let k = 0; k < nv; k++) {
+      const [a, b] = lado(vs, k), h = intersectarSegmentos2D(c.pts[q - 1], c.pts[q], a, b);
+      if (h) { const d = Math.min(Math.hypot(h.x - a.x, h.z - a.z), Math.hypot(h.x - b.x, h.z - b.z), 14); holgura = Math.min(holgura, d); suma += d; }
+    }
+    const nota = holgura * 100 + suma;
+    if (!mejor || nota > mejor.nota + 1e-6) mejor = { nota, vs };
+  }
+  return mejor.vs;
+}
+
 function generarPoligonoMuralla(townRadius, seed) {
   const nVerts = townRadius >= 64 ? 14 : (townRadius >= 44 ? 12 : 10);
   const verts = [];
@@ -522,7 +541,9 @@ export function construirMurallaFortificada(THREE, ctx) {
   const MERLON_H = 1.08;       // cresta final ~8.65 m
 
   // 1. Generar polígono fortificado irregular
-  const verts = generarPoligonoMuralla(townRadius, cfg.seed);
+  const caminos = cfg.caminosMapa || []; // caminos del escenario que llegan al pueblo (props.puertasCaminos)
+  let verts = generarPoligonoMuralla(townRadius, cfg.seed);
+  if (caminos.length) verts = giroParaCaminos(verts, caminos);
   const nEdges = verts.length;
 
   const edges = [];
@@ -590,6 +611,7 @@ export function construirMurallaFortificada(THREE, ctx) {
     }
   };
 
+  caminos.forEach(c => intersectarPolilineaConPoligono(c.pts, c.width)); // primero: ninguna calle les quita el sitio
   (streets || []).forEach(st => {
     if (!st || (st.id && st.id.startsWith('acceso-'))) return;
     intersectarPolilineaConPoligono(st.pts, st.width);

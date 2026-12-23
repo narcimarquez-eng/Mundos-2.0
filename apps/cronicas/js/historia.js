@@ -25,7 +25,7 @@ export const CAPITULOS = [
     num: 'I', nombre: 'El pan del valle', sello: 'bosque', encargos: ['curro'],
     intro: 'La grieta de la cumbre ha dejado al valle sin caravanas y sin pan. Los tótems del bosque duermen, y el alcalde guarda la runa que los despierta.',
     pasos: [
-      ...encargo('curro', 'Busca a Curro, el alcalde, en la plaza de la Ciudadela'),
+      ...encargo('curro', 'Busca a Curro, el alcalde, junto a la puerta de la Ciudadela'),
       { texto: () => 'Gasta tus ecos en la Forja rúnica de una hoguera', destino: { tipo: 'forja' }, hecho: p => Object.values(p.mejoras).some(n => n > 0) },
       sello('bosque', () => 'Gira los tótems del bosque: el haz debe pasar por los tres y llegar al santuario')
     ]

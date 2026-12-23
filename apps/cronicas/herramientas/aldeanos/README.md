@@ -1,4 +1,4 @@
-# Vecinos (Curro, Rosario y el Ermitaño)
+# Vecinos y gente de la Ciudadela
 
 Salen del estudio de [Armaduras-glb](https://github.com/narcimarquez-eng/Armaduras-glb) (rama
 `claude/wonderful-meitner-kg19oz`): caras de MakeHuman (CC0) con sus gestos, pelo en mechones y ropa hecha en Blender para
@@ -22,3 +22,6 @@ node componer.mjs rosario rosario.bruto.glb <Mundos-2.0>/apps/cronicas/modelos/r
   sin giro, así que `js/vecinos.js` los mueve con ángulos sencillos: respira, mira al jugador, saluda y gesticula al hablar.
 - Para otro vecino: una entrada en `vecinos.mjs`, otra en `MODELOS` (`js/modelos.js`; `mide` es el «alto» que escribe
   `componer.mjs`) y otra en `VECINOS` (`js/encargos.js`).
+- **Los que andan** (`anda: true` en `vecinos.mjs`: guardia, herrero, panadera, mercader, mozo y tejedora) llevan además
+  `MusloD/I` › `PantorrillaD/I`, faldas que siguen a las piernas, menos triángulos y texturas, y una segunda malla, «Lejos», de
+  unos 2 400 triángulos. Los mueve `js/habitantes.js` del motor. `pantalon: true` deja ver las piernas del cuerpo.

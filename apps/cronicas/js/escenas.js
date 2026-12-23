@@ -39,7 +39,7 @@ export const ESCENAS = {
     { de: [11.6, 154.2, 2.1], a: [9.6, 152.6, 1.75], mira: [7.6, 149, 1.45], quien: 'curro', texto: '«¡Han vuelto las caravanas! Y todas traen la misma pregunta: ¿quién ha sido?».' },
     { de: [8.6, 154.2, 2.1], a: [10.5, 152.7, 1.75], mira: [12.4, 149.2, 1.45], quien: 'rosario', texto: '«Escucha… Es la cascada. Vuelve a cantar, como cuando yo era niña».' },
     { de: [17, 150.6, 2], a: [15.9, 149, 1.75], mira: [12.6, 146.2, 1.45], quien: 'ermitano', texto: '«Esta noche nadie hace guardia. Hacía siglos que no podíamos decirlo».' },
-    { de: [10, 154.5, 2.4], a: [18, 157, 8], mira: [10, 147, 1.5], miraA: [6.5, 140, 2.6], texto: 'Así se cerró el Umbral Roto. Y así empezó a contarse, en esta misma plaza, su crónica.' }
+    { de: [10, 154.5, 2.4], a: [14, 156, 7.5], mira: [10, 147, 1.5], miraA: [6.5, 140, 2.6], texto: 'Así se cerró el Umbral Roto. Y así empezó a contarse, en esta misma plaza, su crónica.' }
   ]
 };
 
