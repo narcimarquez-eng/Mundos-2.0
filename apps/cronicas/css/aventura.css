@@ -214,6 +214,12 @@ body.av-tactil .av-b-salir { font-size: 0; } body.av-tactil .av-b-salir::before 
 .av-panel.av-vitrina { justify-content: flex-end; padding-right: 4vw; background: linear-gradient(90deg, transparent 35%, rgba(5,4,3,0.7)); }
 .av-vitrina .av-caja { min-width: min(400px, 50vw); max-width: 460px; }
 .av-calidad li:hover { border-color: rgba(255,210,122,0.7); }
+.av-heroes { grid-template-columns: 1fr 1fr; }
+.av-heroes li { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 8px; text-align: center; }
+.av-ficha { margin: 10px 0 8px; padding: 10px 14px; border-left: 2px solid #ffd27a; background: rgba(0,0,0,0.25); }
+.av-ficha b { color: #ffdca0; font-family: 'Cinzel', Georgia, serif; letter-spacing: 0.06em; }
+.av-ficha p { margin: 4px 0 0 !important; font-size: 14px !important; line-height: 1.4 !important; }
+.av-ficha .av-estilo { color: #ffd27a; }
 
 /* Ecos, números de daño y Forja rúnica */
 .av-ecos .av-ico { color: #c9a6ff; text-shadow: 0 0 8px rgba(180,130,255,0.8); }

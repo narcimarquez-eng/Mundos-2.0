@@ -3,7 +3,7 @@
 // window.WorldAPI y toma el control de la cámara. Al salir libera sus recursos y llama a ctx.alSalir.
 import * as THREE from 'three';
 import {
-  AJUSTES, CLAVE_GUARDADO, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza,
+  AJUSTES, CLAVE_GUARDADO, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza, porLaEspalda,
   recibirDano, ganarEsencia, activarSobrecarga, beberVial, descansar, crearPartida, sellosActivos,
   ESTILOS, MEJORAS, NIVEL_MEJORA_MAX, costeMejora, comprarMejora, hayMejoraDisponible, ganarEcos, recalcularJugador,
   costeGolpe, costeLanza, esquivaPerfecta, usarContraataque,
@@ -14,7 +14,7 @@ import { VFX } from './vfx.js';
 import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, cargarModelo, liberarModelos } from './modelos.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
-import { GestorEnemigos, CAMPEONES } from './enemigos.js';
+import { GestorEnemigos, CAMPEONES, crearFlecha } from './enemigos.js';
 import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
 import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
@@ -494,9 +494,8 @@ export class ModoAventura {
     this._soltarPuntero();
     if (this.estado === 'juego') this.estado = 'pausa';
     if (enTitulo) this._verHeroe(true);
-    const filas = Object.entries(PERSONAJES).map(([k, p]) =>
-      `<li data-op="${k}"${k === this.personaje ? ' class="av-sel"' : ''}><b>${k === this.personaje ? '✓ ' : ''}${p.nombre}</b><br><span>${p.desc}<br><b>${ESTILOS[k].texto}</b></span></li>`).join('');
-    const html = `<ul class="av-calidad">${filas}</ul><p style="text-align:center;font-size:13px;opacity:.85">Puedes cambiar de héroe cuando quieras: conservas mejoras, ecos y reliquias.</p>`;
+    const P = PERSONAJES[this.personaje], filas = Object.entries(PERSONAJES).map(([k, p]) => `<li data-op="${k}"${k === this.personaje ? ' class="av-sel"' : ''}><b>${p.nombre}</b></li>`).join('');
+    const html = `<ul class="av-calidad av-heroes">${filas}</ul><div class="av-ficha"><b>${P.nombre}</b><p>${P.desc}</p><p class="av-estilo">${ESTILOS[this.personaje].texto}</p></div><p style="text-align:center;font-size:13px;opacity:.85">Al cambiar conservas mejoras, ecos y reliquias.</p>`;
     const elegir = async k => {
       if (k === this.personaje || this._cambiandoPersonaje) return;
       this._cambiandoPersonaje = true;
@@ -961,6 +960,7 @@ export class ModoAventura {
   // ---------------------------------------------------------------------------
   _actualizarAtaque(dt) {
     const ju = this.jugador;
+    ju.ritmo = this.j.ritmo;
     const r = ju.actualizarAtaque(dt);
     if (!r) return;
     if (r.nuevoPaso != null) {
@@ -974,8 +974,9 @@ export class ModoAventura {
     if (this.enemigos.cortarFlechas(ju.pos, sc ? 3.4 : 2.6)) { this.hud.aviso('¡Flecha cortada!', 0.9); ganarEsencia(this.j, 'golpe'); }
     if (r.empieza) {
       a.contra = usarContraataque(this.j);
-      this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra, (a.runa = runaPuesta(this.partida)) && a.runa.color);
-      this.audio.tajo(a.paso, sc);
+      a.runa = runaPuesta(this.partida);
+      if (this.j.flechas) this._tirarFlecha(a);
+      else { this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra, a.runa && a.runa.color); this.audio.tajo(a.paso, sc); }
       const n = this.enemigos.reflejarOrbes(ju.pos, ju.yaw, sc ? 4.2 : 3.2);
       if (n) { this.hud.aviso('¡Orbe devuelto!', 1); this.hitStop = 0.05; }
       // cristales de enlace del jefe
@@ -984,7 +985,8 @@ export class ModoAventura {
       const re = this.mundo.golpearEnlace(pg, sc ? 4 : 3);
       if (re) this._resultadoEnlace(re);
     }
-    const alcance = sc ? 4.0 : 2.8;
+    if (this.j.flechas) return; // el daño lo lleva la flecha
+    const alcance = (sc ? 4.0 : 2.8) + this.j.alcance;
     const arcoMedio = a.paso === 2 ? 0.55 : 1.15;
     for (const e of this.enemigos.lista) {
       if (e.muerto || a.golpeados.has(e)) continue;
@@ -995,10 +997,11 @@ export class ModoAventura {
       dif = Math.atan2(Math.sin(dif), Math.cos(dif));
       if (Math.abs(dif) > arcoMedio && d > e.radio + 0.6) continue;
       a.golpeados.add(e);
-      const dano = danoGolpe(this.j, a.paso, a.contra);
-      const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos, a.contra);
+      const detras = this.j.espalda > 1 && porLaEspalda(e.yaw, dx, dz), dano = Math.round(danoGolpe(this.j, a.paso, a.contra) * (detras ? this.j.espalda : 1));
+      const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos, a.contra || detras);
       if (ok) {
         ganarEsencia(this.j, 'golpe'); this._runa(a, e, dano);
+        if (a.paso === 2 && this.j.remate) this.enemigos.quemar(e, dano * this.j.remate, EFECTO.quema);
         const fuerte = a.paso === 2 || a.contra;
         this.hitStop = fuerte ? 0.11 : 0.065;
         this.camAv.sacudir(fuerte ? 0.45 : 0.22);
@@ -1051,6 +1054,23 @@ export class ModoAventura {
     const origen = new THREE.Vector3(ju.pos.x, ju.pos.y + 1.55, ju.pos.z);
     const f = ju.adelante(this._v1);
     origen.addScaledVector(f, 0.6);
+    const vel = this._apuntar().sub(origen).normalize().multiplyScalar(58);
+    if (!this._geoLanza) {
+      this._geoLanza = new THREE.CylinderGeometry(0.05, 0.12, 1.6, 6).rotateX(Math.PI / 2);
+      this._matLanza = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.4, 3.0), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    }
+    const m = new THREE.Mesh(this._geoLanza, this._matLanza);
+    m.position.copy(origen);
+    m.lookAt(origen.clone().add(vel));
+    this.scene.add(m);
+    this.lanzas.push({ m, vel, vida: 1.4, dano: danoLanza(this.j), saltos: this.j.rebotes, dados: new Set() });
+    this.audio.lanza();
+    this.vfx.destello(origen, '#9fe8ff', 1.4);
+  }
+
+  // A dónde va un disparo: lo fijado, o lo que esté más alineado con la mira
+  // (suelto: tiro rápido del arco, basta con mirar hacia el enemigo; importa poco la altura de la cámara)
+  _apuntar(suelto) {
     let objetivo;
     if (this.fijado) objetivo = new THREE.Vector3(this.fijado.pos.x, this.fijado.pos.y + this.fijado.modelo.userData.altura * 0.55, this.fijado.pos.z);
     else {
@@ -1068,18 +1088,37 @@ export class ModoAventura {
       }
       if (mejor) objetivo = mejor.clone();
     }
-    const vel = objetivo.sub(origen).normalize().multiplyScalar(58);
-    if (!this._geoLanza) {
-      this._geoLanza = new THREE.CylinderGeometry(0.05, 0.12, 1.6, 6).rotateX(Math.PI / 2);
-      this._matLanza = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.4, 3.0), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    if (suelto && !this.fijado) {
+      const ju = this.jugador, yaw = this.camAv.yaw; let mejor = null, nota = Infinity;
+      for (const e of this.enemigos.lista) {
+        if (e.muerto || e.estado === 'dormido') continue;
+        const dx = e.pos.x - ju.pos.x, dz = e.pos.z - ju.pos.z, d = Math.hypot(dx, dz), ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
+        if (d > 38 || ang > (d < 5 ? 1.1 : 0.4)) continue;
+        const n = d * (1 + ang * 4); if (n < nota) { nota = n; mejor = e; }
+      }
+      if (mejor) objetivo.set(mejor.pos.x, mejor.pos.y + mejor.modelo.userData.altura * 0.55, mejor.pos.z);
     }
-    const m = new THREE.Mesh(this._geoLanza, this._matLanza);
-    m.position.copy(origen);
-    m.lookAt(origen.clone().add(vel));
-    this.scene.add(m);
-    this.lanzas.push({ m, vel, vida: 1.4 });
-    this.audio.lanza();
-    this.vfx.destello(origen, '#9fe8ff', 1.4);
+    return objetivo;
+  }
+
+  // Ataque normal de quien lleva arco: vuela como la Lanza, con el daño del tajo y la runa de la herrería
+  _tirarFlecha(a) {
+    const ju = this.jugador, origen = new THREE.Vector3(ju.pos.x, ju.pos.y + 1.45, ju.pos.z).addScaledVector(ju.adelante(this._v1), 0.5), vel = this._apuntar(true).sub(origen).normalize().multiplyScalar(62), m = crearFlecha();
+    m.position.copy(origen); m.lookAt(origen.clone().add(vel)); this.scene.add(m);
+    this.lanzas.push({ m, vel, vida: 0.75, dano: danoGolpe(this.j, a.paso, a.contra), flecha: a, saltos: 0, dados: new Set() });
+    this.audio.flecha();
+  }
+
+  // Tras dar a uno, la Lanza de la Tejedora se parte hacia el siguiente. Devuelve false si no hay a quién.
+  _rebotar(l, e) {
+    l.dados.add(e); if (l.saltos-- <= 0) return false;
+    const p = l.m.position; let mejor = null, dm = 11;
+    for (const q of this.enemigos.lista) { if (q.muerto || q.invulnerable || l.dados.has(q) || q.estado === 'dormido') continue; const d = Math.hypot(q.pos.x - p.x, q.pos.z - p.z); if (d < dm && Math.abs(q.pos.y - p.y) < 6) { dm = d; mejor = q; } }
+    if (!mejor) return false;
+    l.vel.set(mejor.pos.x, mejor.pos.y + mejor.modelo.userData.altura * 0.55, mejor.pos.z).sub(p).normalize().multiplyScalar(46);
+    l.m.lookAt(this._v3.copy(p).add(l.vel)); l.dano = Math.round(l.dano * 0.7); l.vida = 0.6;
+    this.vfx.destello(p, ['#ff8a5a', '#8affb0'][l.saltos % 2], 2); this.audio.cristal(l.saltos + 1);
+    return true;
   }
 
   _quitarLanza(l) { this.scene.remove(l.m); }
@@ -1095,11 +1134,12 @@ export class ModoAventura {
         const p = l.m.position;
         // enemigos
         for (const e of this.enemigos.lista) {
-          if (e.muerto) continue;
+          if (e.muerto || l.dados.has(e)) continue;
           const alto = e.modelo.userData.altura;
           if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < e.radio + 0.55 && p.y > e.pos.y - 0.3 && p.y < e.pos.y + alto + 0.3) {
-            if (this.enemigos.golpear(e, danoLanza(this.j), 'lanza', this.jugador.pos)) ganarEsencia(this.j, 'golpe');
-            fin = true; break;
+            const f = l.flecha, ok = this.enemigos.golpear(e, l.dano, f ? 'espada' : 'lanza', this.jugador.pos, f && f.contra);
+            if (ok) { ganarEsencia(this.j, 'golpe'); if (f) { this._runa(f, e, l.dano); this.camAv.sacudir(f.paso === 2 ? 0.2 : 0.08); } }
+            fin = !this._rebotar(l, e); break;
           }
         }
         if (fin) break;
@@ -1113,10 +1153,10 @@ export class ModoAventura {
           if (this.escena && this.escena.lagosWatery) this.escena.lagosWatery.salpicar(p.x, p.z, 2.2, 0.6);
           fin = true; break;
         }
-        if (p.y < this.E.alturaEn(this.esc, p.x, p.z)) { this.vfx.chispas(p, '#9fe8ff', 10); fin = true; }
+        if (p.y < this.E.alturaEn(this.esc, p.x, p.z)) { this.vfx.chispas(p, l.flecha ? '#ffd27a' : '#9fe8ff', 10); fin = true; }
       }
-      if (Math.random() < 0.8) this.vfx.emitir(l.m.position.x, l.m.position.y, l.m.position.z, { color: '#8fe8ff', vel: 0.3, vida: 0.35, tam: 0.22 });
-      if (fin) { this.vfx.destello(l.m.position, '#9fe8ff', 1.8); this._quitarLanza(l); this.lanzas.splice(i, 1); }
+      if (!l.flecha && Math.random() < 0.8) this.vfx.emitir(l.m.position.x, l.m.position.y, l.m.position.z, { color: this.j.rebotes ? ['#ff8a5a', '#8affb0', '#8fe8ff', '#ffe08a', '#c79aff'][Math.floor(Math.random() * 5)] : '#8fe8ff', vel: 0.3, vida: 0.35, tam: 0.22 });
+      if (fin) { this.vfx.destello(l.m.position, l.flecha ? '#ffcf7a' : '#9fe8ff', l.flecha ? 0.9 : 1.8); this._quitarLanza(l); this.lanzas.splice(i, 1); }
     }
   }
 

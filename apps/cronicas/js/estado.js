@@ -39,11 +39,17 @@ export const AJUSTES = {
 };
 
 // Estilo de cada héroe (claves de personajes.js): solo lo que cambia respecto a la base. «texto» se ve en el menú.
+// ritmo: velocidad de los golpes; alcance: metros de más; remate: parte del daño que quema tras el tercer golpe; espalda:
+// multiplica el daño por detrás; flechas: el ataque normal dispara; rebotes: enemigos a los que salta la Lanza
 export const ESTILOS = {
   caballero: { armadura: 0.85, texto: 'Guardia férrea: recibe un 15 % menos de daño' },
   soldado: { estamina: 25, costeGolpe: 0.8, multContra: 2, texto: 'Duelista: +25 de aliento, tajos más baratos y contraataque ×2' },
   elfo: { vida: -15, espada: 0.85, lanza: 1.5, costeLanza: 0.7, texto: 'Arcanista: Lanza Arcana +50 % y más barata; menos vida (−15) y espada (−15 %)' },
-  leon: { vida: 15, espada: 1.2, lanza: 0.8, texto: 'Fiero: espada +20 % y +15 de vida; Lanza Arcana −20 %' }
+  leon: { vida: 15, espada: 1.2, lanza: 0.8, texto: 'Fiero: espada +20 % y +15 de vida; Lanza Arcana −20 %' },
+  draconico: { espada: 1.4, costeGolpe: 1.25, ritmo: 0.82, alcance: 0.8, remate: 0.5, texto: 'Mandoble: espada +40 % y más alcance; el tercer golpe quema. Lento, y cansa más' },
+  arquera: { vida: -15, espada: 0.7, flechas: true, texto: 'Tiradora: el ataque normal son flechas (−30 % de daño); menos vida (−15)' },
+  sombra: { vida: -10, espada: 0.72, costeGolpe: 0.7, ritmo: 1.4, alcance: -0.3, espalda: 1.8, texto: 'Dos dagas: golpea un 40 % más rápido y hace ×1,8 por la espalda; cada tajo, −28 %' },
+  vitral: { vida: -10, espada: 0.85, lanza: 1.1, rebotes: 2, texto: 'Prisma: la Lanza Arcana salta a otros 2 enemigos; menos vida (−10) y espada (−15 %)' }
 };
 
 // Mejoras que se compran con Ecos en las hogueras. «porNivel» se suma en cada nivel.
@@ -101,6 +107,7 @@ export function crearEstadoJugador(guardado, heroe) {
     costeLanza: (est.costeLanza || 1) * (rel.includes('perla') ? 0.7 : 1),
     multCura: rel.includes('savia') ? 1.25 : 1, // lo que curan los viales
     multContra: est.multContra || AJUSTES.multContra,
+    ritmo: est.ritmo || 1, alcance: est.alcance || 0, remate: est.remate || 0, espalda: est.espalda || 1, flechas: !!est.flechas, rebotes: est.rebotes || 0,
     contra: 0,         // s que queda disponible el contraataque
     viales: g.viales == null ? vialesMax : Math.min(vialesMax, g.viales),
     vialesMax,
@@ -119,7 +126,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes']) j[k] = n[k];
   return j;
 }
 
@@ -164,6 +171,9 @@ export function danoGolpe(j, paso, contra) {
   const base = AJUSTES.danoGolpe[Math.max(0, Math.min(2, paso))];
   return Math.round(base * j.multEspada * (contra ? j.multContra : 1) * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));
 }
+
+// ¿Le da por la espalda? yaw: hacia dónde mira el enemigo; (dx, dz): del jugador al enemigo
+export function porLaEspalda(yaw, dx, dz) { const l = Math.hypot(dx, dz); return l > 0.01 && (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / l > 0.45; }
 
 export function danoLanza(j) {
   return Math.round(AJUSTES.danoLanza * j.multLanza * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));

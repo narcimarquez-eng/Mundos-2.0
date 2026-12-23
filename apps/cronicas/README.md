@@ -65,7 +65,8 @@ renombras ids del Blueprint, actualiza también ese módulo.
 ### Personaje (`js/personajes.js`)
 
 En el título y en la pausa, «Personaje» permite elegir el héroe: **Caballero Rúnico**, **Soldado de la Guardia**, **Mago Elfo** o
-**Guerrero León** (armadura negra y dorada con la espada larga del Soldado).
+**Guerrero León** (armadura negra y dorada con la espada larga del Soldado), **Caballero Dragón**, **Arquera del Alba**,
+**Sombra Carmesí** o **Tejedora de Vitral**.
 El cambio es inmediato y se guarda en el navegador. Cada uno tiene su estilo (`ESTILOS` en `js/estado.js`):
 
 | Héroe | Estilo |
@@ -74,6 +75,10 @@ El cambio es inmediato y se guarda en el navegador. Cada uno tiene su estilo (`E
 | Soldado de la Guardia | +25 de aliento, tajos un 20 % más baratos y contraataque ×2 (los demás, ×1,6) |
 | Mago Elfo | Lanza Arcana +50 % de daño y −30 % de coste; −15 de vida y −15 % de espada |
 | Guerrero León | Espada +20 % y +15 de vida; Lanza Arcana −20 % |
+| Caballero Dragón | Mandoble: espada +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
+| Arquera del Alba | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
+| Sombra Carmesí | Dos dagas: un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
+| Tejedora de Vitral | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y espada −15 % |
 
 Las mejoras, los ecos y las reliquias son de la partida, no del héroe. Al abrirlo en el título aparece una vitrina con el héroe en reposo. Solo se descarga
 el modelo elegido; los demás se descargan cuando los eliges.
@@ -360,7 +365,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `comercio.js` | Lógica pura del puesto de Samir y la herrería de Bruno: precios, comidas, rumores, runas y su guardado |
 | `audio.js` | Web Audio procedural: música (`js/musica-generativa.js`), viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
-| `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb` o Guerrero León `modelos/guerrero_leon.glb`, un clip por acción del combate) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
+| `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb`, Guerrero León `modelos/guerrero_leon.glb` o los cuatro de `herramientas/heroes/`, un clip por acción del combate: `CLIPS_CABALLERO` y lo que cambie `animacion` en `MODELOS`) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `jefes.js`, `jefes-ia.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
@@ -425,11 +430,12 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/dragon.glb` | Brasa, la última dragona | Dragón de Salón 3D, igual: 8.200 triángulos, 0,5 MB |
 | `modelos/poni.glb` | Poni | Poni de Salón 3D con el esqueleto recolocado (`preparar.mjs --poni`): 5.300 triángulos, 0,3 MB |
 | `modelos/jabali.glb`, `oso.glb`, `ciervoEspectral.glb` | Fieras corrompidas | Jabalí, oso pardo y ciervo rojo de [animaJS](https://github.com/maxliebscher/animaJS) (MIT, © 2026 maxliebscher; `modelos/LICENCIA-animaJS.txt`), mutados y horneados con [`tools/animales/`](../../tools/animales/hornear.mjs): 8.000 triángulos, 0,3 MB cada uno |
-| `modelos/{curro,rosario,ermitano}.glb` | Vecinos | Del estudio de Armaduras-glb (caras de MakeHuman, CC0; pelo y ropa del propio proyecto): una malla con ocho huesos y dos materiales, 30 000–36 000 triángulos, 0,7–0,8 MB cada uno. Ver [`herramientas/aldeanos/`](herramientas/aldeanos/README.md) |
-| `modelos/{guardia,herrero,panadera,mercader,mozo,tejedora}.glb` | Gente de la Ciudadela | Del mismo estudio: con piernas, 12 000–18 000 triángulos y otra malla de 2 400 para verlos de lejos, 0,3–0,4 MB cada uno. Se descargan con el juego ya en marcha |
+| `modelos/{curro,rosario,ermitano}.glb` | Vecinos | Del estudio de Armaduras-glb (caras de MakeHuman, CC0; pelo y ropa del propio proyecto): una malla con ocho huesos y dos materiales, 40 000–46 000 triángulos, 0,7–0,8 MB cada uno. Ver [`herramientas/aldeanos/`](herramientas/aldeanos/README.md) |
+| `modelos/{guardia,herrero,panadera,mercader,mozo,tejedora,carretero,hortelana}.glb` | Gente de la Ciudadela | Del mismo estudio: con piernas, 17 000–23 000 triángulos y otra malla de 2 400 para verlos de lejos, 0,3–0,4 MB cada uno. Se descargan con el juego ya en marcha |
 | `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
 | `modelos/guerrero_leon.glb` | **Jugador** (alternativo): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |
+| `modelos/{caballero_dragon,arquera_alba,sombra_carmesi,maga_vitral}.glb` | **Jugador** (alternativos) | Del estudio de Armaduras-glb: 230 000–420 000 triángulos en 40 piezas → 45 000–48 000 en una malla con esqueleto y dos materiales, 0,9–1 MB cada uno. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
 | `modelos/caballero.glb` | **Jugador**: Caballero Rúnico | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
 
 Los cinco modelos base (enemigos y Caballero Rúnico) están comprimidos con [`herramientas/comprimir-modelo.mjs`](herramientas/comprimir-modelo.mjs):

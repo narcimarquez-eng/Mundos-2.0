@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ModeloAnimado } from './modelos.js';
 import { PONI, posturaJinete } from './montura.js';
 
-const GRAV = 22;
+const GRAV = 22, BLANCO = new THREE.Color('#ffffff');
 
 // Clips del caballero animado (caballero.glb) para cada acción. impacto: segundo del clip en que la espada golpea
 // (medido sobre el clip); el golpe se reproduce desde impacto − adelanto para que coincida con la ventana de daño.
@@ -54,7 +54,7 @@ function ondearCapa(capa, vel, t) {
   g.computeVertexNormals();
 }
 
-// Héroe animado (modelo de Salón 3D: caballero o soldado, ver personajes.js) con capa procedural colgada del hueso
+// Héroe animado (ver personajes.js) con capa procedural colgada del hueso
 // del pecho salvo que el modelo diga capa: false. Los materiales emisivos son las runas que arden en la Sobrecarga;
 // si no hay ninguno, el modelo usa copias propias de sus materiales y la Sobrecarga lo enciende entero (aura del
 // color def.aura de MODELOS; brasas por defecto).
@@ -79,7 +79,7 @@ export function crearCaballeroAnimado(datos) {
   anim.obj.traverse(o => {
     if (!o.isMesh) return;
     const ms = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of ms) if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.1 && !runas.includes(m)) runas.push(m);
+    for (const m of ms) if (m.emissive && !m.emissiveMap && m.emissive.r + m.emissive.g + m.emissive.b > 0.1 && !runas.includes(m)) runas.push(m);
   });
   const original = runas.map(m => ({ color: m.color.clone(), emissive: m.emissive.clone(), intensidad: m.emissiveIntensity }));
   const aura = [];
@@ -89,7 +89,7 @@ export function crearCaballeroAnimado(datos) {
     aura.push(o.material);
   });
   // no enumerable: Object3D.clone() copia userData con JSON y aquí hay referencias circulares (esqueleto, mezclador)
-  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, runas, original, aura, colorAura: datos.def.aura || '#ff7a1e' }, enumerable: false });
+  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, clips: { ...CLIPS_CABALLERO, ...datos.def.animacion }, runas, original, aura, colorAura: datos.def.aura || '#ff7a1e' }, enumerable: false });
   return raiz;
 }
 
@@ -212,6 +212,7 @@ export class Jugador {
     this.dashDir = new THREE.Vector3();
     this.ataque = null;       // { paso, t, dur, golpeados:Set, activo }
     this.colaCombo = false;
+    this.ritmo = 1;           // velocidad de los golpes (estilo del héroe)
     this.bebiendo = 0;
     this.aturdido = 0;
     this.lanzando = 0;
@@ -353,7 +354,7 @@ export class Jugador {
   actualizarAtaque(dt) {
     const a = this.ataque;
     if (!a) return null;
-    a.t += dt;
+    a.t += dt * this.ritmo;
     const ini = a.paso === 2 ? 0.14 : 0.1, fin = a.paso === 2 ? 0.28 : 0.24;
     const estabaActivo = a.activo;
     a.activo = a.t >= ini && a.t <= fin;
@@ -414,8 +415,11 @@ export class Jugador {
         if (v) { m.color.set('#ffe2a0'); m.emissive.set('#ffb02e'); m.emissiveIntensity = original[i].intensidad * 1.8 + 1; }
         else { m.color.copy(original[i].color); m.emissive.copy(original[i].emissive); m.emissiveIntensity = original[i].intensidad; }
       });
-      for (const m of aura) { m.emissive.set(v ? colorAura : '#000000'); m.emissiveIntensity = v ? 0.2 : 1; }
-      if (v) this._tSobrecarga = CLIPS_CABALLERO.sobrecarga.dur;
+      for (const m of aura) {
+        if (m.emissiveMap) { m.emissiveIntensity = v ? 5 : 1; m.color.set(v ? colorAura : '#ffffff'); if (v) m.color.lerp(BLANCO, 0.5); } // las gemas ya brillan: arden, y tiñen la armadura
+        else { m.emissive.set(v ? colorAura : '#000000'); m.emissiveIntensity = v ? 0.2 : 1; }
+      }
+      if (v) this._tSobrecarga = this.animado.clips.sobrecarga.dur;
       return;
     }
     const p = this.modelo.userData.partes;
@@ -483,8 +487,7 @@ export class Jugador {
   // Caballero animado: elige el clip según el estado (muerte, victoria, combo, aturdido, esquiva, lanza, Sobrecarga,
   // salto, carrera, paso o reposo) y lo funde con el anterior.
   _animarModelo(dt, correr) {
-    const { anim, capa } = this.animado;
-    const C = CLIPS_CABALLERO;
+    const { anim, capa, clips: C } = this.animado;
     if (this._tSobrecarga > 0) this._tSobrecarga -= dt;
     if (this.celebrando > 0) this.celebrando -= dt;
     const golpeado = this.aturdido > this._aturdidoPrev + 0.01;
@@ -498,8 +501,8 @@ export class Jugador {
     else if (a) {
       if (this._ataqueAnim !== a) {
         this._ataqueAnim = a;
-        const g = C.golpes[Math.min(a.paso, C.golpes.length - 1)];
-        anim.reproducir(g.clip, { unaVez: true, reiniciar: true, fundido: 0.07, desde: Math.max(0, g.impacto - g.adelanto) });
+        const g = C.golpes[Math.min(a.paso, C.golpes.length - 1)], v = g.velocidad || 1;
+        anim.reproducir(g.clip, { unaVez: true, reiniciar: true, fundido: 0.07, velocidad: v * this.ritmo, desde: Math.max(0, g.impacto - g.adelanto * v) });
       }
     } else if (this._golpeAnim > 0) anim.reproducir('Hit', { unaVez: true, reiniciar: golpeado, fundido: 0.06, velocidad: 1.4 });
     else if (this.dash > 0) anim.reproducir(C.esquiva.clip, { unaVez: true, fundido: 0.06, desde: C.esquiva.desde, velocidad: C.esquiva.velocidad });
