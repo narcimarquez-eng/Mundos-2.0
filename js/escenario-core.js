@@ -1113,8 +1113,8 @@
     campos: [NUM('radio', 'Radio', 5, 2000, 1), { k: 'subtipo', n: 'Tipo', t: 'sel', op: [['caza', 'Caza'], ['elite', 'Élite'], ['jefe', 'Jefe'], ['pvp', 'PvP'], ['segura', 'Segura'], ['arena', 'Arena / circuito']] },
       NUM('nivelMin', 'Nivel mínimo', 1, 99, 1), NUM('nivelMax', 'Nivel máximo', 1, 99, 1), NUM('semilla', 'Semilla de colocación', 1, 99999, 1)],
     accion: 'zona' });
-  registrarTipo({ id: 'mazmorra', nombre: 'Mazmorra', icono: '🕳', grupo: 'rpg', props: { nivel: 10, dungeon: null },
-    campos: [NUM('nivel', 'Nivel', 1, 99, 1)], accion: 'mazmorra' });
+  registrarTipo({ id: 'mazmorra', nombre: 'Mazmorra', icono: '🕳', grupo: 'rpg', props: { nivel: 10, semilla: 1, salas: 30, pisos: 2, estilo: 'cripta', dungeon: null },
+    campos: [NUM('nivel', 'Nivel', 1, 99, 1), NUM('semilla', 'Semilla del interior', 1, 99999, 1), NUM('salas', 'Salas', 4, 240, 1), NUM('pisos', 'Pisos', 1, 6, 1)], accion: 'mazmorra' });
   registrarTipo({ id: 'enemigo', nombre: 'Enemigo', icono: '🐉', grupo: 'rpg', props: { modelo: '', alturaObjetivo: 2.4, nivel: 1 },
     campos: [{ k: 'modelo', n: 'Modelo', t: 'modelo', grupo: 'enemigos' }, NUM('alturaObjetivo', 'Altura (m)', 0.2, 60, 0.1), NUM('nivel', 'Nivel', 1, 99, 1)] });
 

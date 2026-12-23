@@ -53,6 +53,8 @@ import { MarOceanico, marOceanicoDisponible } from './mar-oceanico.js';
 import { LagosWatery, lagoEsRealista } from './lago-wateryjs.js';
 import { unirPiezas, TIPOS_UNIBLES } from './unir-piezas.js';
 import { RecorteLejano } from './recorte-lejano.js';
+import { Interiores, delanteDe } from './interiores.js';
+import { crearEntradaMazmorra } from './geo/entrada-mazmorra.js';
 import { unaPasada } from './una-pasada.js';
 import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
@@ -1887,14 +1889,8 @@ registrarDibujo('zona', (el, ctx) => {
   return g;
 });
 registrarDibujo('mazmorra', (el, ctx) => {
-  const g = new THREE.Group();
-  const piedra = '#6f6a63';
-  for (const s of [-1, 1]) { const p = malla(new THREE.BoxGeometry(1.6, 6, 1.6), mat(piedra)); p.position.set(s * 3, 3, 0); g.add(p); }
-  const din = malla(new THREE.BoxGeometry(8.2, 1.6, 2), mat('#5d5852')); din.position.y = 6.6; g.add(din);
-  const hueco = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 6), new THREE.MeshBasicMaterial({ color: '#050505' })); hueco.position.set(0, 3, -0.2); g.add(hueco);
-  const fondo = malla(new THREE.BoxGeometry(9, 8, 6), mat('#57524b')); fondo.position.set(0, 3.5, -3.4); g.add(fondo);
-  for (let k = 0; k < 5; k++) { const r = malla(geoRoca(k), mat('#6a655d', { vertexColors: true, flatShading: true })); r.scale.setScalar(1.5 + (k % 3)); r.position.set(-5 + k * 2.5, 0, -6 - (k % 2) * 2); g.add(r); }
-  if (ctx.editor || ctx.etiquetas) { const et = crearEtiqueta('🕳 ' + el.nombre + ' · Nv ' + el.props.nivel, { alto: 2.4 }); et.position.y = 10; g.add(et); }
+  const g = crearEntradaMazmorra(el);
+  if (ctx.editor || ctx.etiquetas) { const et = crearEtiqueta('🕳 ' + el.nombre + ' · Nv ' + el.props.nivel, { alto: 2.4 }); et.position.y = 7.5; g.add(et); }
   return g;
 });
 
@@ -2158,6 +2154,7 @@ export class Escena3D {
       intensidadSol: 1.0, intensidadAmbiente: 1.0, exposicion: 1.0
     };
     // SDK del Mundo: colisionadores/consultas unificadas + clima dinámico (partículas/rayos) + audio ambiental procedural
+    this.interiores = new Interiores(this);
     this.sdk = new MundoSDK(null, { escena3D: this, core: E });
     this.audio = new AudioEntorno();
     this.clima = new SistemaClima(this.scene, {
@@ -3069,6 +3066,15 @@ export class Escena3D {
     if (!camara) return;
     this._ultimaCamara = camara;
     this._ajustarResolucion();
+    const dentro = this.interiorEn(camara.position);
+    if (dentro) {
+      this._asegurarPost(camara);
+      if (this.recorte) this.recorte.actualizar(camara, this.fotorrealismo.perfil, performance.now() / 1000);
+      const sm = this.renderer.shadowMap, auto = sm.autoUpdate; sm.autoUpdate = false; sm.needsUpdate = false;
+      this.post.factorResolucion = this.resolucion ? this.resolucion.factor : 1; this.post.dibujarEscena = null;
+      this.interiores.dibujar(dentro, camara, () => this.post.render(camara));
+      sm.autoUpdate = auto; return;
+    }
     this._montesAlDia(camara);
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
@@ -3100,6 +3106,7 @@ export class Escena3D {
 
   // --- Construcción completa ---
   construir(esc) {
+    this.interiores.vaciar();
     this.esc = esc;
     if (!this.o.fotorrealismo && esc.ambiente && esc.ambiente.fotorrealismo) {
       this.fotorrealismo = normalizarPilares(esc.ambiente.fotorrealismo);
@@ -3305,6 +3312,27 @@ export class Escena3D {
   }
 
   // Generador global de formaciones rocosas de acantilado (contrafuertes 3D instanciados con el mismo shader triplanar PBR de la pared)
+  // Puntos del aire de dentro de todas las cuevas (y de los metros delante de sus bocas), en el mundo
+  _puntosInteriorCuevas() {
+    const pts = [];
+    for (const el of (this.esc && this.esc.elementos) || []) {
+      if (el.tipo !== 'cueva') continue;
+      const esp = E.calcularEspinaCueva(el, { conEscala: true }), ms = esp && esp.muestras;
+      if (!ms || !ms.length) continue;
+      const y0 = this._baseY(el), rot = (el.rotY || 0) * DEG, cs = Math.cos(rot), sn = Math.sin(rot);
+      const corte = (m, avance) => {
+        for (const u of [-0.9, -0.45, 0, 0.45, 0.9]) for (const v of [0.12, 0.5, 0.88]) {
+          if (v > 0.6 && Math.abs(u) > 0.6) continue;
+          const x = m.x + m.nx * m.halfW * u + m.tx * avance, z = m.z + m.nz * m.halfW * u + m.tz * avance;
+          pts.push(new THREE.Vector3(el.x + x * cs + z * sn, y0 + m.alto * v, el.z - x * sn + z * cs));
+        }
+      };
+      let ult = -9;
+      for (const m of ms) if (m.dist - ult >= 1.6) { ult = m.dist; corte(m, 0); }
+      for (const d of [1.5, 3, 4.5]) { corte(ms[0], -d); if ((el.props || {}).tunel) corte(ms[ms.length - 1], d); }
+    }
+    return pts;
+  }
   _construirBloquesAcantilado() {
     if (this.bloquesAcantilado) {
       this.gTerreno.remove(this.bloquesAcantilado);
@@ -3606,6 +3634,10 @@ export class Escena3D {
     const eul = new THREE.Euler();
     const scl = new THREE.Vector3();
     const col = new THREE.Color();
+    // Un bloque grande colocado lejos de la boca puede atravesar la cueva: se mide contra todo su interior
+    const huecos = this._puntosInteriorCuevas(), mInv = new THREE.Matrix4(), pLocal = new THREE.Vector3();
+    if (huecos.length) mesh.geometry.computeBoundingBox();
+    let puestos = 0;
 
     for (let k = 0; k < elegidos.length; k++) {
       const c = elegidos[k];
@@ -3660,7 +3692,13 @@ export class Escena3D {
       );
       scl.set(sx, sy, sz);
       mtx.compose(pos, quat, scl);
-      mesh.setMatrixAt(k, mtx);
+      if (huecos.length) {
+        mInv.copy(mtx).invert();
+        const alcance = Math.max(sx, sy, sz) * 1.5;
+        if (huecos.some(q => q.distanceTo(pos) < alcance && mesh.geometry.boundingBox.containsPoint(pLocal.copy(q).applyMatrix4(mInv)))) continue;
+      }
+      const n = puestos++;
+      mesh.setMatrixAt(n, mtx);
 
       if (this._matAcantiladoCC0) {
         const lum = 0.94 + r4 * 0.1;
@@ -3684,8 +3722,9 @@ export class Escena3D {
           THREE.MathUtils.clamp((cb - varCal * 0.4) * varLum, 0.45, 1.15)
         );
       }
-      mesh.setColorAt(k, col);
+      mesh.setColorAt(n, col);
     }
+    mesh.count = puestos;
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -5320,8 +5359,34 @@ export class Escena3D {
   // Los animales (js/animales.js) huyen de quien se avise aquí cada fotograma: el jugador, un coche…
   //   escena.espantarAnimales(personaje, { x, z }, { fuerza: 1.3 })      fuerza: cuánto más lejos se le oye (corriendo, a caballo)
   espantarAnimales(quien, pos, opts) { this.animales.espantar(quien, pos, (opts && opts.fuerza) || 1); }
+  // --- Mazmorras (js/interiores.js) ---
+  // Prepara la mazmorra de un elemento «mazmorra» (su id) o de { semilla, salas, pisos, estilo }. Devuelve { mazmorra, pos, rumbo }
+  async entrarMazmorra(cual, opciones) {
+    const m = await this.interiores.abrir(cual, opciones), i = m.plano.puntos.inicio;
+    return { mazmorra: m, pos: m.punto(i), rumbo: i.r * DEG };
+  }
+  // Dónde se aparece al salir: a esos metros de su entrada (más lejos si la cámara va detrás del personaje)
+  salirMazmorra(m, metros) {
+    const el = this.esc.elementos.find(e => e.id === m.idElemento);
+    if (el) return delanteDe(el, E, this.esc, metros);
+    const ini = this.esc.elementos.find(e => e.tipo === 'inicio') || { x: 0, z: 0 };
+    return delanteDe(ini, E, this.esc, 0);
+  }
+  interiorEn(pos) { return this.interiores.lista.length ? this.interiores.en(pos) : null; }
+  // `jugador`: posición de los pies, si no es la cámara. La app lo da una vez (el mismo objeto) y sirve para puertas y luz
+  setJugador(pos) { this.interiores.jugador = pos; }
+
   actualizar(dt, camara) {
     this.reloj += dt;
+    const dentro = camara && this.interiorEn(camara.position);
+    if (dentro) { // bajo tierra el mundo de fuera no se mueve ni se calcula
+      this._ultimaCamara = camara; this.tiempoAgua.value += dt;
+      if (this.monitorFps) this.monitorFps.actualizar(dt, this.fotorrealismo.perfil, this.fotorrealismo.autoFps);
+      for (const m of this.mezcladores) m.update(dt);
+      const j = this.interiores.jugador;
+      dentro.actualizar(dt, camara, j && dentro.contiene(j) ? j : null);
+      return;
+    }
     if (camara) {
       this._ultimaCamara = camara;
       this._actualizarOclusionCueva(camara, dt);

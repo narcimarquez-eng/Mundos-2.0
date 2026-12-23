@@ -299,6 +299,13 @@ export class MundoSDK {
           });
           break;
         }
+        case 'mazmorra': { // entrada de piedra: dos pilares y el cuerpo de detrás
+          for (const [lx, lz, hx, hz] of [[-2.05, 0.5, 0.65, 0.9], [2.05, 0.5, 0.65, 0.9], [0, -2.4, 2.9, 2]]) {
+            const w = aMundoXZ(lx * s, lz * s, cos, sin);
+            this._agregarColisionador({ id: el.id + '_' + lx, tipo: 'mazmorra', forma: 'obb', x: el.x + w.x, z: el.z + w.z, yMin: baseY - 1, yMax: baseY + 5 * s, hx: hx * s, hz: hz * s, cos, sin, rotY: ang, transitable: false, superficie: 'piedra' });
+          }
+          break;
+        }
         case 'puerta_monumental': {
           const ancho = clamp(p.ancho || 6.5, 2.4, 24) * s;
           const alto = clamp(p.alto || 7.8, 2.6, 26) * s;
@@ -1126,6 +1133,12 @@ export class MundoSDK {
   }
 
   // Comprueba si un punto 3D (x, y, z) está dentro del volumen interior de alguna cueva excavada
+  // Interior (mazmorra) que contiene un punto, o null: ahí no cuentan ni el terreno ni los colisionadores del mapa
+  interiorEn(x, y, z) {
+    const n = this.escena3D && this.escena3D.interiores;
+    return n && n.lista.length ? n.en({ x, y, z }) : null;
+  }
+
   estaEnCueva(x, y, z, margenExtra) {
     const ext = margenExtra || 0;
     for (let i = 0; i < this.cuevas.length; i++) {
@@ -1165,6 +1178,8 @@ export class MundoSDK {
 
   // Altura transitable más alta bajo un cuerpo (terreno + puentes + plataformas + casas + rampas)
   alturaSueloBajo(x, yPies, z, radio, pasoAlto) {
+    const interior = this.interiorEn(x, yPies, z);
+    if (interior) return interior.alturaSueloBajo(x, yPies, z, radio, pasoAlto);
     const info = this.consultarPunto(x, z);
     let yMax = info.altura;
     let soporte = null;
@@ -1285,6 +1300,8 @@ export class MundoSDK {
   // 3. Resolución de colisiones para cápsula / vehículo
   // -------------------------------------------------------------------------
   resolverCapsula(pos, vel, opts) {
+    const interior = this.interiorEn(pos.x, pos.y, pos.z);
+    if (interior) return interior.resolverCapsula(pos, vel, opts);
     this.sincronizarPueblosVivos();
     opts = opts || {};
     const radio = opts.radio || 0.45;
@@ -1405,6 +1422,8 @@ export class MundoSDK {
   // 4. Raycast unificado (terreno + colisionadores)
   // -------------------------------------------------------------------------
   raycast(origen, dir, maxDist) {
+    const interior = this.interiorEn(origen.x, origen.y, origen.z);
+    if (interior) return interior.raycast(origen, dir, maxDist);
     const esc = this.esc, E = this.E;
     if (!esc || !E) return null;
     maxDist = maxDist || 250;

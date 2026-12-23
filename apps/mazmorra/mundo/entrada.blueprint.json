@@ -1,0 +1,15 @@
+{
+  "name": "La entrada de la cripta",
+  "size": 160,
+  "res": 97,
+  "biome": "temperate",
+  "mapEdge": "mountains",
+  "atmosphere": { "timeOfDay": 16.5, "sunAzimuth": 40, "fogDensity": 0.3, "clouds": 0.5 },
+  "terrain": { "preset": "plains", "seed": 21, "reliefScale": 0.35 },
+  "pois": [
+    { "id": "cripta", "type": "dungeon", "pos": { "x": 0, "z": -12 }, "rotation": 0, "props": { "rooms": 30, "floors": 2, "seed": 7 } },
+    { "id": "bosque_norte", "type": "forest", "pos": { "x": -34, "z": -30 }, "props": { "radius": 18, "density": 0.5 } },
+    { "id": "bosque_este", "type": "forest", "pos": { "x": 38, "z": -14 }, "props": { "radius": 16, "density": 0.45 } }
+  ],
+  "paths": [{ "id": "senda", "style": "dirt", "width": 3, "points": [[0, 40], [1, 18], [0, -7]] }]
+}

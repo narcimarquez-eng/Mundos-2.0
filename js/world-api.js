@@ -341,6 +341,10 @@ const POI_SPECS = {
     nativeType: 'lago', levelGround: false, isArea: true, aquatic: true, focalWeight: 45,
     defaults: (seed) => ({ radio: 22, profundidad: 4.5, semilla: seed })
   },
+  dungeon: {
+    nativeType: 'mazmorra', levelGround: true, baseRadius: 7, focalWeight: 90,
+    defaults: (seed) => ({ nivel: 10, semilla: seed, salas: 30, pisos: 2, estilo: 'cripta' })
+  },
   cave: {
     nativeType: 'cueva', levelGround: false, focalWeight: 88,
     defaults: (seed) => ({ semilla: seed })
@@ -1064,6 +1068,11 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     for (const k of ['form', 'forma']) if (typeof out[k] === 'string' && formas[normalizeKey(out[k])]) { out.forma = formas[normalizeKey(out[k])]; if (k !== 'forma') delete out[k]; }
     if (out.escombros != null) { out.derrubio = Number(out.escombros); delete out.escombros; }
     if (out.sink != null) { out.hundir = Number(out.sink); delete out.sink; }
+  }
+  // Mazmorras: rooms, floors, seed, plan → salas, pisos, semilla, plano (js/mazmorras/)
+  if (semanticType === 'dungeon' || semanticType === 'mazmorra') {
+    for (const [en, es] of [['rooms', 'salas'], ['floors', 'pisos'], ['seed', 'semilla'], ['level', 'nivel'], ['plan', 'plano']]) if (out[en] != null) { out[es] = en === 'plan' ? out[en] : Number(out[en]); delete out[en]; }
+    if (out.estilo != null && !['cripta'].includes(out.estilo)) out.estilo = 'cripta';
   }
   // Construcciones KonstruktJS: kind (id de KonstruktJS o del catálogo) → estructura; curve → curva; finish → acabado
   if (semanticType === 'structure' || semanticType === 'construccion') {
@@ -2244,7 +2253,7 @@ export function getBlueprintSchema(E) {
           type: [
             'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
             'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'bridge', 'crystals', 'wildlife', 'asset', 'set', 'spawn'
+            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'dungeon', 'bridge', 'crystals', 'wildlife', 'asset', 'set', 'spawn'
           ],
           wildlifeSpecies: `species para wildlife (animales). Manadas vivas que pastan, pasean y huyen de quien se acerca: ${nombresAnimales(E).join(' | ')}; en el aire o el agua: birds | bats | fireflies | fish`,
           count: 'solo wildlife: cuántos (defecto, la manada normal de la especie; máx. 24)',
@@ -2268,6 +2277,7 @@ export function getBlueprintSchema(E) {
           species: 'string. En wildlife: deer, fox, wolf, sheep… (lista en wildlifeSpecies). En tree/forest, opcional (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           waterfallRealistic: 'realistic: true en un waterfall = chorro libre de WateryJS (un solo salto que vuela desde el labio, se airea, y poza con resalto y espuma; la cascada conserva sus rocas, bruma y gotas). Necesita una pared casi vertical: en laderas tendidas se queda la cascada clásica. Solo una lámina a la vez, cascada o rápidos (la más cercana a la cámara, hasta 260 m; a menos de 60 m del salto manda la cascada); sin WebGL2 con búferes en coma flotante, la cascada clásica.',
+          dungeon: 'type "dungeon" = entrada de piedra a una mazmorra enorme bajo el mapa, aparte del relieve (no necesita acantilado): salas, pasillos, puertas, escaleras entre pisos, llave, cofres y salón final. props: { rooms: 4..240 (30), floors: 1..6 (2), seed }. Deja libres unos metros delante de la puerta (mira hacia rotation) y lleva hasta ahí un path',
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeBasin: 'Un lake excava su vaso al cargar. waterDepth = metros de agua en el centro (por defecto, según el radio); keepCliffs: true conserva las paredes que toque (lago al pie de una cascada); carveBasin: false no excava (úsalo solo si el relieve ya trae el hueco).',
           roadGates: 'roadGates: true (en props) en un village_cluster amurallado = la muralla abre sus puertas justo donde la cruzan los paths. Pónselo siempre que un path entre en el pueblo; sin él, las puertas siguen sus calles y un path puede acabar contra el muro',

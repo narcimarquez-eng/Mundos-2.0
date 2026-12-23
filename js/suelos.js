@@ -577,7 +577,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
             highp float yTecho = cd.w > 1.5
               ? (cp.y + cd.y * (0.64 + 0.42 * pow(max(0.0, 1.0 - abs(uC)), 0.72)))
               : (cp.y + cd.y * 1.06 * pow(max(0.0, 1.0 - uC * uC), 0.50));
-            if (vPosMundo.y >= cp.y - 0.85 && vPosMundo.y <= yTecho) discard;
+            // delante de la boca solo se quita lo que sobresale: el suelo tiene que llegar hasta el de la cueva
+            if (vPosMundo.y >= cp.y - (lz > 0.0 ? -0.14 : 0.85) && vPosMundo.y <= yTecho) discard;
           }
         }
       }
