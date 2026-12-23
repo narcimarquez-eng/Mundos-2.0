@@ -6,6 +6,8 @@
 //   gente.nav = nav;                                       // Navegacion; hasta que esté, cada uno espera en su sitio
 //   gente.poner({ id: 'ana', datos, x: 4, z: 8, sitios: [{ x: 10, z: 2, mira: [0, 0] }, …], casa: { x: 30, z: 5 } });
 //   gente.actualizar(dt, { pos: jugador.pos, camara, noche, peligros: [{ x, z }, …] });      // cada fotograma
+//   gente.guiar(h, pos, { cerca: 2.2, vel: 5 })              acompaña a `pos` (un punto vivo: { x, z }); con suelta: true, al llegar vuelve
+//                                                          a lo suyo. null: lo suelta. h.miedo = true: se encoge y no se mueve
 //   gente.hablar(h, 4) (se para y gesticula), gente.cerca(pos, 3), gente.apartar(pos), gente.reunir({ ana: { x, z, mira } }) / gente.reunir(null)
 //
 // datos: { scene, escala, ySuelo } de un .glb con los huesos Cuerpo > Cabeza, Brazo, Antebrazo, Mano, Muslo y Pantorrilla
@@ -117,9 +119,9 @@ export class Habitantes {
   }
 
   // El más cercano a menos de r metros (los que están en casa no cuentan), o null
-  cerca(pos, r = 3) {
+  cerca(pos, r = 3, filtro) {
     let m = null, d = r;
-    for (const h of this.lista) { if (h.dentro || Math.abs(pos.y - h.y) > 3) continue; const q = Math.hypot(pos.x - h.x, pos.z - h.z); if (q < d) { d = q; m = h; } }
+    for (const h of this.lista) { if (h.dentro || Math.abs(pos.y - h.y) > 3 || (filtro && !filtro(h))) continue; const q = Math.hypot(pos.x - h.x, pos.z - h.z); if (q < d) { d = q; m = h; } }
     return m;
   }
 
@@ -144,6 +146,28 @@ export class Habitantes {
       const s = sitios && sitios[h.id]; h.fiesta = !!s; if (!s) continue;
       this._soltar(h); this._salir(h, s.x, s.z); h.lugar = s; h.yaw = this._rumbo(h, s); h.estado = 'quieto'; h.tEstado = 8;
     }
+  }
+
+  guiar(h, pos, o = {}) {
+    if (!pos) { if (h.guia) { h.guia = null; this._soltar(h); h.estado = 'quieto'; h.tEstado = 2; } return; }
+    if (h.dentro) this._salir(h, h.x, h.z);
+    this._soltar(h); h.estado = 'quieto'; h.guia = { pos, cerca: o.cerca || 2.2, vel: o.vel || 4.5, suelta: !!o.suelta, t: 0 };
+  }
+  _seguir(h, dt, d, pos) {
+    const g = h.guia, l = Math.hypot(g.pos.x - h.x, g.pos.z - h.z), va = !h.miedo && l > g.cerca * (h.agente && h.agente.destino ? 0.8 : 1.35);
+    if (!va) {
+      if (h.agente && h.agente.destino) h.agente.parar();
+      if (g.suelta && !h.miedo && l <= g.cerca * 1.35) { this.guiar(h, null); return; }
+      h.vel += (0 - h.vel) * suave(8, dt);
+      if (d < 6) h.yaw += dif(Math.atan2(pos.x - h.x, pos.z - h.z), h.yaw) * suave(3.5, dt);
+    } else if ((g.t -= dt) <= 0) {
+      g.t = 0.35; const lugar = h.lugar;
+      this._ir(h, { x: g.pos.x, z: g.pos.z }, Math.min(g.vel, 1.2 + (l - g.cerca * 0.8) * 1.6)); h.lugar = lugar; h.estado = 'quieto';
+    }
+    if (!h.agente) return;
+    const a = h.agente, px = h.x, pz = h.z; h.x = a.pos.x; h.z = a.pos.z; h.y = a.pos.y;
+    const v = Math.hypot(h.x - px, h.z - pz) / dt; if (va) h.vel += (v - h.vel) * suave(8, dt);
+    if (v > 0.15) h.yaw += dif(Math.atan2(h.x - px, h.z - pz), h.yaw) * suave(7, dt);
   }
 
   _rumbo(h, s) { return s && s.mira ? Math.atan2(s.mira[0] - h.x, s.mira[1] - h.z) : h.yaw; }
@@ -172,9 +196,11 @@ export class Habitantes {
     this.t += dt;
     if (!(dt > 0) || !this.lista.length) return;
     const activo = this.lista.some(h => Math.hypot(pos.x - h.x, pos.z - h.z) < ACTIVO);
-    if (activo && this.nav && this.nav.lista) this.nav.actualizar(dt);
+    if ((activo || this.lista.some(h => h.guia)) && this.nav && this.nav.lista) this.nav.actualizar(dt);
     for (const h of this.lista) {
-      const d = Math.hypot(pos.x - h.x, pos.z - h.z), cerca = d < ACTIVO, quiereCasa = noche && h.casa && !h.trasnocha && h.papel !== 'guardia' && !h.fiesta;
+      const d = Math.hypot(pos.x - h.x, pos.z - h.z);
+      if (h.guia && !h.fiesta) { this._seguir(h, dt, d, pos); this._posar(h, dt, d, pos, camara); continue; }
+      const cerca = d < ACTIVO, quiereCasa = noche && h.casa && !h.trasnocha && h.papel !== 'guardia' && !h.fiesta;
       if (!cerca) { // nadie lo ve: directamente donde le toque
         if (h.fiesta) continue;
         if (quiereCasa !== h.dentro) { this._soltar(h); if (quiereCasa) { h.dentro = true; h.raiz.visible = false; } else { const q = h.puesto || h; this._salir(h, q.x, q.z); h.lugar = h.puesto || h.lugar; h.estado = 'quieto'; } }
@@ -269,6 +295,11 @@ export class Habitantes {
       n.BrazoI.rotation.set(-0.5, 0, -0.02); n.AntebrazoI.rotation.set(-0.75, 0, 0); // con la otra mano sujeta la pieza
       n.Cuerpo.rotation.x += 0.1 - m.k * 0.06; n.Cabeza.rotation.set(0.3, 0, 0);
     } else { n.BrazoD.rotation.set(p.brazoD - g * 0.06, 0, -0.13 + s * 0.01); n.AntebrazoD.rotation.set(-0.18 - g * 0.35 - h.pose * 0.18 - corre * 0.9, 0, 0); }
+    if ((h.susto = lerp(h.susto || 0, h.miedo ? 1 : 0, suave(6, dt))) > 0.01) { // encogido, con las manos en la cabeza
+      const k = h.susto, tiembla = Math.sin(this.t * 31) * 0.02 * k;
+      n.Cuerpo.rotation.x += 0.42 * k; if (n.MusloD) { n.MusloD.rotation.x -= 0.42 * k; n.MusloI.rotation.x -= 0.42 * k; }
+      n.BrazoD.rotation.x = lerp(n.BrazoD.rotation.x, -2.3, k) + tiembla; n.BrazoI.rotation.x = lerp(n.BrazoI.rotation.x, -2.3, k) - tiembla; n.AntebrazoD.rotation.x = lerp(n.AntebrazoD.rotation.x, -1.5, k); n.AntebrazoI.rotation.x = lerp(n.AntebrazoI.rotation.x, -1.5, k); n.Cabeza.rotation.x = 0.35 * k;
+    }
   }
 
   destruir() {

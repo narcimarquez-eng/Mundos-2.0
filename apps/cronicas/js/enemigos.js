@@ -415,7 +415,7 @@ export class GestorEnemigos {
 
   // Cómo encaja un golpe: chispas, sonido, interrupciones y empuje
   _acusar(e, dano, fuente, desde, alto) {
-    e.flash = 0.12;
+    e.flash = 0.12; if (fuente !== 'guardia') e.provoca = 5;
     this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + alto * 0.55, e.pos.z), fuente === 'lanza' ? '#8fe8ff' : '#ffd27a', fuente === 'onda' ? 30 : 18);
     if (this.audio) { if (e.tipo === 'acolito') this.audio.cristal(2); else this.audio.impactoMetal(dano > 25); }
     // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
@@ -438,6 +438,24 @@ export class GestorEnemigos {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
+  }
+
+  // Enemigos que no vienen a por ti: e.meta = { x, z, r } (vivo: puede moverse) es lo que quieren destrozar. Avisan con
+  // al.meta(e) de cada golpe. Si te cruzas en su camino o les pegas, van a por ti. true si este fotograma ha ido a lo suyo
+  _aMeta(e, dt, dist) {
+    e.provoca = Math.max(0, (e.provoca || 0) - dt); e.home.set(e.pos.x, 0, e.pos.z);
+    if (e.provoca > 0 || dist < 4 || (e.estado !== 'patrulla' && e.estado !== 'persigue')) return false;
+    const m = e.meta, d = Math.hypot(m.x - e.pos.x, m.z - e.pos.z); let v = 0; e.estado = 'persigue'; e.tEstado = 0;
+    if (d > (m.r || 2) + e.radio) { v = e.def.velPersigue; this._mover(e, dt, m.x, m.z, v); e.tMeta = 0.4; } else {
+      this._girarHacia(e, Math.atan2(m.x - e.pos.x, m.z - e.pos.z), dt, 8);
+      if ((e.tMeta -= dt) <= 0) {
+        e.tMeta = 1.7; const an = e.modelo.userData.anim;
+        if (an && an.def.ataque) { an.reproducir(an.def.ataque, { unaVez: true, reiniciar: true, fundido: 0.12, velocidad: 1.2 }); e._animBloqueo = 1.3; }
+        if (this.al.meta) this.al.meta(e);
+      }
+    }
+    this._posar(e, dt, v);
+    return true;
   }
 
   // Efectos de las runas de Bruno (comercio.js). quemar: `total` de daño repartido en `dur` segundos; enfriar: `k` más lento
@@ -673,7 +691,8 @@ export class GestorEnemigos {
       if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
         this._posar(e, dt, 0, dist > 140 && !enFoco); continue;
       }
-      if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
+      if (e.meta && this._aMeta(e, dt, dist)) { /* a por su objetivo */ }
+      else if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'arquero') this._iaArquero(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'lobo') this._iaLobo(e, dt, jugador, dist, dx, dz);

@@ -4,6 +4,7 @@
 // (un capítulo cuyo Sello ya brilla cuenta como hecho, y sus encargos quedan como opcionales).
 import { ENCARGOS, corto } from './encargos.js';
 import { objetivoDoce } from './doce.js';
+import { diarioFavores } from './favores.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
@@ -111,6 +112,7 @@ export function diario(p) {
 export function opcionales(p, totalCampeones = 0) {
   const n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length;
   return [
+    ...diarioFavores(p),
     ...(n >= 1 ? [{ icono: '🏺', texto: `Frascos del puesto de Samir, en la plaza: +1 vial cada uno (${p.frascos}/${FRASCOS_MAX})`, hecho: p.frascos >= FRASCOS_MAX }] : []),
     ...(n >= 2 ? [{ icono: '⚒️', texto: `Runas grabadas por Bruno, el herrero, con los trofeos de los campeones (${runas}/${Object.keys(RUNAS).length})`, hecho: runas >= Object.keys(RUNAS).length }] : []),
     { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },
