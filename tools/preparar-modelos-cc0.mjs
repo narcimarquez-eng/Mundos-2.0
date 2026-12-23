@@ -6,6 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
+import { aligerarGLB } from './aligerar-glb.mjs';
+
+// Modelos que se repiten decenas de veces en un mapa: triángulos por pieza
+const LIGEROS = { street_lamp_01: 5000 };
 
 const fuente = fs.readFileSync('js/asset-registry.js', 'utf8');
 const lista = fuente.match(/MODELOS_LOCALES = new Set\(\[([\s\S]*?)\]\)/)[1];
@@ -37,7 +41,8 @@ for (const id of ids) {
   json.buffers = [{ byteLength: largo }];
   const rell = (b, c) => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4, c)]);
   const J = rell(Buffer.from(JSON.stringify(json)), 0x20), B = rell(Buffer.concat(trozos), 0), u32 = (...n) => { const b = Buffer.alloc(n.length * 4); n.forEach((v, k) => b.writeUInt32LE(v, k * 4)); return b; };
-  const glb = Buffer.concat([u32(0x46546C67, 2, 28 + J.length + B.length), u32(J.length, 0x4E4F534A), J, u32(B.length, 0x004E4942), B]);
+  let glb = Buffer.concat([u32(0x46546C67, 2, 28 + J.length + B.length), u32(J.length, 0x4E4F534A), J, u32(B.length, 0x004E4942), B]);
+  if (LIGEROS[id]) glb = (await aligerarGLB(glb, LIGEROS[id])).glb;
   fs.writeFileSync(`assets/models/cc0/${id}.glb`, glb); total += glb.length;
   console.log(`${id}.glb`, (glb.length / 1024).toFixed(0), 'KB');
 }
