@@ -12,12 +12,13 @@ test('una partida entera sigue la historia sin atascarse y en orden', async () =
     if (tipo === 'vecino') { const k = Q.encargoDe(p, id); assert.ok(Q.encargoListo(p, k) ? Q.cobrarEncargo(p, k) : Q.aceptarEncargo(p, k), `${id} no atiende`); }
     else if (tipo === 'encargo') { const d = Q.ENCARGOS[id]; for (let n = 0; n < d.total; n++) assert.ok(Q.avanzarEncargo(p, d.suceso, ['saco', 'oveja'].includes(d.suceso) ? n : undefined)); }
     else if (tipo === 'forja') { p.ecos = 90; assert.ok(S.comprarMejora(p, 'vigor')); }
-    else if (tipo === 'sello') { assert.ok(H.selloAbierto(p, id)); p.sellos[id] = true; }
+    else if (tipo === 'sello') { assert.ok(H.selloAbierto(p, id)); if (id === 'bosque') p.totems.resuelto = true; else if (id === 'cascada') p.resonancia.resuelto = true; else p.sellos[id] = true; }
+    else if (tipo === 'guardian') p.sellos[id] = true; // vencer a su jefe enciende el Sello
     else if (tipo === 'cumbre') p.regiones.push('cumbre');
     else p.jefeDerrotado = true;
   }
-  assert.deepStrictEqual(dicho, ['I:vecino-curro', 'I:encargo-curro', 'I:vecino-curro', 'I:forja', 'I:sello-bosque',
-    'II:vecino-rosario', 'II:encargo-rosario', 'II:vecino-rosario', 'II:vecino-rosario', 'II:encargo-ovejas', 'II:vecino-rosario', 'II:sello-cascada',
+  assert.deepStrictEqual(dicho, ['I:vecino-curro', 'I:encargo-curro', 'I:vecino-curro', 'I:forja', 'I:sello-bosque', 'I:guardian-bosque',
+    'II:vecino-rosario', 'II:encargo-rosario', 'II:vecino-rosario', 'II:vecino-rosario', 'II:encargo-ovejas', 'II:vecino-rosario', 'II:sello-cascada', 'II:guardian-cascada',
     'III:vecino-ermitano', 'III:encargo-ermitano', 'III:vecino-ermitano', 'III:sello-bastion', 'IV:cumbre', 'IV:jefe']);
   assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
 });

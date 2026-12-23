@@ -34,7 +34,7 @@ export const AJUSTES = {
   multContra: 1.6,          // el primer tajo tras una esquiva perfecta
   tiempoContra: 2.6,        // s para aprovecharlo
   tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
-  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60 },
+  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60, raigon: 150, ondina: 180 },
   ecosNoche: 1.5            // de noche hay más criaturas y sus ecos valen más
 };
 
@@ -98,7 +98,8 @@ export function crearEstadoJugador(guardado, heroe) {
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
     armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido
     costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
-    costeLanza: est.costeLanza || 1,
+    costeLanza: (est.costeLanza || 1) * (rel.includes('perla') ? 0.7 : 1),
+    multCura: rel.includes('savia') ? 1.25 : 1, // lo que curan los viales
     multContra: est.multContra || AJUSTES.multContra,
     contra: 0,         // s que queda disponible el contraataque
     viales: g.viales == null ? vialesMax : Math.min(vialesMax, g.viales),
@@ -118,7 +119,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura']) j[k] = n[k];
   return j;
 }
 
@@ -195,7 +196,7 @@ export function activarSobrecarga(j) {
 export function beberVial(j) {
   if (j.viales <= 0 || j.vida >= j.vidaMax || j.muerto) return false;
   j.viales--;
-  j.vida = Math.min(j.vidaMax, j.vida + AJUSTES.curaVial);
+  j.vida = Math.min(j.vidaMax, j.vida + Math.round(AJUSTES.curaVial * (j.multCura || 1)));
   return true;
 }
 

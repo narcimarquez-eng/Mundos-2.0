@@ -14,12 +14,15 @@
 //    mitad de su vida añade la pasada rasante: una franja en llamas. Alterna con el picado de siempre
 //    (allí solo llega la Lanza) y cae en picado, tras lo que queda expuesta. Si te alejas, vuelve a su cubil y se cura.
 //  · Fieras corrompidas (js/fieras.js): jabalí, Oso del Umbral y Ciervo Espectral.
+//  · Raigón y Ondina, los jefes de los Sellos del Bosque y de la Cascada (js/jefes.js y js/jefes-ia.js).
 //  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
 // Los enemigos comunes usan modelos animados de Salón 3D (modelos.js) cuando están cargados; si no, su versión
 // procedural de este archivo.
 import * as THREE from 'three';
 import { ModeloAnimado } from './modelos.js';
 import { FIERAS, iaFiera, golpeFiera } from './fieras.js';
+import { TIPOS_JEFES, RECORTE_JEFES, prepararJefes, actualizarEfectos, limpiarEfectos, iaJefe, filtroJefe, morirJefe } from './jefes-ia.js';
+import { JEFES } from './jefes.js';
 
 const mats = {};
 function mat(clave, fn) { return mats[clave] || (mats[clave] = fn()); }
@@ -174,6 +177,7 @@ const TIPOS = {
   lobo: { vida: 26, radio: 0.55, vel: 2.2, velPersigue: 7.4, aggro: 19, rango: 6.5, dano: 9, crear: crearCentinela },
   dragon: { vida: 1400, radio: 2.1, vel: 3, velPersigue: 4.4, aggro: 21, rango: 15, crear: crearCentinela },
   ...Object.fromEntries(Object.entries(FIERAS).map(([k, f]) => [k, Object.assign({ fiera: true, crear: crearCentinela }, f)])),
+  ...TIPOS_JEFES,
   guardian: { vida: 1500, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
@@ -263,11 +267,12 @@ export class Enemigo {
     this.radio = def.radio;
     this.fase2Lista = false;
     this.id = Math.random().toString(36).slice(2);
+    this.sello = def.sello || null; if (this.sello) { this.nombre = JEFES[this.sello].nombre; this.color = JEFES[this.sello].color; this.estado = 'dormido'; }
   }
 }
 
 // El Guardián no sale de su arena y la dragona vuela: se mueven a su manera
-const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon';
+const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon' || !!e.def.sello;
 
 export class GestorEnemigos {
   constructor(opts) {
@@ -289,6 +294,8 @@ export class GestorEnemigos {
     this.multVida = 1; // dificultad
     this.foco = null; // hacia dónde mira la cámara en una escena, aunque el jugador esté lejos
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
+    this.mundo = null; // MundoAventura: lo que los jefes de los Sellos usan de su prueba
+    prepararJefes(this); // this.duelo: el jefe de Sello que está peleando
     this.scene.add(this.grupo);
     this._tmp = new THREE.Vector3();
     this.jefe = null;
@@ -309,7 +316,7 @@ export class GestorEnemigos {
     e.vida = e.vidaMax = Math.round(e.vidaMax * this.multVida);
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
-    e.modelo.userData.recorte = RECORTE[tipo] || RECORTE.normal;
+    e.modelo.userData.recorte = e.def.sello ? RECORTE_JEFES : RECORTE[tipo] || RECORTE.normal;
     e.manada = opts.manada;
     this.grupo.add(e.modelo);
     this.lista.push(e);
@@ -326,7 +333,7 @@ export class GestorEnemigos {
 
   _crearBarra(e) {
     const g = new THREE.Group();
-    const ancho = e.tipo === 'guardian' || e.campeon ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
+    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
     if (!ancho) { this._barras.set(e, null); return; }
     const fondo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.12), new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: 0.75, depthTest: false, toneMapped: false }));
     const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));
@@ -339,6 +346,7 @@ export class GestorEnemigos {
   }
 
   quitarTodos() {
+    limpiarEfectos(this);
     this.cazas.clear(); this._tCaza.clear();
     for (const e of this.lista) this._quitarModelo(e);
     this.lista.length = 0;
@@ -395,6 +403,7 @@ export class GestorEnemigos {
       this.audio && this.audio.impactoMetal(false);
       return false;
     }
+    if (e.def.sello && !(dano = filtroJefe(this, e, dano))) return false;
     e.vida -= dano;
     if (this.al.golpe) this.al.golpe(e, dano, !!critico, fuente);
     const alto = e.modelo.userData.altura;
@@ -428,7 +437,7 @@ export class GestorEnemigos {
     if (e.def.fiera) golpeFiera(this, e, dano, fuente);
     if (e.tipo === 'dragon' && e.estado === 'dormido') e.tDormido = 99; // una lanzada la despierta
     // empuje
-    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && e.estado !== 'embiste') {
+    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && !e.def.sello && e.estado !== 'embiste') {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
@@ -667,6 +676,7 @@ export class GestorEnemigos {
       if (e.muerto) {
         e.tMuerto += dt;
         if (e.vuelo > 0) { e.vuelo = Math.max(0, e.vuelo - dt * 9); e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + e.vuelo; } // abatida en el aire
+        if (e.def.sello) { morirJefe(this, e, dt); continue; }
         const an = e.modelo.userData.anim;
         if (an) {
           // animación de muerte y, después, el cuerpo se hunde en el suelo
@@ -688,10 +698,12 @@ export class GestorEnemigos {
       const dist = Math.hypot(dx, dz);
       // Sin actualizar la IA lejos del jugador (rendimiento)
       const enFoco = this.foco && Math.hypot(e.pos.x - this.foco.x, e.pos.z - this.foco.z) < 70; // lo enseña una escena
+      if (e.def.sello) { iaJefe(this, e, dt, jugador, dist, dx, dz); continue; }
       if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
         this._posar(e, dt, 0, dist > 140 && !enFoco); continue;
       }
-      if (e.meta && this._aMeta(e, dt, dist)) { /* a por su objetivo */ }
+      if (this.duelo && e.tipo !== 'dragon' && this._apartarse(e, dt, dist)) { /* no se mete en el duelo */ }
+      else if (e.meta && this._aMeta(e, dt, dist)) { /* a por su objetivo */ }
       else if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'arquero') this._iaArquero(e, dt, jugador, dist, dx, dz);
@@ -707,14 +719,25 @@ export class GestorEnemigos {
     this._actualizarFlechas(dt, jugador);
     this._actualizarBolas(dt, jugador);
     this._actualizarOndas(jugador);
+    actualizarEfectos(this, dt, jugador);
     // separación sencilla entre enemigos
     for (let i = 0; i < this.lista.length; i++) for (let j = i + 1; j < this.lista.length; j++) {
       const a = this.lista[i], b = this.lista[j];
-      if (a.muerto || b.muerto) continue;
+      if (a.muerto || b.muerto || a.def.sello || b.def.sello) continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.radio + b.radio + 0.3;
       if (d < min && d > 1e-3) { const p = (min - d) * 0.5; a.pos.x -= dx / d * p; a.pos.z -= dz / d * p; b.pos.x += dx / d * p; b.pos.z += dz / d * p; }
     }
     for (const e of this.lista) if (!e.muerto) this._sujetar(e);
+  }
+
+  // Mientras pelea un jefe de Sello, los demás enemigos de alrededor huyen a los bordes y no molestan
+  _apartarse(e, dt, dist) {
+    const q = this.duelo, dx = e.pos.x - q.home.x, dz = e.pos.z - q.home.z, d = Math.hypot(dx, dz) || 1;
+    if (d > 62) return false;
+    if (e.estado !== 'patrulla') { this._cancelarTelegrafo(e); e.estado = 'patrulla'; e.tEstado = 0; e.objPatrulla = null; }
+    const x = q.home.x + dx / d * 56, z = q.home.z + dz / d * 56, v = d < 54 && this._pisable(e, x, z) ? e.def.velPersigue || 4 : 0;
+    if (v) this._mover(e, dt, x, z, v);
+    this._posar(e, dt, v, dist > 140); return true;
   }
 
   _barra(e, cam, dist) {
@@ -1263,7 +1286,7 @@ export class GestorEnemigos {
     for (let i = this.ondas.length - 1; i >= 0; i--) {
       const o = this.ondas[i], r = o.fx.radio;
       if (!o.fx.vivo || o.e.muerto) { this.ondas.splice(i, 1); continue; }
-      if (!o.dano && r > 2 && !jugador.enAire && Math.abs(Math.hypot(jugador.pos.x - o.x, jugador.pos.z - o.z) - r) < 1) { o.dano = true; this.al.danarJugador(22, { x: o.x, y: 0, z: o.z }, 'sismo'); }
+      if (!o.dano && r > 2 && !jugador.enAire && Math.abs(Math.hypot(jugador.pos.x - o.x, jugador.pos.z - o.z) - r) < 1) { o.dano = true; this.al.danarJugador(o.fuerza || 22, { x: o.x, y: 0, z: o.z }, 'sismo'); }
     }
   }
 

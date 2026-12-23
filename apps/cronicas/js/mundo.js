@@ -36,7 +36,9 @@ const RELIQUIAS = {
   filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' },
   pluma: { nombre: 'Pluma del Halcón', desc: '+1 vial de curación' },
   escama: { nombre: 'Escama de Brasa', desc: 'Recibes un 10 % menos de daño' },
-  llama: { nombre: 'Llama de los Doce', desc: '+25 % de daño' }
+  llama: { nombre: 'Llama de los Doce', desc: '+25 % de daño' },
+  savia: { nombre: 'Savia de Raigón', desc: 'Los viales curan un 25 % más' },
+  perla: { nombre: 'Perla de Ondina', desc: 'La Lanza Arcana cuesta un 30 % menos de aliento' }
 };
 
 // Braseros del Juramento (Bastión) y Antorchas del Viento (Desfiladero de las Agujas)
@@ -129,9 +131,40 @@ export class MundoAventura {
     this.hacesTotem = [0, 1, 2].map(() => this.vfx.haz('#a8ff7a'));
   }
 
+  // --- Lo que los jefes de los Sellos usan de su prueba (jefes-ia.js) ---
+  // Tramos del haz ya completo de los tótems, en planta: [[ax, az, bx, bz], …]
+  tramosHaz() { const l = this._recorrido || []; return l.slice(1).map((b, k) => [this.nodosTotem[l[k]].x, this.nodosTotem[l[k]].z, this.nodosTotem[b].x, this.nodosTotem[b].z]); }
+  hazListo() { return !(this._hazGastado > 0) && !!this._recorrido && this._recorrido.length === 4; }
+  gastarHaz(s) { this._hazGastado = Math.max(this._hazGastado || 0, s); }
+  // Franja de luz en el suelo, bajo el haz: por ahí hay que hacer pasar a Raigón. Solo se ve en el combate y con el haz listo
+  _actualizarFranja() {
+    const ver = this.duelo === 'bosque' && this.hazListo();
+    if (ver && !this.franja) {
+      const pos = [], uv = [], idx = [], N = 26, A = 1.5;
+      for (const [ax, az, bx, bz] of this.tramosHaz()) {
+        const l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * A, nz = (bx - ax) / l * A, b = pos.length / 3;
+        for (let i = 0; i <= N; i++) { const k = i / N, x = ax + (bx - ax) * k, z = az + (bz - az) * k; for (const s of [-1, 0, 1]) { const px = x + nx * s, pz = z + nz * s; pos.push(px, this.alturaEn(px, pz) + 0.16, pz); uv.push(s ? 0 : 1, 0); } if (i < N) for (const q of [0, 1]) { const a = b + i * 3 + q; idx.push(a, a + 1, a + 3, a + 3, a + 1, a + 4); } }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+      g.setAttribute('color', new THREE.Float32BufferAttribute(uv.filter((_, i) => i % 2 === 0).flatMap(v => [v, v, v]), 3)); // se apaga hacia los bordes
+      this.franja = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#a8ff7a', vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); this.franja.renderOrder = 4; this.grupo.add(this.franja);
+    }
+    if (this.franja) { this.franja.visible = ver; if (ver) this.franja.material.opacity = 0.6 + 0.2 * Math.sin(this.t * 4); else if (this.duelo !== 'bosque') { this.grupo.remove(this.franja); this.franja.geometry.dispose(); this.franja.material.dispose(); this.franja = null; } }
+  }
+  // Un cristal suena y un hilo de luz lo une con quien canta, `dur` segundos
+  cantar(i, hasta, dur) {
+    if (!this.hilos) this.hilos = [0, 1, 2].map(() => ({ h: this.vfx.haz('#8fdcff'), t: 0 }));
+    this.cristales[i].brillo = 1; this.audio && this.audio.cristal(NOTAS_RES[i]); this.hilos[i].t = dur; this.hilos[i].h.set(this.cristales[i].m.position, hasta);
+  }
+  seguirHilos(hasta) { if (this.hilos) this.hilos.forEach((q, i) => { if (q.t > 0) { q.h.set(this.cristales[i].m.position, hasta); if (q.t > 50) this.cristales[i].brillo = Math.max(this.cristales[i].brillo, 0.45); } }); }
+  callar() { if (this.hilos) for (const q of this.hilos) { q.t = 0; q.h.ocultar(); } }
+
   _actualizarTotems(partida, dt) {
+    this._actualizarFranja();
+    if (this._hazGastado > 0 && (this._hazGastado -= dt) <= 0 && this.duelo === 'bosque') { this.audio && this.audio.carga(); this.al.aviso && this.al.aviso('El haz de los tótems vuelve a brillar', 2.4); }
     const p = partida.totems;
     const cad = selloAbierto(partida, 'bosque') ? cadenaTotems(p) : { recorrido: [] }; // dormidos, sin haz
+    this._recorrido = cad.recorrido;
     for (let i = 0; i < 3; i++) {
       const g = this.cabezales[i];
       const obj = this.nodosTotem[p.apunta[i]];
@@ -143,7 +176,7 @@ export class MundoAventura {
     }
     for (let k = 0; k < 3; k++) {
       const a = cad.recorrido[k], b = cad.recorrido[k + 1];
-      if (b == null) this.hacesTotem[k].ocultar();
+      if (b == null || this._hazGastado > 0) this.hacesTotem[k].ocultar();
       else this.hacesTotem[k].set(this.nodosTotem[a], this.nodosTotem[b]);
     }
   }
@@ -195,11 +228,12 @@ export class MundoAventura {
       c.brillo = Math.max(0, c.brillo - dt * 1.6);
       c.m.rotation.y += dt * (0.6 + c.brillo * 4);
       c.m.position.y = c.base.y + Math.sin(this.t * 1.3 + i * 2) * 0.25;
-      const listo = p.resuelto || (p.activo && p.secuencia.indexOf(i) < p.progreso);
+      const listo = (p.resuelto && !partida.sellos.cascada ? false : p.resuelto) || (p.activo && p.secuencia.indexOf(i) < p.progreso);
       c.mat.emissive.set(listo ? '#ffc65a' : '#2fc6ff');
       c.mat.emissiveIntensity = 1.4 + c.brillo * 6 + (p.activo ? 0.6 : 0);
     }
     this.pedestal.userData.gema.rotation.y += dt * 2;
+    if (this.hilos) for (const q of this.hilos) if (q.t > 0 && (q.t -= dt) <= 0) q.h.ocultar();
   }
 
   // ---------------------------------------------------------------------------
@@ -455,9 +489,9 @@ export class MundoAventura {
     if (!partida.agujas.resuelto) this.antorchas.forEach((b, i) => { if (!partida.agujas.encendidas[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'antorcha', i, texto: '<span class="av-tecla">E</span> Encender la Antorcha del Viento' }); });
     const duerme = s => !partida.sellos[s] && !selloAbierto(partida, s), candado = s => ({ tipo: 'dormido', s, texto: '🔒 ' + DORMIDO[s] });
     if (duerme('bosque')) { for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, candado('bosque')); prueba(d2(this.altarSellos.bosque.x, this.altarSellos.bosque.z), 10, candado('bosque')); }
-    else if (!partida.sellos.bosque) for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, { tipo: 'totem', i, texto: '<span class="av-tecla">E</span> Girar el tótem rúnico' });
+    else if (!partida.sellos.bosque && !partida.totems.resuelto) for (let i = 0; i < 3; i++) prueba(d2(this.nodosTotem[i].x, this.nodosTotem[i].z), 4.5, { tipo: 'totem', i, texto: '<span class="av-tecla">E</span> Girar el tótem rúnico' });
     if (duerme('cascada')) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 5.6, candado('cascada'));
-    else if (!partida.sellos.cascada) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
+    else if (!partida.sellos.cascada && !partida.resonancia.resuelto) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
     if (duerme('bastion')) this.braseros.forEach((b, i) => prueba(d2(b.x, b.z), i === 2 ? 7.5 : 3.2, candado('bastion')));
     else if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'brasero', i, texto: '<span class="av-tecla">E</span> Encender el brasero del Juramento' }); });
     return mejor;
@@ -475,7 +509,7 @@ export class MundoAventura {
   }
 
   _girar(i, partida) {
-    if (partida.sellos.bosque) return;
+    if (partida.sellos.bosque || partida.totems.resuelto) return;
     girarTotem(partida.totems, i);
     this.audio && this.audio.carga();
     this.vfx.chispas(this.nodosTotem[i], '#b8ff9a', 16);
@@ -483,7 +517,7 @@ export class MundoAventura {
   }
 
   _pedestal(partida) {
-    if (partida.sellos.cascada || this.secuenciaDemo || partida.resonancia.activo) return;
+    if (partida.sellos.cascada || partida.resonancia.resuelto || this.secuenciaDemo || partida.resonancia.activo) return;
     this.audio && this.audio.ui();
     this.al.aviso && this.al.aviso('Escucha el orden de los cristales…', 2.4);
     this._mostrarSecuencia(partida);
@@ -518,13 +552,14 @@ export class MundoAventura {
     // a una prueba dormida la Lanza no le hace nada, pero dice por qué
     const dormida = (s, q, r) => { if (partida.sellos[s] || selloAbierto(partida, s) || p.distanceTo(q) > r) return false; this.vfx.chispas(q, '#9a9a9a', 10); this.al.aviso && this.al.aviso(DORMIDO[s], 3); return true; };
     if (this.nodosTotem.slice(0, 3).some(q => dormida('bosque', q, 1.8)) || this.cristales.some(c => dormida('cascada', c.m.position, 2)) || this.braseros.some(q => dormida('bastion', q.p, 1.8))) return true;
-    if (abierta('bosque')) for (let i = 0; i < 3; i++) if (p.distanceTo(this.nodosTotem[i]) < 1.8) { this._girar(i, partida); return true; }
+    if (abierta('bosque') && !partida.totems.resuelto) for (let i = 0; i < 3; i++) if (p.distanceTo(this.nodosTotem[i]) < 1.8) { this._girar(i, partida); return true; }
     if (abierta('cascada')) for (let i = 0; i < 3; i++) {
       const c = this.cristales[i];
       if (p.distanceTo(c.m.position) < 2.0) {
         c.brillo = 1;
         this.audio && this.audio.cristal(NOTAS_RES[i]);
         this.vfx.chispas(c.m.position, '#9fe8ff', 20);
+        if (partida.resonancia.resuelto) { this.al.cristal && this.al.cristal(i); return true; } // en pleno combate con Ondina
         const r = golpearCristal(partida.resonancia, i);
         if (r === 'resuelto') this.al.sello && this.al.sello('cascada');
         else if (r === 'fallo') { this.audio && this.audio.error(); this.al.aviso && this.al.aviso('Disonancia… vuelve al pedestal para escuchar de nuevo', 3); }
@@ -539,7 +574,7 @@ export class MundoAventura {
   // Objetivos de la lanza (para ayudar a apuntar: el proyectil se curva levemente hacia ellos)
   objetivosLanza(partida) {
     const out = [], abierta = s => !partida.sellos[s] && selloAbierto(partida, s);
-    if (abierta('bosque')) out.push(...this.nodosTotem.slice(0, 3));
+    if (abierta('bosque') && !partida.totems.resuelto) out.push(...this.nodosTotem.slice(0, 3));
     if (abierta('cascada')) out.push(...this.cristales.map(c => c.m.position));
     if (abierta('bastion')) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) out.push(b.p); });
     for (const e of this.enlaces) out.push(e.p);
@@ -549,7 +584,7 @@ export class MundoAventura {
   sincronizar(partida) {
     // en los dos sentidos: al empezar otra partida sin recargar, el mundo vuelve a su principio
     for (const c of this.cofres) { c.abierto = partida.cofres.includes(c.id); c.tAbrir = c.abierto ? 1 : 0; c.tapaPiv.rotation.x = c.abierto ? -1.9 : 0; }
-    this.secuenciaDemo = null;
+    this.secuenciaDemo = null; this._hazGastado = 0; this.duelo = null; this.callar();
     this.sincronizarVelos(partida);
     if (!this.barreraArco && !Object.values(partida.sellos).every(Boolean)) this._crearBarreras();
     if (partida.sellos.bosque) partida.totems.resuelto = true;

@@ -27,6 +27,15 @@ export const ESCENAS = {
     { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado aguarda el Guardián Colosal, que cerraba el paso hasta que la grieta lo volvió loco.' },
     { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Lo hicimos nosotros. Darle descanso es un favor, y solo puedes hacérselo tú».' }
   ],
+  // Los jefes de los Sellos, al resolver su prueba (jefes.js). `jefe`: el plano se encuadra donde esté
+  raigon: [
+    { de: [-202, 44, 9], a: [-198, 38, 6], mira: [-182, 18, 6], texto: 'El haz llega al santuario. Y algo que dormía debajo lo ha sentido.' },
+    { jefe: true, texto: 'Raigón, el Primer Roble. Guardó esta arboleda hasta que la grieta le secó la savia.' }
+  ],
+  ondina: [
+    { de: [126, -4, 7], a: [131, -8, 5], mira: [158, -38, 3], texto: 'Los cristales repiten la canción… y desde el fondo del lago, alguien contesta.' },
+    { jefe: true, texto: 'Ondina, la sierpe del lago. La grieta le robó la voz, y ya no reconoce a nadie.' }
+  ],
   // Las doce hogueras encendidas (de noche; doce.js)
   doce: [
     { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },

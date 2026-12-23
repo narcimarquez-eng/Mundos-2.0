@@ -5,6 +5,7 @@
 import { ENCARGOS, corto } from './encargos.js';
 import { objetivoDoce } from './doce.js';
 import { diarioFavores } from './favores.js';
+import { JEFES, pruebaHecha } from './jefes.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
@@ -20,7 +21,11 @@ const encargo = (k, pedir) => {
     { texto: () => `Vuelve con ${quien}: ${d.premio ? 'te dará ' + d.premio.nombre : 'tiene algo más que pedirte'}`, destino: { tipo: 'vecino', id: d.vecino }, hecho: p => cobrado(p, k) }
   ];
 };
-const sello = (s, texto) => ({ texto, destino: { tipo: 'sello', id: s }, hecho: p => !!p.sellos[s] });
+// La prueba de un Sello y, donde lo hay (jefes.js), el jefe que despierta: al vencerlo brilla el Sello
+const sello = (s, texto) => [
+  { texto, destino: { tipo: 'sello', id: s }, hecho: p => !!p.sellos[s] || pruebaHecha(p, s) },
+  ...(JEFES[s] ? [{ texto: () => JEFES[s].texto, destino: { tipo: 'guardian', id: s }, hecho: p => !!p.sellos[s] }] : [])
+];
 
 export const CAPITULOS = [
   {
@@ -29,7 +34,7 @@ export const CAPITULOS = [
     pasos: [
       ...encargo('curro', 'Busca a Curro, el alcalde, junto a la puerta de la Ciudadela'),
       { texto: () => 'Gasta tus ecos en la Forja rúnica de una hoguera', destino: { tipo: 'forja' }, hecho: p => Object.values(p.mejoras).some(n => n > 0) },
-      sello('bosque', () => 'Gira los tótems del bosque: el haz debe pasar por los tres y llegar al santuario')
+      ...sello('bosque', () => 'Gira los tótems del bosque: el haz debe pasar por los tres y llegar al santuario')
     ]
   },
   {
@@ -38,7 +43,7 @@ export const CAPITULOS = [
     pasos: [
       ...encargo('rosario', 'Habla con Rosario, la molinera'),
       ...encargo('ovejas', 'Rosario necesita otra cosa: habla con ella'),
-      sello('cascada', p => (p.resonancia.activo ? `Dispara a los cristales en orden (${p.resonancia.progreso}/3) · ${Math.ceil(p.resonancia.tiempo)} s` : 'Toca el pedestal del lago y repite la melodía con la Lanza Arcana'))
+      ...sello('cascada', p => (p.resonancia.activo ? `Dispara a los cristales en orden (${p.resonancia.progreso}/3) · ${Math.ceil(p.resonancia.tiempo)} s` : 'Toca el pedestal del lago y repite la melodía con la Lanza Arcana'))
     ]
   },
   {
@@ -46,7 +51,7 @@ export const CAPITULOS = [
     intro: 'Queda un Sello, el que Vharek juró guardar. Sus braseros no prenden con fuego corriente, y el último Guardián vivo sabe por qué.',
     pasos: [
       ...encargo('ermitano', 'Visita al Ermitaño, junto al Desfiladero de las Agujas'),
-      sello('bastion', p => `Enciende los Braseros del Juramento (${p.braseros.encendidos.filter(Boolean).length}/3)`)
+      ...sello('bastion', p => `Enciende los Braseros del Juramento (${p.braseros.encendidos.filter(Boolean).length}/3)`)
     ]
   },
   {
