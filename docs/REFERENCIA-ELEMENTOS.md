@@ -359,7 +359,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 
 ### `checkpoint` — Punto de control
 - **Forma**: `punto` · **Orientación**: arco extendido en **`X`**, se atraviesa en **`Z`** · **Colocación**: sobre la ruta, ordenados por `orden`.
-- **Propiedades**: `orden` (`1`), `ancho` (`12`), `alto` (`5`), `color` (`'#3498db'`).
+- **Propiedades**: `orden` (`1`), `ancho` (`12`), `alto` (`5`), `color` (`'#3498db'`), `estilo` (`'arco'` | `'faro'`: pilar alado con cristal; un juego lo enciende con `userData.setActivo(true)`).
 
 ### `moneda` / `gema` — Coleccionables
 - **Forma**: `punto` · **Orientación**: giran sobre `Y` · **Colocación**: flotan sobre `baseY` (ajustar `el.y` para altura de salto).

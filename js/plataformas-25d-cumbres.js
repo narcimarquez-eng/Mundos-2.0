@@ -30,7 +30,7 @@
   const FOSO = -18;
   const LIMITES = { x0: -240, x1: 236 };
   // Hora según el punto del carril: de noche cerrada (con luna) a media mañana; el sol sale hacia x = -50
-  const HORAS = [[-240, 5.2], [-160, 5.55], [-100, 5.85], [-50, 6.15], [0, 6.45], [70, 6.9], [150, 7.7], [236, 8.7]];
+  const HORAS = [[-240, 5.45], [-160, 5.75], [-100, 6], [-50, 6.2], [0, 6.45], [70, 6.9], [150, 7.7], [236, 8.7]];
   // Nevada según el punto del carril: [x, intensidad 0-1, viento 0-1]. Ventisca en el paso (de 9 a 69).
   const CLIMA = [[-240, 0.35, 0.15], [-60, 0.3, 0.2], [0, 0.45, 0.4], [8, 1, 1], [70, 1, 1], [84, 0.35, 0.3], [150, 0.15, 0.15], [236, 0.04, 0.05]];
 
@@ -128,7 +128,8 @@
     t.bordes = 'infinito';
     t.bioma = 'nevado';
     t.rocaPared = 'nevada'; // paredes, riscos y laderas de roca con nieve en las repisas
-    t.sinBloques = [[LAGO.x0, LAGO.x1, -(CARRIL.medio + LAGO.e1 - 10), CARRIL.medio]]; // sin bloques de roca sobre el lago helado
+    // el motor adorna los riscos con bloques de roca: ninguno sobre el carril ni entre el carril y la cámara
+    t.sinBloques = [[-TAM / 2, TAM / 2, -(CARRIL.medio + 8), 40], [LAGO.x0, LAGO.x1, -(CARRIL.medio + LAGO.e1 - 10), CARRIL.medio]]; // sin bloques de roca sobre el lago helado
     t.agua = { activa: true, nivel: AGUA, color: null };
     t.hierbaAuto = 0;
     t.praderaAuto = { hierba: false, flores: false, hierbaAlta: false, juncos: false, trigo: false, bambu: false };
@@ -174,14 +175,7 @@
     const lineaMonedas = (x0, x1, n, sobre) => { for (let k = 0; k < n; k++) { const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : k / (n - 1)); moneda(x, carril(x) + (sobre || 1.5)); } };
     const arcoMonedas = (x0, x1, y0, alto, n) => { for (let k = 0; k < n; k++) { const u = k / (n - 1); moneda(x0 + (x1 - x0) * u, y0 + alto * 4 * u * (1 - u)); } };
     const hielo = (x, yBase, ancho, alto, extra) => poner('caja', x, 0, Object.assign({ ancho, alto, fondo: ancho, color: '#cfe8f6', material: 'hielo' }, extra || {}), yBase);
-    const patrulla = (xa, xb, y, fase, extra) => {
-      const amp = (xb - xa) / 2, vel = (extra && extra.vel) || 2.2;
-      return poner('peligro', (xa + xb) / 2, 0, Object.assign({
-        clase: 'patrulla', aspecto: 'escarabajo_hielo', radio: 0.75, alto: 0.95, vel, suelo: y, fase: fase || 0,
-        a: { x: xa, y, z: 0 }, b: { x: xb, y, z: 0 },
-        movimiento: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: amp, periodo: 2 * Math.PI * amp / vel, fase: fase || 0 }
-      }, extra || {}));
-    };
+    const enemigo = (criatura, xa, xb, y, fase, extra) => poner('peligro', (xa + xb) / 2, 0, P.propsEnemigo(criatura, xa, xb, y, fase, extra));
     const pinchos = (x, fase, extra) => poner('peligro', x, 0, Object.assign({ clase: 'pinchos', aspecto: 'hielo', ancho: 2.4, fondo: 3, alto: 0.8, suelo: carril(x),
       ciclo: { periodo: 2.6, fuera: 0.45, fase } }, extra || {}));
     // bolas de nieve que bajan rodando por el carril de xa (arriba) a xb (abajo)
@@ -214,7 +208,7 @@
     poner('cartel', -202, -2.6, { texto: '¡Avalancha! Salta las bolas', color: '#6b4a2b' });
     ids.bolas1 = bolas(-166, -204, 7.5, [0, 0.5], 0.85);
     arcoMonedas(-196, -190, 9.5, 2.4, 4); arcoMonedas(-184, -178, 13.4, 2.4, 4);
-    patrulla(-160, -150, 20, 0.3);
+    enemigo('lobo', -161, -149, 20, 0.3);
     poner('adorno', -155, -5.5, { tipo: 'hito', semilla: 4 });
     poner('cartel', -151, -2.6, { texto: 'Lago helado ↓ ¡se patina!', color: '#6b4a2b' });
 
@@ -239,7 +233,7 @@
     ids.cascadaHelada = poner('cascada', -104, -62, { ancho: 9, alto: 28, salto: 2, estiloAgua: 'hielo', bruma: 0.2, poza: false, rocas: true, cantidadRocas: 12, semilla: 7 }, LAGO.y).id;
 
     // D · Fuentes termales: poza templada (se nada), una cascada termal y un géiser que lanza a la repisa de la gema 1
-    poner('checkpoint', -59, 0, { orden: 1, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', -59, -2.7, { orden: 1, color: '#8fd8ff', estilo: 'faro' });
     poner('cartel', -50, -2.6, { texto: 'Fuentes termales: el agua está templada', color: '#6b4a2b' });
     const pz = C('poza');
     ids.poza = aguaCuenca(pz, { color: '#4fb8b0', corriente: 0.2 }).id;
@@ -270,18 +264,19 @@
     arcoMonedas(59, 67, 10.5, 2.8, 4);
 
     // F · Glaciar: puente de cuerda sobre la grieta
-    poner('checkpoint', 74, 0, { orden: 2, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', 74, -2.7, { orden: 2, color: '#8fd8ff', estilo: 'faro' });
     ids.puente = poner('puente_colgante', 101, 0, { estilo: 'cuerda', largo: 28, ancho: 2.6, flecha: 1.8, antorchas: false, semilla: 6 }, 12, { rotY: 90 }).id;
     for (let k = 0; k < 6; k++) { const u = (k + 1) / 7; moneda(87 + 28 * u, 12 - 4 * 1.8 * u * (1 - u) + 1.6); }
-    patrulla(118, 126, carril(122), 0.2);
+    enemigo('lobo', 117, 127, carril(122), 0.2);
 
     // G · Rampa de hielo (con carrerilla; bajan bolas de nieve) y la cumbre del monasterio con el sol ya fuera
-    poner('checkpoint', 130, 0, { orden: 3, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', 130, -2.7, { orden: 3, color: '#8fd8ff', estilo: 'faro' });
     poner('cartel', 135, -2.6, { texto: 'Rampa helada: coge carrerilla', color: '#6b4a2b' });
     ids.bolas2 = bolas(160, 136, 6, [0.15], 0.75);
     lineaMonedas(143, 155, 4, 1.6);
-    patrulla(170, 180, 22.5, 0.5);
-    pinchos(188, 0.2); pinchos(196, 0.7);
+    enemigo('oso', 165, 178, 22.5, 0.5);
+    // la dragona de hielo guarda la puerta (js/juego25d/jefe.mjs): arena llana entre el último faro y el monasterio
+    poner('checkpoint', 181, -2.7, { orden: 4, color: '#8fd8ff', estilo: 'faro' });
     lineaMonedas(200, 210, 4, 1.5);
     for (const x of [184, 204, 232]) antorcha(x, -3.4, 'brasero', { tam: 1.1, intensidad: 7, alcance: 22 });
     poner('adorno', 176, -8, { tipo: 'banderines', largo: 12, semilla: 3 });
@@ -292,7 +287,7 @@
 
     decorar(E, esc, poner);
 
-    Object.assign(esc.ambiente, { hora: HORAS[0][1], acimutSol: 170, luna: 1, niebla: 0.28, nubes: 0.3, cielo: 'dinamico',
+    Object.assign(esc.ambiente, { hora: HORAS[0][1], acimutSol: 170, luna: 1.8, niebla: 0.28, nubes: 0.3, cielo: 'dinamico',
       clima: 'nieve', climaIntensidad: CLIMA[0][1], viento: CLIMA[0][2] });
 
     esc.juego = {
@@ -300,6 +295,7 @@
       carril: Object.assign({}, CARRIL), limites: Object.assign({}, LIMITES), agua: AGUA,
       horas: HORAS.map(h => h.slice()),
       clima: { tipo: 'nieve', tramos: CLIMA.map(c => c.slice()) },
+      jefe: { x0: 185, x1: 215.5, y: 22.5, xEspera: 208, titulo: 'Dragona de hielo', nombre: '¡La dragona guarda la puerta!', tinte: '#5aa9e6' },
       saltos: [
         { desde: { x: -99.4, y: 4 }, hasta: ids.placas[0] },
         { desde: { x: -93.8, y: 4.3 }, hasta: ids.placas[1] },

@@ -14,6 +14,8 @@ import { VARIANTES_EZ, PRESETS_EZ_TREE } from './arboles-ez.js';
 import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
 import { Animales } from './animales.js';
+import { crearCriatura } from './criaturas.js';
+import { crearMoneda, crearFaro } from './piezas-juego.js';
 import { MontesBorde, hayMontes } from './montes-borde.js';
 import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { crearAfloramiento } from './geo/afloramientos.js';
@@ -286,9 +288,21 @@ function texturaTexto(texto, fondo, color) {
   ctx.fillStyle = fondo; ctx.fillRect(0, 0, 512, 256);
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 244);
   ctx.fillStyle = color || '#fff8e8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let fs = 90; ctx.font = `bold ${fs}px Georgia, serif`;
-  while (ctx.measureText(texto).width > 470 && fs > 20) { fs -= 6; ctx.font = `bold ${fs}px Georgia, serif`; }
-  ctx.fillText(texto, 256, 132);
+  // los textos largos se parten en dos o tres líneas: se queda el reparto que permite la letra más grande
+  const fuente = n => { ctx.font = `bold ${n}px Georgia, serif`; }, palabras = String(texto).split(/\s+/).filter(Boolean);
+  let mejor = { fs: 0, lineas: [String(texto)] };
+  for (let n = 1; n <= Math.min(3, Math.max(1, palabras.length)); n++) {
+    fuente(50);
+    const total = ctx.measureText(texto).width / n, lineas = [''];
+    for (const w of palabras) {
+      const k = lineas.length - 1, junta = lineas[k] ? lineas[k] + ' ' + w : w;
+      if (lineas[k] && lineas.length < n && ctx.measureText(junta).width > total * 1.12) lineas.push(w); else lineas[k] = junta;
+    }
+    const ancho = Math.max(1, ...lineas.map(l => ctx.measureText(l).width)), fs = Math.min(90, 50 * 466 / ancho, 214 / lineas.length / 1.08);
+    if (fs > mejor.fs) mejor = { fs, lineas };
+  }
+  fuente(Math.floor(mejor.fs));
+  mejor.lineas.forEach((l, k) => ctx.fillText(l, 256, 132 + (k - (mejor.lineas.length - 1) / 2) * mejor.fs * 1.08));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -790,15 +804,12 @@ registrarDibujo('meta', (el) => {
   return g;
 });
 registrarDibujo('checkpoint', (el) => {
+  if (el.props.estilo === 'faro') return crearFaro(el.props, matFoto('piedra/t05', '#c9c2b6')); // un juego lo enciende con userData.setActivo
   const g = arco(el.props.ancho, el.props.alto, mat(el.props.color, { emissive: el.props.color, emissiveIntensity: 0.35 }), '#dcdcdc');
   const et = crearEtiqueta(String(el.props.orden), { alto: 1.6, fondo: 'rgba(0,0,0,0)' }); et.position.y = el.props.alto + 1.3; g.add(et);
   return g;
 });
-registrarDibujo('moneda', (el) => {
-  const m = malla(new THREE.CylinderGeometry(0.6, 0.6, 0.15, 24).rotateX(Math.PI / 2), mat(el.props.color, { metalness: 0.8, roughness: 0.3, emissive: el.props.color, emissiveIntensity: 0.2 }));
-  m.position.y = 1; m.scale.setScalar(el.props.tam || 1); m.userData.girar = true;
-  const g = new THREE.Group(); g.add(m); return g;
-});
+registrarDibujo('moneda', (el) => crearMoneda(el.props.color, el.props.tam)); // acuñada (js/piezas-juego.js)
 // Gema (los desvíos del mundo pequeño): cristal tallado de color, con un brillo suave y girando despacio
 registrarDibujo('gema', (el) => {
   const p = el.props, c = new THREE.Color(p.color || '#3fb6c8');
@@ -1476,7 +1487,15 @@ function piezaTronco(ctx, opts) {
 
 registrarDibujo('peligro', (el, ctx) => {
   const p = el.props, g = new THREE.Group(), y0 = ctx.baseY, rel = (x, y, z) => new THREE.Vector3(x - el.x, y - y0, z - el.z);
-  if (p.clase === 'patrulla') {
+  if (p.clase === 'patrulla' && p.criatura) { // modelo con esqueleto (js/criaturas.js); un juego lo lleva con userData.estado
+    const cr = crearCriatura(ctx, p); g.add(cr); g.userData.criatura = cr.userData.criatura;
+    g.userData.animar = (t, dt) => {
+      let e = g.userData.estado;
+      if (!e) { const q = E.estadoPeligro(el, t); e = { x: q.x, y: q.y - p.alto / 2 + (p.vuelo || 0), z: q.z, dir: q.giro ? -1 : 1, anim: p.vuelo ? 'volar' : 'andar', vel: p.vel || 2 }; }
+      cr.position.copy(rel(e.x, e.y, e.z)); cr.userData.criatura.poner(e, dt || 0.016);
+      if (e.sueloSombra != null) cr.userData.criatura.sombra.position.y = e.sueloSombra - e.y + 0.05; // la sombra se queda en el suelo
+    };
+  } else if (p.clase === 'patrulla') {
     const b = bicho(p); g.add(b);
     const ang = Math.atan2(p.movimiento.eje[0], p.movimiento.eje[2]);
     const cola = b.userData.cola;
@@ -1667,7 +1686,7 @@ registrarDibujo('luz', (el, ctx) => {
 });
 registrarDibujo('cartel', (el) => {
   const g = new THREE.Group();
-  const poste = malla(new THREE.BoxGeometry(0.25, 2.6, 0.25), mat('#5a3d22')); poste.position.y = 1.3;
+  const poste = malla(new THREE.BoxGeometry(0.25, 2.6, 0.25), mat('#5a3d22')); poste.position.set(0, 1.3, -0.19); // detrás de la tabla: no tapa el texto
   const tabla = malla(new THREE.BoxGeometry(2.6, 1.3, 0.12), [mat(el.props.color), mat(el.props.color), mat(el.props.color), mat(el.props.color),
     new THREE.MeshStandardMaterial({ map: texturaTexto(el.props.texto || '', el.props.color) }), new THREE.MeshStandardMaterial({ map: texturaTexto(el.props.texto || '', el.props.color) })]);
   tabla.position.y = 2.5;

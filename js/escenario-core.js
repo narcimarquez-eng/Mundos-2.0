@@ -1033,13 +1033,16 @@
   // patrulla, pendulo o llamarada, con su aspecto según el bioma. Ver docs/FORMATO-ESCENARIO.md
   registrarTipo({ id: 'peligro', nombre: 'Peligro', icono: '⚠', grupo: 'juego', props: { clase: 'pinchos', aspecto: 'madera', ancho: 2, fondo: 1, alto: 0.6, radio: 0.6 },
     campos: [{ k: 'clase', n: 'Clase', t: 'sel', op: [['rodante', 'Rodante'], ['pinchos', 'Pinchos'], ['patrulla', 'Patrulla'], ['pendulo', 'Péndulo'], ['llamarada', 'Llamarada']] },
-      NUM('ancho', 'Ancho', 0.2, 10, 0.1), NUM('fondo', 'Fondo', 0.2, 10, 0.1), NUM('radio', 'Radio', 0.1, 3, 0.05)] });
+      NUM('ancho', 'Ancho', 0.2, 10, 0.1), NUM('fondo', 'Fondo', 0.2, 10, 0.1), NUM('radio', 'Radio', 0.1, 3, 0.05),
+      { k: 'criatura', n: 'Criatura (patrulla)', t: 'sel', op: [['', 'Bicho sencillo'], ['jabali', 'Jabalí'], ['lobo', 'Lobo'], ['oso', 'Oso'], ['orco', 'Orco'], ['bestia', 'Bestia acorazada'], ['dragon', 'Dragón']] },
+      { k: 'conducta', n: 'Conducta (juego 2.5D)', t: 'sel', op: [['patrulla', 'Va y viene'], ['embiste', 'Embiste al verte'], ['vuela', 'Vuela y se lanza']] }] });
   registrarTipo({ id: 'gema', nombre: 'Gema', icono: '💎', grupo: 'juego', props: { orden: 1, color: '#3fb6c8', tam: 0.8 },
     campos: [NUM('orden', 'Orden', 1, 99, 1), COLOR('color'), NUM('tam', 'Tamaño', 0.2, 5, 0.1)] });
   registrarTipo({ id: 'inicio', nombre: 'Punto de inicio', icono: '🚩', grupo: 'juego', props: { color: '#2ecc71' }, campos: [COLOR('color')] });
   registrarTipo({ id: 'meta', nombre: 'Meta', icono: '🏁', grupo: 'juego', props: { ancho: 14, alto: 6 }, campos: [NUM('ancho', 'Ancho', 2, 80), NUM('alto', 'Alto', 2, 30)] });
   registrarTipo({ id: 'checkpoint', nombre: 'Punto de control', icono: '⛳', grupo: 'juego', props: { orden: 1, ancho: 12, alto: 5, color: '#3498db' },
-    campos: [NUM('orden', 'Orden', 1, 999, 1), NUM('ancho', 'Ancho', 2, 80), NUM('alto', 'Alto', 2, 30), COLOR('color')] });
+    campos: [NUM('orden', 'Orden', 1, 999, 1), NUM('ancho', 'Ancho', 2, 80), NUM('alto', 'Alto', 2, 30), COLOR('color'),
+      { k: 'estilo', n: 'Aspecto', t: 'sel', op: [['arco', 'Arco de paso'], ['faro', 'Faro con cristal']] }] });
   registrarTipo({ id: 'moneda', nombre: 'Coleccionable', icono: '🪙', grupo: 'juego', props: { color: '#f1c40f', tam: 1 }, campos: [COLOR('color'), NUM('tam', 'Tamaño', 0.2, 10, 0.1)] });
   registrarTipo({ id: 'luz', nombre: 'Luz', icono: '💡', grupo: 'juego', props: { color: '#ffd38a', intensidad: 40, alcance: 30 },
     campos: [COLOR('color'), NUM('intensidad', 'Intensidad', 0, 2000, 1), NUM('alcance', 'Alcance (m)', 1, 300, 1)] });

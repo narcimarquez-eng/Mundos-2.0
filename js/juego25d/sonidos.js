@@ -1,7 +1,9 @@
 // Efectos de sonido sintetizados con Web Audio (sin archivos): salto, moneda, pisotón, golpe, chapuzón, gema, control, meta,
 // lava, doble salto, tirolina, pluma, cofre…
+import { MusicaGenerativa } from '../musica-generativa.js';
+
 export class Sonidos {
-  constructor() { this.ctx = null; this.activo = true; this.volumen = 0.35; }
+  constructor() { this.ctx = null; this.activo = true; this.volumen = 0.35; this.musica = null; this.conMusica = true; this.clima = null; }
 
   // El navegador solo deja sonar tras un gesto del usuario
   despertar() {
@@ -10,10 +12,16 @@ export class Sonidos {
       if (!AC) return;
       this.ctx = new AC();
       this.salida = this.ctx.createGain(); this.salida.gain.value = this.volumen; this.salida.connect(this.ctx.destination);
+      // la música (js/musica-generativa.js) va por su propia ganancia: se puede apagar sin quitar los efectos
+      this.musica = new MusicaGenerativa(this.ctx, this.ctx.destination, { semilla: (Math.random() * 1e9) | 0, volumen: this._volMusica() });
+      if (this.clima) this.musica.poner(this.clima);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
-  setActivo(v) { this.activo = v; if (this.salida) this.salida.gain.value = v ? this.volumen : 0; }
+  setActivo(v) { this.activo = v; if (this.salida) this.salida.gain.value = v ? this.volumen : 0; if (this.musica) this.musica.ponerVolumen(this._volMusica()); }
+  _volMusica() { return this.activo && this.conMusica ? 0.34 : 0; }
+  // Clima de la música ('aventura', 'noche', 'jefe', 'calma' o null) y su paso de cada fotograma
+  ponerMusica(clima) { if (clima !== this.clima) { this.clima = clima; if (this.musica) this.musica.poner(clima); } if (this.musica) this.musica.actualizar(); }
 
   // Un tono con barrido de frecuencia y envolvente
   tono(f0, f1, dur, tipo, vol, retardo) {
@@ -40,7 +48,23 @@ export class Sonidos {
   }
 
   salto() { this.tono(260, 620, 0.16, 'square', 0.16); }
-  moneda() { this.tono(988, 988, 0.07, 'square', 0.13); this.tono(1319, 1319, 0.22, 'square', 0.13, 0.07); }
+  // con la racha, la moneda sube de tono por la escala
+  moneda(racha) {
+    const k = Math.pow(2, [0, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19][Math.min(12, racha || 0)] / 12);
+    this.tono(880 * k, 880 * k, 0.07, 'square', 0.12); this.tono(1175 * k, 1175 * k, 0.2, 'square', 0.12, 0.07);
+  }
+  impulso() { this.ruido(0.22, 0.24, 5200); this.tono(340, 1250, 0.17, 'sawtooth', 0.08); }
+  escudo() { [659, 880, 1319].forEach((f, k) => this.tono(f, f * 1.02, 0.3, 'sine', 0.2, k * 0.07)); }
+  escudoRoto() { this.ruido(0.3, 0.28, 5200); this.tono(1500, 300, 0.32, 'triangle', 0.18); }
+  alerta() { this.tono(620, 620, 0.06, 'square', 0.12); this.tono(930, 930, 0.12, 'square', 0.12, 0.08); }
+  grunido() { this.tono(150, 70, 0.35, 'sawtooth', 0.16); this.ruido(0.3, 0.12, 500); }
+  aleteo() { this.ruido(0.2, 0.14, 420); }
+  rugido() { this.tono(190, 60, 1.3, 'sawtooth', 0.3); this.tono(133, 48, 1.4, 'square', 0.14, 0.05); this.ruido(1.2, 0.3, 900); }
+  escupe() { this.ruido(0.25, 0.2, 2600); this.tono(700, 260, 0.22, 'triangle', 0.16); }
+  devuelve() { this.tono(520, 1560, 0.14, 'square', 0.16); this.ruido(0.08, 0.2, 5000); }
+  golpeJefe() { this.tono(200, 50, 0.45, 'sine', 0.6); this.tono(900, 180, 0.3, 'sawtooth', 0.16); this.ruido(0.3, 0.35, 1800); }
+  estrella(k) { const f = [784, 988, 1319][k % 3]; this.tono(f, f, 0.32, 'triangle', 0.26); this.tono(f * 2, f * 2, 0.4, 'sine', 0.1, 0.05); }
+  cohete() { this.ruido(0.5, 0.16, 1500); this.tono(1200, 200, 0.3, 'sine', 0.05); }
   pisoton() { this.tono(420, 90, 0.16, 'triangle', 0.4); this.ruido(0.1, 0.2, 900); }
   rebote() { this.tono(180, 720, 0.25, 'triangle', 0.3); }
   cabezazo() { this.tono(140, 90, 0.1, 'square', 0.2); this.ruido(0.06, 0.15, 600); }

@@ -88,6 +88,22 @@
   const enFoso = x => FOSOS.some(([a, b]) => x > a && x < b);
   const perfil = x => enFoso(x) ? FOSO : perfilBase(x);
 
+  // Enemigos con modelo animado (js/criaturas.js) y conducta propia (js/juego25d/enemigos.mjs). Medidas de cada uno.
+  const ENEMIGOS = {
+    jabali: { radio: 0.85, alto: 1.15, vel: 1.8, conducta: 'embiste', velCarga: 9.5 },
+    lobo: { radio: 0.8, alto: 1.15, vel: 2, conducta: 'embiste', velCarga: 11 },
+    bestia: { radio: 0.9, alto: 1.35, vel: 1.9, conducta: 'embiste', velCarga: 9 },
+    oso: { radio: 1.05, alto: 1.7, vel: 1.7, conducta: 'embiste', velCarga: 8.5, vida: 2 },
+    orco: { radio: 0.65, alto: 1.8, vel: 1.6, conducta: 'embiste', velCarga: 6.5, vida: 2 },
+    dragon: { radio: 0.75, alto: 1.2, vel: 2.6, conducta: 'vuela', vuelo: 4.4 }
+  };
+  // Propiedades de un peligro 'patrulla' con criatura que ronda de xa a xb (el dibujo del editor usa `movimiento`)
+  function propsEnemigo(criatura, xa, xb, y, fase, extra) {
+    const m = ENEMIGOS[criatura] || ENEMIGOS.jabali, vel = (extra && extra.vel) || m.vel, amp = (xb - xa) / 2;
+    return Object.assign({ clase: 'patrulla', aspecto: 'escarabajo', criatura, suelo: y, fase: fase || 0, a: { x: xa, y, z: 0 }, b: { x: xb, y, z: 0 },
+      movimiento: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: amp, periodo: 2 * Math.PI * amp / vel, fase: fase || 0 } }, m, extra || {});
+  }
+
   // Altura del terreno en (x, z): carril con el perfil, delante un cantil que cae al lago y detrás colinas y montañas
   function alturaDiseno(x, z, N) {
     const W = CARRIL.medio, L = perfil(x);
@@ -111,6 +127,8 @@
     const t = esc.terreno, r = t.res, paso = t.tam / (r - 1), m = t.tam / 2;
     const N = E.crearRuido((t.gen && t.gen.semilla ? t.gen.semilla : 1) * 7919 + 13);
     t.gen = Object.assign({}, t.gen, { tipo: 'plano', altura: 0 });
+    // el motor adorna los riscos con bloques de roca: ninguno sobre el carril ni entre el carril y la cámara
+    t.sinBloques = [[-TAM / 2, TAM / 2, -(CARRIL.medio + 8), 40]];
     t.bordes = 'infinito';
     t.agua = { activa: true, nivel: AGUA, color: null };
     t.hierbaAuto = 0.55;
@@ -145,14 +163,7 @@
     const lineaMonedas = (x0, x1, n, sobre) => { for (let k = 0; k < n; k++) { const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : k / (n - 1)); moneda(x, perfil(x) + (sobre || 1.5)); } };
     const arcoMonedas = (x0, x1, y0, alto, n) => { for (let k = 0; k < n; k++) { const u = k / (n - 1); moneda(x0 + (x1 - x0) * u, y0 + alto * 4 * u * (1 - u)); } };
     const caja = (x, yBase, ancho, alto, extra) => poner('caja', x, 0, Object.assign({ ancho, alto, fondo: ancho, color: '#ffffff', textura: 'piedra/t05' }, extra || {}), yBase);
-    const patrulla = (xa, xb, suelo, fase, aspecto) => {
-      const amp = (xb - xa) / 2, vel = 2.2;
-      return poner('peligro', (xa + xb) / 2, 0, {
-        clase: 'patrulla', aspecto: aspecto || 'escarabajo', radio: 0.75, alto: 0.95, vel, suelo, fase: fase || 0,
-        a: { x: xa, y: suelo, z: 0 }, b: { x: xb, y: suelo, z: 0 },
-        movimiento: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: amp, periodo: 2 * Math.PI * amp / vel, fase: fase || 0 }
-      });
-    };
+    const enemigo = (criatura, xa, xb, suelo, fase, extra) => poner('peligro', (xa + xb) / 2, 0, propsEnemigo(criatura, xa, xb, suelo, fase, extra));
 
     // A · Pueblo de salida
     poner('inicio', -280, 0, { color: '#2ecc71' }, null, { rotY: 90 });
@@ -165,7 +176,8 @@
     poner('cartel', -178, -2.6, { texto: 'Salta: Espacio', color: '#8b5a2b' });
     ids.islote1 = plataforma(-164, 5, 4, 'islote').id;
     arcoMonedas(-168, -160, 6.5, 3, 4);
-    patrulla(-155, -147, 4, 0.1);
+    enemigo('jabali', -155, -145, 4, 0.1, { conducta: 'patrulla' }); // el primero solo pasea: para aprender a pisarlo
+    poner('cartel', -150, -2.6, { texto: 'Písalo o gira: J', color: '#8b5a2b' });
     // D · Escalera de bloques hasta la meseta
     const escalones = [[-138.5, 5.5], [-136, 7], [-133.5, 8.5], [-131, 10]];
     for (const [x, top] of escalones) caja(x, 4, 2.5, top - 4);
@@ -177,9 +189,13 @@
     caja(-112, 14, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 6 });
     caja(-110, 14, 2, 2, { textura: 'madera/t05' });
     arcoMonedas(-115, -109, 17, 1.2, 4);
-    poner('checkpoint', -100, 0, { orden: 1, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', -100, -2.7, { orden: 1, color: '#46c8ff', estilo: 'faro' });
+    // impulso alado: una fila de monedas en el aire que se recoge de un tirón
+    poner('cartel', -97, -2.6, { texto: 'En el aire, J: ¡impulso!', color: '#8b5a2b' });
+    for (let k = 0; k < 6; k++) moneda(-95 + k * 1.3, 14.2);
     // F · Gran bajada: velocidad
     lineaMonedas(-88, -50, 12, 1.4);
+    enemigo('jabali', -44, -31, 0.5, 0.4);
     // G · Lago con plataformas: fijas, una de vaivén y un ascensor
     ids.lago1 = plataforma(-21, 2, 5, 'islote').id;
     ids.lago2 = plataforma(-10, 3.5, 5, 'madera', { movimiento: { tipo: 'vaiven', eje: [1, 0, 0], amplitud: 4.5, periodo: 4.6, fase: 0 } }).id;
@@ -188,7 +204,7 @@
     ids.lago5 = plataforma(16.5, 6, 5, 'islote').id;
     moneda(-21, 4); moneda(-10, 6); moneda(1, 7); moneda(9, 9.5); moneda(16.5, 8);
     // H · Llano del pueblo de los bloques
-    poner('checkpoint', 28, 0, { orden: 2, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', 28, -2.7, { orden: 2, color: '#46c8ff', estilo: 'faro' });
     caja(32, 5, 2, 2, { textura: 'madera/t05' });
     caja(37, 9, 2, 2, { textura: 'madera/t05' });
     caja(39, 9, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 5 });
@@ -196,9 +212,9 @@
     caja(43, 9, 2, 2, { textura: 'madera/t02', color: '#ffd56b', sorpresa: 3 });
     caja(45, 9, 2, 2, { textura: 'madera/t05' });
     poner('gema', 41, 0, { orden: 2, color: '#e0559b', tam: 1 }, 15.6);
-    patrulla(47.5, 53.5, 5, 0.3);
+    enemigo('jabali', 47.5, 53.8, 5, 0.3);
     poner('cilindro', 56, 0, { radio: 1.1, alto: 3, color: '#ffffff', textura: 'piedra/t02' });
-    patrulla(58.5, 64, 5, 0.65, 'erizo');
+    enemigo('jabali', 58.5, 64, 5, 0.65);
     poner('cilindro', 66, 0, { radio: 1.1, alto: 4.5, color: '#ffffff', textura: 'piedra/t02' });
     arcoMonedas(56, 66, 9.5, 2.5, 5);
     // I1 · Cuesta con rocas rodantes que bajan hacia el jugador
@@ -226,7 +242,7 @@
     poner('geiser', 136, 0, { radio: 1.2, impulso: 13, periodo: 4, activo: 1.6, fase: 0, agua: true });
     moneda(140.5, 18.8); moneda(144.5, 22.3); moneda(136, 20); moneda(136, 22.5);
     // K · Mesa, punto de control y cañón: se cruza por islotes o planeando (con una corriente de aire en medio)
-    poner('checkpoint', 158, 0, { orden: 3, ancho: 9, alto: 5.5, color: '#3498db' }, null, { rotY: 90 });
+    poner('checkpoint', 158, -2.7, { orden: 3, color: '#46c8ff', estilo: 'faro' });
     poner('cartel', 161, -2.6, { texto: 'Planea: mantén Espacio', color: '#8b5a2b' });
     ids.canon1 = plataforma(174, 21, 4.5, 'islote').id;
     ids.canon2 = plataforma(190, 18, 4.5, 'islote').id;
@@ -237,14 +253,14 @@
     moneda(174, 23); moneda(190, 20); moneda(201, 18.5);
     // L · Recta final y meta
     lineaMonedas(212, 246, 8, 1.5);
-    patrulla(253, 261, 7, 0.2);
+    enemigo('jabali', 251, 263, 7, 0.2);
     arcoMonedas(255, 265, 9, 3, 5);
-    poner('meta', 270, 0, { ancho: 9, alto: 6.5 }, null, { rotY: 90 });
+    ids.portal = poner('portal_magico', 270, -4.2, { estilo: 'arcano', color: '#46c8ff', ancho: 4.4, alto: 6.4, canal: 'meta', luz: true, semilla: 3, meta: true }, null, { nombre: 'Portal del Valle' }).id;
 
     decorar(E, esc, poner, alt);
 
     // Ambiente: tarde cálida con el sol detrás de la cámara
-    Object.assign(esc.ambiente, { hora: 16.2, acimutSol: 200, niebla: 0.22, nubes: 0.45, cielo: 'dinamico', clima: 'despejado', viento: 0.3 });
+    Object.assign(esc.ambiente, { hora: 15.6, acimutSol: 205, niebla: 0.22, nubes: 0.45, cielo: 'dinamico', clima: 'despejado', viento: 0.3 });
 
     // Datos del juego (los lee js/juego25d/ y test/juego25d.test.js)
     esc.juego = {
@@ -367,6 +383,9 @@
         case 'meta': if (enCarril(el, 8)) out.meta = { id: el.id, x: el.x, y: base(el) }; break;
         case 'puerta_monumental': // una puerta con props.meta (al fondo, de cara a la cámara) hace de meta y se abre al llegar
           if (p.meta) out.meta = { id: el.id, x: el.x, y: E.alturaEn(esc, el.x, zc), puerta: el.id };
+          break;
+        case 'portal_magico': // un portal con props.meta hace de meta
+          if (p.meta) out.meta = { id: el.id, x: el.x, y: E.alturaEn(esc, el.x, zc), portal: el.id };
           break;
         case 'tirolina': { // cable de lo alto del poste (x, base + alto) a props.hasta, con la misma curva que su dibujo
           const h = p.hasta || {};
@@ -496,6 +515,6 @@
     });
   }
 
-  return { registrar, aplicarNivel, extraerMundo2D, desplazamiento, perfil, perfilBase, enFoso, alturaDiseno, TAM, RES, CARRIL, AGUA, FOSO, FOSOS, LIMITES, PERFIL,
+  return { registrar, aplicarNivel, extraerMundo2D, propsEnemigo, ENEMIGOS, desplazamiento, perfil, perfilBase, enFoso, alturaDiseno, TAM, RES, CARRIL, AGUA, FOSO, FOSOS, LIMITES, PERFIL,
     crearPerfil, cuevaEnCarril, flechaPuente, FACTOR_TECHO, clamp, suave };
 });

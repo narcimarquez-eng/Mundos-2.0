@@ -30,7 +30,7 @@ export class Jugador {
     this.mixer = new THREE.AnimationMixer(this.modelo);
     for (const clip of g.animations) this.acciones[clip.name] = this.mixer.clipAction(clip);
     // las de una sola vez se quedan en su último fotograma
-    for (const n of ['hit', 'spin_slash', 'aerial_plunge', 'victory', 'backflip']) {
+    for (const n of ['hit', 'spin_slash', 'aerial_plunge', 'victory', 'backflip', 'thrust_lunge']) {
       const a = this.acciones[n];
       if (a && n !== 'victory') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     }
@@ -78,6 +78,7 @@ export class Jugador {
     const vx = Math.abs(c.vx);
     if (est.victoria) nombre = 'victory';
     else if (est.muerto || est.herido) nombre = 'hit';
+    else if (est.impulso) { nombre = 'thrust_lunge'; escala = 2.4; }
     else if (est.ataque) { nombre = 'spin_slash'; escala = 2.3; }
     else if (c.colgado) { nombre = 'jump'; tiempo = 0.5; }
     else if (est.doble) { nombre = 'backflip'; escala = 3.6; }

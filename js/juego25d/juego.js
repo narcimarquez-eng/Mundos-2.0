@@ -10,6 +10,11 @@ import { Jugador } from './jugador.js';
 import { Sonidos } from './sonidos.js';
 import { calidadDispositivo } from '../calidad-dispositivo.js';
 import { Efectos, GEO_MONEDA, MAT_MONEDA } from './efectos.js';
+import { Enemigo } from './enemigos.mjs';
+import { Jefe } from './jefe.mjs';
+import { ponerContorno, SombraRobot, Estela, Escudo, Fantasma, BolasHielo, crearAmbiente } from './visuales.js';
+import { crearCriatura } from '../criaturas.js';
+import { leerProgreso, guardarResultado, contarEstrellas, guardarRastro, leerRastro, puntoRastro, PASO_RASTRO, META_MONEDAS } from './progreso.mjs';
 
 const E = window.Escenario, P = window.Plataformas25D, A = window.Almacen;
 const $ = id => document.getElementById(id);
@@ -19,15 +24,16 @@ const TACTIL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 const CALIDAD = ['baja', 'media', 'alta'].includes(qs.get('calidad')) ? qs.get('calidad') : (calidadDispositivo({ tactil: TACTIL }) === 'baja' ? 'baja' : 'media'); // la medida en rendimiento.html, si la hay
 const DEBUG = qs.has('debug');
 const VIDAS = 3;
+const RACHA = { ventana: 2.2, escudo: 12 }; // s entre moneda y moneda para seguir la racha, y monedas seguidas que dan el escudo
 // Niveles de serie (cada uno es una plantilla del motor). ?nivel=N elige uno; ?id=… juega un escenario guardado.
 const NIVELES = [
-  { n: 1, plantilla: 'plataformas_25d', nombre: 'Valle del Robot', fin: 'El robot alado ha cruzado el valle.',
+  { n: 1, plantilla: 'plataformas_25d', nombre: 'Valle del Robot', ambiente: 'petalos', contorno: '#ffe3b0', exposicion: 1.3, fin: 'El robot alado ha cruzado el valle.',
     gemas: 'una seta, unos bloques y una corriente de aire' },
-  { n: 2, plantilla: 'plataformas_25d_rio', nombre: 'Río de las Cascadas', fin: 'El robot alado ha cruzado el río y la Cueva del Eco.',
+  { n: 2, plantilla: 'plataformas_25d_rio', nombre: 'Río de las Cascadas', ambiente: 'hojas', contorno: '#cfeeff', exposicion: 1.25, fin: 'El robot alado ha cruzado el río y la Cueva del Eco.',
     gemas: 'en el fondo del lago, en la cueva y sobre un géiser bajo la Gran Cascada' },
-  { n: 3, plantilla: 'plataformas_25d_ocaso', nombre: 'Ruinas del Ocaso', fin: 'La Puerta Rúnica se ha abierto en plena noche.',
+  { n: 3, plantilla: 'plataformas_25d_ocaso', nombre: 'Ruinas del Ocaso', ambiente: 'ascuas', contorno: '#ffb27a', exposicion: 1.2, noche: 0.6, fin: 'La Puerta Rúnica se ha abierto en plena noche.',
     gemas: 'en una corriente de aire sobre el barranco, muy alta sobre una columna del templo y dentro de un cofre' },
-  { n: 4, plantilla: 'plataformas_25d_cumbres', nombre: 'Cumbres Heladas', fin: 'El robot alado ha llegado al monasterio de la cumbre con el primer sol.',
+  { n: 4, plantilla: 'plataformas_25d_cumbres', nombre: 'Cumbres Heladas', ambiente: null, contorno: '#a9d8ff', exposicion: 0.98, noche: 1.25, fin: 'La dragona de hielo ha caído: el robot alado entra en el monasterio con el primer sol.',
     gemas: 'sobre las placas de hielo del lago, en lo alto de un géiser termal y en la ventisca, desde un pilar de hielo' }
 ];
 const TEXTO_CARGA = { 1: 'Generando el valle…', 2: 'Llenando el río…', 3: 'Encendiendo las antorchas…', 4: 'Nevando sobre las cumbres…' };
@@ -61,13 +67,15 @@ new ResizeObserver(redimensionar).observe(lienzo);
 // ---------------------------------------------------------------------------
 let esc = null, escena = null, mundo = null, fis = null, jugador = null, efectos = null, c = null;
 let monedas = [], gemas = [], peligros = [], controles = [], bloques = [], setas = [], sueltas = [], plumas = [], cofres = [], caidizas = [];
+let jefe = null, jefe3D = null, sombra = null, estela = null, escudo3D = null, fantasma = null, bolas3D = null, ambiente = null, contorno = null, rastroRecord = null;
 const son = new Sonidos();
 const J = {
   estado: 'cargando', t: 0, tiempo: 0, monedas: 0, vidas: VIDAS, gemas: new Set(), enemigos: 0, control: null,
   tInv: 0, tAtaque: 0, tEnfriar: 0, tHerido: 0, tMuerto: 0, causa: '', tPolvo: 0, reiniciarAtaque: false, tFinal: 0,
-  cueva: 0, tBurbuja: 0, tPluma: 0, tDoble: 0, tCable: 0, hora: null, tHora: 0, tClima: 0, clima: null
+  cueva: 0, tBurbuja: 0, tPluma: 0, tDoble: 0, tCable: 0, hora: null, tHora: 0, tClima: 0, clima: null,
+  racha: 0, tRacha: 0, mejorRacha: 0, escudo: false, recogidas: 0, tCongelado: 0, rastro: [], tRastro: 0, tFuegos: 0, continuaciones: 0
 };
-const cam = { x: 0, y: 0, mira: 0, dist: 14, sacudida: 0, bajar: 0, iniciada: false };
+const cam = { x: 0, y: 0, mira: 0, dist: 14, sacudida: 0, bajar: 0, iniciada: false, intro: 0 };
 const zc = () => (mundo ? mundo.carril.z : 0);
 
 // ---------------------------------------------------------------------------
@@ -117,7 +125,7 @@ function entrada() {
   return {
     izq: on('izq'), der: on('der'), saltar: on('saltar'), saltarPulsado: pulsadas.has('saltar'),
     correr: on('correr') || (TACTIL && $('chk-correr') && $('chk-correr').checked), abajo: on('abajo'), abajoPulsado: pulsadas.has('abajo'),
-    atacarPulsado: pulsadas.has('atacar'), pausaPulsada: pulsadas.has('pausa'), reintentar: pulsadas.has('reintentar'),
+    atacarPulsado: pulsadas.has('atacar'), impulsoPulsado: false, pausaPulsada: pulsadas.has('pausa'), reintentar: pulsadas.has('reintentar'),
     sonido: pulsadas.has('sonido'), aceptar: pulsadas.has('aceptar') || pulsadas.has('saltar')
   };
 }
@@ -146,12 +154,14 @@ async function iniciar() {
   textoCarga(TEXTO_CARGA[NIVEL.n] || TEXTO_CARGA[1]);
   await new Promise(r => setTimeout(r, 30));
   esc = await cargarEscenario();
+  if (TACTIL) for (const el of esc.elementos) if (el.tipo === 'cartel') el.props.texto = textoTactil(el.props.texto);
   textoCarga('Construyendo el mundo 3D…');
   await new Promise(r => setTimeout(r, 30));
   escena = new Escena3D({
     scene, renderer, editor: false, calidad: CALIDAD, controles: null,
     arbolesRealistas: true, texturasSuelo: true, pueblosReales: true, pradera: true,
     etiquetas: false, mostrarAreas: false,
+    recorteLejano: true, resolucionDinamica: { objetivo: 60, minima: CALIDAD === 'baja' ? 0.75 : 0.9 },
     tiempo: () => J.t,
     profundidadCueva: () => J.cueva, // la cámara está fuera, de lado: la penumbra la marca el robot
     posicionOyente: () => c && { x: c.x, y: c.y + 1, z: zc() }, // y el sonido de las cascadas se oye desde el robot
@@ -162,9 +172,12 @@ async function iniciar() {
   escena._construirBloquesAcantilado = () => { construirBloques(); if (mundo) rebajarAcantilado(); };
   escena.construir(esc);
   if (CALIDAD === 'baja') escena.setPerfilRendimiento('movil');
+  if (NIVEL.exposicion) escena.setIluminacion(luzNivel(), { persistir: false });
   mundo = P.extraerMundo2D(esc, E);
   fis = new Fisica2D(mundo);
   efectos = new Efectos(scene);
+  sombra = new SombraRobot(scene); estela = new Estela(scene, '#7fe0ff'); escudo3D = new Escudo(scene); fantasma = new Fantasma(scene);
+  ambiente = crearAmbiente(scene, NIVEL.ambiente);
   prepararEntidades();
   prepararAgua();
   prepararLava();
@@ -177,7 +190,14 @@ async function iniciar() {
   jugador = new Jugador(scene);
   try { await jugador.cargar(escena.loader); }
   catch (err) { console.error(err); textoCarga('No se pudo cargar el robot: ' + err.message); return; }
+  contorno = ponerContorno(jugador.modelo, NIVEL.contorno || '#ffffff', 0.55);
   reiniciarNivel();
+  // el mundo aparece entero: espera (como mucho unos segundos) a que lleguen los modelos y los programas gráficos
+  textoCarga('Últimos detalles…');
+  actualizarCamara(0.016);
+  for (const fin = performance.now() + 7000; escena._cargando > 0 && performance.now() < fin;) await new Promise(r => setTimeout(r, 60));
+  try { await escena.preparar(camara, { maximo: 5000 }); } catch (err) { console.warn(err); }
+  listo = true;
   $('carga').hidden = true;
   $('hud').hidden = false;
   $('tactil').hidden = !TACTIL;
@@ -185,12 +205,23 @@ async function iniciar() {
   if (qs.has('jugar')) empezar(); else { J.estado = 'portada'; $('portada').hidden = false; }
 }
 
+let listo = false; // el bucle no dibuja hasta que todo está cargado
+// Los carteles hablan de teclas: en pantalla táctil, de botones
+function textoTactil(t) { return String(t || '').replace(/Espacio/g, '⤒').replace(/↓/g, '▼').replace(/\bJ\b/g, '🌀'); }
+
 // Entidades del juego a partir del mundo 2D (con su dibujo del motor: escena.objetos)
 const obj = id => escena.objetos.get(id);
+// El dibujo de un elemento (con sus funciones: abrir una puerta, encender un faro…) va dentro del grupo que lo coloca
+const pieza = id => { const o = obj(id); return (o && o.children[0] && o.children[0].userData) || {}; };
 function prepararEntidades() {
   monedas = mundo.monedas.map(m => Object.assign({}, m, { cogida: false }));
   gemas = mundo.gemas.map(g => Object.assign({}, g, { cogida: false })).sort((a, b) => a.orden - b.orden);
-  peligros = mundo.peligros.map(p => Object.assign({}, p, { vivo: true }));
+  peligros = mundo.peligros.map(p => Object.assign({}, p, { vivo: true, mente: p.clase === 'patrulla' && p.el.props.criatura ? new Enemigo(p.el, mundo.suelo) : null }));
+  if (esc.juego && esc.juego.jefe) {
+    jefe = new Jefe(esc.juego.jefe);
+    jefe3D = crearCriatura({ cargarModelo: r => escena.cargarModelo(r) }, { criatura: 'dragon', altura: 3.5, recolor: esc.juego.jefe.tinte || '#6db4ea' });
+    scene.add(jefe3D); bolas3D = new BolasHielo(scene);
+  }
   controles = mundo.controles.map(k => Object.assign({}, k, { activo: false }));
   bloques = mundo.plataformas.filter(p => p.tipo === 'solido' && p.el.tipo === 'caja');
   setas = mundo.plataformas.filter(p => p.tipo === 'trampolin');
@@ -211,6 +242,8 @@ function prepararEntidades() {
     const o = obj(p.id);
     return { p, obj: o, baseY: o ? o.position.y : 0, baseX: o ? o.position.x : 0, vy: 0, tSube: 0, salpico: false };
   });
+  const largoNivel = mundo.meta ? mundo.meta.x - mundo.inicio.x : 1;
+  $('avance').innerHTML = '<s></s>' + controles.map(k => `<i style="left:${((k.x - mundo.inicio.x) / largoNivel * 100).toFixed(1)}%"></i>`).join('');
   const rueda = $('hud-gemas');
   rueda.innerHTML = gemas.map(g => `<i style="--c:${g.color || '#3fb6c8'}"></i>`).join('');
 }
@@ -395,7 +428,14 @@ function actualizarHora(dt) {
   J.hora = J.hora == null ? obj : J.hora + (obj - J.hora) * Math.min(1, dt * 0.8);
   J.tHora -= dt;
   // setHora recalcula cielo, niebla, luces y vegetación: unas pocas veces por segundo basta
-  if (J.tHora <= 0 && Math.abs(J.hora - (escena.hora == null ? -99 : escena.hora)) > 0.012) { escena.setHora(J.hora); J.tHora = 0.25; }
+  if (J.tHora <= 0 && Math.abs(J.hora - (escena.hora == null ? -99 : escena.hora)) > 0.012) {
+    escena.setHora(J.hora); J.tHora = 0.25;
+    // la exposición depende de lo oscuro que esté: si ha cambiado (sobre todo al reaparecer lejos), se aplica en el acto
+    if (NIVEL.exposicion && escena.estadoLuzDia) {
+      const luz = luzNivel(Math.sqrt(clamp(1 - escena.estadoLuzDia.dia, 0, 1)));
+      if (Math.abs(luz.exposicion - escena.iluminacion.exposicion) > 0.015) { Object.assign(escena.iluminacion, luz); escena.setHora(J.hora); }
+    }
+  }
   if (luzRobot) {
     const dia = escena.estadoLuzDia ? escena.estadoLuzDia.dia : 1, noche = clamp(1 - dia * 1.15, 0, 1);
     luzRobot.intensity = 0.01 + noche * 9 * (1 - 0.5 * clamp(J.cueva / 0.8, 0, 1));
@@ -612,7 +652,13 @@ function prepararPortada() {
   document.title = 'Robot Alado · ' + NIVEL.nombre;
   const caja = $('niveles');
   caja.hidden = !!NIVEL.propio;
-  caja.innerHTML = NIVELES.map(n => `<button data-nivel="${n.n}" class="${n.n === NIVEL.n ? 'activo' : ''}">${n.n} · ${n.nombre}</button>`).join('');
+  const pr = leerProgreso();
+  caja.innerHTML = NIVELES.map(n => {
+    const d = pr[n.n], e = contarEstrellas(d);
+    return `<button data-nivel="${n.n}" class="${n.n === NIVEL.n ? 'activo' : ''}" aria-label="Nivel ${n.n}, ${n.nombre}, ${e} de 3 estrellas">
+      <img src="assets/juego25d/nivel${n.n}.jpg" alt="" loading="lazy"><span class="n">${n.n}</span>
+      <span class="pie"><b>${n.nombre}</b><small><i class="est">${'★'.repeat(e)}<u>${'★'.repeat(3 - e)}</u></i>${d && d.tiempo ? fmtTiempo(d.tiempo) : ''}</small></span></button>`;
+  }).join('');
   for (const b of caja.querySelectorAll('button')) b.addEventListener('click', () => { const n = +b.dataset.nivel; if (n !== NIVEL.n) irANivel(n, false); });
 }
 function siguienteNivel() { return NIVEL.propio ? null : NIVELES.find(n => n.n === NIVEL.n + 1) || null; }
@@ -642,28 +688,32 @@ function reiniciarNivel() {
   J.gemas = new Set();
   for (const m of monedas) { m.cogida = false; const g = obj(m.id); if (g) g.visible = true; }
   for (const g of gemas) { g.cogida = false; const o = obj(g.id); if (o) o.visible = true; }
-  for (const k of controles) k.activo = false;
+  for (const k of controles) { k.activo = false; const f = pieza(k.id); if (f.setActivo) f.setActivo(false, true); }
+  Object.assign(J, { racha: 0, tRacha: 0, mejorRacha: 0, escudo: false, recogidas: 0, tCongelado: 0, rastro: [], tRastro: 0, tFuegos: 0, continuaciones: 0 });
+  rastroRecord = leerRastro(claveNivel());
   for (const b of bloques) {
     b.restantes = b.sorpresa || 0;
     if (b.emblema) { b.emblema.material.color.set('#fff1a8'); b.emblema.userData.encendido = true; }
   }
-  for (const k of cofres) { if (k.abierto && k.obj && k.obj.userData.alternar) k.obj.userData.alternar(); k.abierto = false; k.tAbierto = 0; }
+  for (const k of cofres) { if (k.abierto && pieza(k.id).alternar) pieza(k.id).alternar(); k.abierto = false; k.tAbierto = 0; }
   for (const g of gemas) if (g.cofre) { const o = obj(g.id); if (o) o.visible = false; }
   J.tPluma = 0; J.tDoble = 0; J.hora = null; J.clima = null; J.tClima = 0;
-  const puerta = mundo.meta && mundo.meta.puerta && obj(mundo.meta.puerta);
-  if (puerta && puerta.userData.setAbierta) puerta.userData.setAbierta(false, true);
+  const puerta = mundo.meta && mundo.meta.puerta && pieza(mundo.meta.puerta);
+  if (puerta && puerta.setAbierta) puerta.setAbierta(false, true);
+  reiniciarJefe();
   revivirEnemigos();
   reiniciarCaidizas();
   quitarSueltas();
   colocarJugador(mundo.inicio.x);
   refrescarHUD(true);
 }
-function revivirEnemigos() { for (const p of peligros) { p.vivo = true; const o = obj(p.id); if (o) o.visible = true; } }
+function revivirEnemigos() { for (const p of peligros) { p.vivo = true; if (p.mente) p.mente.reiniciar(); const o = obj(p.id); if (o) o.visible = true; } }
 function colocarJugador(x) {
   c = crearCuerpo(x, mundo.suelo(x));
   const sp = fis.soporte(x, -1e4, techoEn(x) - 2); // el apoyo más alto en esa x (suelo, plataforma o bloque) bajo techo
   if (sp) { c.y = sp.y; c.soporte = sp.p; }
   cam.iniciada = false;
+  if (estela) estela.cortar();
 }
 // Altura del techo de cueva en x (o Infinity)
 function techoEn(x) {
@@ -680,7 +730,19 @@ function empezar() {
   for (const id of ['portada', 'final', 'pausa']) $(id).hidden = true;
   J.estado = 'jugando';
   despertarSonido();
+  if (J.tiempo === 0) presentar();
 }
+// Al empezar, la cámara baja desde lo alto mientras sale el nombre del nivel (ya se puede jugar)
+function presentar() {
+  cam.intro = 1;
+  const t = $('titulo-nivel');
+  t.querySelector('small').textContent = NIVEL.propio ? 'Tu nivel' : 'Nivel ' + NIVEL.n;
+  t.querySelector('b').textContent = NIVEL.nombre;
+  t.classList.remove('visible'); void t.offsetWidth; t.classList.add('visible');
+}
+// Clave del progreso guardado: el número de nivel, o el id de un escenario propio
+const claveNivel = () => (NIVEL.propio ? String(esc.id) : String(NIVEL.n));
+const vibrar = ms => { if (TACTIL && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* no se puede */ } } };
 function alternarPausa() {
   if (J.estado === 'jugando') { J.estado = 'pausa'; $('pausa').hidden = false; }
   else if (J.estado === 'pausa') { J.estado = 'jugando'; $('pausa').hidden = true; }
@@ -691,18 +753,30 @@ function sumarMonedas(n) {
   J.monedas += n;
   if (Math.floor(J.monedas / 100) > Math.floor(antes / 100)) { J.vidas++; son.vida(); aviso('¡Vida extra!'); }
 }
+// Racha: monedas y enemigos seguidos, sin pausa. A las 12 regala un escudo que aguanta un golpe
+function sumarRacha(n) {
+  J.racha = J.tRacha > 0 ? J.racha + n : n; J.tRacha = RACHA.ventana; J.mejorRacha = Math.max(J.mejorRacha, J.racha);
+  if (J.racha >= RACHA.escudo && !J.escudo) { J.escudo = true; J.racha = 0; J.tRacha = 0; son.escudo(); aviso('🛡 ¡Racha! Escudo'); efectos.onda(c.x, c.y + 1, zc(), '#8fdcff', 3.4); }
+}
 function cogerMoneda(m) {
-  m.cogida = true;
+  m.cogida = true; J.recogidas++;
   const g = obj(m.id); if (g) g.visible = false;
-  sumarMonedas(1); son.moneda();
+  sumarRacha(1); sumarMonedas(1); son.moneda(J.racha);
   efectos.chispas(m.x, m.y, zc(), '#ffe27a', 7);
 }
 
 function herir(dir) {
   if (J.tInv > 0 || J.estado !== 'jugando') return;
+  J.racha = 0; J.tRacha = 0; vibrar(60);
+  if (J.escudo) { // el escudo se rompe y no se pierde nada
+    J.escudo = false; J.tInv = 1.4; J.tHerido = 0.25; cam.sacudida = 0.2; son.escudoRoto();
+    fis.empujar(c, dir || -c.dir); efectos.chispas(c.x, c.y + 1, zc(), '#8fdcff', 26); efectos.onda(c.x, c.y + 1, zc(), '#bfeaff', 3.4);
+    return;
+  }
   if (J.monedas > 0) {
-    soltarMonedas(Math.min(J.monedas, 16));
-    J.monedas = 0;
+    const pierde = Math.min(J.monedas, 20); // como mucho 20; saltan hasta 16 y se pueden recuperar
+    soltarMonedas(Math.min(pierde, 16));
+    J.monedas -= pierde;
     son.dano(); son.perderMonedas();
     fis.empujar(c, dir || -c.dir);
     J.tInv = 2; J.tHerido = 0.45; cam.sacudida = 0.25;
@@ -710,6 +784,7 @@ function herir(dir) {
 }
 function morir(causa) {
   if (J.estado !== 'jugando') return;
+  vibrar(140); J.racha = 0; J.tRacha = 0; J.escudo = false;
   J.vidas--; J.estado = 'muerto'; J.tMuerto = 1.9; J.causa = causa;
   if (causa === 'agua') { efectos.salpicadura(c.x, mundo.agua, zc()); son.caida(); c.vy = Math.min(c.vy, -3); }
   else if (causa === 'abismo') { son.caida(); c.vy = Math.min(c.vy, -3); }
@@ -731,6 +806,7 @@ function reaparecer() {
   colocarJugador(k ? k.x - 1.5 : mundo.inicio.x);
   revivirEnemigos();
   reiniciarCaidizas();
+  reiniciarJefe();
   J.estado = 'jugando'; J.tInv = 1.4; J.tHerido = 0; J.tAtaque = 0; J.tPluma = 0;
   refrescarHUD(true);
 }
@@ -738,25 +814,42 @@ function finPartida(gano) {
   J.estado = gano ? 'victoria' : 'fin';
   const f = $('final');
   $('final-titulo').textContent = gano ? '¡Nivel completado!' : 'Fin de la partida';
-  $('final-sub').textContent = gano ? NIVEL.fin : 'Te has quedado sin vidas. ¡Otra vez!';
+  $('final-sub').textContent = gano ? NIVEL.fin : 'Te has quedado sin vidas.';
   $('btn-siguiente').hidden = !(gano && siguienteNivel());
-  const tiempo = fmtTiempo(J.tiempo);
-  let record = '';
+  const res = gano ? guardarResultado(claveNivel(), { tiempo: J.tiempo, monedas: J.recogidas, totalMonedas: monedas.length, gemas: J.gemas.size, totalGemas: gemas.length }) : null;
+  if (gano && res.record) guardarRastro(claveNivel(), J.rastro);
+  $('btn-continuar').hidden = gano || !J.control;
+  $('final-estrellas').hidden = !gano;
   if (gano) {
-    const clave = 'juego25d.record.' + (esc.id || 'nivel');
-    const prev = +localStorage.getItem(clave) || 0;
-    if (!prev || J.tiempo < prev) { localStorage.setItem(clave, String(J.tiempo)); record = prev ? '¡Nuevo récord!' : ''; }
-    else record = 'Récord: ' + fmtTiempo(prev);
+    const nombres = { meta: 'Llegar a la meta', gemas: 'Las ' + gemas.length + ' gemas', monedas: Math.ceil(monedas.length * META_MONEDAS) + ' monedas' };
+    $('final-estrellas').innerHTML = Object.keys(nombres).map((k, i) => `<div class="${res.estrellas[k] ? 'ganada' : res.junta[k] ? 'antes' : ''}" style="--i:${i}"><i>★</i><span>${nombres[k]}</span></div>`).join('');
+    Object.keys(nombres).forEach((k, i) => { if (res.estrellas[k]) setTimeout(() => son.estrella(i), 2700 + i * 350); });
   }
+  const record = !gano ? '' : res.record ? (res.anterior ? '¡Nuevo récord! Antes: ' + fmtTiempo(res.anterior) : '') : 'Récord: ' + fmtTiempo(res.anterior);
   $('final-datos').innerHTML = `
-    <div><span>Tiempo</span><b>${tiempo}</b></div>
-    <div><span>Monedas</span><b>${J.monedas} / ${monedas.length}</b></div>
+    <div><span>Tiempo</span><b>${fmtTiempo(J.tiempo)}</b></div>
+    <div><span>Monedas</span><b>${J.recogidas} / ${monedas.length}</b></div>
     <div><span>Gemas</span><b>${J.gemas.size} / ${gemas.length}</b></div>
     <div><span>Enemigos</span><b>${J.enemigos}</b></div>` + (record ? `<p class="record">${record}</p>` : '');
+  J.tFuegos = gano ? 6 : 0;
   setTimeout(() => { f.hidden = false; }, gano ? 2300 : 600);
   if (gano) son.meta(); else son.finPartida();
-  const puerta = gano && mundo.meta && mundo.meta.puerta && obj(mundo.meta.puerta);
-  if (puerta && puerta.userData.setAbierta) { puerta.userData.setAbierta(true, false); efectos.chispas(mundo.meta.x, mundo.meta.y + 4, zc() - 8, '#ffcf7a', 30); }
+  const puerta = gano && mundo.meta && mundo.meta.puerta && pieza(mundo.meta.puerta);
+  if (puerta && puerta.setAbierta) { puerta.setAbierta(true, false); efectos.chispas(mundo.meta.x, mundo.meta.y + 4, zc() - 8, '#ffcf7a', 30); }
+}
+
+// Sin vidas: seguir desde el último faro con tres vidas nuevas y sin monedas (el tiempo sigue contando)
+function continuar() {
+  if (J.estado !== 'fin' || !J.control) return;
+  $('final').hidden = true;
+  J.vidas = VIDAS; J.monedas = 0; J.continuaciones++;
+  despertarSonido(); reaparecer();
+}
+
+// Luz de cada nivel. Con calidad baja (sin sombras) la imagen queda apagada y se abre algo más; de noche, bastante más
+function luzNivel(noche) {
+  const movil = CALIDAD === 'baja';
+  return { exposicion: NIVEL.exposicion * (movil ? 1.1 : 1) * (1 + (NIVEL.noche || 0.5) * (noche || 0)), intensidadSol: 1.2, intensidadAmbiente: (movil ? 1.25 : 1.1) * (1 + 0.8 * (noche || 0)) };
 }
 
 // Monedas que salen despedidas al recibir un golpe (se pueden volver a coger durante unos segundos)
@@ -790,6 +883,9 @@ function actualizarSueltas(dt) {
 function actualizarJuego(dt, e) {
   J.t += dt; J.tiempo += dt;
   J.tInv = Math.max(0, J.tInv - dt); J.tAtaque = Math.max(0, J.tAtaque - dt); J.tEnfriar = Math.max(0, J.tEnfriar - dt); J.tHerido = Math.max(0, J.tHerido - dt);
+  if (J.tRacha > 0) { J.tRacha -= dt; if (J.tRacha <= 0) J.racha = 0; }
+  // en el aire, el botón de ataque es el impulso alado (uno por salto): un tirón recto que además derriba
+  if (e.atacarPulsado && !c.enSuelo && !c.nadando && !c.colgado && !c.usoImpulso && !c.picado) { e.impulsoPulsado = true; e.atacarPulsado = false; }
   if (e.atacarPulsado && J.tEnfriar <= 0 && !c.picado) {
     J.tAtaque = 0.5; J.tEnfriar = 0.62; J.reiniciarAtaque = true;
     son.ataque(); efectos.onda(c.x, c.y + 1, zc(), '#9fe8ff', 2.4);
@@ -809,7 +905,102 @@ function actualizarJuego(dt, e) {
   // chispas de la polea en la tirolina
   J.tCable -= dt;
   if (c.colgado && J.tCable <= 0) { J.tCable = 0.05; efectos.chispas(c.x - c.dir * 0.2, c.y + fis.A.colgar, zc(), '#ffd89a', 2); }
-  interacciones();
+  // rastro de la carrera (para el fantasma del récord)
+  J.tRastro -= dt;
+  if (J.tRastro <= 0) { J.tRastro += PASO_RASTRO; if (J.rastro.length < 9000) J.rastro.push(c.x, c.y); }
+  actualizarEnemigos(dt);
+  if (jefe) actualizarJefe(dt);
+  if (J.estado === 'jugando') interacciones();
+}
+
+// ----- Enemigos con conducta (enemigos.mjs): aquí se mueven y se dibujan -----
+const NOMBRE_ANIM = { ronda: 'andar', alerta: 'alerta', embiste: 'correr', cansado: 'cansado', golpeado: 'golpe', muere: 'muere', picado: 'planear' };
+function actualizarEnemigos(dt) {
+  const j = J.estado === 'jugando' ? c : null;
+  for (const p of peligros) {
+    const m = p.mente;
+    if (!m || m.fuera) continue;
+    if (Math.abs(m.x - cam.x) > 48) continue; // lejos no se mueven
+    for (const ev of m.avanzar(dt, j)) {
+      if (ev === 'alerta') { son.alerta(); efectos.signo(m.x, m.y + p.el.props.alto + 1.1, zc() + 0.3); }
+      else if (ev === 'carga') { son.grunido(); efectos.polvo(m.x, m.y, zc(), 8, colorPolvo(true), 2.4); }
+      else if (ev === 'picado') son.aleteo();
+    }
+    if (m.estado === 'embiste' && Math.random() < dt * 22) efectos.polvo(m.x - m.dir * 0.7, m.y, zc(), 1, colorPolvo(true), 1.4);
+    if (m.fuera) { const o = obj(p.id); if (o) o.visible = false; }
+    pintarEnemigo(p, m);
+  }
+}
+function pintarEnemigo(p, m) {
+  const d = pieza(p.id), vuela = m.conducta === 'vuela', e = d.estado || (d.estado = {});
+  e.x = m.x; e.y = m.y; e.z = zc(); e.dir = m.dir; e.vel = m.v;
+  e.anim = vuela && m.estado === 'ronda' ? 'volar' : NOMBRE_ANIM[m.estado] || 'quieto';
+  e.tinte = m.estado === 'golpeado' ? 0.7 * (1 - m.t / 0.5) : m.estado === 'alerta' ? 0.16 * Math.abs(Math.sin(m.t * 16)) : 0;
+  e.opacidad = m.estado === 'muere' ? clamp(1 - (m.t - 0.55) / 0.5, 0, 1) : 1;
+  e.sueloSombra = vuela ? m.ySuelo : null;
+}
+
+// ----- La jefa (jefe.mjs): arena cerrada, bolas de hielo, pasadas rasantes y barra de vida -----
+function reiniciarJefe() {
+  if (!jefe) return;
+  jefe.reiniciar(); mundo.limites = Object.assign({}, limitesNivel || (limitesNivel = Object.assign({}, mundo.limites)));
+  $('jefe').hidden = true;
+  if (bolas3D) bolas3D.actualizar([], 0, 0);
+}
+let limitesNivel = null;
+const ANIM_JEFE = { duerme: 'cansado', despierta: 'despegar', vuelo: 'volar', aviso: 'planear', pasada: 'planear', posada: 'cansado', golpeada: 'golpe', muere: 'muere', vencida: 'muere' };
+function actualizarJefe(dt) {
+  const A = jefe.arena, z = zc();
+  if (jefe.estado === 'duerme' && c.x > A.x0 + 3 && c.x < A.x1 && J.estado === 'jugando') {
+    jefe.despertar(); mundo.limites = { x0: A.x0, x1: A.x1 };
+    if (!J.escudo) { J.escudo = true; son.escudo(); } // el faro de la cumbre protege: se empieza el combate con escudo
+    son.rugido(); cam.sacudida = 0.9; vibrar(200); aviso(A.nombre || '¡La guardiana despierta!');
+    $('jefe').hidden = false; $('jefe-nombre').textContent = A.titulo || 'Guardiana';
+  }
+  for (const ev of jefe.avanzar(dt, J.estado === 'jugando' ? c : null)) {
+    if (ev.tipo === 'escupe') { son.escupe(); efectos.chispas(ev.x, ev.y, z, '#9fdcff', 8); }
+    else if (ev.tipo === 'aviso') { son.alerta(); efectos.signo(ev.x, ev.y + 4, z + 0.5); }
+    else if (ev.tipo === 'pasada') { son.grunido(); son.aleteo(); }
+    else if (ev.tipo === 'posa') { son.golpe(); cam.sacudida = 0.3; efectos.polvo(ev.x, A.y, z, 14, '#eef6ff', 4); }
+    else if (ev.tipo === 'derribada') { son.golpeJefe(); cam.sacudida = 0.5; J.tCongelado = 0.09; efectos.chispas(ev.x, ev.y + 1.5, z, '#ffd27a', 30); aviso('¡Derribada! ¡Ahora!'); }
+    else if (ev.tipo === 'rompe') { son.ruido(0.18, 0.2, 3600); efectos.chispas(ev.x, ev.y + 0.2, z, '#dff4ff', 12); efectos.polvo(ev.x, ev.y, z, 4, '#eaf6ff', 2); }
+    else if (ev.tipo === 'vuela') son.aleteo();
+    else if (ev.tipo === 'vencida') { mundo.limites = Object.assign({}, limitesNivel); $('jefe').hidden = true; aviso('¡El camino está libre!'); son.vida(); }
+  }
+  if (J.estado !== 'jugando') return;
+  const atacando = J.tAtaque > 0 || c.tImpulso > 0;
+  for (const b of jefe.bolas) {
+    if (b.devuelta) continue;
+    const d = Math.hypot(b.x - c.x, b.y - (c.y + 1));
+    if (atacando && d < 2.5) { jefe.devolver(b); son.devuelve(); J.tCongelado = 0.05; efectos.chispas(b.x, b.y, z, '#ffd27a', 16); sumarRacha(1); }
+    else if (toca(b.x - 0.35, b.x + 0.35, b.y - 0.35, b.y + 0.35)) { b.rota = true; b.y = -1e4; herir(Math.sign(c.x - b.x) || -c.dir); }
+  }
+  if (!jefe.activa) return;
+  const K = jefe.J, x0 = jefe.x - K.radio, x1 = jefe.x + K.radio, arriba = c.vy < -0.5 && c.y > jefe.y + K.alto * 0.45;
+  const cerca = atacando && Math.abs(jefe.x - c.x) < K.radio + 1.7 && Math.abs(jefe.y - c.y) < 3;
+  const pisa = toca(x0, x1, jefe.y, jefe.y + K.alto) && (arriba || c.picado);
+  if (cerca || pisa) {
+    const res = jefe.golpear(pisa);
+    if (res) {
+      son.golpeJefe(); cam.sacudida = 0.6; J.tCongelado = 0.12; vibrar(90); J.tInv = Math.max(J.tInv, 0.8);
+      efectos.chispas(jefe.x, jefe.y + 1.6, z, '#bfe8ff', 34); efectos.onda(jefe.x, jefe.y + 1, z, '#dff4ff', 5);
+      if (pisa) fis.rebotar(c, activas.has('saltar')); else fis.empujar(c, Math.sign(c.x - jefe.x) || -1);
+      if (res === 'muere') { son.rugido(); J.enemigos++; sumarMonedas(20); for (let k = 0; k < 8; k++) efectos.monedaSalta(jefe.x + (k - 3.5) * 0.7, jefe.y + 2, z); }
+      return;
+    }
+  }
+  if (jefe.peligrosa && !arriba && toca(x0, x1, jefe.y, jefe.y + K.alto * 0.8)) herir(Math.sign(c.x - jefe.x) || -c.dir);
+}
+function pintarJefe(dt) {
+  if (!jefe || Math.abs(jefe.x - cam.x) > 60) { if (jefe3D) jefe3D.visible = false; return; }
+  const z = zc(), vence = jefe.estado === 'muere' || jefe.estado === 'vencida', cr = jefe3D.userData.criatura;
+  jefe3D.position.set(jefe.x, jefe.y, z);
+  cr.sombra.position.y = jefe.arena.y - jefe.y + 0.06;
+  cr.poner({ dir: jefe.dir, anim: ANIM_JEFE[jefe.estado] || 'volar', ritmo: jefe.estado === 'vuelo' ? 1.2 * jefe.velocidad : 1, giroCamara: jefe.estado === 'vuelo' ? 0.55 : 0.35, giraRapido: 7,
+    inclina: jefe.estado === 'pasada' ? 0.12 : 0, visible: jefe.estado !== 'vencida' || jefe.t < 1.2,
+    tinte: jefe.estado === 'golpeada' || (vence && jefe.t < 0.3) ? Math.max(0, 0.8 - jefe.t * 2) : jefe.estado === 'aviso' ? 0.22 * Math.abs(Math.sin(jefe.t * 14)) : 0,
+    opacidad: jefe.estado === 'vencida' ? clamp(1 - jefe.t / 1.1, 0, 1) : 1 }, dt);
+  bolas3D.actualizar(jefe.bolas, J.t, z);
 }
 
 function suceso(s) {
@@ -826,6 +1017,9 @@ function suceso(s) {
       efectos.salpicadura(s.x, s.y, zc(), fuerte ? 1 : 0.45); son.chapuzon(fuerte ? 1 : 0.5);
       break;
     }
+    case 'impulso':
+      son.impulso(); vibrar(12); J.reiniciarAtaque = true; efectos.onda(s.x - s.dir * 0.4, s.y + 1, zc(), '#9fe8ff', 2.6); efectos.chispas(s.x - s.dir * 0.6, s.y + 1.1, zc(), '#bff0ff', 10);
+      break;
     case 'brazada': son.brazada(); if (c.agua) efectos.onda(s.x, c.agua.y + 0.03, zc(), '#e6f6ff', 1.3); break;
     case 'aterrizar':
       if (s.vy < -13) { efectos.polvo(s.x, s.y, zc(), 8, colorPolvo(true), 2.2); jugador.golpeAterrizaje(Math.min(1, -s.vy / 40)); }
@@ -842,8 +1036,8 @@ function suceso(s) {
       efectos.onda(s.x, s.y + 0.1, zc(), '#ffe0a0', 4.5); efectos.polvo(s.x, s.y, zc(), 14, colorPolvo(true), 4);
       for (const p of peligros) {
         if (!p.vivo || p.clase !== 'patrulla') continue;
-        const st = E.estadoPeligro(p.el, J.t);
-        if (Math.abs(st.x - s.x) < 4 && Math.abs(st.y - s.y) < 2.5) matarEnemigo(p, st);
+        const st = estadoEnemigo(p);
+        if (Math.abs(st.x - s.x) < 4 && Math.abs(st.y - s.y) < 2.5) golpearEnemigo(p, st);
       }
       break;
     }
@@ -880,9 +1074,9 @@ function golpearBloque(b) {
   // los enemigos que estén encima del bloque salen despedidos
   for (const p of peligros) {
     if (!p.vivo || p.clase !== 'patrulla') continue;
-    const st = E.estadoPeligro(p.el, J.t);
+    const st = estadoEnemigo(p);
     const pies = st.y - p.el.props.alto / 2;
-    if (st.x > b.cx0 - 0.5 && st.x < b.cx1 + 0.5 && Math.abs(pies - b.cy1) < 0.6) matarEnemigo(p, st);
+    if (st.x > b.cx0 - 0.5 && st.x < b.cx1 + 0.5 && Math.abs(pies - b.cy1) < 0.6) golpearEnemigo(p, st);
   }
   if (b.restantes > 0) {
     b.restantes--;
@@ -892,13 +1086,28 @@ function golpearBloque(b) {
   } else son.cabezazo();
 }
 
+// Dónde está un enemigo: el de conducta propia, según su mente; los demás (peces, bichos), según el reloj del motor
+function estadoEnemigo(p) {
+  const m = p.mente;
+  return m ? { visible: !m.fuera, activo: m.vivo, x: m.x, y: m.centro, z: zc(), golpeable: m.golpeable, peligroso: m.peligroso } : E.estadoPeligro(p.el, J.t);
+}
+// Un golpe del jugador: el que aguanta varios (props.vida) retrocede. Devuelve si le ha dado
+function golpearEnemigo(p, st) {
+  if (p.mente) {
+    const res = p.mente.golpear(c.x);
+    if (!res) return false;
+    if (res === 'golpeado') { son.pisoton(); J.tCongelado = 0.05; efectos.chispas(st.x, st.y, zc(), '#ffe0b0', 14); vibrar(25); return true; }
+  }
+  matarEnemigo(p, st);
+  return true;
+}
 function matarEnemigo(p, st) {
   p.vivo = false;
-  const o = obj(p.id); if (o) o.visible = false;
-  J.enemigos++;
+  const o = obj(p.id); if (o && !p.mente) o.visible = false; // las criaturas acaban su animación
+  J.enemigos++; J.tCongelado = 0.06; vibrar(25); sumarRacha(1);
   son.pisoton();
-  efectos.polvo(st.x, st.y - 0.3, zc(), 10, '#8fbf5a', 2.5);
-  efectos.chispas(st.x, st.y, zc(), '#ffffff', 8);
+  efectos.polvo(st.x, st.y - 0.3, zc(), 10, p.mente ? colorPolvo(true) : '#8fbf5a', 2.5);
+  efectos.chispas(st.x, st.y, zc(), '#ffffff', 10); efectos.onda(st.x, st.y, zc(), '#fff1c8', 2.4);
 }
 
 // ¿Se tocan la caja del cuerpo y un rectángulo?
@@ -915,6 +1124,7 @@ function interacciones() {
     g.cogida = true; J.gemas.add(g.orden);
     const o = obj(g.id); if (o) o.visible = false;
     son.gema(); efectos.chispas(g.x, g.y, z, g.color || '#9fe8ff', 24); efectos.onda(g.x, g.y, z, g.color || '#9fe8ff', 3);
+    J.tCongelado = 0.08; vibrar(40); sumarRacha(3);
     aviso(`¡Gema ${J.gemas.size} de ${gemas.length}!`);
   }
   // pluma (doble salto): se coge al tocarla y vuelve a aparecer cuando se acaba
@@ -931,32 +1141,34 @@ function interacciones() {
     const cerca = Math.abs(k.x - c.x) < 1.5 && c.y > k.y - 1 && c.y < k.y + 1.6, giro = J.tAtaque > 0 && Math.abs(k.x - c.x) < 2.6 && Math.abs(k.y - c.y) < 2;
     if (!cerca && !giro) continue;
     k.abierto = true; k.tAbierto = J.t;
-    if (k.obj && k.obj.userData.alternar) k.obj.userData.alternar();
+    if (pieza(k.id).alternar) pieza(k.id).alternar();
     son.cofre(); efectos.chispas(k.x, k.y + 1, z, '#ffe27a', 24);
     for (const g of gemas) if (g.cofre === k.id) { const o = obj(g.id); if (o) o.visible = true; }
   }
   // puerta de la meta: sus runas brillan más al acercarse
-  if (mundo.meta && mundo.meta.puerta) { const pu = obj(mundo.meta.puerta); if (pu && pu.userData.setProximidad) pu.userData.setProximidad(clamp(1 - Math.abs(mundo.meta.x - c.x) / 30, 0, 1)); }
+  if (mundo.meta && mundo.meta.puerta) { const pu = pieza(mundo.meta.puerta); if (pu.setProximidad) pu.setProximidad(clamp(1 - Math.abs(mundo.meta.x - c.x) / 30, 0, 1)); }
   // puntos de control
   for (const k of controles) {
     if (k.activo || c.x < k.x) continue;
     k.activo = true;
-    if (!J.control || k.orden > J.control.orden) { J.control = k; son.control(); aviso('Punto de control ' + k.orden); efectos.chispas(k.x, k.y + 5, z, '#7fc8ff', 20); }
+    if (!J.control || k.orden > J.control.orden) { J.control = k; son.control(); aviso('Punto de control ' + k.orden); efectos.chispas(k.x, k.y + 3.6, z - 2, '#7fe0ff', 26); efectos.onda(k.x, k.y + 0.2, z, '#7fe0ff', 4); }
+    const f = pieza(k.id); if (f.setActivo) f.setActivo(true);
   }
   // meta
-  if (mundo.meta && c.x >= mundo.meta.x) { c.vx = 0; finPartida(true); return; }
+  if (mundo.meta && c.x >= mundo.meta.x && !(jefe && jefe.estado !== 'vencida')) { c.vx = 0; finPartida(true); return; }
   // peligros
-  const atacando = J.tAtaque > 0;
+  const atacando = J.tAtaque > 0 || c.tImpulso > 0;
   for (const p of peligros) {
     if (!p.vivo) continue;
-    const st = E.estadoPeligro(p.el, J.t), pr = p.el.props;
+    const st = p.mente ? estadoEnemigo(p) : E.estadoPeligro(p.el, J.t), pr = p.el.props;
     if (!st.visible) continue;
     if (p.clase === 'patrulla') {
       const hx = pr.radio * 0.95, y0 = st.y - pr.alto / 2, y1 = st.y + pr.alto / 2;
-      if (atacando && Math.abs(st.x - c.x) < 2.4 && st.y > c.y - 1 && st.y < c.y + 2.8) { matarEnemigo(p, st); continue; }
+      if (atacando && Math.abs(st.x - c.x) < 2.4 && st.y > c.y - 1 && st.y < c.y + 2.8) { if (golpearEnemigo(p, st)) continue; }
       if (!toca(st.x - hx, st.x + hx, y0, y1)) continue;
-      if (c.picado || (c.vy < -0.5 && c.y > st.y - 0.15)) { matarEnemigo(p, st); fis.rebotar(c, activas.has('saltar')); }
-      else herir(Math.sign(c.x - st.x) || -c.dir);
+      if (st.golpeable === false) continue; // recién golpeado: ni daña ni recibe
+      if (c.picado || (c.vy < -0.5 && c.y > st.y - 0.15)) { golpearEnemigo(p, st); fis.rebotar(c, activas.has('saltar')); }
+      else if (st.peligroso !== false) herir(Math.sign(c.x - st.x) || -c.dir);
     } else if (p.clase === 'rodante') {
       const r = pr.radio;
       if (!toca(st.x - r, st.x + r, st.y - r, st.y + r)) continue;
@@ -1004,6 +1216,7 @@ function actualizarBloques(dt) {
   }
 }
 
+const enArena = () => !!(jefe && jefe.activa);
 // Cámara lateral: sigue al robot con algo de margen hacia donde va; en el aire solo se mueve si se sale de un margen
 function actualizarCamara(dt) {
   if (!c) return;
@@ -1018,9 +1231,12 @@ function actualizarCamara(dt) {
   else if (c.y < cam.y - 0.8) objY = c.y + 0.8;
   cam.y += (objY - cam.y) * Math.min(1, dt * (c.enSuelo ? 4 : 3.2));
   let x = c.x + cam.mira;
-  if (mundo.limites) x = clamp(x, mundo.limites.x0 + 8, mundo.limites.x1 - 8);
+  if (enArena()) x = x * 0.45 + (jefe.arena.x0 + jefe.arena.x1) * 0.275;
+  else if (mundo.limites) x = clamp(x, mundo.limites.x0 + 8, mundo.limites.x1 - 8);
   cam.x += (x - cam.x) * Math.min(1, dt * 6);
-  const distObj = victoria ? 9 : 14 + Math.min(4, Math.abs(c.vx) * 0.25) + (camara.aspect < 1 ? 5 : 0);
+  const enJefe = jefe && jefe.activa;
+  // en un móvil apaisado (muy ancho) se ve de sobra a los lados: la cámara se acerca y el robot se ve mejor
+  const distObj = victoria ? 9 : enJefe ? 18.5 : 12.8 + Math.min(4, Math.abs(c.vx) * 0.25) + (camara.aspect < 1 ? 5 : camara.aspect > 1.9 ? -1.8 : 0);
   cam.dist += (distObj - cam.dist) * Math.min(1, dt * 1.8);
   cam.sacudida = Math.max(0, cam.sacudida - dt);
   const sx = cam.sacudida > 0 ? (Math.random() - 0.5) * cam.sacudida * 1.6 : 0, sy = cam.sacudida > 0 ? (Math.random() - 0.5) * cam.sacudida * 1.6 : 0;
@@ -1030,8 +1246,10 @@ function actualizarCamara(dt) {
   // dentro de una cueva la cámara baja para mirar de frente bajo el techo
   const kc = clamp(J.cueva / 0.8, 0, 1);
   const alto = victoria ? 2.6 : 4.0 - cam.bajar * 0.4 - 1.6 * kc;
-  camara.position.set(cam.x + sx, cam.y + alto + sy, z + cam.dist);
-  camara.lookAt(cam.x + sx * 0.5, cam.y + (victoria ? 1.4 : 2.8 - cam.bajar - 0.6 * kc), z);
+  cam.intro = Math.max(0, cam.intro - dt / 2.4);
+  const it = cam.intro * cam.intro * (3 - 2 * cam.intro); // al empezar baja desde lo alto
+  camara.position.set(cam.x + sx + it * 5, cam.y + alto + sy + it * 6, z + cam.dist + it * 12);
+  camara.lookAt(cam.x + sx * 0.5 + it * 3, cam.y + (victoria ? 1.4 : enJefe ? 3.9 : 2.8 - cam.bajar - 0.6 * kc) + it * 1.5, z);
 }
 
 // ---------------------------------------------------------------------------
@@ -1045,6 +1263,12 @@ function refrescarHUD(forzar) {
   set('monedas', J.monedas, v => { const el = $('hud-monedas'); el.querySelector('b').textContent = v; el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso'); });
   set('gemas', Array.from(J.gemas).sort().join(','), () => { $('hud-gemas').querySelectorAll('i').forEach((el, k) => el.classList.toggle('llena', J.gemas.has(gemas[k] && gemas[k].orden))); });
   set('tiempo', Math.floor(J.tiempo * 10), () => { $('hud-tiempo').textContent = fmtTiempo(J.tiempo); });
+  set('escudo', J.escudo, v => { $('hud-escudo').hidden = !v; });
+  set('racha', J.tRacha > 0 && J.racha > 2 ? J.racha : 0, v => { const el = $('racha'); el.classList.toggle('visible', v > 0); if (v > 0) { el.querySelector('b').textContent = '×' + v; el.classList.remove('pulso'); void el.offsetWidth; el.classList.add('pulso'); } });
+  if (J.tRacha > 0) $('racha').style.setProperty('--resto', (J.tRacha / RACHA.ventana).toFixed(2));
+  if (mundo && mundo.meta && c) set('avance', Math.round(clamp((c.x - mundo.inicio.x) / (mundo.meta.x - mundo.inicio.x), 0, 1) * 200), v => { $('avance').style.setProperty('--a', v / 200); });
+  set('faros', controles.filter(k => k.activo).length, () => { $('avance').querySelectorAll('i').forEach((el, k) => el.classList.toggle('activo', controles[k] && controles[k].activo)); });
+  if (jefe) set('jefe', jefe.vida, v => { $('jefe-vida').innerHTML = Array.from({ length: jefe.J.vida }, (_, k) => `<i class="${k < v ? 'llena' : ''}"></i>`).join(''); });
   set('pluma', Math.ceil(J.tPluma), v => { const el = $('hud-pluma'); el.hidden = v <= 0; el.querySelector('b').textContent = v; el.classList.toggle('acaba', v > 0 && v <= 5); });
 }
 let tAviso = null;
@@ -1074,6 +1298,11 @@ $('btn-jugar').addEventListener('click', () => { despertarSonido(); pantallaComp
 $('btn-seguir').addEventListener('click', () => { pantallaCompleta(); alternarPausa(); });
 $('btn-reiniciar-pausa').addEventListener('click', () => { reiniciarNivel(); empezar(); });
 $('btn-otra').addEventListener('click', () => { reiniciarNivel(); empezar(); });
+$('btn-continuar').addEventListener('click', () => continuar());
+$('btn-musica').addEventListener('click', () => { son.conMusica = !son.conMusica; son.setActivo(son.activo); try { localStorage.setItem('juego25d.musica', son.conMusica ? '1' : '0'); } catch (e) { /* da igual */ } pintarMusica(); });
+function pintarMusica() { $('btn-musica').textContent = son.conMusica ? '🎵 Música: sí' : '🎵 Música: no'; }
+try { son.conMusica = localStorage.getItem('juego25d.musica') !== '0'; } catch (e) { /* da igual */ }
+pintarMusica();
 $('btn-siguiente').addEventListener('click', () => { const n = siguienteNivel(); if (n) irANivel(n.n); });
 $('btn-pausa').addEventListener('click', () => { despertarSonido(); if (J.estado === 'jugando' || J.estado === 'pausa') alternarPausa(); });
 $('btn-sonido').addEventListener('click', () => alternarSonido());
@@ -1099,6 +1328,24 @@ async function abrirEnEditor() {
   } catch (err) { aviso('No se pudo guardar el nivel: ' + err.message); }
 }
 
+// Dónde iba el récord a estas alturas (o null si ya había llegado)
+function fantasmaEn(t) { const q = puntoRastro(rastroRecord, t); return q.fin ? null : q; }
+// Fuegos artificiales de la victoria
+const COLORES_FUEGO = ['#ffd76a', '#ff7aa8', '#7fe0ff', '#b9a4ff', '#9dff8a'];
+function fuegosArtificiales(dt) {
+  J.tFuegos -= dt; J.tCohete = (J.tCohete || 0) - dt;
+  if (J.tCohete > 0) return;
+  J.tCohete = 0.32 + Math.random() * 0.25;
+  const x = c.x + (Math.random() - 0.5) * 13, y = c.y + 4.5 + Math.random() * 3.5;
+  efectos.fuego(x, y, zc() - 3 - Math.random() * 3, COLORES_FUEGO[Math.floor(Math.random() * COLORES_FUEGO.length)]); son.cohete();
+}
+// La música sigue a lo que pasa: jefa, cueva o noche, aventura
+function ponerMusica() {
+  const jugando = J.estado === 'jugando' || J.estado === 'muerto' || J.estado === 'pausa';
+  const noche = escena.estadoLuzDia && escena.estadoLuzDia.dia < 0.3;
+  son.ponerMusica(!jugando ? 'calma' : jefe && jefe.activa ? 'jefe' : J.cueva > 0.4 || noche ? 'noche' : 'aventura');
+}
+
 // ---------------------------------------------------------------------------
 // Bucle
 // ---------------------------------------------------------------------------
@@ -1106,41 +1353,20 @@ let tPrev = performance.now(), tFoco = 0, fps = 60;
 function bucle(ahora) {
   requestAnimationFrame(bucle);
   const delta = Math.max(0, (ahora - tPrev) / 1000), dtReal = Math.min(0.05, delta); tPrev = ahora;
-  if (!escena || !c) return;
+  if (!listo || !c) return;
   const e = entrada();
   if (e.sonido) alternarSonido();
   if (e.pausaPulsada) alternarPausa();
   if (J.estado === 'portada' && e.aceptar) empezar();
   else if ((J.estado === 'victoria' || J.estado === 'fin') && e.aceptar && !$('final').hidden) {
     const n = J.estado === 'victoria' && siguienteNivel();
-    if (n) irANivel(n.n); else { reiniciarNivel(); empezar(); }
+    if (n) irANivel(n.n); else if (J.estado === 'fin' && J.control) continuar(); else { reiniciarNivel(); empezar(); }
   }
   else if (e.reintentar && J.estado === 'jugando') morir('golpe');
-  const dt = J.estado === 'pausa' ? 0 : dtReal;
-  if (J.estado === 'jugando') actualizarJuego(dt, e);
-  else if (J.estado === 'muerto') actualizarMuerto(dt);
-  else if (J.estado === 'victoria' || J.estado === 'portada' || J.estado === 'fin') { J.t += dt; fis.avanzar(c, {}, dt, J.t); }
-  if (dt > 0) {
-    jugador.actualizar(dt, c, {
-      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo' && J.causa !== 'helada', herido: J.tHerido > 0, doble: J.tDoble > 0,
-      ataque: J.tAtaque > 0, invulnerable: J.tInv > 0 && J.estado === 'jugando', reiniciar: J.reiniciarAtaque, t: J.t
-    }, zc());
-    J.reiniciarAtaque = false;
-    escena.pisarHierba('robot', { x: c.x, y: c.y, z: zc() }, { radio: 0.6 });
-    efectos.actualizar(dt);
-    actualizarSueltas(dt);
-    actualizarBloques(dt);
-    actualizarCaidizas(dt);
-    actualizarCueva(dt);
-    actualizarAgua(dt);
-    actualizarLava(dt);
-  }
-  actualizarHora(dtReal);
-  actualizarClima(dtReal);
-  actualizarCamara(dtReal);
-  tFoco += dtReal;
-  if (tFoco > 0.5) { tFoco = 0; escena.setFoco(cam.x, zc(), 80); }
-  escena.actualizar(dt, camara);
+  // los golpes congelan la acción unas centésimas: se notan más
+  J.tCongelado = Math.max(0, J.tCongelado - dtReal);
+  const dt = J.estado === 'pausa' ? 0 : J.tCongelado > 0 ? dtReal * 0.08 : dtReal;
+  avanzar(dt, dtReal, e);
   escena.render(camara);
   refrescarHUD();
   if (DEBUG) {
@@ -1149,13 +1375,53 @@ function bucle(ahora) {
   }
   pulsadas.clear();
 }
+// Un paso de todo el juego (dt: tiempo de la acción; dtReal: el de la cámara y el cielo)
+function avanzar(dt, dtReal, e) {
+  if (J.estado === 'jugando') actualizarJuego(dt, e);
+  else if (J.estado === 'muerto') { actualizarMuerto(dt); actualizarEnemigos(dt); if (jefe) actualizarJefe(dt); }
+  else if (J.estado === 'victoria' || J.estado === 'portada') { J.t += dt; fis.avanzar(c, {}, dt, J.t); }
+  else if (J.estado === 'fin') J.t += dt;
+  if (dt > 0) {
+    jugador.actualizar(dt, c, {
+      victoria: J.estado === 'victoria', muerto: J.estado === 'muerto' && J.causa !== 'agua' && J.causa !== 'abismo' && J.causa !== 'helada', herido: J.tHerido > 0, doble: J.tDoble > 0, impulso: c.tImpulso > 0,
+      ataque: J.tAtaque > 0, invulnerable: J.tInv > 0 && J.estado === 'jugando', reiniciar: J.reiniciarAtaque, t: J.t
+    }, zc());
+    J.reiniciarAtaque = false;
+    escena.pisarHierba('robot', { x: c.x, y: c.y, z: zc() }, { radio: 0.6 });
+    const apoyo = fis.soporte(c.x, -1e4, c.y + 0.35);
+    sombra.actualizar(c, apoyo ? apoyo.y : -1e4, zc(), J.estado !== 'muerto' && !c.nadando);
+    estela.actualizar(dt, c.x, c.y + 1.05, zc() - 0.15, c.tImpulso > 0 ? 1 : c.planeando ? 0.28 : Math.abs(c.vx) > 14 && !c.nadando ? 0.35 : 0);
+    escudo3D.actualizar(dt, J.t, c, zc(), J.escudo);
+    fantasma.actualizar(dt, J.t, J.estado === 'jugando' && rastroRecord ? fantasmaEn(J.tiempo) : null, zc());
+    if (jefe) pintarJefe(dt);
+    if (ambiente) ambiente.actualizar(J.t, cam.x, cam.y, zc(), renderer.domElement.height, 0.35 + 0.65 * (escena.estadoLuzDia ? escena.estadoLuzDia.dia : 1));
+    if (J.tFuegos > 0) fuegosArtificiales(dt);
+    efectos.actualizar(dt);
+    actualizarSueltas(dt);
+    actualizarBloques(dt);
+    actualizarCaidizas(dt);
+    actualizarCueva(dt);
+    actualizarAgua(dt);
+    actualizarLava(dt);
+  }
+  ponerMusica();
+  actualizarHora(dtReal);
+  actualizarClima(dtReal);
+  actualizarCamara(dtReal);
+  tFoco += dtReal;
+  if (tFoco > 0.5) { tFoco = 0; escena.setFoco(cam.x, zc(), 80); }
+  escena.actualizar(dt, camara);
+}
 requestAnimationFrame(bucle);
 iniciar().catch(err => { console.error(err); textoCarga('Error al iniciar: ' + err.message); });
 
 // Para depurar y para las pruebas automáticas
+const ENTRADA_NULA = { izq: false, der: false, abajo: false, correr: false, saltar: false, saltarPulsado: false, atacarPulsado: false, impulsoPulsado: false };
 window.__juego25d = {
   get J() { return J; }, get c() { return c; }, get mundo() { return mundo; }, get esc() { return esc; }, get escena() { return escena; },
-  get fis() { return fis; }, camara, THREE, empezar, NIVELES, get NIVEL() { return NIVEL; },
+  get fis() { return fis; }, get peligros() { return peligros; }, get jefe() { return jefe; }, camara, THREE, empezar, NIVELES, get NIVEL() { return NIVEL; },
   teletransportar(x) { colocarJugador(x); J.hora = null; J.tHora = 0; J.tClima = 0; },
+  // avanza `seg` segundos de golpe, sin dibujar; guion(c, t) → entrada de cada paso, como en los tests
+  simular(seg, guion) { for (let t = 0; t < seg; t += 1 / 60) { J.tCongelado = 0; avanzar(1 / 60, 1 / 60, Object.assign({}, ENTRADA_NULA, guion ? guion(c, t) : null)); } },
   pulsar(accion, ms) { activas.add(accion); pulsadas.add(accion); setTimeout(() => activas.delete(accion), ms || 120); }
 };
