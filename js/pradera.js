@@ -40,7 +40,7 @@ function antesSombra(_r, o, _c, camSombra) {
 }
 function trasSombra(_r, o) { o.count = o.userData.nReal; usarTramo(o.geometry, false); }
 function antesDibujo(_r, _s, _c, geo) { usarTramo(geo, !!this.userData.sencilla); }
-const LOTE_CERCA = 2, LOTE_LEJOS = 4; // teselas por lado de cada lote
+const LOTE_CERCA = 1, LOTE_LEJOS = 4; // teselas por lado de cada lote; los de cerca, pequeños: el detalle se decide por lote
 // Color según el suelo donde crece (hierba ligeramente desaturada hacia oliva natural, hierba seca más dorada…)
 const TINTE_SUELO = { 1: [1.06, 0.94, 0.77], 2: [2.15, 1.30, 0.95], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
 
@@ -242,7 +242,7 @@ export class Pradera {
         if (tipo === 'camino') { malla.visible = d < this.dRelleno; if (detalle) detalle.visible = malla.visible && d < this.dDetalle; continue; }
         malla.castShadow = sombra;
         if (detalle) detalle.visible = d < this.dDetalle;
-        malla.userData.sencilla = d > this.dDetalle;
+        malla.userData.sencilla = d > this.dDetalle * 1.3;
       }
     }
   }

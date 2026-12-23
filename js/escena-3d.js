@@ -24,6 +24,7 @@ import { geoSaguaro, materialCactus } from './saguaro.js';
 import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, setLuzPueblos } from './pueblos3d.js';
 import { setLuzFaroles, encendidoPorDia, focoDeFarol, crearHalos } from './farolas.js';
 import { sombraSencilla } from './pieza-sencilla.js';
+import { RepartoLejano } from './reparto-lejano.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
@@ -2938,7 +2939,9 @@ export class Escena3D {
   // bloqueando) y sube las texturas por tandas. Se puede repetir tras añadir cosas: lo ya preparado no cuesta.
   // Mientras tanto no se debe dibujar. opciones: { maximo: ms que se espera como mucho en cada fase }
   async preparar(camara, opciones) {
-    const maximo = (opciones && opciones.maximo) || 12000;
+    const maximo = (opciones && opciones.maximo) || 12000, tiempos = this.tiemposPreparar = {}; // ms de cada fase
+    let tFase = performance.now();
+    const fase = n => { const t = performance.now(); tiempos[n] = Math.round(t - tFase); tFase = t; };
     const ceder = () => new Promise(r => setTimeout(r, 0));
     camara.updateMatrixWorld();
     this.actualizar(0.05, camara);
@@ -2954,6 +2957,7 @@ export class Escena3D {
     await this._escenaCompleta(camara, Math.min(4000, maximo));
     const retirarHierba = this.pradera.muestras ? this.pradera.muestras() : null;
     if (this.pradera.plantas && this.pradera.plantas.densidad(this.esc)) await this.pradera.plantas.preparar(ceder);
+    fase('piezas');
     this._aplicarPresupuestoLuces(camara);
     this._asegurarPost(camara);
     this.scene.updateMatrixWorld();
@@ -2966,6 +2970,7 @@ export class Escena3D {
     try { listos = r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); }
     await Promise.race([listos, new Promise(res => setTimeout(res, maximo))]);
     if (bufferAgua) bufferAgua.dispose();
+    fase('programas');
 
     // El agua clásica de los lagos realistas está oculta, pero saldrá cuando un monte los tape: se prepara también
     const conAgua = w && w.estado === 'listo' && w.activos.length;
@@ -2985,7 +2990,9 @@ export class Escena3D {
       r.initTexture(t);
       if (performance.now() - t0 > 12) { await ceder(); t0 = performance.now(); }
     }
+    fase('texturas');
     this._calentar(camara);
+    fase('sombras');
     if (conAgua) { w._mostrarClasicos(new Set(w.activos)); w._clasicas = false; }
     if (retirarHierba) retirarHierba();
   }
@@ -2997,7 +3004,7 @@ export class Escena3D {
     for (let n = -1, quieta = 0; quieta < 6 && performance.now() < fin;) {
       this.actualizar(0.05, camara);
       const m = cuantos(), sembrando = this.o.pradera !== false && this.pradera._pendiente;
-      quieta = m === n && !sembrando && !(this._cargando > 0) ? quieta + 1 : 0;
+      quieta = m === n && !sembrando && !(this.lagosWatery && this.lagosWatery.estado === 'cargando') ? quieta + 1 : 0;
       n = m;
       await new Promise(r => setTimeout(r, sembrando ? 0 : 40));
     }
@@ -4736,6 +4743,7 @@ export class Escena3D {
   }
   _limpiarAssetsInstanciados() {
     if (!this.gAssetsInstanciados) return;
+    this._repartosAssets = [];
     for (const child of this.gAssetsInstanciados.children.slice()) {
       this.gAssetsInstanciados.remove(child);
       if (child.isPoints) child.geometry.dispose();
@@ -4873,6 +4881,10 @@ export class Escena3D {
             im.instanceMatrix.needsUpdate = true;
             im.computeBoundingSphere();
             this.gAssetsInstanciados.add(sombraSencilla(im));
+            if (im.geometry.userData.nCompleta && !this.o.editor) { // un modelo con versión ligera: la usa de lejos
+              const r = new RepartoLejano(THREE, im, { distancia: 35 * Math.max(1, ...grp.elementos.map(e => e.escala || 1)), lejos: 'sencilla' });
+              this._repartosAssets.push(r); this.gAssetsInstanciados.add(r.lejana);
+            }
           }
 
           // Proxy invisible en gElementos para selección/gizmo en el editor sin duplicar draw calls visibles
@@ -5389,6 +5401,7 @@ export class Escena3D {
     const tj = this.tiempoJuego();
     this.gElementos.traverse(o => { if (o.userData.girar) o.rotation.y += dt * 2; if (o.userData.animar) o.userData.animar(tj, dt, camara); });
     this.gCaminos.traverse(o => { if (o.userData.animar) o.userData.animar(tj, dt, camara); });
+    if (camara && this._repartosAssets) for (const r of this._repartosAssets) r.actualizar(camara.position);
     if (this.pueblosVivos && this.pueblosVivos.size) {
       for (const vivo of this.pueblosVivos.values()) {
         if (vivo && vivo.pueblo) {
