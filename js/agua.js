@@ -43,7 +43,7 @@ export function materialAgua(opts) {
   const baja = opts.calidad === 'baja';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    if (!baja) sh.defines = Object.assign(sh.defines || {}, { AGUA_DETALLE: 1 });
+    if (!baja) sh.defines = Object.assign({}, sh.defines, { AGUA_DETALLE: 1 });
     sh.vertexShader = 'attribute float aProf;\nattribute float aOrilla;\nattribute float aRapido;\nvarying float vProf;\nvarying float vOrilla;\nvarying float vRapido;\nvarying vec3 vPosAgua;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla; vRapido = aRapido;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosAgua = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -250,7 +250,7 @@ export function materialAguaCongelada(opts) {
   const baja = opts.calidad === 'baja';
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    if (!baja) sh.defines = Object.assign(sh.defines || {}, { AGUA_DETALLE: 1 });
+    if (!baja) sh.defines = Object.assign({}, sh.defines, { AGUA_DETALLE: 1 });
     sh.vertexShader = 'attribute float aProf;\nattribute float aOrilla;\nvarying float vProf;\nvarying float vOrilla;\nvarying vec3 vPosHielo;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosHielo = (modelMatrix * vec4(transformed, 1.0)).xyz;');

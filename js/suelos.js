@@ -218,16 +218,37 @@ export function cargarSuelos(tam) {
   return promesa;
 }
 
+// Ruido de los shaders del suelo: 256 × 256 casillas al azar; cada texel guarda su valor y los de las casillas de al lado
+// (derecha, abajo, diagonal). Una lectura en vez de cuatro senos por píxel, e igual en todas las gráficas.
+let ruido = null;
+export function texturaRuido() {
+  if (ruido) return ruido;
+  const N = 256, azar = new Uint8Array(N * N), datos = new Uint8Array(N * N * 4);
+  let s = 20261223;
+  for (let i = 0; i < azar.length; i++) { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; azar[i] = (s ^ (s >>> 13)) >>> 11 & 255; }
+  const en = (x, y) => azar[(y & 255) * N + (x & 255)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) datos.set([en(x, y), en(x + 1, y), en(x, y + 1), en(x + 1, y + 1)], (y * N + x) * 4);
+  ruido = new THREE.DataTexture(datos, N, N, THREE.RGBAFormat); // vecino más próximo y sin mipmaps: lo interpola el shader
+  ruido.needsUpdate = true;
+  return ruido;
+}
+
 // Trozo de GLSL común: mezcla dos escalas UV distintas mediante ruido orgánico (rompe la repetición visual)
-// Devuelve vec4(albedoLineal.rgb, altura) y soporta muestraPBR (RG=normal, B=roughness, A=AO)
 const GLSL_CAPA = /* glsl */`
   uniform highp sampler2DArray uCapas;
+  uniform highp sampler2DArray uCapasNorm;
   vec3 aLineal(vec3 c) { return pow(c, vec3(2.2)); }
+  uniform highp sampler2D uRuido; // js/suelos.js, texturaRuido: las cuatro esquinas de cada casilla en una sola lectura
   float ruidoSuelo(vec2 p) {
-    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
-    float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+    vec4 h = texelFetch(uRuido, ivec2(i) & 255, 0);
+    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+  }
+  // Pendiente del ruido en p (cuánto cambia por casilla en cada eje)
+  vec2 pendienteRuido(vec2 p) {
+    vec2 i = floor(p), f = p - i, s = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f);
+    vec4 h = texelFetch(uRuido, ivec2(i) & 255, 0);
+    return d * vec2(mix(h.y - h.x, h.w - h.z, s.y), mix(h.z - h.x, h.w - h.y, s.x));
   }
   float fbmSuelo(vec2 p) {
     return ruidoSuelo(p) * 0.62 + ruidoSuelo(p * 2.13 + vec2(7.3, 13.1)) * 0.38;
@@ -239,17 +260,43 @@ const GLSL_CAPA = /* glsl */`
     if (capa < 2.5 || abs(capa - 9.0) < 0.5 || abs(capa - 14.0) < 0.5) return 2.0;
     return abs(capa - 8.0) < 0.5 || abs(capa - 13.0) < 0.5 ? 1.33 : 1.0;
   }
+  // Dos escalas de la misma capa, mezcladas con ruido: dónde se lee la segunda y cuánto pesa
+  void rupturaCapa(vec2 uv, out vec2 uv2, out mat2 giro, out float peso) {
+    giro = mat2(0.8, -0.6, 0.6, 0.8);
+    vec2 warp = (vec2(ruidoSuelo(uv * 0.19 + 3.1), ruidoSuelo(uv * 0.19 - 8.7)) - 0.5) * 0.42;
+    uv2 = giro * (uv * 0.31 + warp) + vec2(0.37, 0.19);
+    peso = mix(0.16, 0.84, smoothstep(0.18, 0.82, fbmSuelo(uv * 0.22 + vec2(5.4, -2.9))));
+  }
   vec4 muestraCapaH(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
     float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
     vec4 a = textureGrad(uCapas, vec3(uv, capa), dx, dy);
     if (ruptura < 0.5) return vec4(aLineal(a.rgb), a.a);
-    mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);
-    vec2 warp = (vec2(ruidoSuelo(uv * 0.19 + 3.1), ruidoSuelo(uv * 0.19 - 8.7)) - 0.5) * 0.42;
-    vec2 uv2 = giro * (uv * 0.31 + warp) + vec2(0.37, 0.19);
-    vec4 b = textureGrad(uCapas, vec3(uv2, capa), giro * dx * 0.31, giro * dy * 0.31);
-    float mRuido = smoothstep(0.18, 0.82, fbmSuelo(uv * 0.22 + vec2(5.4, -2.9)));
-    float pesoB = mix(0.16, 0.84, mRuido);
-    return vec4(aLineal(mix(a.rgb, b.rgb, pesoB)), mix(a.a, b.a, pesoB));
+    vec2 uv2; mat2 giro; float peso;
+    rupturaCapa(uv, uv2, giro, peso);
+    a = mix(a, textureGrad(uCapas, vec3(uv2, capa), giro * dx * 0.31, giro * dy * 0.31), peso);
+    return vec4(aLineal(a.rgb), a.a);
+  }
+  // Color + altura y relieve (RG normal, B rugosidad, A oclusión) de una capa: comparten sitio y mezcla, que es lo caro
+  void muestraCompleta(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura, bool conRelieve, out vec4 ch, out vec4 np) {
+    float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
+    // Vistas de refilón, cada lectura con el filtro completo cuesta como cuatro. Se deja en la foto principal; el relieve
+    // usa la mitad y la segunda escala, que es borrosa de por sí, uno sencillo
+    float lx = length(dx), ly = length(dy), mayor = max(max(lx, ly), 1e-7);
+    ch = textureGrad(uCapas, vec3(uv, capa), dx, dy);
+    np = vec4(0.0);
+    bool cerca = mayor < 0.4; // más lejos el relieve ya es un promedio: basta la segunda escala
+    if (conRelieve && (cerca || ruptura < 0.5)) {
+      float medio = mayor * 0.5;
+      np = textureGrad(uCapasNorm, vec3(uv, capa), dx * max(1.0, medio / max(lx, 1e-7)), dy * max(1.0, medio / max(ly, 1e-7)));
+    }
+    if (ruptura >= 0.5) {
+      vec2 uv2; mat2 giro; float peso;
+      rupturaCapa(uv, uv2, giro, peso);
+      float g = max(sqrt(lx * ly), mayor * 0.5) * 0.31;
+      ch = mix(ch, textureGrad(uCapas, vec3(uv2, capa), vec2(g, 0.0), vec2(0.0, g)), peso);
+      if (conRelieve) np = mix(np, textureGrad(uCapasNorm, vec3(uv2, capa), vec2(g, 0.0), vec2(0.0, g)), cerca ? peso : 1.0);
+    }
+    ch.rgb = aLineal(ch.rgb);
   }
   vec3 muestraCapa(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
     return muestraCapaH(capa, uv, dx, dy, ruptura).rgb;
@@ -451,6 +498,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 1.55 });
   const u = {
     uArbHuella: arb.uArbHuella, uArb: arb.uArb, // sombra de los árboles lejanos
+    uRuido: { value: texturaRuido() },
     uCapas: { value: suelos.capas },
     uCapasNorm: { value: suelos.normales },
     uMezcla: { value: mezcla },
@@ -487,13 +535,13 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    if (opts && opts.montes) sh.defines = Object.assign(sh.defines || {}, { BORDE_MONTES: 1 });
-    if (!baja) sh.defines = Object.assign(sh.defines || {}, { DETALLE_ROCA: 1 });
-    else sh.defines = Object.assign(sh.defines || {}, { TERRENO_BAJA: 1 });
+    // sh.defines es el objeto del propio material: si se modifica, Three.js lo toma por otro y compila el programa dos veces
+    if (opts && opts.montes) sh.defines = Object.assign({}, sh.defines, { BORDE_MONTES: 1 });
+    if (!baja) sh.defines = Object.assign({}, sh.defines, { DETALLE_ROCA: 1 });
+    else sh.defines = Object.assign({}, sh.defines, { TERRENO_BAJA: 1 });
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNormMundo;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormMundo = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNormMundo;
       uniform highp sampler2DArray uMezcla;
-      uniform highp sampler2DArray uCapasNorm;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
       uniform float uNubesAW, uMatas;
       uniform sampler2D uArbHuella;
@@ -511,19 +559,6 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       vec3 tNormTri;
       float tRoughPbr;
       ${GLSL_CAPA}
-      #ifdef DETALLE_ROCA
-      vec4 muestraPBR(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
-        float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
-        vec4 a = textureGrad(uCapasNorm, vec3(uv, capa), dx, dy);
-        if (ruptura < 0.5) return a;
-        mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);
-        vec2 warp = (vec2(ruidoSuelo(uv * 0.19 + 3.1), ruidoSuelo(uv * 0.19 - 8.7)) - 0.5) * 0.42;
-        vec2 uv2 = giro * (uv * 0.31 + warp) + vec2(0.37, 0.19);
-        vec4 b = textureGrad(uCapasNorm, vec3(uv2, capa), giro * dx * 0.31, giro * dy * 0.31);
-        float mRuido = smoothstep(0.18, 0.82, fbmSuelo(uv * 0.22 + vec2(5.4, -2.9)));
-        return mix(a, b, mix(0.16, 0.84, mRuido));
-      }
-      #endif
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
       if (uNumCuevas > 0.5) {
@@ -532,6 +567,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           highp vec4 cp = uCuevaPos[ci];
           highp vec4 cd = uCuevaDim[ci];
           highp vec2 dC = vPosMundo.xz - cp.xz;
+          if (dot(dC, dC) > (cd.x * cd.x + cd.z * cd.z) * 1.1 + 40.0) continue;
           highp float cs = cos(cp.w), sn = sin(cp.w);
           highp float lx = dC.x * cs - dC.y * sn;
           highp float lz = dC.x * sn + dC.y * cs;
@@ -645,48 +681,40 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         const float TRI_MIN = 0.02;
         const float W_MIN = 0.015;
         #endif
+        #ifdef DETALLE_ROCA
+        bool conRelieve = uPbrActivo > 0.5;
+        #else
+        const bool conRelieve = false;
+        #endif
+        // Una capa tan por debajo de la que manda que ni con toda su altura asomaría en la mezcla de abajo: no se lee
+        float profundidad = mix(0.65, 0.16, uPbrActivo), wMax = 0.0;
+        for (int i = 0; i < 24; i++) wMax = max(wMax, pesos[i]);
+        float wMin = max(W_MIN, wMax - profundidad - (uPbrActivo > 0.5 ? 0.42 : 0.0));
         for (int i = 0; i < 24; i++) {
           float w = pesos[i];
-          if (w <= W_MIN) continue;
-          vec4 ch = vec4(0.0);
-          vec4 np = vec4(0.5, 0.5, 0.9, 1.0);
+          if (w <= wMin) continue;
+          vec4 ch = vec4(0.0), np = vec4(0.0), chE, npE;
           vec3 nPertL = vec3(0.0);
           if (tri.y > TRI_MIN) {
-            ch += muestraCapaH(float(i), uvY, dxY, dyY, uRuptura) * tri.y;
-            #ifdef DETALLE_ROCA
-            if (uPbrActivo > 0.5) {
-              vec4 py = muestraPBR(float(i), uvY, dxY, dyY, uRuptura);
-              np += py * tri.y;
-              vec2 g = (py.rg * 2.0 - 1.0) * tri.y;
-              nPertL += vec3(g.x, 0.0, g.y);
-            }
-            #endif
+            muestraCompleta(float(i), uvY, dxY, dyY, uRuptura, conRelieve, chE, npE);
+            ch += chE * tri.y; np += npE * tri.y;
+            vec2 g = conRelieve ? (npE.rg * 2.0 - 1.0) * tri.y : vec2(0.0);
+            nPertL += vec3(g.x, 0.0, g.y);
           }
           if (tri.x > TRI_MIN) {
-            ch += muestraCapaH(float(i), uvX, dxX, dyX, uRuptura) * tri.x;
-            #ifdef DETALLE_ROCA
-            if (uPbrActivo > 0.5) {
-              vec4 px = muestraPBR(float(i), uvX, dxX, dyX, uRuptura);
-              np += px * tri.x;
-              vec2 g = (px.rg * 2.0 - 1.0) * tri.x;
-              nPertL += vec3(0.0, g.y, g.x);
-            }
-            #endif
+            muestraCompleta(float(i), uvX, dxX, dyX, uRuptura, conRelieve, chE, npE);
+            ch += chE * tri.x; np += npE * tri.x;
+            vec2 g = conRelieve ? (npE.rg * 2.0 - 1.0) * tri.x : vec2(0.0);
+            nPertL += vec3(0.0, g.y, g.x);
           }
           if (tri.z > TRI_MIN) {
-            ch += muestraCapaH(float(i), uvZ, dxZ, dyZ, uRuptura) * tri.z;
-            #ifdef DETALLE_ROCA
-            if (uPbrActivo > 0.5) {
-              vec4 pz = muestraPBR(float(i), uvZ, dxZ, dyZ, uRuptura);
-              np += pz * tri.z;
-              vec2 g = (pz.rg * 2.0 - 1.0) * tri.z;
-              nPertL += vec3(g.x, g.y, 0.0);
-            }
-            #endif
+            muestraCompleta(float(i), uvZ, dxZ, dyZ, uRuptura, conRelieve, chE, npE);
+            ch += chE * tri.z; np += npE * tri.z;
+            vec2 g = conRelieve ? (npE.rg * 2.0 - 1.0) * tri.z : vec2(0.0);
+            nPertL += vec3(g.x, g.y, 0.0);
           }
           #ifdef DETALLE_ROCA
-          if (uPbrActivo <= 0.5) np = vec4(0.5, 0.5, 0.94, 1.0);
-          else np -= vec4(0.5, 0.5, 0.9, 1.0); // compensar inicialización
+          if (!conRelieve) np = vec4(0.5, 0.5, 0.94, 1.0);
           #else
           np = vec4(0.5, 0.5, 0.90, 1.0);
           #endif
@@ -708,7 +736,6 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         }
 
         // Height-Blending real: la textura más alta sobresale con borde natural en lugar de un fundido borroso
-        float profundidad = mix(0.65, 0.16, uPbrActivo);
         for (int k = 0; k < 4; k++) {
           if (k >= nActivas) break;
           float hw = max(cMuestras[k].a - (maxScore - profundidad), 0.0001);
@@ -778,8 +805,9 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
 
         // Estratos rocosos, contraste macro de grietas/concavidades y oclusión ambiental de micro-cavidades
         if (uPbrActivo > 0.5) {
-          float estrato = 0.84 + 0.24 * smoothstep(-0.38, 0.38, sin(vPosMundo.y * 0.58 + ruidoSuelo(qTri * 0.032) * 5.2)) + 0.07 * sin(vPosMundo.y * 2.15);
-          if (ladera > 0.01) {
+          float pesoMacro = max(pared, ladera * 0.82) * (0.45 + 0.55 * wRocaOGrava);
+          if (pesoMacro > 0.002) {
+            float estrato = 0.84 + 0.24 * smoothstep(-0.38, 0.38, sin(vPosMundo.y * 0.58 + ruidoSuelo(qTri * 0.032) * 5.2)) + 0.07 * sin(vPosMundo.y * 2.15);
             vec2 pMacro = abs(nTri.x) > abs(nTri.z) ? vPosMundo.zy : vPosMundo.xy;
             float macroOnd = fbmSuelo(pMacro * 0.034 + vec2(vPosMundo.x * 0.016 - vPosMundo.z * 0.016, 2.4));
             float grietaMacro = fbmSuelo(vec2(pMacro.x * 0.105 + macroOnd * 1.55, pMacro.y * 0.062 - macroOnd * 1.0) + vec2(7.3, -4.1));
@@ -787,10 +815,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
             float cavidadMacro = mix(0.64, 1.20, smoothstep(0.18, 0.82, macroOnd))
                                * mix(0.68, 1.08, smoothstep(0.12, 0.54, grietaMacro))
                                * mix(0.84, 1.12, smoothstep(0.22, 0.78, fractura));
-            estrato *= cavidadMacro;
+            diffuseColor.rgb *= mix(1.0, estrato * cavidadMacro, pesoMacro);
           }
-          float pesoMacro = max(pared, ladera * 0.82) * (0.45 + 0.55 * wRocaOGrava);
-          diffuseColor.rgb *= mix(1.0, estrato, pesoMacro);
           float aoMicro = (0.86 + 0.18 * ruidoSuelo(qTri * 0.65 + 4.2)) * mix(1.0, aoTex, 0.74);
           diffuseColor.rgb *= aoMicro;
         }
@@ -883,17 +909,11 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         if (pr > 0.01) {
           bool ejeX = abs(nW.x) > abs(nW.z);
           vec2 pq = (ejeX ? vPosMundo.zy : vPosMundo.xy) * 0.85;
-          float e = 0.12, n0 = ruidoSuelo(pq) + 0.5 * ruidoSuelo(pq * 2.7 + 3.1);
-          float du = ruidoSuelo(pq + vec2(e, 0.0)) + 0.5 * ruidoSuelo((pq + vec2(e, 0.0)) * 2.7 + 3.1) - n0;
-          float dv = ruidoSuelo(pq + vec2(0.0, e)) + 0.5 * ruidoSuelo((pq + vec2(0.0, e)) * 2.7 + 3.1) - n0;
-          vec2 pm = pq * 0.26 + vec2(4.1, -2.3);
-          float em = 0.18, m0 = ruidoSuelo(pm);
-          float dmu = ruidoSuelo(pm + vec2(em, 0.0)) - m0;
-          float dmv = ruidoSuelo(pm + vec2(0.0, em)) - m0;
+          vec2 dn = pendienteRuido(pq) + 1.35 * pendienteRuido(pq * 2.7 + 3.1), dm = pendienteRuido(pq * 0.26 + vec2(4.1, -2.3));
           vec3 T = ejeX ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), B = vec3(0.0, 1.0, 0.0);
           // Lo que ya no cabe en un píxel se apaga: si no, la roca lejana sale granulada
           float huellaN = max(length(dFdx(vPosMundo)), length(dFdy(vPosMundo)));
-          pert += ((T * du + B * dv) / e * 0.50 * (1.0 - smoothstep(0.12, 0.55, huellaN)) + (T * dmu + B * dmv) / em * 0.28 * (1.0 - smoothstep(0.6, 2.2, huellaN))) * pr;
+          pert += ((T * dn.x + B * dn.y) * 0.50 * (1.0 - smoothstep(0.12, 0.55, huellaN)) + (T * dm.x + B * dm.y) * 0.28 * (1.0 - smoothstep(0.6, 2.2, huellaN))) * pr;
         }
         normal = normalize(normal - mat3(viewMatrix) * pert);
       }
@@ -936,7 +956,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-23' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-24' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 
@@ -972,7 +992,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
 
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, srcU, uForm);
-    sh.defines = Object.assign(sh.defines || {}, { DETALLE_ROCA: 1 });
+    sh.defines = Object.assign({}, sh.defines, { DETALLE_ROCA: 1 });
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNormMundo;\n' + sh.vertexShader.replace(
       '#include <worldpos_vertex>',
       `#include <worldpos_vertex>
@@ -989,7 +1009,6 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
     );
     sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNormMundo;
       uniform highp sampler2DArray uMezcla;
-      uniform highp sampler2DArray uCapasNorm;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
       uniform float uNubesAW;
       ${GLSL_SOMBRA_NUBES_AW}
@@ -998,17 +1017,6 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
       vec3 tNormPert;
       float tRoughPbr;
       ${GLSL_CAPA}
-      vec4 muestraPBR(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
-        float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
-        vec4 a = textureGrad(uCapasNorm, vec3(uv, capa), dx, dy);
-        if (ruptura < 0.5) return a;
-        mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);
-        vec2 warp = (vec2(ruidoSuelo(uv * 0.19 + 3.1), ruidoSuelo(uv * 0.19 - 8.7)) - 0.5) * 0.42;
-        vec2 uv2 = giro * (uv * 0.31 + warp) + vec2(0.37, 0.19);
-        vec4 b = textureGrad(uCapasNorm, vec3(uv2, capa), giro * dx * 0.31, giro * dy * 0.31);
-        float mRuido = smoothstep(0.18, 0.82, fbmSuelo(uv * 0.22 + vec2(5.4, -2.9)));
-        return mix(a, b, mix(0.16, 0.84, mRuido));
-      }
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
       tNormPert = vec3(0.0);
@@ -1062,42 +1070,32 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         highp float wMuestras[4];
         int nActivas = 0;
 
+        bool conRelieve = uPbrActivo > 0.5;
         for (int idx = 0; idx < 9; idx++) {
           float capa = idx < 8 ? rCapas[idx] : uCapaRocaDef;
           float w = (idx < 8 ? rPesos[idx] : wDef) / max(0.0001, totR);
           if (w <= 0.02) continue;
-          vec4 ch = vec4(0.0);
-          vec4 np = vec4(0.5, 0.5, 0.9, 1.0);
+          vec4 ch = vec4(0.0), np = vec4(0.0), chE, npE;
           vec3 nPertL = vec3(0.0);
           if (tri.y > 0.02) {
-            ch += muestraCapaH(capa, uvY, dxY, dyY, uRuptura) * tri.y;
-            if (uPbrActivo > 0.5) {
-              vec4 py = muestraPBR(capa, uvY, dxY, dyY, uRuptura);
-              np += py * tri.y;
-              vec2 g = (py.rg * 2.0 - 1.0) * tri.y;
-              nPertL += vec3(g.x, 0.0, g.y);
-            }
+            muestraCompleta(capa, uvY, dxY, dyY, uRuptura, conRelieve, chE, npE);
+            ch += chE * tri.y; np += npE * tri.y;
+            vec2 g = conRelieve ? (npE.rg * 2.0 - 1.0) * tri.y : vec2(0.0);
+            nPertL += vec3(g.x, 0.0, g.y);
           }
           if (tri.x > 0.02) {
-            ch += muestraCapaH(capa, uvX, dxX, dyX, uRuptura) * tri.x;
-            if (uPbrActivo > 0.5) {
-              vec4 px = muestraPBR(capa, uvX, dxX, dyX, uRuptura);
-              np += px * tri.x;
-              vec2 g = (px.rg * 2.0 - 1.0) * tri.x;
-              nPertL += vec3(0.0, g.y, g.x);
-            }
+            muestraCompleta(capa, uvX, dxX, dyX, uRuptura, conRelieve, chE, npE);
+            ch += chE * tri.x; np += npE * tri.x;
+            vec2 g = conRelieve ? (npE.rg * 2.0 - 1.0) * tri.x : vec2(0.0);
+            nPertL += vec3(0.0, g.y, g.x);
           }
           if (tri.z > 0.02) {
-            ch += muestraCapaH(capa, uvZ, dxZ, dyZ, uRuptura) * tri.z;
-            if (uPbrActivo > 0.5) {
-              vec4 pz = muestraPBR(capa, uvZ, dxZ, dyZ, uRuptura);
-              np += pz * tri.z;
-              vec2 g = (pz.rg * 2.0 - 1.0) * tri.z;
-              nPertL += vec3(g.x, g.y, 0.0);
-            }
+            muestraCompleta(capa, uvZ, dxZ, dyZ, uRuptura, conRelieve, chE, npE);
+            ch += chE * tri.z; np += npE * tri.z;
+            vec2 g = conRelieve ? (npE.rg * 2.0 - 1.0) * tri.z : vec2(0.0);
+            nPertL += vec3(g.x, g.y, 0.0);
           }
-          if (uPbrActivo <= 0.5) np = vec4(0.5, 0.5, 0.94, 1.0);
-          else np -= vec4(0.5, 0.5, 0.9, 1.0);
+          if (!conRelieve) np = vec4(0.5, 0.5, 0.94, 1.0);
 
           float score = w + (uPbrActivo > 0.5 ? ch.a * 0.42 : 0.0);
           if (score > maxScore) maxScore = score;
@@ -1217,17 +1215,11 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         if (pr > 0.01) {
           bool ejeX = abs(nW.x) > abs(nW.z);
           vec2 pq = (ejeX ? vPosMundo.zy : vPosMundo.xy) * 0.85;
-          float e = 0.12, n0 = ruidoSuelo(pq) + 0.5 * ruidoSuelo(pq * 2.7 + 3.1);
-          float du = ruidoSuelo(pq + vec2(e, 0.0)) + 0.5 * ruidoSuelo((pq + vec2(e, 0.0)) * 2.7 + 3.1) - n0;
-          float dv = ruidoSuelo(pq + vec2(0.0, e)) + 0.5 * ruidoSuelo((pq + vec2(0.0, e)) * 2.7 + 3.1) - n0;
-          vec2 pm = pq * 0.26 + vec2(4.1, -2.3);
-          float em = 0.18, m0 = ruidoSuelo(pm);
-          float dmu = ruidoSuelo(pm + vec2(em, 0.0)) - m0;
-          float dmv = ruidoSuelo(pm + vec2(0.0, em)) - m0;
+          vec2 dn = pendienteRuido(pq) + 1.35 * pendienteRuido(pq * 2.7 + 3.1), dm = pendienteRuido(pq * 0.26 + vec2(4.1, -2.3));
           vec3 T = ejeX ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), B = vec3(0.0, 1.0, 0.0);
           float fMicro = uEstiloFormacion > 2.5 ? 0.20 : 0.48;
           float fMacro = uEstiloFormacion > 2.5 ? 0.10 : 0.26;
-          pert += ((T * du + B * dv) / e * fMicro + (T * dmu + B * dmv) / em * fMacro) * pr;
+          pert += ((T * dn.x + B * dn.y) * fMicro + (T * dm.x + B * dm.y) * fMacro) * pr;
         }
         normal = normalize(normal - mat3(viewMatrix) * pert);
       }
@@ -1287,7 +1279,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         }
       }`);
   };
-  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-08-' + estId;
+  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-09-' + estId;
   return m;
 }
 
@@ -1296,7 +1288,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
 export function materialCamino(suelos) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, alphaHash: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const capas = E.TIPOS_CAMINO.map(t => capaCamino(t[0])).concat([0]).slice(0, 8);
-  const u = { uCapas: { value: suelos.capas }, uCapasNorm: { value: suelos.normales }, uCapaTipo: { value: capas }, uRuptura: { value: 1 } };
+  const u = { uRuido: { value: texturaRuido() }, uCapas: { value: suelos.capas }, uCapasNorm: { value: suelos.normales }, uCapaTipo: { value: capas }, uRuptura: { value: 1 } };
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -1305,23 +1297,12 @@ export function materialCamino(suelos) {
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vPa = aPesosA; vPb = aPesosB; vExtra = aExtra; vUvCam = uv;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosCam = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = `varying vec4 vPa; varying vec4 vPb; varying vec3 vExtra; varying vec2 vUvCam; varying vec3 vPosCam;
-      uniform highp sampler2DArray uCapasNorm;
       uniform highp float uCapaTipo[8];
       uniform highp float uRuptura;
       vec2 cNormPert;
       float cRoughPbr;
       float cPesoTierra;
       ${GLSL_CAPA}
-      vec4 muestraPBRCam(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura) {
-        vec4 a = textureGrad(uCapasNorm, vec3(uv, capa), dx, dy);
-        if (ruptura < 0.5) return a;
-        mat2 giro = mat2(0.8, -0.6, 0.6, 0.8);
-        vec2 warp = (vec2(ruidoSuelo(uv * 0.19 + 3.1), ruidoSuelo(uv * 0.19 - 8.7)) - 0.5) * 0.42;
-        vec2 uv2 = giro * (uv * 0.31 + warp) + vec2(0.37, 0.19);
-        vec4 b = textureGrad(uCapasNorm, vec3(uv2, capa), giro * dx * 0.31, giro * dy * 0.31);
-        float mRuido = smoothstep(0.18, 0.82, fbmSuelo(uv * 0.22 + vec2(5.4, -2.9)));
-        return mix(a, b, mix(0.16, 0.84, mRuido));
-      }
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
         cNormPert = vec2(0.0);
@@ -1336,8 +1317,8 @@ export function materialCamino(suelos) {
           for (int i = 0; i < 8; i++) {
             if (pw[i] > 0.01) {
               float capI = uCapaTipo[i];
-              vec4 ch = muestraCapaH(capI, vUvCam, cdx, cdy, uRuptura);
-              vec4 np = muestraPBRCam(capI, vUvCam, cdx, cdy, uRuptura);
+              vec4 ch, np;
+              muestraCompleta(capI, vUvCam, cdx, cdy, uRuptura, true, ch, np);
               acc += ch.rgb * pw[i];
               accH += ch.a * pw[i];
               accN += (np.rg * 2.0 - 1.0) * pw[i];
@@ -1364,8 +1345,8 @@ export function materialCamino(suelos) {
             float nGrav = fbmSuelo(wp * 0.95 - vec2(5.4, 2.8));
             float gravMask = smoothstep(0.36, 0.74, nGrav + rodada * 0.22) * cPesoTierra;
             vec2 uvGrav = vUvCam * 2.15;
-            vec4 chGrav = muestraCapaH(8.0, uvGrav, cdx * 2.15, cdy * 2.15, uRuptura);
-            vec4 npGrav = muestraPBRCam(8.0, uvGrav, cdx * 2.15, cdy * 2.15, uRuptura);
+            vec4 chGrav, npGrav;
+            muestraCompleta(8.0, uvGrav, cdx * 2.15, cdy * 2.15, uRuptura, true, chGrav, npGrav);
             // Granos individuales de piedrecilla clara y tierra húmeda oscura
             float granoFino = ruidoSuelo(wp * 11.5 + vec2(1.9, -4.3));
             float piedrecilla = smoothstep(0.70, 0.92, granoFino) * (0.45 + 0.55 * gravMask);
@@ -1403,17 +1384,14 @@ export function materialCamino(suelos) {
           vec3 pertW = vec3(cNormPert.x, 0.0, cNormPert.y) * escCam;
           if (cPesoTierra > 0.02) {
             vec2 gp = vPosCam.xz * 5.8;
-            float eG = 0.14;
-            float g0 = ruidoSuelo(gp) * 0.62 + ruidoSuelo(gp * 2.6 + vec2(4.3, -2.1)) * 0.38;
-            float gx = (ruidoSuelo(gp + vec2(eG, 0.0)) * 0.62 + ruidoSuelo((gp + vec2(eG, 0.0)) * 2.6 + vec2(4.3, -2.1)) * 0.38 - g0) / eG;
-            float gz = (ruidoSuelo(gp + vec2(0.0, eG)) * 0.62 + ruidoSuelo((gp + vec2(0.0, eG)) * 2.6 + vec2(4.3, -2.1)) * 0.38 - g0) / eG;
-            pertW += vec3(gx, 0.0, gz) * 0.42 * cPesoTierra;
+            vec2 dG = pendienteRuido(gp) * 0.62 + pendienteRuido(gp * 2.6 + vec2(4.3, -2.1)) * 0.988;
+            pertW += vec3(dG.x, 0.0, dG.y) * 0.42 * cPesoTierra;
           }
           normal = normalize(normal - mat3(viewMatrix) * pertW);
         }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86), clamp(vExtra.y, 0.0, 1.0));');
   };
-  m.customProgramCacheKey = () => 'camino-capas-7';
+  m.customProgramCacheKey = () => 'camino-capas-8';
   return m;
 }
 export const escalaCamino = tipo => (CAPA_CAMINO[tipo] || CAPA_CAMINO.tierra)[1];

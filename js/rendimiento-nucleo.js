@@ -84,7 +84,7 @@ export function paradas(E, esc, cuantas = 5) {
 }
 
 // Lo que se quita, de una en una, para saber cuánto cuesta cada cosa (solo en Media, js/rendimiento.js)
-export const DESGLOSE = ['todo', 'sombras', 'hierba', 'pueblo', 'árboles', 'efectos', 'la mitad de píxeles'];
+export const DESGLOSE = ['todo', 'sombras', 'suelo', 'hierba', 'pueblo', 'árboles', 'efectos', 'la mitad de píxeles'];
 
 // Texto para copiar y pegar
 export function informe({ mapa, equipo, resultados }) {

@@ -25,6 +25,7 @@ import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, setLuzPueblo
 import { setLuzFaroles, encendidoPorDia, focoDeFarol, crearHalos } from './farolas.js';
 import { sombraSencilla } from './pieza-sencilla.js';
 import { RepartoLejano } from './reparto-lejano.js';
+import { ColaTexturas } from './subir-texturas.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
@@ -2966,16 +2967,10 @@ export class Escena3D {
     const r = this.renderer, antes = r.getRenderTarget(), w = this.lagosWatery, conEfectos = this.post.usaComposer();
     const bufferAgua = !conEfectos && w && (w.activos.length || w._lamina) ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
     r.setRenderTarget(conEfectos ? this.post.composer.readBuffer : bufferAgua);
-    let listos;
-    try { listos = r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); }
-    await Promise.race([listos, new Promise(res => setTimeout(res, maximo))]);
-    if (bufferAgua) bufferAgua.dispose();
-    fase('programas');
-
     // El agua clásica de los lagos realistas está oculta, pero saldrá cuando un monte los tape: se prepara también
     const conAgua = w && w.estado === 'listo' && w.activos.length;
     if (conAgua) w._mostrarClasicos(new Set());
-    const texturas = new Set();
+    const texturas = new Set(), cielos = [];
     this.scene.traverseVisible(o => {
       if (!o.material) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -2983,13 +2978,17 @@ export class Escena3D {
         if (m.uniforms) for (const k in m.uniforms) { const t = m.uniforms[k] && m.uniforms[k].value; if (t && t.isTexture) texturas.add(t); }
       }
     });
-    let t0 = performance.now();
-    for (const t of texturas) {
-      const img = t.image;
-      if (t.isRenderTargetTexture || t.isVideoTexture || t.isDepthTexture || !t.version || !img || Array.isArray(img) || img.complete === false || !(img.width > 0)) continue;
-      r.initTexture(t);
-      if (performance.now() - t0 > 12) { await ceder(); t0 = performance.now(); }
-    }
+    const cola = new ColaTexturas(texturas); // las fotos se van descomprimiendo mientras se compila
+    // compile() también compila lo oculto: los otros cielos no van a salir, se dejan fuera
+    this.scene.traverse(o => { if (o.isMesh && !o.visible && (o.renderOrder <= -500 || o === this.cielo) && o.material) cielos.push([o, o.material]); });
+    let listos;
+    for (const [o] of cielos) o.material = null;
+    try { listos = r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); for (const [o, m] of cielos) o.material = m; }
+    await Promise.race([listos, new Promise(res => setTimeout(res, maximo))]);
+    if (bufferAgua) bufferAgua.dispose();
+    fase('programas');
+
+    await cola.subir(r, ceder);
     fase('texturas');
     this._calentar(camara);
     fase('sombras');
@@ -3152,6 +3151,7 @@ export class Escena3D {
     this._sincronizarCuevasTerreno();
     this.terreno.receiveShadow = true; this.terreno.castShadow = this.o.calidad === 'alta';
     this.terreno.name = 'terreno';
+    this.terreno.renderOrder = 1; // el último de lo opaco: es lo más caro por píxel y así no se calcula donde queda tapado;
     this.gTerreno.add(this.terreno);
     // detalle adaptativo (opción detalleTerreno: 'adaptativo'): la malla completa queda como fuente de datos, sin
     // dibujarse, y se dibujan trozos con el detalle según la distancia a la cámara (ver _trozosTerreno)

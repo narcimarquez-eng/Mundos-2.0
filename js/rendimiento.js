@@ -103,6 +103,7 @@ async function desglosar(mundo, colocar, lugar, decir) {
   const pueblos = e.esc.elementos.filter(q => q.tipo === 'pueblo').map(q => e.objetos.get(q.id)).filter(Boolean), bloom = e.post && e.post.bloomPass;
   const poner = {
     sombras: v => { r.shadowMap.autoUpdate = v; },
+    suelo: v => { e.gTerreno.visible = v; },
     hierba: v => { if (e.pradera && e.pradera.setVisible) e.pradera.setVisible(v); },
     pueblo: v => { for (const g of pueblos) g.visible = v; },
     'árboles': v => { e.vegetacion.grupo.visible = v; },
