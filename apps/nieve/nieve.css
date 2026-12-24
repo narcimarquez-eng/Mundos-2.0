@@ -1,0 +1,13 @@
+:root { --tinta: #14304a; --papel: #fbfdff; --verde: #2b6fb8; --verde-osc: #1b4d85; }
+#portada { background: #bcdcf2 url("../../assets/portada/nieve.jpg") center / cover; }
+#portada h1 { text-shadow: 0 3px 0 var(--verde-osc), 0 0 24px rgb(20 48 90 / 0.6); }
+#final { background: rgb(20 48 74 / 0.5); }
+#tramo { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; width: min(38vw, 340px); height: 8px; margin-left: calc(min(38vw, 340px) / -2); border-radius: 4px; background: var(--papel); }
+#tramo i, #tramo b { position: absolute; top: 50%; font-style: normal; font-size: 22px; line-height: 1; transform: translate(-50%, -62%); }
+#tramo b { left: 100%; }
+#estrellas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#estrellas li { background: #e9eff5; border-radius: 16px; padding: 8px 12px; width: 124px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+#estrellas li.si { background: #fff0c4; }
+#estrellas span { display: block; font-size: 40px; line-height: 1.2; }
+#final .otro { background: #e3edf7; border-radius: 999px; padding: 10px 24px; font-size: 18px; font-weight: 700; color: inherit; text-decoration: none; }
+@media (max-width: 420px) { #tramo { width: 34vw; left: 20px; margin-left: 0; } }

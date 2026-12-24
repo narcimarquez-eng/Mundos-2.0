@@ -21,6 +21,13 @@ export class Drako {
   }
   collarDorado() { if (this.collar) this.collar.material = new THREE.MeshStandardMaterial({ color: '#ffc21f', metalness: 0.65, roughness: 0.25, emissive: '#7a4a00', emissiveIntensity: 0.5 }); }
 
+  // Premio de la montaña nevada: una bufanda roja, un poco más ancha que el collar
+  bufanda() {
+    if (!this.collar || this.abrigo) return;
+    const g = this.collar.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); g.scale(1.14, 1.9, 1.14); g.translate(c.x, c.y, c.z);
+    this.abrigo = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#d8262c', roughness: 0.95 })); this.abrigo.castShadow = true; this.collar.add(this.abrigo);
+  }
+
   // e: { pos, rumbo, vel, enSuelo, nada, pendiente }
   actualizar(dt, e) {
     const p = this.p; if (!p.cuerpo) return;
