@@ -1,5 +1,5 @@
-// Modal "✨ Generar con IA" (Pestaña 1: Automático API Gemini · Pestaña 2: Puente JSON 0 €)
-// Se comunica EXCLUSIVAMENTE con window.WorldAPI y las rutas /api/ai/* del servidor.
+// Modal "✨ Generar con IA": copia el prompt para cualquier chat de IA, y carga aquí el JSON que devuelva.
+// Solo habla con window.WorldAPI: no llama a ningún servicio ni necesita claves.
 
 const EJEMPLOS_RAPIDOS = [
   'Valle Pandora al atardecer con un arco natural de roca cubierto de musgo, una fuente antigua en el centro, cascada cayendo del acantilado norte y sendero de tierra rodeado de vegetación.',
@@ -12,13 +12,6 @@ const VIEW_LABELS = {
   aerial: 'Aérea (45°)',
   walk_start: 'A pie (1.7 m)'
 };
-
-function getAiEndpoint(path) {
-  const base = typeof window !== 'undefined' && typeof window.WORLD_AI_API_BASE === 'string'
-    ? window.WORLD_AI_API_BASE.trim().replace(/\/+$/, '')
-    : '';
-  return base ? `${base}/${path.replace(/^\/+/, '')}` : `./${path.replace(/^\/+/, '')}`;
-}
 
 function extractBalancedJson(txt) {
   const start = txt.indexOf('{');
@@ -69,44 +62,7 @@ export function cleanPastedJson(raw) {
   }
 }
 
-export async function parseApiResponse(res) {
-  const rawText = await res.text();
-  try {
-    const data = JSON.parse(rawText);
-    return { parsed: true, data, rawText };
-  } catch (parseErr) {
-    const snippet = rawText.replace(/\s+/g, ' ').trim().slice(0, 200);
-    return {
-      parsed: false,
-      rawText,
-      data: {
-        ok: false,
-        code: 'NON_JSON_RESPONSE',
-        upstreamStatus: res.status,
-        error: `La respuesta del servidor no es JSON válido (${parseErr.message}).`,
-        rawSnippet: snippet || '(cuerpo vacío)'
-      }
-    };
-  }
-}
-
-export function formatApiError(res, data) {
-  const httpCode = (data && data.upstreamStatus) || (res && res.status) || 0;
-  const codeTag = data && data.code ? ` · ${data.code}` : '';
-  const modelTag = data && data.model ? ` · ${data.model}` : '';
-  const header = httpCode ? `[HTTP ${httpCode}${codeTag}${modelTag}] ` : (codeTag ? `[${data.code}${modelTag}] ` : '');
-  const mainMsg = (data && data.error) || `Error al comunicarse con Gemini (HTTP ${httpCode || '?'}).`;
-  const lines = [header + mainMsg];
-  if (data && data.details && data.details !== mainMsg) {
-    lines.push(`Detalle real: ${String(data.details).slice(0, 300)}`);
-  }
-  if (data && data.rawSnippet) {
-    lines.push(`Respuesta recibida (primeros 200 caracteres): ${String(data.rawSnippet).slice(0, 200)}`);
-  }
-  return lines.join('\n');
-}
-
-export function buildGeminiBridgePrompt(schema) {
+export function buildBridgePrompt(schema, descripcion = '') {
   return [
     'Actúa como un director de arte y diseñador de niveles 3D para mi motor de mundos abiertos (window.WorldAPI).',
     'Responde ÚNICAMENTE con un objeto JSON válido (sin texto antes ni después) que siga estrictamente este esquema:',
@@ -125,10 +81,11 @@ export function buildGeminiBridgePrompt(schema) {
     '- Da vida al mundo con animales: wildlife (true o 0..1) los reparte solos según el bioma; para un sitio concreto usa POIs type "wildlife" con species (deer, fox, wolf, rabbit, sheep, horse… ver esquema) y count.',
     '- Para precisión usa pos en metros (origen en el centro, x al este, z al sur) también en terrain.zones, y paint para claros, playas y flores.',
     '- Dibuja el relieve con zonas de points: ridge (cresta), valley y coast (con sea y water). Coloca con relativeTo/front/left/faceTo, repite con place (faroles, casas o vallas along un path, corros around, grid) y usa type "set" (farmstead, market_square, camp, pier, ruined_sanctuary, garden_retreat) para rincones completos.',
+    '- Un pueblo es un solo POI village_cluster: no lo montes con casas sueltas. Traduce la descripción a sus props (style, size, form, walls, fences, gardens, paving, buildings, maxFloors, festive, magic… ver village en el esquema), y si un path entra en un pueblo amurallado pon roadGates: true.',
     '- Asegúrate de que el centro del mapa tenga buena luz solar (salvo que pida noche).',
     '',
-    'DESCRIBE AQUÍ EL MUNDO QUE QUIERES:',
-    ''
+    descripcion.trim() ? 'EL MUNDO QUE QUIERO:' : 'DESCRIBE AQUÍ EL MUNDO QUE QUIERES:',
+    descripcion.trim()
   ].join('\n');
 }
 
@@ -154,9 +111,6 @@ export function buildReviewBridgePrompt(blueprint, report) {
 }
 
 // Medidas para que la IA retoque con coordenadas reales (si fallan, la mejora sigue sin ellas)
-function planoCenital(api) {
-  try { return [api.captureMap({ width: 1024, format: 'image/jpeg' })]; } catch (_) { return []; }
-}
 function medidasTerreno(api) {
   try { return { terrainSurvey: api.surveyTerrain({ cells: 20 }) }; } catch (_) { return {}; }
 }
@@ -175,7 +129,7 @@ async function copiarTexto(texto) {
   ta.style.position = 'fixed';
   ta.style.opacity = '0';
   ta.style.pointerEvents = 'none';
-  document.body.appendChild(ta);
+  (document.querySelector('dialog[open]') || document.body).appendChild(ta); // fuera de la ventana abierta no se puede seleccionar
   ta.select();
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
@@ -201,27 +155,9 @@ export function initModalIA({ aviso } = {}) {
   const notificar = (txt) => { if (typeof aviso === 'function') aviso(txt); };
 
   // Referencias DOM
-  const tabBtns = Array.from(dlg.querySelectorAll('[data-ia-tab]'));
-  const pagAuto = $('ia-pag-auto');
-  const pagPuente = $('ia-pag-puente');
-
-  // Pestaña 1: Automático
   const inpDesc = $('ia-desc');
-  const selModelo = $('ia-modelo');
-  const btnGenerar = $('ia-btn-generar');
-  const btnMejorar = $('ia-btn-mejorar');
-  const btnDeshacer = $('ia-btn-deshacer');
-  const boxEstado = $('ia-estado');
-  const boxError = $('ia-error');
-  const txtError = $('ia-error-txt');
-  const btnIrPuente = $('ia-ir-puente');
-  const boxNotas = $('ia-notas');
-  const galAuto = $('ia-galeria-auto');
-  const boxWarnings = $('ia-warnings');
   const detJson = $('ia-det-json');
   const preJson = $('ia-json-pre');
-
-  // Pestaña 2: Puente JSON
   const btnCopiarPrompt = $('ia-copiar-prompt');
   const inpJsonPegar = $('ia-json-pegar');
   const btnCargarBp = $('ia-cargar-bp');
@@ -237,10 +173,6 @@ export function initModalIA({ aviso } = {}) {
 
   // Estado local del modal
   let busy = false;
-  let lastGeneratedBlueprint = null; // Blueprint completo antes de auto-mejorar (para Deshacer)
-  let previousBlueprintBeforeImprove = null;
-  let lastAutoViews = [];
-  let lastBridgeViews = [];
   let lastReport = null;
 
   function getAPI() {
@@ -248,26 +180,6 @@ export function initModalIA({ aviso } = {}) {
       throw new Error('window.WorldAPI no está inicializado todavía.');
     }
     return window.WorldAPI;
-  }
-
-  function activarTab(tabId) {
-    for (const b of tabBtns) {
-      b.classList.toggle('activa', b.dataset.iaTab === tabId);
-    }
-    pagAuto.hidden = tabId !== 'auto';
-    pagPuente.hidden = tabId !== 'puente';
-  }
-
-  function setEstadoAuto(msg, loading) {
-    if (!msg) {
-      boxEstado.hidden = true;
-      boxEstado.textContent = '';
-      boxEstado.classList.remove('cargando');
-      return;
-    }
-    boxEstado.hidden = false;
-    boxEstado.textContent = msg;
-    boxEstado.classList.toggle('cargando', !!loading);
   }
 
   function setEstadoPuente(msg, tipo) {
@@ -282,22 +194,8 @@ export function initModalIA({ aviso } = {}) {
     boxEstadoPuente.className = 'ia-estado' + (tipo ? ' ' + tipo : '');
   }
 
-  function mostrarErrorAuto(msg, sugerirPuente) {
-    if (!msg) {
-      boxError.hidden = true;
-      txtError.textContent = '';
-      return;
-    }
-    boxError.hidden = false;
-    txtError.textContent = msg;
-    btnIrPuente.hidden = !sugerirPuente;
-  }
-
   function setBusy(on) {
     busy = !!on;
-    btnGenerar.disabled = busy;
-    btnMejorar.disabled = busy || !lastAutoViews.length;
-    btnDeshacer.disabled = busy || !previousBlueprintBeforeImprove;
     btnCargarBp.disabled = busy;
     btnAplicarPatch.disabled = busy;
     btnCapturar3.disabled = busy;
@@ -400,11 +298,7 @@ export function initModalIA({ aviso } = {}) {
     preJson.textContent = JSON.stringify(bp, null, 2);
   }
 
-  // --- Eventos de pestañas y chips ---
-  for (const b of tabBtns) {
-    b.addEventListener('click', () => activarTab(b.dataset.iaTab));
-  }
-
+  // --- Ejemplos ---
   dlg.querySelectorAll('[data-ia-chip]').forEach(chip => {
     chip.addEventListener('click', () => {
       const idx = Number(chip.dataset.iaChip);
@@ -413,191 +307,12 @@ export function initModalIA({ aviso } = {}) {
     });
   });
 
-  btnIrPuente.addEventListener('click', () => activarTab('puente'));
-
-  // --- Pestaña 1: Generar mundo con API Gemini ---
-  btnGenerar.addEventListener('click', async () => {
-    if (busy) return;
-    const desc = inpDesc.value.trim();
-    if (!desc) {
-      mostrarErrorAuto('Describe primero cómo quieres que sea el mundo (o pulsa uno de los chips de ejemplo).', false);
-      inpDesc.focus();
-      return;
-    }
-
-    mostrarErrorAuto('', false);
-    boxNotas.hidden = true;
-    boxNotas.textContent = '';
-    previousBlueprintBeforeImprove = null;
-    btnDeshacer.hidden = true;
-    setBusy(true);
-    setEstadoAuto('1/3 · Pidiendo Blueprint JSON a Gemini…', true);
-
-    try {
-      const api = getAPI();
-      const schema = api.getBlueprintSchema();
-      const res = await fetch(getAiEndpoint('api/ai/generate-blueprint'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          description: desc,
-          schema: JSON.stringify(schema),
-          model: selModelo.value
-        })
-      });
-      const { data } = await parseApiResponse(res);
-      if (!res.ok || !data || !data.ok) {
-        mostrarErrorAuto(formatApiError(res, data), true);
-        setEstadoAuto('', false);
-        return;
-      }
-
-      const blueprintObj = typeof data.blueprint === 'string'
-        ? cleanPastedJson(data.blueprint)
-        : data.blueprint;
-
-      setEstadoAuto('2/3 · Construyendo el escenario 3D con WorldAPI…', true);
-      const loadRes = api.loadBlueprint(blueprintObj);
-      if (!loadRes.ok) {
-        mostrarErrorAuto('No se pudo cargar el Blueprint generado: ' + (loadRes.error || 'formato inválido'), true);
-        setEstadoAuto('', false);
-        return;
-      }
-
-      lastGeneratedBlueprint = JSON.parse(JSON.stringify(blueprintObj));
-      lastReport = loadRes.report || api.getSceneReport();
-      actualizarJsonPre(api.getCurrentBlueprint() || blueprintObj);
-      renderWarnings(boxWarnings, lastReport);
-
-      setEstadoAuto('3/3 · Capturando 3 vistas (hero, aérea y a pie)…', true);
-      const views = await api.captureViews(['hero', 'aerial', 'walk_start'], { width: 1024, height: 576, quality: 0.85 });
-      lastAutoViews = views;
-      renderGaleria(galAuto, views, true);
-
-      setEstadoAuto(`✓ Mundo "${lastReport.scenario ? lastReport.scenario.name : 'Blueprint'}" generado y fotografiado.`, false);
-      notificar('✨ Mundo generado con IA listo en el editor');
-    } catch (err) {
-      mostrarErrorAuto(err && err.message ? err.message : String(err), true);
-      setEstadoAuto('', false);
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  // --- Pestaña 1: Auto-mejorar visualmente (1 pasada con Gemini Visión) ---
-  btnMejorar.addEventListener('click', async () => {
-    if (busy || !lastAutoViews.length) return;
-    mostrarErrorAuto('', false);
-    setBusy(true);
-    setEstadoAuto('1/3 · Enviando las 3 capturas y el informe a Gemini Visión…', true);
-
-    try {
-      const api = getAPI();
-      const currentBp = api.getCurrentBlueprint() || lastGeneratedBlueprint;
-      const snapshotBefore = JSON.parse(JSON.stringify(lastGeneratedBlueprint || currentBp || {}));
-      const reportNow = api.getSceneReport();
-
-      const res = await fetch(getAiEndpoint('api/ai/improve-blueprint'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          views: [...lastAutoViews.slice(0, 3), ...planoCenital(api)].map(v => ({ preset: v.preset, dataUrl: v.dataUrl })),
-          blueprint: currentBp,
-          report: Object.assign({}, reportNow, medidasTerreno(api)),
-          model: selModelo.value
-        })
-      });
-      const { data } = await parseApiResponse(res);
-      if (!res.ok || !data || !data.ok) {
-        mostrarErrorAuto(formatApiError(res, data), true);
-        setEstadoAuto('', false);
-        return;
-      }
-
-      const patchObj = typeof data.patch === 'string'
-        ? cleanPastedJson(data.patch)
-        : data.patch;
-
-      setEstadoAuto('2/3 · Aplicando mejoras incrementales con WorldAPI.patch()…', true);
-      const patchRes = api.patch(patchObj);
-      if (!patchRes.ok) {
-        mostrarErrorAuto('No se pudo aplicar el parche de mejora: ' + (patchRes.error || 'error'), true);
-        setEstadoAuto('', false);
-        return;
-      }
-
-      previousBlueprintBeforeImprove = snapshotBefore;
-      btnDeshacer.hidden = false;
-      lastReport = patchRes.report || api.getSceneReport();
-      actualizarJsonPre(api.getCurrentBlueprint());
-      renderWarnings(boxWarnings, lastReport);
-
-      setEstadoAuto('3/3 · Recapturando las 3 vistas mejoradas…', true);
-      const views = await api.captureViews(['hero', 'aerial', 'walk_start'], { width: 1024, height: 576, quality: 0.85 });
-      lastAutoViews = views;
-      renderGaleria(galAuto, views, true);
-
-      boxNotas.hidden = false;
-      boxNotas.innerHTML = '';
-      const bTitle = document.createElement('strong');
-      bTitle.textContent = '🪄 Mejoras aplicadas por Gemini Visión: ';
-      const spanTxt = document.createElement('span');
-      spanTxt.textContent = data.notes || 'Ajustes de composición, iluminación y atmósfera aplicados.';
-      boxNotas.append(bTitle, spanTxt);
-
-      setEstadoAuto('✓ Auto-mejora visual completada.', false);
-      notificar('🪄 Auto-mejora visual aplicada');
-    } catch (err) {
-      mostrarErrorAuto(err && err.message ? err.message : String(err), true);
-      setEstadoAuto('', false);
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  // --- Pestaña 1: Deshacer mejora ---
-  btnDeshacer.addEventListener('click', async () => {
-    if (busy || !previousBlueprintBeforeImprove) return;
-    mostrarErrorAuto('', false);
-    setBusy(true);
-    setEstadoAuto('Restaurando Blueprint anterior…', true);
-
-    try {
-      const api = getAPI();
-      const loadRes = api.loadBlueprint(previousBlueprintBeforeImprove);
-      if (!loadRes.ok) {
-        mostrarErrorAuto('No se pudo restaurar el Blueprint anterior: ' + loadRes.error, false);
-        setEstadoAuto('', false);
-        return;
-      }
-      lastGeneratedBlueprint = JSON.parse(JSON.stringify(previousBlueprintBeforeImprove));
-      previousBlueprintBeforeImprove = null;
-      btnDeshacer.hidden = true;
-      boxNotas.hidden = true;
-      lastReport = loadRes.report || api.getSceneReport();
-      actualizarJsonPre(api.getCurrentBlueprint());
-      renderWarnings(boxWarnings, lastReport);
-
-      const views = await api.captureViews(['hero', 'aerial', 'walk_start'], { width: 1024, height: 576, quality: 0.85 });
-      lastAutoViews = views;
-      renderGaleria(galAuto, views, true);
-      setEstadoAuto('↶ Mejora deshecha: Blueprint anterior restaurado.', false);
-      notificar('↶ Mejora deshecha');
-    } catch (err) {
-      mostrarErrorAuto(err && err.message ? err.message : String(err), false);
-      setEstadoAuto('', false);
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  // --- Pestaña 2: Puente JSON (Sin API / 0 €) ---
   btnCopiarPrompt.addEventListener('click', async () => {
     try {
       const api = getAPI();
-      const prompt = buildGeminiBridgePrompt(api.getBlueprintSchema());
+      const prompt = buildBridgePrompt(api.getBlueprintSchema(), inpDesc.value);
       const ok = await copiarTexto(prompt);
-      setEstadoPuente(ok ? '✓ Prompt + esquema copiado al portapapeles. Pégalo en Gemini o Antigravity y añade tu descripción al final.' : 'No se pudo copiar automáticamente; revisa permisos del portapapeles.', ok ? 'ok' : 'err');
+      setEstadoPuente(ok ? (inpDesc.value.trim() ? '✓ Prompt copiado con tu descripción. Pégalo en tu chat de IA y trae aquí el JSON que te devuelva.' : '✓ Prompt copiado. Pégalo en tu chat de IA y añade tu descripción al final.') : 'No se pudo copiar automáticamente; revisa permisos del portapapeles.', ok ? 'ok' : 'err');
       if (ok) notificar('📋 Prompt + esquema copiado');
     } catch (err) {
       setEstadoPuente(err.message, 'err');
@@ -614,7 +329,6 @@ export function initModalIA({ aviso } = {}) {
         setEstadoPuente('Error al cargar Blueprint: ' + (res.error || 'formato inválido'), 'err');
         return;
       }
-      lastGeneratedBlueprint = JSON.parse(JSON.stringify(json));
       lastReport = res.report || api.getSceneReport();
       actualizarJsonPre(api.getCurrentBlueprint());
       renderWarnings(boxWarningsPuente, lastReport);
@@ -656,7 +370,6 @@ export function initModalIA({ aviso } = {}) {
       lastReport = api.getSceneReport();
       renderWarnings(boxWarningsPuente, lastReport);
       const views = await api.captureViews(['hero', 'aerial', 'walk_start'], { width: 1024, height: 576, quality: 0.85 });
-      lastBridgeViews = views;
       renderGaleria(galPuente, views, true);
       setEstadoPuente('✓ 3 vistas capturadas. Descárgalas en JPG o copia el informe para pedir retoques en el chat.', 'ok');
     } catch (err) {
@@ -673,7 +386,7 @@ export function initModalIA({ aviso } = {}) {
       const rep = api.getSceneReport();
       const txt = buildReviewBridgePrompt(bp, Object.assign({}, rep, medidasTerreno(api)));
       const ok = await copiarTexto(txt);
-      setEstadoPuente(ok ? '✓ Informe espacial + JSON actual copiado. Súbelo junto con los JPG a Gemini para pedir un Patch.' : 'No se pudo copiar al portapapeles.', ok ? 'ok' : 'err');
+      setEstadoPuente(ok ? '✓ Informe espacial + JSON actual copiado. Súbelo junto con los JPG a tu chat de IA para pedir un Patch.' : 'No se pudo copiar al portapapeles.', ok ? 'ok' : 'err');
       if (ok) notificar('📋 Informe + JSON copiado');
     } catch (err) {
       setEstadoPuente(err.message, 'err');
@@ -700,7 +413,6 @@ export function initModalIA({ aviso } = {}) {
 
   return {
     abrir: () => btnAbrir.click(),
-    cerrar: cerrarModal,
-    activarTab
+    cerrar: cerrarModal
   };
 }

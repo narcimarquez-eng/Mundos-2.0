@@ -13,7 +13,7 @@ Todo escenario generado con `window.WorldAPI` se convierte en un escenario norma
 Comandos reales definidos en `package.json`:
 
 ```bash
-npm install      # Instala dependencias (express, @dgreenheck/ez-tree, @google/genai)
+npm install      # Instala dependencias (express, @dgreenheck/ez-tree)
 npm run dev      # Arranca server.js en http://0.0.0.0:3000 (equivalente a npm start)
 npm run build    # Verifica sintaxis del servidor (node --check server.js)
 npm run lint     # Verificación rápida (node --check server.js)
@@ -38,7 +38,7 @@ npm run empaquetar  # Genera _site/, la web comprimida que se publica en GitHub 
 - **`window.WorldAPI` y traductor de Blueprints:**
   - `js/world-api.js` — definición completa de `window.WorldAPI` (`getBlueprintSchema`, `loadBlueprint`, `patch`, `getCurrentBlueprint`, `setCamera`, `captureViews`, `getSceneReport`, `registerSkyboxPreset`), registro interno `SKYBOX_PRESETS`, mapa de biomas/rocas/zonas, nivelado de bases, snapping al terreno y trazado de caminos entre POIs.
   - `js/api.js` — fachada global `window.MundoAPI` (control fino de elementos, terreno, cámaras y utilidades) que conecta `window.WorldAPI` tanto en `js/editor.js` como en `js/visor.js`.
-  - `js/ia-modal.js` — interfaz del modal «✨ Generar con IA» (pestaña automática Gemini API y pestaña Puente JSON 0 €) consumiendo exclusivamente `window.WorldAPI`.
+  - `js/ia-modal.js` — interfaz del modal «✨ Generar con IA» (puente JSON: copia el prompt para cualquier chat de IA y carga el JSON que devuelva), con solo `window.WorldAPI`. No hay generación automática ni claves de API: no la añadas sin que se pida.
   - `mundos/` — carpeta de Blueprints guardados y plantilla de referencia (`mundos/ejemplo-pandora.blueprint.json`).
 - **Constructores de POIs y trazador de caminos:**
   - `js/accidentes-geo.js` — fachada unificada de constructores 3D de accidentes geográficos y POIs.
@@ -186,5 +186,5 @@ Sigue siempre este protocolo paso a paso al crear o iterar un escenario:
 
 - **Compatibilidad intocable:** NO rompas nunca la exportación/importación `.escenario.json`, los controles del editor manual, los modos de cámara (**Órbita / Vuelo / Paseo / Modo Prueba**) ni los colisionadores.
 - **Sin APIs de generación de imágenes de pago:** NO añadas llamadas a generadores de imágenes externos ni de pago. Usa los presets locales de `assets/cielos/` o registra nuevos presets locales mediante `window.WorldAPI.registerSkyboxPreset(id, { mode, texture, fogColor, horizonHeight })`.
-- **Secretos:** Nunca guardes claves de API en el código ni en archivos commiteados (`.env` está en `.gitignore`; cualquier clave de Gemini se lee únicamente en `server.js` desde `process.env.GEMINI_API_KEY`).
+- **Secretos:** Nunca guardes claves de API en el código ni en archivos commiteados (`.env` está en `.gitignore`).
 - **Verificación tras editar código del motor:** Ejecuta siempre `npm run build` y `npm test` (y `node --check <archivo>` en los módulos ES modificados) tras cualquier cambio en el motor.

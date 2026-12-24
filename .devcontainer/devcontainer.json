@@ -8,10 +8,5 @@
       "onAutoForward": "openPreview"
     }
   },
-  "postCreateCommand": "npm install",
-  "secrets": {
-    "GEMINI_API_KEY": {
-      "description": "Clave de API de Gemini (Settings -> Secrets and variables -> Codespaces) usada por server.js en /api/ai/*."
-    }
-  }
+  "postCreateCommand": "npm install"
 }

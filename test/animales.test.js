@@ -91,10 +91,10 @@ test('los animales no estorban: ni chocan, ni tapan caminos, ni salen en los avi
   const { MundoSDK } = await import('../js/mundo-sdk.js'), sdk = new MundoSDK(ctx.esc, { core: E }); assert.ok(!sdk.colisionadores.some(c => c.tipo === 'animales'));
 });
 
-test('el esquema y los dos prompts enseñan los animales a las IA', async () => {
+test('el esquema y el prompt enseñan los animales a las IA', async () => {
   const { api } = await nuevaAPI(), f = api.getBlueprintSchema().properties;
   assert.ok(f.wildlife && f.pois.itemShape.type.includes('wildlife')); for (const id of Object.keys(E.ANIMALES)) assert.ok(f.pois.itemShape.wildlifeSpecies.includes(E.ANIMALES[id].en[0]), id);
-  for (const a of ['js/ia-modal.js', 'server.js']) assert.match(fs.readFileSync(path.join(__dirname, '..', a), 'utf8'), /wildlife \(true o 0\.\.1\)/);
+  for (const a of ['js/ia-modal.js']) assert.match(fs.readFileSync(path.join(__dirname, '..', a), 'utf8'), /wildlife \(true o 0\.\.1\)/);
 });
 
 test('la huida se aleja del peligro y, muy lejos de casa, tira hacia ella; todos pisan la hierba', async () => {
