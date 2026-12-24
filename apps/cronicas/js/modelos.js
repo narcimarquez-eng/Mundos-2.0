@@ -9,6 +9,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const base = new URL('../modelos/', import.meta.url).href;
+// La gente de pueblo la comparte el motor (js/pueblo-vida.js), así que vive en assets/
+const gente = new URL('../../../assets/models/habitantes/', import.meta.url).href;
 
 // altura: metros en el juego. golpe: fracción del clip de ataque en la que el arma impacta (medida sobre los clips).
 export const MODELOS = {
@@ -38,14 +40,14 @@ export const MODELOS = {
   ermitano: { url: base + 'ermitano.glb', altura: 1.8, mide: 2.08, nombre: 'Ermitaño' },
   // Gente de la Ciudadela (js/ciudadanos.js): como los vecinos, pero con piernas y una malla ligera de lejos. No se
   // cargan con el resto (aparte: true), sino uno a uno con el juego ya en marcha
-  guardia: { url: base + 'guardia.glb', altura: 1.86, mide: 2.05, aparte: true, nombre: 'Guardia' },
-  herrero: { url: base + 'herrero.glb', altura: 1.86, mide: 2.06, aparte: true, nombre: 'Herrero' },
-  panadera: { url: base + 'panadera.glb', altura: 1.68, mide: 2.09, aparte: true, nombre: 'Panadera' },
-  mercader: { url: base + 'mercader.glb', altura: 1.8, mide: 2.07, aparte: true, nombre: 'Mercader' },
-  mozo: { url: base + 'mozo.glb', altura: 1.7, mide: 2.05, aparte: true, nombre: 'Aprendiz' },
-  tejedora: { url: base + 'tejedora.glb', altura: 1.7, mide: 2.04, aparte: true, nombre: 'Tejedora' },
-  carretero: { url: base + 'carretero.glb', altura: 1.82, mide: 2.06, aparte: true, nombre: 'Carretero' },
-  hortelana: { url: base + 'hortelana.glb', altura: 1.64, mide: 2.04, aparte: true, nombre: 'Hortelana' },
+  guardia: { url: gente + 'guardia.glb', altura: 1.86, mide: 2.05, aparte: true, nombre: 'Guardia' },
+  herrero: { url: gente + 'herrero.glb', altura: 1.86, mide: 2.06, aparte: true, nombre: 'Herrero' },
+  panadera: { url: gente + 'panadera.glb', altura: 1.68, mide: 2.09, aparte: true, nombre: 'Panadera' },
+  mercader: { url: gente + 'mercader.glb', altura: 1.8, mide: 2.07, aparte: true, nombre: 'Mercader' },
+  mozo: { url: gente + 'mozo.glb', altura: 1.7, mide: 2.05, aparte: true, nombre: 'Aprendiz' },
+  tejedora: { url: gente + 'tejedora.glb', altura: 1.7, mide: 2.04, aparte: true, nombre: 'Tejedora' },
+  carretero: { url: gente + 'carretero.glb', altura: 1.82, mide: 2.06, aparte: true, nombre: 'Carretero' },
+  hortelana: { url: gente + 'hortelana.glb', altura: 1.64, mide: 2.04, aparte: true, nombre: 'Hortelana' },
   // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
   // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
   // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.

@@ -54,8 +54,9 @@
   // El trazado se añade solo si no es el clásico: así las ediciones de los pueblos ya guardados siguen valiendo
   function baseKey(cfg) {
     const trazado = cfg.trazado && cfg.trazado !== 'clasico' ? ';trazado=' + cfg.trazado : '';
+    const villa = cfg.trazado === 'villa' ? ';forma=' + (cfg.forma || 'auto') + ';salidas=' + (cfg.exits || []).map(e => Math.round(e.angle)).join(',') : '';
     const jardines = cfg.hasGardens === false ? ';hasGardens=false' : '';
-    return BASE_FIELDS.map(k => k + '=' + cfg[k]).join(';') + trazado + jardines;
+    return BASE_FIELDS.map(k => k + '=' + cfg[k]).join(';') + trazado + villa + jardines;
   }
 
   function emptyEdits(cfg) {

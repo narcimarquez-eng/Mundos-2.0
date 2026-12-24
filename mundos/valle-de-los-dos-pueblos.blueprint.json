@@ -1,0 +1,21 @@
+{
+  "name": "Valle de los Dos Pueblos",
+  "size": 896,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_day",
+  "mapEdge": "hills",
+  "grassDensity": 0.6,
+  "wildlife": 0.4,
+  "atmosphere": { "timeOfDay": 17, "sunAzimuth": 55, "fogDensity": 0.1, "exposure": 1.05 },
+  "terrain": { "preset": "rolling_hills", "seed": 31 },
+  "pois": [
+    { "id": "inicio", "type": "spawn", "pos": { "x": 10, "z": 150 } },
+    { "id": "piedralba", "name": "Piedralba", "type": "village_cluster", "pos": { "x": -215, "z": 40 }, "props": { "style": "andaluz", "size": 3, "form": "calle_mayor", "seed": 78, "walls": false, "festive": true } },
+    { "id": "torrevieja", "name": "Torrevieja", "type": "village_cluster", "pos": { "x": 215, "z": -60 }, "props": { "style": "european", "size": 3, "form": "radial", "seed": 4242, "walls": true, "roadGates": true } }
+  ],
+  "paths": [
+    { "name": "Camino del valle", "from": "piedralba", "to": "torrevieja", "style": "tierra", "width": 5, "route": "gentle" },
+    { "name": "Senda del mirador", "from": "inicio", "to": "piedralba", "style": "tierra", "width": 3.5, "route": "gentle" }
+  ]
+}

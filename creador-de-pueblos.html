@@ -375,9 +375,22 @@
     <div class="control-row">
       <label>Trazado de Calles y Casas</label>
       <select id="inp-trazado">
-        <option value="manzanas" selected>Manzanas con parcelas</option>
+        <option value="villa" selected>Villa viva (orgánico, con plazuelas y huertos)</option>
+        <option value="manzanas">Manzanas con parcelas</option>
         <option value="adosadas">Casas unidas (en hilera)</option>
         <option value="clasico">Clásico (aleatorio)</option>
+      </select>
+    </div>
+
+    <div class="control-row">
+      <label>Forma de la villa</label>
+      <select id="inp-forma">
+        <option value="auto" selected>La que salga de la semilla</option>
+        <option value="aldea">Aldea (sendas que se ramifican)</option>
+        <option value="calle_mayor">Calle mayor</option>
+        <option value="radial">Radial, con ronda</option>
+        <option value="anillos">Anillos alrededor de la plaza</option>
+        <option value="ladera">En ladera, por bancales</option>
       </select>
     </div>
 
@@ -956,6 +969,7 @@
         style: document.getElementById('inp-style').value,
         terrainType: document.getElementById('inp-terrain-type').value,
         trazado: document.getElementById('inp-trazado').value,
+        forma: document.getElementById('inp-forma').value,
         casas: document.getElementById('inp-casas').value,
         casaVar: document.getElementById('inp-casa-var').value,
         relief: parseInt(document.getElementById('inp-relief').value, 10),
@@ -1023,6 +1037,7 @@
       setVal('inp-street-tex', cfg.streetTexture || 'auto');
       setVal('inp-curve', cfg.curve);
       setVal('inp-trazado', cfg.trazado || 'clasico');
+      setVal('inp-forma', cfg.forma || 'auto');
       setVal('inp-casas', cfg.casas || 'variada');
       setVal('inp-casa-var', cfg.casaVar || 'alta');
       setVal('inp-trees', cfg.treeDensity);
@@ -1212,7 +1227,7 @@
     document.querySelectorAll('#ui-panel input[type="range"]').forEach(el => {
       el.addEventListener('input', pedirRebuildUI);
     });
-    document.querySelectorAll('#ui-panel input[type="checkbox"]:not([data-pilar]), #inp-terrain-type, #inp-time, #inp-trazado, #inp-street-tex, #inp-bridge, #inp-casa-var').forEach(el => {
+    document.querySelectorAll('#ui-panel input[type="checkbox"]:not([data-pilar]), #inp-terrain-type, #inp-time, #inp-trazado, #inp-forma, #inp-street-tex, #inp-bridge, #inp-casa-var').forEach(el => {
       el.addEventListener('change', rebuildFromUI);
     });
 

@@ -620,3 +620,20 @@ test('lago: keepCliffs conserva la pared, waterDepth fija el fondo y el Blueprin
   api.loadBlueprint(guardado);
   assert.ok(medir().mojado > 0.95 && Math.abs(medir().hondo - 1.1) < 0.1, 'igual al recargar');
 });
+
+test('village_cluster: estilo, tamaño y forma desde el Blueprint; los caminos se enganchan a sus calles y se guarda igual', async () => {
+  const { api, ctx } = await nuevaAPI();
+  assert.ok(api.loadBlueprint(Object.assign({}, BASE, {
+    size: 640, pois: [{ id: 'inicio', type: 'spawn', pos: { x: 260, z: 0 } }, { id: 'villa', type: 'village_cluster', pos: { x: 0, z: 0 }, props: { style: 'andalusian', size: 2, form: 'main_street', seed: 77, walls: false, people: false } }],
+    paths: [{ from: 'inicio', to: 'villa', style: 'tierra' }]
+  })).ok);
+  const pu = () => ctx.esc.elementos.find(e => e.tipo === 'pueblo'), c = pu().props.cfg;
+  assert.deepStrictEqual([c.style, c.size, c.trazado, c.forma, c.seed, c.hasWalls, c.vida, c.casas], ['andaluz', 2, 'villa', 'calle_mayor', 77, false, false, 'andaluza']);
+  assert.strictEqual(c.exits.length, 1); assert.strictEqual(c.exits[0].roadId, ctx.esc.caminos[0].id);
+  // otro camino en un patch: la primera salida sigue ahí
+  assert.ok(api.patch({ addPaths: [{ points: [{ x: 0, z: 0 }, { x: 0, z: 280 }], style: 'tierra' }] }).ok);
+  assert.strictEqual(pu().props.cfg.exits.length, 2);
+  const g = JSON.parse(JSON.stringify(api.getCurrentBlueprint()));
+  assert.ok(api.loadBlueprint(g).ok);
+  const d = pu().props.cfg; assert.deepStrictEqual([d.style, d.size, d.forma, d.seed, d.vida], ['andaluz', 2, 'calle_mayor', 77, false]);
+});
