@@ -13,8 +13,10 @@ import { Rejilla } from './rejilla.js';
 import { LuzHorneada, repartir, hornear, suavizar, crearPausa } from './luz.js';
 import { levantarSuperficies } from './superficies.js';
 import { Taller, amueblarMallas, ponerObstaculos, MADERA, HIERRO } from './piezas.js';
-import { ventana } from './catedral.js';
-import { Materiales, crearLlamas, crearHaces } from './materiales.js';
+import { contenidoCofre } from './tesoro.js';
+import { trozoVentana, TROZO_ROSETON } from './trazado.js';
+import { Vidrieras } from './vidrieras.js';
+import { Materiales, crearLlamas, crearHaces, crearDestellos } from './materiales.js';
 import { estiloDe } from './estilos.js';
 
 const soltarHilo = () => new Promise(f => setTimeout(f, 0));
@@ -57,7 +59,8 @@ export class Mazmorra {
       for (const k of ['pared', 'suelo', 'techo']) poner(this._geometria(p[k]), clase[k], k);
       poner(this._geometria(muebles[e.id].piedra, e), this.mat.piedra, 'piedra');
       poner(this._geometria(muebles[e.id].pintado, e), this.mat.pintado, 'muebles');
-      if (e.rol === 'catedral') { const h = crearHaces(this._haces(e), this.mat.comunes); g.add(h); }
+      if (muebles[e.id].oro.n) { poner(this._geometria(muebles[e.id].oro, e), this.mat.oro, 'tesoro'); if (muebles[e.id].brillos.length) g.add(crearDestellos(muebles[e.id].brillos, this.mat.comunes)); }
+      if (e.rol === 'catedral') this._ventanales(e, g, muebles[e.id].cristal, poner, nivel);
       g.visible = false; this.grupo.add(g); this.salas.push(g);
       await pausa(() => avance(0.7 + 0.25 * e.id / plano.espacios.length));
     }
@@ -107,14 +110,24 @@ export class Mazmorra {
     return { luz, dir };
   }
 
-  // Haces de luz de las vidrieras de un lado de la catedral
-  _haces(e) {
-    const V = ventana(e), c = this.estilo.colores.cristal, y0 = -e.piso * ALTO_PISO;
-    return this.plano.objetos.filter(o => o.e === e.id && o.t === 'vidriera' && !o.sinLuz && o.r < 180).map(o => { const a = o.r * Math.PI / 180, inc = 0.9; return { x: o.x + Math.sin(a) * 0.3, y: y0 + V.y, z: o.z + Math.cos(a) * 0.3, dx: Math.sin(a) * Math.cos(inc), dy: -Math.sin(inc), dz: Math.cos(a) * Math.cos(inc), ancho: V.a * 0.8, alto: V.h + V.f * 0.6, largo: (V.y + V.h * 0.5) / Math.sin(inc), color: c.map(v => v * 0.042) }; });
+  // Vidrieras de la catedral: cristal, resplandor y, en las que les da el sol, el haz de luz y su mancha en el suelo
+  _ventanales(e, g, cristal, poner, nivel) {
+    const V = this.vidrieras || (this.vidrieras = new Vidrieras(this.mat.comunes, this.estilo, { lado: nivel === 'baja' ? 512 : 1024 })), y0 = -e.piso * ALTO_PISO, c = this.estilo.colores.cristal, lista = [];
+    poner(this._geometria(cristal, e), V.cristal, 'cristal');
+    const altar = (e.desniveles || []).map(d => d.rect), pisa = (x, z) => altar.some(q => x > q[0] - 0.5 && x < q[2] + 0.5 && z > q[1] - 0.5 && z < q[3] + 0.5);
+    for (const o of this.plano.objetos) {
+      if (o.e !== e.id || (o.t !== 'vidriera' && o.t !== 'roseton')) continue;
+      const rosa = o.t === 'roseton', a = o.r * Math.PI / 180, inc = rosa ? 0.72 : 1.1, sol = [Math.sin(a) * Math.cos(inc), -Math.sin(inc), Math.cos(a) * Math.cos(inc)], alto = rosa ? o.radio * 2 : o.h + o.f, y = y0 + o.y - (rosa ? o.radio : 0);
+      const v = { x: o.x, y, z: o.z, r: o.r, a: rosa ? o.radio : o.a, alto, trozo: rosa ? TROZO_ROSETON : trozoVentana(o.v), sol: null, rosa }; lista.push(v);
+      if (rosa ? o.floja : o.sinLuz || o.r >= 180) continue; const t = (y + alto / 2 - y0) / -sol[1]; v.sol = sol; v.fuerza = rosa ? 2.2 : 3.2; v.caeMal = pisa(o.x + sol[0] * t, o.z + sol[2] * t);
+    }
+    const con = lista.filter(v => v.sol); e.sol = (con.find(v => !v.rosa) || con[0] || { sol: [0, -1, 0] }).sol;
+    g.add(crearHaces(con.map(v => { const n = v.r * Math.PI / 180; return { x: v.x + Math.sin(n) * 0.3, y: v.y, z: v.z + Math.cos(n) * 0.3, dx: v.sol[0], dy: v.sol[1], dz: v.sol[2], ancho: v.a * 0.8, alto: v.alto * 0.86, largo: (v.y - y0 + v.alto * 0.4) / -v.sol[1], color: c.map(q => q * (v.rosa ? 0.026 : 0.042)) }; }), this.mat.comunes));
+    g.add(V.resplandores(lista)); const m = V.manchas(con.filter(v => !v.caeMal), y0); if (m.geometry.index && m.geometry.index.count) g.add(m);
   }
 
   fotosListas() { return this.mat.listas(); }
-  texturas() { return [...this.mat.fotos, this.mat.comunes.uLuz.value, this.mat.comunes.uDir.value]; }
+  texturas() { return [...this.mat.fotos, ...(this.vidrieras ? [this.vidrieras.textura] : []), this.mat.comunes.uLuz.value, this.mat.comunes.uDir.value]; }
 
   // --- piezas que se mueven ---
   _suelta(taller, espacio, material) { // malla aparte, con su propio giro
@@ -147,17 +160,16 @@ export class Mazmorra {
   }
   _cofres() {
     for (const c of this.cofres) {
-      const y = -c.piso * ALTO_PISO + c.y, e = this.plano.espacios[c.e], T = new Taller(), M = c.rico ? [0.24, 0.06, 0.035, 0.2, 1] : MADERA, F = c.rico || c.llave ? [0.52, 0.32, 0.095, 0.9, 2] : HIERRO, tabla = k => M.map((v, i) => (i < 3 ? v * [0.82, 1.08, 0.94][k] : v));
-      T.en(c.x, y, c.z, c.r); for (let k = 0; k < 3; k++) { T.de(tabla(k)); for (const s of [-1, 1]) { T.caja(0, k * 0.14, s * 0.27, 1, 0.137, 0.06, 0.006); T.caja(s * 0.47, k * 0.14, 0, 0.06, 0.137, 0.5, 0.006); } } T.de(M); T.caja(0, 0, 0, 0.96, 0.08, 0.56); T.de(F); for (const s of [-1, 1]) { for (const x of [-0.42, 0, 0.42]) T.caja(x, 0, s * 0.285, 0.08, 0.425, 0.05); T.caja(0, 0.37, s * 0.285, 1.02, 0.05, 0.05); T.caja(s * 0.485, 0.37, 0, 0.05, 0.05, 0.6); }
-      const al = azar(c.x * 31 + c.z * 7), n0 = c.rico ? 46 : 14, h0 = c.rico ? 0.2 : 0.1; // monedas (y alguna gema) amontonadas dentro
-      T.de([0.42, 0.25, 0.06, 0.8]); T.caja(0, 0.08, 0, 0.86, h0, 0.46);
-      for (let k = 0; k < n0; k++) { const u = al() * 2 - 1, v = al() * 2 - 1, gema = c.rico && k % 9 === 4; T.de(gema ? [[0.5, 0.02, 0.05, 0.9], [0.03, 0.12, 0.5, 0.9], [0.02, 0.35, 0.12, 0.9]][k % 3] : [0.55 + al() * 0.25, 0.34 + al() * 0.12, 0.08, 1]); T.caja(u * 0.38, 0.07 + h0 + (1 - Math.max(Math.abs(u), Math.abs(v))) * h0 * 0.7, v * 0.18, gema ? 0.06 : 0.085, gema ? 0.06 : 0.02, gema ? 0.06 : 0.085, 0.008); }
-      const base = this._suelta(T, e, this.mat.pintado); this.grupo.add(base);
-      const U = new Taller(); U.en(c.x, y, c.z, c.r); U.de(M); const n = 6; for (let k = 0; k < n; k++) { U.des = k * 0.31; const a = Math.PI * k / n, b = Math.PI * (k + 1) / n, P = t => [0.31 * Math.cos(t), 0.43 + 0.2 * Math.sin(t)], [z0, y0] = P(a), [z1, y1] = P(b), m = (a + b) / 2; U.de(tabla(k % 3)); U.cara([[-0.5, y0, z0], [0.5, y0, z0], [0.5, y1, z1], [-0.5, y1, z1]], [0, Math.sin(m), Math.cos(m)]); U.de(F); for (const x of [-0.42, 0, 0.42]) U.cara([[x - 0.045, y0 + 0.012, z0 * 1.03], [x + 0.045, y0 + 0.012, z0 * 1.03], [x + 0.045, y1 + 0.012, z1 * 1.03], [x - 0.045, y1 + 0.012, z1 * 1.03]], [0, Math.sin(m), Math.cos(m)]); }
+      const y = -c.piso * ALTO_PISO + c.y, e = this.plano.espacios[c.e], T = new Taller(), M = c.rico ? [0.24, 0.06, 0.035, 0.2, 1] : MADERA, dorado = c.rico || c.llave, F = dorado ? [1, 0.6, 0.17, 0.8, 2] : HIERRO, Z = dorado ? new Taller() : T, tabla = k => M.map((v, i) => (i < 3 ? v * [0.82, 1.08, 0.94][k] : v));
+      T.en(c.x, y, c.z, c.r); for (let k = 0; k < 3; k++) { T.de(tabla(k)); for (const s of [-1, 1]) { T.caja(0, k * 0.14, s * 0.27, 1, 0.137, 0.06, 0.006); T.caja(s * 0.47, k * 0.14, 0, 0.06, 0.137, 0.5, 0.006); } } T.de(M); T.caja(0, 0, 0, 0.96, 0.08, 0.56); if (dorado) Z.en(c.x, y, c.z, c.r); Z.de(F); for (const s of [-1, 1]) { for (const x of [-0.42, 0, 0.42]) Z.caja(x, 0, s * 0.287, 0.08, 0.38, 0.05, 0.004); Z.caja(0, 0.37, s * 0.287, 1.02, 0.052, 0.054, 0.008); Z.caja(s * 0.485, 0.37, 0, 0.054, 0.052, 0.6, 0.008); }
+      const base = this._suelta(T, e, this.mat.pintado); this.grupo.add(base); if (dorado) base.add(this._suelta(Z, e, this.mat.oro));
+      // lo de dentro solo se dibuja con la tapa abierta
+      const O = new Taller(); O.en(c.x, y, c.z, c.r); const brillos = contenidoCofre(O, azar(Math.round(c.x * 31 + c.z * 7)), !!c.rico).map(q => O._v(...q)); c.dentro = this._suelta(O, e, this.mat.oro); c.dentro.add(crearDestellos(brillos, this.mat.comunes)); c.dentro.visible = c.abierto; base.add(c.dentro);
+      const U = new Taller(), W = dorado ? new Taller() : U; W.en(c.x, y, c.z, c.r); W.de(F); U.en(c.x, y, c.z, c.r); U.de(M); const n = 6; for (let k = 0; k < n; k++) { U.des = k * 0.31; const a = Math.PI * k / n, b = Math.PI * (k + 1) / n, P = t => [0.31 * Math.cos(t), 0.43 + 0.2 * Math.sin(t)], [z0, y0] = P(a), [z1, y1] = P(b), m = (a + b) / 2; U.de(tabla(k % 3)); U.cara([[-0.5, y0, z0], [0.5, y0, z0], [0.5, y1, z1], [-0.5, y1, z1]], [0, Math.sin(m), Math.cos(m)]); W.de(F); for (const x of [-0.42, 0, 0.42]) W.cara([[x - 0.045, y0 + 0.012, z0 * 1.03], [x + 0.045, y0 + 0.012, z0 * 1.03], [x + 0.045, y1 + 0.012, z1 * 1.03], [x - 0.045, y1 + 0.012, z1 * 1.03]], [0, Math.sin(m), Math.cos(m)]); }
       U.de(M); for (const s of [-1, 1]) U.cara(Array.from({ length: n + 1 }, (_, k) => { const t = Math.PI * k / n; return [s * 0.5, 0.43 + 0.2 * Math.sin(t), 0.31 * Math.cos(t)]; }), [s, 0, 0]); U.de(M.map((q, i) => i < 3 ? q * 0.7 : q)); for (let k = 0; k < n; k++) { const P = t => [0.29 * Math.cos(t), 0.43 + 0.18 * Math.sin(t)], a = Math.PI * k / n, b = Math.PI * (k + 1) / n, m = (a + b) / 2, [z0, y0] = P(a), [z1, y1] = P(b); U.cara([[-0.49, y0, z0], [0.49, y0, z0], [0.49, y1, z1], [-0.49, y1, z1]], [0, -Math.sin(m), -Math.cos(m)]); } // por dentro
       for (const s of [-1, 1]) U.cara(Array.from({ length: n + 1 }, (_, k) => { const t = Math.PI * k / n; return [s * 0.49, 0.43 + 0.18 * Math.sin(t), 0.29 * Math.cos(t)]; }), [-s, 0, 0]);
-      U.de(F); U.caja(0, 0.34, 0.31, 0.16, 0.2, 0.05, 0.01);
-      const a = c.r * Math.PI / 180, b = new THREE.Vector3(c.x - Math.sin(a) * 0.3, y + 0.43, c.z - Math.cos(a) * 0.3), m = this._suelta(U, e, this.mat.pintado), g = new THREE.Group(); g.position.copy(b); m.position.copy(b).negate(); g.add(m); this.grupo.add(g);
+      W.de(F); W.caja(0, 0.34, 0.315, 0.16, 0.2, 0.05, 0.012); W.sub(0, 0.4, 0.342, Math.PI / 2, 0, 0); W.torno([[0.026, 0], [0.026, 0.006], [0.012, 0.006], [0.012, 0.002]], 10); W.suelta();
+      const a = c.r * Math.PI / 180, b = new THREE.Vector3(c.x - Math.sin(a) * 0.3, y + 0.43, c.z - Math.cos(a) * 0.3), m = this._suelta(U, e, this.mat.pintado), g = new THREE.Group(); if (dorado) m.add(this._suelta(W, e, this.mat.oro)); g.position.copy(b); m.position.copy(b).negate(); g.add(m); this.grupo.add(g);
       c.tapa = g; c.eje = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); c.mallas = [base, g];
     }
   }
@@ -193,7 +205,7 @@ gl_FragColor = vec4(uColor * (0.12 + 0.5 * o * o) * smoothstep(1.0, 0.7, arco) *
     // sitio al que volver si se cae a un pozo: donde estaba hace un momento, pisando firme
     this._tSeguro = (this._tSeguro || 0) - dt; const pie = this._tSeguro <= 0 && this.rej.celda(yo.x, yo.y + 0.2, yo.z, 0.4);
     if (pie && yo.y - pie.suelo < 0.3 && !this._pozo(pie) && this.rej.pisos[pie.p].puerta[pie.k] < 0) { this._tSeguro = 0.6; this._seguros = [...(this._seguros || []).slice(-2), { x: yo.x, y: yo.y, z: yo.z }]; }
-    for (const c of this.cofres) if (c.abierto && c.giro < 1) { c.giro = Math.min(1, c.giro + dt * 1.6); c.tapa.quaternion.setFromAxisAngle(c.eje, -1.9 * (1 - (1 - c.giro) ** 3)); }
+    for (const c of this.cofres) if (c.abierto && c.giro < 1) { c.dentro.visible = true; c.giro = Math.min(1, c.giro + dt * 1.6); c.tapa.quaternion.setFromAxisAngle(c.eje, -1.9 * (1 - (1 - c.giro) ** 3)); }
     this._ver(camara, ojo, yo);
   }
   _pozo(c) { return !!(c.e.desniveles || []).length && c.suelo < -c.e.piso * ALTO_PISO - 2; }
@@ -205,7 +217,7 @@ gl_FragColor = vec4(uColor * (0.12 + 0.5 * o * o) * smoothstep(1.0, 0.7, arco) *
   _ver(camara, ojo, yo) {
     const c = this.rej.celda(ojo.x, ojo.y, ojo.z, 0.4) || this.rej.celda(yo.x, yo.y + 0.5, yo.z);
     const suya = this.rej.celda(yo.x, yo.y + 0.3, yo.z); if (suya && suya.e.id !== this.salaJugador) { this.salaJugador = suya.e.id; const nueva = !this.descubiertas.has(suya.e.id); this.descubiertas.add(suya.e.id); this._avisar({ tipo: 'sala', espacio: suya.e, nueva }); }
-    if (!c) return; this.sala = c.e.id;
+    if (!c) return; this.sala = c.e.id; if (this.vidrieras && c.e.sol) this.vidrieras.uniforms.uSol.value.set(...c.e.sol);
     // en una nave de 80 m la niebla de un pasillo lo taparía todo: se aclara al entrar
     const u = this.mat.comunes.uDensidad, meta = this.estilo.densidad * (c.e.rol === 'catedral' ? 0.42 : 1); u.value += (meta - u.value) * (this._vista ? 0.06 : 1); this._vista = true; this.densidad = u.value;
     const m = this._m || (this._m = new THREE.Matrix4()); m.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse).multiply(this.grupo.matrixWorld); const e = m.elements;
@@ -246,5 +258,5 @@ gl_FragColor = vec4(uColor * (0.12 + 0.5 * o * o) * smoothstep(1.0, 0.7, arco) *
   // Camino andando entre dos puntos del mundo, por pasillos y escaleras: lista de { x, y, z } o null
   ruta(a, b, o) { const r = this.rej.ruta(this.alLocal(a), this.alLocal(b), o); return r && r.map(p => ({ x: p.x + this.origen.x, y: p.y + this.origen.y, z: p.z + this.origen.z })); }
 
-  destruir() { this.grupo.traverse(m => { if (m.geometry) m.geometry.dispose(); }); this.mat.soltar(); this.mat.comunes.uLuz.value.dispose(); this.mat.comunes.uDir.value.dispose(); this.llamas.material.dispose(); this.grupo.traverse(m => { if (m.name === 'mazmorra-haces') m.material.dispose(); }); if (this.portal) this.portal.malla.material.dispose(); this.grupo.removeFromParent(); }
+  destruir() { this.grupo.traverse(m => { if (m.geometry) m.geometry.dispose(); }); this.mat.soltar(); if (this.vidrieras) this.vidrieras.soltar(); this.mat.comunes.uLuz.value.dispose(); this.mat.comunes.uDir.value.dispose(); this.llamas.material.dispose(); this.grupo.traverse(m => { if ((m.name === 'mazmorra-haces' || m.name === 'mazmorra-destellos')) m.material.dispose(); }); if (this.portal) this.portal.malla.material.dispose(); this.grupo.removeFromParent(); }
 }

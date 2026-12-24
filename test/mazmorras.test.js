@@ -97,3 +97,20 @@ test('estilos y materiales: los del editor existen, tienen su foto, y lo descono
   assert.equal(e.superficies.sala.pared[0], 'marble_01'); assert.deepEqual(e.superficies.pasillo.suelo, ESTILOS.mina.superficies.pasillo.suelo); assert.deepEqual(e.colores.fuego, FUEGOS.azul.color); assert.notEqual(ESTILOS.mina.superficies.sala.pared[0], 'marble_01');
   assert.equal(estiloDe({ estilo: 'nada' }), ESTILOS.cripta);
 });
+
+test('tesoros, huesos y vidrieras: mallas sanas, dentro de su sala y sin pasarse de triángulos', async () => {
+  const { generarPlano } = await mod('plano.js'), { Rejilla } = await mod('rejilla.js'), { ponerObstaculos, amueblarMallas } = await mod('piezas.js'), { estiloDe } = await mod('estilos.js');
+  const plano = generarPlano({ semilla: 7, salas: 24, pisos: 2, catedrales: 1 }), rej = new Rejilla(plano); ponerObstaculos(rej);
+  const mallas = amueblarMallas(rej, estiloDe(plano)); let esqueletos = 0;
+  mallas.forEach((m, i) => {
+    const e = plano.espacios[i]; esqueletos += m.restos; let tri = 0;
+    for (const k of ['piedra', 'pintado', 'oro', 'cristal']) {
+      const T = m[k], n = T.pos.length / 3; tri += T.idx.length / 3; assert.ok(T.pos.every(Number.isFinite) && T.nor.every(Number.isFinite) && T.uv.every(Number.isFinite), `${k} con números rotos en ${e.rol}`);
+      assert.equal(T.tinte.length, n * 4); assert.equal(T.mat.length, n); assert.ok(T.idx.every(v => v >= 0 && v < n));
+    }
+    if (e.rol !== 'catedral') assert.ok(tri < 90000, `${e.rol}: ${Math.round(tri)} triángulos`);
+    if (e.tipo === 'sala') { const r = e.rects[0], T = m.pintado; for (let v = 0; v < T.mat.length; v++) if (T.mat[v] === 4) assert.ok(T.pos[v * 3] > r[0] - 0.4 && T.pos[v * 3] < r[2] + 0.4 && T.pos[v * 3 + 2] > r[1] - 0.4 && T.pos[v * 3 + 2] < r[3] + 0.4, `huesos fuera de ${e.rol}`); }
+    assert.equal(m.cristal.n > 0, e.rol === 'catedral');
+  });
+  assert.ok(esqueletos >= 3, 'faltan esqueletos enteros'); const t = mallas[plano.espacios.findIndex(e => e.rol === 'tesoro')]; assert.ok(t.oro.n > 1000 && t.brillos.length > 5);
+});
