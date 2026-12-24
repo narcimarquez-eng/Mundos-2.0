@@ -47,7 +47,7 @@ jobs:
       - name: Empaquetar la web
         run: |
           npm run empaquetar
-          for f in index.html editor.html visor.html juego-25d.html creador-de-pueblos.html apps/cronicas/index.html apps/mazmorra/index.html apps/mazmorra/mundo/entrada.blueprint.json apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json; do test -f "_site/$f"; done
+          for f in index.html editor.html visor.html juego-25d.html creador-de-pueblos.html apps/cronicas/index.html apps/mazmorra/index.html apps/excursion/index.html apps/excursion/mundo/valle.blueprint.json apps/mazmorra/mundo/entrada.blueprint.json apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json; do test -f "_site/$f"; done
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
