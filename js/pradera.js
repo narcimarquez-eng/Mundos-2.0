@@ -266,10 +266,22 @@ export class Pradera {
     return this._N ? this._N.ruido(x * 0.55 + 5.1, z * 0.55 - 3.7) * 0.28 : 0;
   }
 
+  // Altura de la hierba dentro de los pueblos con trazado «villa»: 0 en calles, casas y labrados; corta en el resto; 1 fuera
+  _enPueblo(x, z) {
+    for (const v of this._villas || []) {
+      const dx = x - v.x, dz = z - v.z; if (Math.abs(dx) > v.lado || Math.abs(dz) > v.lado) continue;
+      const lx = dx * v.c + dz * v.s, lz = -dx * v.s + dz * v.c, q = v.plano.rejilla.en(lx, lz);
+      if (q && q !== 4) return 0; // 4: SUELO.CESPED
+      if (q === 4 || lx * lx + lz * lz < v.r2) return 0.42;
+    }
+    return 1;
+  }
+
   // ¿Hay algo encima que impida la hierba? Caminos, fuentes, plazas de pueblos y bocas/suelos de cuevas.
   // Los caminos naturales dejan entrar la hierba hasta el borde irregular de la tierra sin invadir jamás el centro.
   _libre(x, z, esJuncos, y) {
     const jitter = this._margenRuido(x, z);
+    if (this._villas && this._villas.length && this._enPueblo(x, z) === 0) return false;
     if (this.escena) {
       for (const c of this.escena.muestrasCaminos()) {
         if (esJuncos && c.esRio) continue;
@@ -574,6 +586,8 @@ export class Pradera {
         const kAlto = E.altoHierbaEn(esc, x, z);
         if (kAlto !== 1) { alto *= kAlto; tam *= kAlto < 1 ? 0.6 + 0.4 * kAlto : 1 + (kAlto - 1) * 0.25; }
       }
+      const kPueblo = this._villas.length ? this._enPueblo(x, z) : 1;
+      if (kPueblo < 1) { alto *= kPueblo; tam *= 0.8; }
       const hx = E.alturaEn(esc, x + 0.8, z) - E.alturaEn(esc, x - 0.8, z), hz = E.alturaEn(esc, x, z + 0.8) - E.alturaEn(esc, x, z - 0.8);
       const celda = Math.floor(hash(ix, iz, 6) * 4);
       const ti = (tipo === 'hierba' || tipo === 'hierbaAlta' || relleno)
@@ -674,7 +688,13 @@ export class Pradera {
     if (firma !== this._firma) { this._firma = firma; this.cache.clear(); this._aMedias = null; }
     const sem = (this.esc.terreno.gen && this.esc.terreno.gen.semilla) || 1;
     if (!this._N || this._N.sem !== sem) { this._N = E.crearRuido(sem * 7 + 101); this._N.sem = sem; const a = this._N.ruido(3.3, 7.7) * Math.PI * 2; this._viento = { x: Math.cos(a), z: Math.sin(a) }; }
-    this._areas = this.esc.elementos.filter(e => e.tipo === 'pueblo').map(e => ({ x: e.x, z: e.z, r: e.props.radio * 0.3 }))
+    this._villas = [];
+    const vivos = this.escena && this.escena.pueblosVivos;
+    if (vivos) for (const [id, p] of vivos) {
+      const el = p.pueblo && p.pueblo.plano && this.esc.elementos.find(e => e.id === id); if (!el) continue;
+      const pl = p.pueblo.plano; this._villas.push({ id, x: el.x, z: el.z, c: Math.cos(p.giro), s: Math.sin(p.giro), lado: pl.mitad * 1.42, r2: (pl.R - 2) ** 2, plano: pl });
+    }
+    this._areas = this.esc.elementos.filter(e => e.tipo === 'pueblo' && !this._villas.some(v => v.id === e.id)).map(e => ({ x: e.x, z: e.z, r: e.props.radio * 0.3 }))
       .concat(this._lagos.map(l => ({ x: l.x, z: l.z, r: l.r * 0.85, esLago: true })));
     const cuenta = {};
     for (const tipo of TIPOS) cuenta[tipo] = { cerca: 0, lejos: 0 };

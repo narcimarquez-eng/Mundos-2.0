@@ -97,7 +97,7 @@ export class PlantasSilvestres {
       if (azar(ix, iz, 104) > TUPIDO[lugar] * u * u * (3 - 2 * u) * this.mult) continue;
       const kAlto = E.altoHierbaEn(esc, x, z);
       if (kAlto < 0.6 && lugar !== 'camino') continue; // césped segado
-      if (E.pendienteEn(esc, x, z, 0) > 0.7 || !p._libre(x, z, !!junco, y)) continue;
+      if (E.pendienteEn(esc, x, z, 0) > 0.7 || !p._libre(x, z, !!junco, y) || (p._villas && p._villas.length && p._enPueblo(x, z) < 1)) continue;
       if (edificios.some(e => Math.hypot(e.x - x, e.z - z) < e.r)) continue;
       // Cada mancha tiene su especie; una de cada cuatro plantas va suelta
       const s = 4.5, jx = N.ruido(x / 5, z / 5) * 1.6, ci = Math.floor((x + jx) / s), cj = Math.floor((z - jx) / s);

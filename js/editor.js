@@ -1077,7 +1077,7 @@ function panelColocar() {
       botones(boton('🧊 Elegir modelo…', async () => { const r = await elegirModelo(colocar.tipo === 'enemigo' ? 'enemigos' : null); if (r) { colocar.props.modelo = r; renderPanel(); } }, 'primario')));
   }
   if (colocar.tipo === 'pueblo') {
-    if (!colocar.props.cfg) colocar.props.cfg = { style: 'andaluz', size: 3, casas: 'variada', trazado: 'manzanas', casaVar: 'alta', hasWalls: false, hasRiver: false };
+    if (!colocar.props.cfg) colocar.props.cfg = { style: 'andaluz', size: 3, casas: 'andaluza', trazado: 'villa', casaVar: 'alta', hasWalls: false, hasRiver: false };
     const camposPuebloColocar = def.campos.filter(c => c.k.startsWith('cfg.') && c.k !== 'cfg.seed');
     for (const c of camposPuebloColocar) {
       const v = E.leerRuta(colocar.props, c.k) ?? E.leerRuta(def.props, c.k);

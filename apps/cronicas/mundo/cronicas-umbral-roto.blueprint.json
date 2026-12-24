@@ -149,7 +149,10 @@
       "id": "ciudadela",
       "type": "village_cluster",
       "props": {
-        "roadGates": true
+        "roadGates": true,
+        "cfg": {
+          "trazado": "manzanas"
+        }
       },
       "pos": {
         "x": 0,

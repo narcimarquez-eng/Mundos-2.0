@@ -56,7 +56,9 @@ export function setLuzPueblos(v) {
 // reservas: solares del escenario dentro del pueblo (polígonos en coordenadas del mundo, [{x, z}, …]) donde el
 // pueblo no pone casas, calles, árboles ni farolas (p. ej. la iglesia). Se pasan al generador en locales.
 // caminos: con el.props.puertasCaminos, los caminos del escenario ([{ pts, width }], mundo) por los que la muralla abre puertas.
-export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, bioma, caminos) {
+// opts.arbolesFuera: los árboles del trazado «villa» no se dibujan aquí; quedan en `arboles` (mundo) para que los ponga
+// la vegetación del escenario.
+export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, bioma, caminos, opts) {
   const cfg = el.props.cfg;
   const r = (cfg.rotation || 0) * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
   const h0 = alturaMundo(el.x, el.z);
@@ -65,7 +67,7 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, biom
   g.position.y = -(el.y || 0); // el grupo del elemento ya está a la altura del centro + el.y
   grupo.add(g);
   const k = kit(V, cfg.style);
-  const pueblo = k.createVillage(g, { skipGround: true, noLights: true });
+  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera) });
   // altura del terreno del escenario en coordenadas locales del pueblo, relativa al centro
   pueblo.terrainBase = (lx, lz) => alturaMundo(el.x + lx * cr - lz * sr, el.z + lx * sr + lz * cr) - h0;
   const aLocal = q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * cr + dz * sr, z: -dx * sr + dz * cr }; };
@@ -78,7 +80,9 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, biom
   pueblo.generate(cfgGen);
   if (pueblo.waterMesh) pueblo.waterMesh.visible = false;
   g.traverse(o => { if (o.isMesh) { o.receiveShadow = true; } });
-  return { pueblo, grupo: g, destroy() { try { pueblo.destroy(); } catch (e) { /* nada */ } grupo.remove(g); } };
+  const aMundo = (x, z) => ({ x: el.x + x * cr - z * sr, z: el.z + x * sr + z * cr });
+  const arboles = (pueblo.arbolesVilla || []).map(a => Object.assign({}, a, aMundo(a.x, a.z)));
+  return { pueblo, grupo: g, aMundo, giro: r, arboles, destroy() { try { pueblo.destroy(); } catch (e) { /* nada */ } grupo.remove(g); } };
 }
 
 // Solares de los elementos del escenario con props.huella ([ancho, fondo] en m) que caen dentro del pueblo «el».
@@ -93,4 +97,24 @@ export function reservasDePueblo(esc, el, dentro) {
     pols.push([[-w, -f], [w, -f], [w, f], [-w, f]].map(([x, z]) => ({ x: o.x + x * c + z * s, z: o.z - x * s + z * c })));
   }
   return { pols, firma: pols.map(p => p.map(q => q.x.toFixed(1) + ',' + q.z.toFixed(1)).join(';')).join('|') };
+}
+
+// Especies para cada papel de los árboles de un pueblo «villa» (js/pueblo-piezas.js), según el bioma: pocas, porque cada
+// especie se genera y se dibuja aparte
+const ARBOLEDA = {
+  templado: { calle: ['roble_real', 'abedul_real'], sombra: 'roble_real', flor: 'cerezo', frutal: 'almendro', cipres: 'cipres', centenario: 'roble_real' },
+  otono: { calle: ['arce_rojo', 'abedul_real'], sombra: 'liquidambar', flor: 'arce_rojo', frutal: 'arce_rojo', cipres: 'cipres', centenario: 'roble_real' },
+  desierto: { calle: ['palmera_datilera', 'olivo'], sombra: 'olivo', flor: 'almendro', frutal: 'olivo', cipres: 'cipres', centenario: 'olivo' },
+  tropical: { calle: ['palmera_datilera'], sombra: 'ptt_jacaranda', flor: 'ptt_jacaranda', frutal: 'olivo', cipres: 'palmera_datilera', centenario: 'ptt_jacaranda' },
+  nevado: { calle: ['pinsapo', 'abedul_real'], sombra: 'pinsapo', flor: 'abedul_real', frutal: 'abedul_real', cipres: 'pinsapo', centenario: 'pinsapo' },
+  andaluz: { calle: ['olivo', 'cipres'], sombra: 'olivo', flor: 'almendro', frutal: 'olivo', cipres: 'cipres', centenario: 'olivo' }
+};
+const ALTO = { campo: 10, calle: 7.5, sombra: 7.5, flor: 5.6, frutal: 4.6, frutalito: 3.4, cipres: 8.5, centenario: 13 };
+/** Árboles del pueblo para Vegetacion.registrar (coordenadas del mundo); `sp` es la especie. */
+export function arbolesDePueblo(p, el, bioma, alturaMundo) {
+  const A = el.props.cfg.style === 'andaluz' && bioma !== 'nevado' ? ARBOLEDA.andaluz : ARBOLEDA[bioma] || ARBOLEDA.templado;
+  return p.arboles.map(a => {
+    const c = A[a.papel === 'frutalito' ? 'frutal' : a.papel] || A.calle, sp = Array.isArray(c) ? c[a.v < 0.7 ? 0 : c.length - 1] : c;
+    return { sp, v: a.v, x: a.x, y: alturaMundo(a.x, a.z) - 0.1, z: a.z, alto: ALTO[a.papel] * (0.85 + a.v * 0.32) * (sp === 'olivo' ? 0.75 : 1), rot: a.v * 40, tinte: 0.94 + (a.v * 7 % 1) * 0.12 };
+  });
 }

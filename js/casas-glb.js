@@ -335,11 +335,11 @@ const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/
       const [hw, hd] = MODELOS[modelo].huella;
       const base = Math.min((opts.ancho || hw) / hw, (opts.fondo || hd) / hd);
       let sx, sz, sy, giro;
-      if (opts.adosadas) {
+      if (opts.adosadas || c.adosadas) {
         const anchoObjetivo = c.anchoSlot || opts.ancho || hw;
         sx = anchoObjetivo / hw;
-        sz = base * (0.94 + 0.12 * h4);
-        sy = ((sx + sz) * 0.5) * (0.95 + 0.14 * h5);
+        sz = c.fondoSlot ? c.fondoSlot / hd * (0.98 + 0.06 * h4) : base * (0.94 + 0.12 * h4);
+        sy = ((sx + sz) * 0.5) * (0.95 + 0.14 * h5) * (c.fondoSlot ? 1.06 : 1);
         giro = c.rot || 0;
       } else if (modoVar === 'alineada') {
         sx = base * (0.90 + 0.18 * h3);
@@ -448,7 +448,20 @@ const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/
     return grupo;
   }
 
-  const CasasGLBLib = { BASE, TEXTURAS, MODELOS, ANDALUZAS, BASICOS, PIEZAS, cargar, construir, cargarPieza, construirPiezas, variantes, textura, hash01 };
+  // Boca de la chimenea de un modelo, en sus coordenadas: el centro de sus vértices más altos (hace falta haberlo cargado)
+  const cimas = {};
+  function chimenea(modelo) {
+    if (cimas[modelo] !== undefined) return cimas[modelo];
+    const pr = protos[modelo]; if (!pr) return null;
+    let y = -Infinity; const pts = [];
+    pr.cerca.forEach(p => { const a = p.geometria.attributes.position; for (let i = 0; i < a.count; i++) { const h = a.getY(i); if (h > y) y = h; } });
+    pr.cerca.forEach(p => { const a = p.geometria.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > y - 0.12) pts.push([a.getX(i), a.getZ(i)]); });
+    const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]), med = l => (Math.min(...l) + Math.max(...l)) / 2;
+    // si lo más alto es ancho, es la cumbrera y no una chimenea
+    return (cimas[modelo] = Math.max(...xs) - Math.min(...xs) > 1.8 || Math.max(...zs) - Math.min(...zs) > 1.8 ? null : { x: med(xs), y, z: med(zs) });
+  }
+
+  const CasasGLBLib = { BASE, TEXTURAS, MODELOS, ANDALUZAS, BASICOS, PIEZAS, cargar, construir, chimenea, cargarPieza, construirPiezas, variantes, textura, hash01 };
   if (typeof module !== 'undefined' && module.exports) module.exports = CasasGLBLib;
   if (root) root.CasasGLBLib = CasasGLBLib;
 })(typeof window !== 'undefined' ? window : globalThis);

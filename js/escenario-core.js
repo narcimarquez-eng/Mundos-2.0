@@ -1092,13 +1092,17 @@
     ] });
 
   const ESTILOS_PUEBLO = [['andaluz', 'Pueblo Andaluz (casas encaladas)'], ['l2_fantasy', 'Fantasía (Talking Island / Dion)'], ['european', 'Medieval Europeo (Gludio)'], ['frontier', 'Rural de Frontera (Floran)'], ['fortified', 'Bastión Fortificado (Oren)'], ['trade', 'Ciudad Comercial (Giran)'], ['dwarven', 'Aldea Enana de Piedra'], ['elven', 'Pueblo Élfico Sagrado']];
+  const FORMAS_VILLA = [['aldea', 'Aldea (sendas que se ramifican)'], ['calle_mayor', 'Calle mayor'], ['radial', 'Radial, con ronda'], ['anillos', 'Anillos alrededor de la plaza'], ['ladera', 'En ladera, por bancales']];
   registrarTipo({ id: 'pueblo', nombre: 'Pueblo completo', icono: '🏘', grupo: 'casas', forma: 'area', radioDefecto: 100,
     props: { radio: 100, nivel: 1, cfg: null, notas: '' },
     campos: [
       { k: 'cfg.style', n: 'Estilo arquitectónico', t: 'sel', op: ESTILOS_PUEBLO },
       { k: 'cfg.size', n: 'Tamaño (2 aldea – 5 ciudadela)', t: 'rango', min: 2, max: 5, paso: 1 },
       { k: 'cfg.casas', n: 'Modelo de casas', t: 'sel', op: [['variada', 'Variado (entramado, cabañas y piedra)'], ['andaluza', 'Andaluzas encaladas (4 modelos GLB)'], ['glb', 'Solo GLB (entramado + cabaña)'], ['casa_entramado', 'Solo Casa de Entramado (GLB)'], ['cabana', 'Solo Cabaña de Troncos (GLB)'], ['madera', 'Solo Cabañas de Madera artesanal'], ['original', 'Solo Piedra y tejado'], ['mixta', 'Mixto (piedra y madera)']] },
-      { k: 'cfg.trazado', n: 'Trazado de calles', t: 'sel', op: [['manzanas', 'Manzanas con parcelas'], ['adosadas', 'Casas unidas en hilera'], ['clasico', 'Clásico orgánico']] },
+      { k: 'cfg.trazado', n: 'Trazado de calles', t: 'sel', op: [['villa', 'Villa viva (orgánico, con plazuelas, huertos y vecinos)'], ['manzanas', 'Manzanas con parcelas'], ['adosadas', 'Casas unidas en hilera'], ['clasico', 'Clásico orgánico']] },
+      { k: 'cfg.forma', n: 'Forma de la villa', t: 'sel', op: [['auto', 'La que salga de la semilla']].concat(FORMAS_VILLA) },
+      { k: 'cfg.vida', n: 'Vecinos y ganado (villa; se ven en el visor y los juegos)', t: 'bool' },
+      { k: 'cfg.fiesta', n: 'Banderines de fiesta en la plaza (villa)', t: 'bool' },
       { k: 'cfg.casaVar', n: 'Variación de casas', t: 'sel', op: [['alta', 'Variada (texturas, tamaños y giros)'], ['libre', 'Orientación libre (90°/360°)'], ['alineada', 'Alineadas a la calle']] },
       { k: 'cfg.seed', n: 'Semilla', t: 'num', min: 1, max: 99999, paso: 1 },
       { k: 'cfg.hasWalls', n: 'Murallas defensivas', t: 'bool' },
@@ -1146,9 +1150,9 @@
     return {
       style, terrainType: r.pick(['plains', 'valley', 'hills']), relief: r.int(20, 60), seed: r.int(1, 99999), size,
       houseDensity: r.int(65, 95), specialCount: clamp(size * 2 + r.int(-1, 1), 2, 10), maxFloors: r.int(2, 3), roadWidth: 7.0,
-      trazado: 'manzanas', curve: Math.round(r.range(2, 9) * 2) / 2, treeDensity: r.int(55, 85),
+      trazado: 'villa', curve: Math.round(r.range(2, 9) * 2) / 2, treeDensity: r.int(55, 85),
       hasWalls: size >= 3, hasRiver: false, hasMagic: true, hasProps: true, hasLamps: true, hasFences: true, hasGardens: true,
-      time: 'day', rotation: 0, exits: []
+      time: 'day', rotation: 0, vida: true, exits: []
     };
   }
   function radioPueblo(size) { return 42 + size * 14 + 30; }
@@ -2512,6 +2516,7 @@
   // pueblo y cambia los puntos del camino que quedaban dentro por el recorrido por sus calles. Devuelve true si lo hace.
   function atravesarPueblo(esc, el, c) {
     const cfg = el.props.cfg; if (!cfg || c.puntos.length < 2) return false;
+    if (cfg.trazado === 'villa') cfg.trazado = 'manzanas'; // la pista cruza por calles rectas y la villa las tiene curvas
     const mu = muestrearCamino(c, 2), n = mu.length;
     let k0 = 0;
     mu.forEach((m, k) => { if (Math.hypot(m.x - el.x, m.z - el.z) < Math.hypot(mu[k0].x - el.x, mu[k0].z - el.z)) k0 = k; });
@@ -5745,7 +5750,7 @@
     const pueblos = [];
     const sP = buscarSitio(esc, rng, (x, z) => dentroM(x, z, 110) && dR(x, z) > 215 && bajo(x, z) && llano(esc, x, z, 30), 1500);
     if (sP) {
-      const cfg = cfgPuebloPorDefecto(rng.int(1, 99999), 2);
+      const cfg = Object.assign(cfgPuebloPorDefecto(rng.int(1, 99999), 2), { trazado: 'manzanas' });
       if (pal.pueblos) { // el estilo del bioma
         const st = rng.pick(pal.pueblos);
         Object.assign(cfg, st === 'andaluz' ? { style: 'andaluz', casas: 'andaluza', trazado: 'adosadas' } : { style: st }, { hasWalls: false, hasMagic: false });
@@ -5827,7 +5832,7 @@
         const x = q0.x + dx * D, z = q0.z + dz * D;
         if (!dentroM(x, z, R * (laxo ? 0.35 : 0.8))) continue;
         if (nivel.eje.some(q => q.s > tr1.s1 + 25 && Math.hypot(q.x - x, q.z - z) < (size === 2 && !laxo ? R + 6 : laxo ? R * 0.6 + 6 : R * 0.8 + 6))) continue;
-        const cfg = cfgPuebloPorDefecto(rng.int(1, 99999), size);
+        const cfg = Object.assign(cfgPuebloPorDefecto(rng.int(1, 99999), size), { trazado: 'manzanas' });
         const st = pal.pueblos ? rng.pick(pal.pueblos) : rng.pick(['andaluz', 'european']);
         Object.assign(cfg, st === 'andaluz' ? { style: 'andaluz', casas: 'andaluza', trazado: 'adosadas' } : { style: st }, { hasWalls: false, hasMagic: false, treeDensity: 40,
           rotation: Math.round(Math.atan2(q0.tz, q0.tx) * 180 / Math.PI) }); // ejes del pueblo a lo largo de la calle de los tejados

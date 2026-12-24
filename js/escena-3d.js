@@ -21,7 +21,8 @@ import { crearPlantioWeeds } from './geo/plantas-weeds.js';
 import { crearAfloramiento } from './geo/afloramientos.js';
 import { crearConstruccion } from './geo/construcciones.js';
 import { geoSaguaro, materialCactus } from './saguaro.js';
-import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, setLuzPueblos } from './pueblos3d.js';
+import { cargarGeneradorPueblos, construirPueblo, reservasDePueblo, arbolesDePueblo, setLuzPueblos } from './pueblos3d.js';
+import { VidaPueblo } from './pueblo-vida.js';
 import { setLuzFaroles, encendidoPorDia, focoDeFarol, crearHalos } from './farolas.js';
 import { sombraSencilla } from './pieza-sencilla.js';
 import { RepartoLejano } from './reparto-lejano.js';
@@ -5091,7 +5092,7 @@ export class Escena3D {
       if (!g) continue;
       try {
         const rs = reservasDePueblo(this.esc, el, E.dentroTerrenoPueblo);
-        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null);
+        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null, { arbolesFuera: true });
         p.firmaReservas = rs.firma;
         unaPasada(p.grupo);
         p._ver = (this._verPueblos = (this._verPueblos || 0) + 1);
@@ -5101,6 +5102,15 @@ export class Escena3D {
         this.pueblosVivos.set(el.id, p);
         if (this.sdk) this.sdk.sincronizarPueblosVivos();
         g.traverse(o => { if (o.userData.maqueta) o.visible = false; });
+        if (p.pueblo.plano) { // trazado «villa»: árboles del motor, hierba que respeta calles y huertos, vecinos y ganado
+          const bioma = this.esc.terreno.bioma;
+          this.vegetacion.registrar('pueblo:' + el.id, arbolesDePueblo(p, el, bioma, (x, z) => E.alturaEn(this.esc, x, z)).filter(a => arbolModelo(a.sp)).map(a => {
+            const m = arbolModelo(a.sp);
+            return Object.assign(a, { e: m.ezTree ? a.sp + '#' + Math.floor(a.v * 97) % VARIANTES_EZ : a.sp, color: colorBotanicoArbol(a.sp, a.v, 0.6) });
+          }));
+          this.pradera.invalidar();
+          if (el.props.cfg.vida !== false && !this.o.editor) p.vida = new VidaPueblo(this, p, (x, z) => E.alturaEn(this.esc, x, z));
+        }
       } catch (e) { console.warn('Pueblo', el.nombre, e); this.pueblosVivos.set(el.id, { destroy() {} }); }
       construido = true;
       if (this.o.alCambiar) this.o.alCambiar();
@@ -5120,6 +5130,8 @@ export class Escena3D {
   _quitarPueblo(id) {
     const p = this.pueblosVivos && this.pueblosVivos.get(id);
     if (!p) return;
+    if (p.vida) p.vida.destruir();
+    if (p.pueblo && p.pueblo.plano) { this.vegetacion.quitar('pueblo:' + id); this.pradera.invalidar(); }
     p.destroy(); this.pueblosVivos.delete(id);
     this._verPueblos = (this._verPueblos || 0) + 1;
     if (this.sdk) this.sdk.sincronizarPueblosVivos();
@@ -5480,6 +5492,7 @@ export class Escena3D {
         if (vivo && vivo.pueblo) {
           if (vivo.pueblo.update) vivo.pueblo.update(tj);
           if (camara && vivo.pueblo.updateTreeLod) vivo.pueblo.updateTreeLod(camara);
+          if (camara && vivo.vida) vivo.vida.actualizar(dt, camara);
         }
       }
     }

@@ -976,10 +976,37 @@ function resolvePoiSpec(E, rawType, poi) {
   return null;
 }
 
+// Props de un village_cluster en el Blueprint → cfg del pueblo
+const PUEBLO_EN = {
+  style: { andalusian: 'andaluz', fantasy: 'l2_fantasy', medieval: 'european', rural: 'frontier', commercial: 'trade' },
+  layout: { organic: 'villa', living: 'villa', blocks: 'manzanas', rows: 'adosadas', classic: 'clasico' },
+  form: { hamlet: 'aldea', main_street: 'calle_mayor', rings: 'anillos', hillside: 'ladera' }
+};
+const PUEBLO_CLAVES = {
+  style: 'style', size: 'size', seed: 'seed', layout: 'trazado', form: 'forma', houses: 'casas', walls: 'hasWalls', gardens: 'hasGardens', lamps: 'hasLamps',
+  people: 'vida', festive: 'fiesta', houseDensity: 'houseDensity', treeDensity: 'treeDensity', maxFloors: 'maxFloors', roadWidth: 'roadWidth'
+};
+function cfgDePueblo(props) {
+  const cfg = Object.assign({}, props.cfg);
+  for (const [k, n] of Object.entries(PUEBLO_CLAVES)) {
+    if (props[k] == null) continue;
+    const v = PUEBLO_EN[k] && PUEBLO_EN[k][props[k]] || props[k];
+    cfg[n] = n === 'size' ? clamp(Math.round(Number(v)) || 3, 2, 5) : v;
+  }
+  if (cfg.style === 'andaluz' && !cfg.casas) cfg.casas = 'andaluza';
+  return Object.keys(cfg).length ? cfg : null;
+}
+
 let _ENucleo = null; // núcleo del escenario (catálogos como CONSTRUCCIONES), fijado por crearWorldAPI
 function translatePoiProps(semanticType, userProps, baseProps) {
   const out = Object.assign({}, baseProps);
   if (!userProps || typeof userProps !== 'object') return out;
+  if (semanticType === 'village_cluster' || semanticType === 'pueblo') {
+    const cfg = cfgDePueblo(userProps);
+    userProps = Object.assign({}, userProps);
+    for (const k in PUEBLO_CLAVES) delete userProps[k];
+    if (cfg) userProps.cfg = cfg;
+  }
   const alias = {
     style: 'estilo',
     realistic: 'realista',
@@ -1465,6 +1492,8 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   }
 
   if (spec.isVillage && typeof E.prepararPueblo === 'function') {
+    // la villa asienta el terreno en todo el pueblo, no solo en la plaza
+    if (el.props.cfg && el.props.cfg.trazado === 'villa' && poi.radius == null && !(poi.props && (poi.props.radius || poi.props.radio))) el.props.radio = E.radioPueblo(el.props.cfg.size);
     E.prepararPueblo(esc, el);
   }
 
@@ -1544,6 +1573,12 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng, notes) {
     const a = resolvePathEndpoint(E, esc, pathCfg.from, placedById);
     const b = resolvePathEndpoint(E, esc, pathCfg.to, placedById);
     if (!a || !b) return null;
+    // Un camino a una villa se traza hasta el borde de sus calles, no hasta la plaza: dentro mandan ellas
+    const enBorde = (q, otro) => {
+      if (!q.el || q.el.tipo !== 'pueblo' || !q.el.props.cfg || q.el.props.cfg.trazado !== 'villa' || E.dentroTerrenoPueblo(q.el, otro.x, otro.z)) return;
+      const s = E.puntoSalidaPueblo(q.el, E.anguloLocalPueblo(q.el, otro.x, otro.z)); q.x += (s.x - q.x) * 0.985; q.z += (s.z - q.z) * 0.985;
+    };
+    const centroA = { x: a.x, z: a.z }; enBorde(a, b); enBorde(b, centroA);
     refA = a.el ? String((a.el.props && a.el.props._bpId) || a.el.id) : null;
     refB = b.el ? String((b.el.props && b.el.props._bpId) || b.el.id) : null;
 
@@ -2299,6 +2334,7 @@ export function getBlueprintSchema(E) {
           dungeonMaterials: 'para wall/floor/ceiling/corridor* de un dungeon: ' + Object.keys(MAZMORRA_EN.materiales).join(' | '),
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeBasin: 'Un lake excava su vaso al cargar. waterDepth = metros de agua en el centro (por defecto, según el radio); keepCliffs: true conserva las paredes que toque (lago al pie de una cascada); carveBasin: false no excava (úsalo solo si el relieve ya trae el hueco).',
+          village: 'props de village_cluster: { style: andaluz | european | l2_fantasy | frontier | fortified | trade | dwarven | elven, size: 2 (aldea) .. 5 (ciudadela), seed, layout: organic (por defecto: calles orgánicas, plazuelas, huertos, corrales, lavadero, lonja, granero, molino, cementerio, parque, vecinos y ganado) | blocks | rows | classic, form (solo organic): auto | hamlet | main_street | radial | rings | hillside, walls: bool, gardens: bool, lamps: bool, people: bool (vecinos y ganado; false si el juego pone los suyos), festive: bool (banderines), houseDensity 0..100, treeDensity 0..100 }. Los paths con from/to a su id se enganchan solos a sus calles. Ocupa un cuadrado de lado max(240, 214 + 28·size) m: déjale sitio',
           roadGates: 'roadGates: true (en props) en un village_cluster amurallado = la muralla abre sus puertas justo donde la cruzan los paths. Pónselo siempre que un path entre en el pueblo; sin él, las puertas siguen sus calles y un path puede acabar contra el muro',
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
@@ -2610,6 +2646,12 @@ export function crearWorldAPI(ctx) {
           base.source = el.props.source || 'polyhaven';
           base.assetId = el.props.assetId || el.props.polyHavenId || '';
           if (el.props.targetHeight > 0) base.targetHeight = round2(el.props.targetHeight);
+        }
+        if (el.tipo === 'pueblo' && el.props && el.props.cfg) { // con toda su configuración: recargado sale el mismo pueblo
+          const props = Object.assign({}, base.props, { cfg: deepClone(el.props.cfg) });
+          delete props.cfg.exits; for (const k in PUEBLO_CLAVES) { delete props[k]; delete base[k]; }
+          if (el.props.puertasCaminos) props.roadGates = true;
+          base.props = props;
         }
         if (el.tipo === 'animales' && el.props) { Object.assign(base, manadaABlueprint(E, el.props), { exact: true }); for (const k of ['props', 'rotation', 'kind', 'especie']) delete base[k]; if (base.temper == null || el.props.caracter === 'auto') delete base.temper; }
         if ((el.tipo === 'plantio' || el.tipo === 'afloramiento' || el.tipo === 'construccion') && el.props) {
@@ -3168,6 +3210,17 @@ export function crearWorldAPI(ctx) {
           else patchWarnings.push(`updatePaths: "${v.nombre}" se queda como estaba: extremos inválidos.`);
           esc.caminos.splice(0, esc.caminos.length, ...resto);
         });
+
+        // Los caminos nuevos que llegan a un pueblo se enganchan a sus calles; las salidas de los demás se conservan
+        if (roadsDirty) for (const el of esc.elementos) {
+          if (el.tipo !== 'pueblo' || !el.props.cfg) continue;
+          const antes = el.props.cfg.exits || [];
+          if (!E.conectarCaminosPueblo(esc, el)) continue;
+          const nuevas = el.props.cfg.exits;
+          el.props.cfg.exits = antes.filter(s => esc.caminos.some(c => c.id === s.roadId) && !nuevas.some(n => n.roadId === s.roadId)).concat(nuevas);
+          if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(el);
+          sdkDirty = true;
+        }
 
         if (Array.isArray(patch.place)) patch.place.forEach((item, k) => {
           const c = expandPlace(E, esc, item, k, placedById, placedSolids);
