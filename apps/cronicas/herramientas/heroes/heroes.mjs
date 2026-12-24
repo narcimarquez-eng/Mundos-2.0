@@ -14,5 +14,7 @@ export const HEROES = {
   gromak: { persona: 'p_gromak', conjunto: 'c_SR_pesada', sin: ['blenderWeapon'], arma: 29, clips: { idle: 'Idle', walk: 'Walk', run: 'run', hit: 'Hit', victory: 'ruge', greataxe_titan_arc: 'tajo', earthshaker_combo: 'sismo', overhead_cleave: 'salto' } },
   orco_saqueador: { persona: 'p_gromak', conjunto: 'c_D_ligera', piel: '#6b7a3e', de: { hombreras: 'c_D_pesada' }, sin: ['blenderBow', 'blenderQuiver', 'blenderHelmet'], arma: 23, clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', overhead_cleave: 'Attack' } },
   orco_flechero: { persona: 'p_gromak', conjunto: 'c_D_ligera', piel: '#7d8650', clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', archery: 'Attack' } },
-  orco_brujo: { persona: 'p_gromak', conjunto: 'c_D_mago', piel: '#5f7350', ropa: [70, 175, 285, 0.8], baston: ['Idle', 'Walk'], clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', ultimate_beam: 'ElementalShot' } }
+  orco_brujo: { persona: 'p_gromak', conjunto: 'c_D_mago', piel: '#5f7350', ropa: [70, 175, 285, 0.8], baston: ['Idle', 'Walk'], clips: { idle: 'Idle', walk: 'Walk', hit: 'Hit', ultimate_beam: 'ElementalShot' } },
+  // El jefe de la Cripta: un Guardián muerto, con la piel gris azulada y el dorado de la armadura apagado en plata
+  velador: { persona: 'p_riven', conjunto: 'c_C_pesada', piel: '#8ea3b4', ropa: [15, 62, 205, 0.8], clips: { idle: 'Idle', walk: 'Walk', run: 'run', hit: 'Hit', victory: 'ruge', sword_heavy_cleave: 'tajo', earthshaker_combo: 'sismo', overhead_cleave: 'salto', normal_heavy: 'barrido', ultimate_beam: 'soplo' } }
 };

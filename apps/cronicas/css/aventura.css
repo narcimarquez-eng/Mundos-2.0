@@ -297,3 +297,7 @@ body.av-tactil .av-b-salir { font-size: 0; } body.av-tactil .av-b-salir::before 
 .av-d li.av-falta::before { content: '·'; color: #ccc; }
 .av-m-destino { border-color: #fff; background: #b9791a; box-shadow: 0 0 0 4px rgba(255,200,90,0.35), 0 0 14px #ffc75a; z-index: 3; animation: av-late 1.6s ease-in-out infinite; }
 @keyframes av-late { 50% { box-shadow: 0 0 0 9px rgba(255,200,90,0.12), 0 0 20px #ffc75a; } }
+/* Plano de la Cripta */
+.av-m-cripta { text-align: center; }
+.av-m-cripta canvas { display: block; margin: 0 auto; height: min(56vh, 640px); width: auto; max-width: 100%; aspect-ratio: 1; border: 1px solid rgba(214, 178, 110, 0.35); border-radius: 4px; }
+.av-m-cripta p { margin: 8px 0 0; font-size: 13px; opacity: 0.8; }

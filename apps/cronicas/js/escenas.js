@@ -40,6 +40,11 @@ export const ESCENAS = {
     { de: [-186, -118, 11], a: [-181, -122, 7], mira: [-162, -134, 2], texto: 'Los tres braseros arden, y su luz se ve desde todo el valle. También la ha visto quien los apagó.' },
     { jefe: true, texto: 'Gromak, caudillo de los orcos del Umbral. A Vharek le prometió poder si rompía su juramento.' }
   ],
+  // La Cripta de los Doce (cripta-escena.js): los dos planos se encuadran donde esté Orvan
+  velador: [
+    { jefe: true, lejos: true, texto: 'Doce tumbas y ningún nombre en la decimotercera. Alguien las ha velado todos estos siglos.' },
+    { jefe: true, texto: 'Orvan juró guardar a los Doce. Nadie vino a relevarlo, y nadie se acordó de él.' }
+  ],
   // Las doce hogueras encendidas (de noche; doce.js)
   doce: [
     { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },

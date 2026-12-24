@@ -1,18 +1,20 @@
 // Los jefes de los Sellos (datos y reglas en jefes.js). Aquí, lo común a todos y Raigón y Ondina: sus modelos, hechos por
-// código, y lo que hacen. Gromak está en jefes-gromak.js.
+// código, y lo que hacen. Gromak está en jefes-gromak.js, y Orvan (el de la Cripta), en jefes-velador.js.
 // `G` es el GestorEnemigos (enemigos.js), que los trata como a un enemigo más: fijarlos, herirlos, barra y sombras. Lo que
 // necesitan del mundo (el haz de los tótems, los cristales) está en `G.mundo`; lo que pasa se cuenta con `G.al.jefeSello`.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { JEFES, CORAZA, parte, distanciaATramo, componerCancion, responder } from './jefes.js';
 import { crearGromak, iaGromak, morirGromak, despedirSecuaces } from './jefes-gromak.js';
+import { crearVelador, iaVelador, morirVelador, golpeVelador } from './jefes-velador.js';
 
 const { clamp, lerp } = THREE.MathUtils, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const de = s => ({ sello: s, vida: JEFES[s].vida, dano: JEFES[s].dano, vel: 0, aggro: 0, rango: 7 });
 export const TIPOS_JEFES = {
   raigon: { ...de('bosque'), radio: 2.1, velPersigue: 3.5, crear: crearRaigon },
   ondina: { ...de('cascada'), radio: 1.9, velPersigue: 5.5, crear: crearOndina },
-  gromak: { ...de('bastion'), radio: 1.1, velPersigue: 4.4, crear: crearGromak } // enemigos.js le pone su modelo animado
+  gromak: { ...de('bastion'), radio: 1.1, velPersigue: 4.4, crear: crearGromak }, // enemigos.js les pone su modelo animado
+  velador: { ...de('cripta'), radio: 0.9, velPersigue: 4.6, crear: crearVelador }
 };
 export const RECORTE_JEFES = { radio: 13, alto: 3, distancia: { movil: 190, equilibrado: 240, cinematografico: 300 } };
 
@@ -422,11 +424,12 @@ function emerger(G, e, dt, hondo, color) {
   if (k < 1 && Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 0.3, e.pos.z, { n: 3, color, vel: 4, subida: 2, vida: 1, tam: 0.45, gravedad: 9, dispersion: 4, dispY: 0.1 });
 }
 
-export function iaJefe(G, e, dt, jugador, dist, dx, dz) { ({ raigon: iaRaigon, ondina: iaOndina, gromak: iaGromak })[e.tipo](G, e, dt, jugador, dist, dx, dz); }
+export function iaJefe(G, e, dt, jugador, dist, dx, dz) { ({ raigon: iaRaigon, ondina: iaOndina, gromak: iaGromak, velador: iaVelador })[e.tipo](G, e, dt, jugador, dist, dx, dz); }
 
 // Lo que le llega de un golpe. Avisa la primera vez que se da en duro.
 export function filtroJefe(G, e, dano) {
   if (e.estado === 'nace') return 0;
+  if (e.tipo === 'velador') return golpeVelador(G, e, dano);
   const herido = e.estado === 'quemado' || e.estado === 'cuajada';
   if (!herido && (e.duros = (e.duros || 0) + 1) % 6 === 1) contar(G, e, 'duro');
   return Math.max(1, Math.round(dano * (herido ? CORAZA.herida : CORAZA.dura)));
@@ -437,6 +440,7 @@ export function morirJefe(G, e, dt) {
   if (e.tMuerto <= dt * 1.5) { G.pinchos.limpiar(); G.zarzas.limpiar(); G.chorros.parar(); olvidar(G, e); if (G.duelo === e) G.duelo = null; }
   const u = e.modelo.userData, t = e.tMuerto;
   if (e.tipo === 'gromak') morirGromak(G, e, dt);
+  else if (e.tipo === 'velador') morirVelador(G, e, dt);
   else if (e.tipo === 'raigon') {
     e.estado = 'dormido'; e.flash = 0; animarRaigon(G, e, dt, 'dormido', 0, 2); u.savia.emissiveIntensity = Math.max(0, 3 - t) * 2; e.modelo.position.y = e.pos.y - Math.pow(clamp((t - 1.6) / 2.4, 0, 1), 2) * 7;
     if (t < 3.6 && Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 1 + Math.random() * 4, e.pos.z, { color: Math.random() < 0.7 ? '#a8ff7a' : '#e8ffc0', vel: 1, subida: 1.6, vida: 1.8, tam: 0.24, dispersion: 4, dispY: 0.4 });

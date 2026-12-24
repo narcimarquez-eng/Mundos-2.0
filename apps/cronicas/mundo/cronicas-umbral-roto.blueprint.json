@@ -544,6 +544,23 @@
       }
     },
     {
+      "id": "cripta_doce",
+      "type": "dungeon",
+      "pos": {
+        "x": -170,
+        "z": -175
+      },
+      "exact": true,
+      "rotation": 32,
+      "props": {
+        "seed": 39,
+        "rooms": 18,
+        "floors": 2,
+        "style": "cripta",
+        "cathedrals": 1
+      }
+    },
+    {
       "id": "aguja_bastion_1",
       "type": "outcrop",
       "style": "sandstone",

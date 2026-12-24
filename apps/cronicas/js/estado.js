@@ -3,6 +3,7 @@
 
 import { crearEncargos, sanearEncargos } from './encargos.js';
 import { favoresNuevos, sanearFavores } from './favores.js';
+import { criptaNueva, sanearCripta } from './cripta.js';
 import { comercioNuevo, sanearComercio, comidaDe } from './comercio.js';
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
@@ -34,7 +35,7 @@ export const AJUSTES = {
   multContra: 1.6,          // el primer tajo tras una esquiva perfecta
   tiempoContra: 2.6,        // s para aprovecharlo
   tiempoLento: 0.8,         // s que los enemigos van a cámara lenta tras una esquiva perfecta
-  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60, raigon: 150, ondina: 180, gromak: 210 },
+  ecos: { centinela: 12, acolito: 14, bestia: 16, arquero: 14, lobo: 7, presa: 8, jabali: 18, oso: 60, ciervo: 45, dragon: 220, campeon: 90, cofre: 40, sello: 60, raigon: 150, ondina: 180, gromak: 210, velador: 260 },
   ecosNoche: 1.5            // de noche hay más criaturas y sus ecos valen más
 };
 
@@ -94,7 +95,7 @@ export function crearEstadoJugador(guardado, heroe) {
   const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
   const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
   const esenciaMax = AJUSTES.esenciaBase;
-  const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (g.frascos || 0);
+  const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (rel.includes('caliz') ? 1 : 0) + (g.frascos || 0);
   return {
     vida: vidaMax, vidaMax,
     estamina: estaminaMax, estaminaMax,
@@ -106,6 +107,8 @@ export function crearEstadoJugador(guardado, heroe) {
     costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
     costeLanza: (est.costeLanza || 1) * (rel.includes('perla') ? 0.7 : 1),
     multCura: rel.includes('savia') ? 1.25 : 1, // lo que curan los viales
+    vela: rel.includes('vela'), // Vela de Orvan: al caer, se levanta una vez; vuelve a arder al descansar
+    velaUsada: false,
     multSobrecargaDura: rel.includes('cuerno') ? 1.4 : 1,
     multContra: est.multContra || AJUSTES.multContra,
     ritmo: est.ritmo || 1, alcance: est.alcance || 0, remate: est.remate || 0, espalda: est.espalda || 1, flechas: !!est.flechas, rebotes: est.rebotes || 0,
@@ -127,7 +130,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela']) j[k] = n[k];
   return j;
 }
 
@@ -185,7 +188,11 @@ export function recibirDano(j, cantidad) {
   if (j.muerto || j.iframes > 0 || cantidad <= 0) return 0;
   const d = Math.min(j.vida, Math.max(1, Math.round(cantidad * j.armadura)));
   j.vida -= d;
-  if (j.vida <= 0) { j.vida = 0; j.muerto = true; }
+  if (j.vida <= 0) {
+    j.vida = 0;
+    if (j.vela && !j.velaUsada) { j.velaUsada = true; j.vida = Math.round(j.vidaMax / 2); j.iframes = 1.6; } // Vela de Orvan
+    else j.muerto = true;
+  }
   return d;
 }
 
@@ -215,7 +222,7 @@ export function descansar(j) {
   j.vida = j.vidaMax;
   j.estamina = j.estaminaMax;
   j.viales = j.vialesMax;
-  j.muerto = false;
+  j.muerto = false; j.velaUsada = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -353,6 +360,7 @@ export function crearPartida() {
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
+    cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
     notas: [],
     tiempoJuego: 0
   };
@@ -387,6 +395,7 @@ export function deserializarPartida(texto) {
     Object.assign(p, sanearComercio(o));
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
+    p.cripta = sanearCripta(o.cripta);
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero

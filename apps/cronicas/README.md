@@ -224,6 +224,30 @@ Las pruebas de los tres Sellos despiertan a un jefe, y el Sello brilla al vencer
 - Los modelos de Raigón y Ondina se hacen por código (corteza con la textura de Poly Haven del motor; Ondina, un tubo que se rehace en cada fotograma). No añaden descargas ni luces.
 - Gromak (`js/jefes-gromak.js`) usa un modelo animado, `modelos/gromak.glb`. Su explanada y sus tres pebeteros, que salen del suelo al arder los braseros, están en `FRAGUA` y `PEBETEROS` (`js/jefes.js`).
 
+## La Cripta de los Doce (`js/cripta.js`, `js/cripta-escena.js`)
+
+Mazmorra opcional de dos pisos, hecha con el generador del motor. Su puerta está en el Bastión, junto a las ruinas, con un velo de
+runas que se deshace al vencer a Gromak. No hace falta para acabar la historia: sale en el diario, en el mapa y en la brújula.
+
+- **Tres lámparas votivas** (Aldara, Teón y Nadir). Con la sala despejada se encienden: curan, guardan, prenden el arma 40 s (un 40 %
+  más de daño a los esqueletos) y son el sitio donde se despierta al caer. Descansar en una encendida devuelve a los enemigos de las
+  otras salas. Con las tres se abre la puerta alta de la catedral.
+- **Cofres y llave**: la llave de la cámara del tesoro está en una capilla. Dentro, el *Cáliz de los Doce* (+1 vial). En la última
+  lámpara espera **Urzog, Saqueador de Tumbas**.
+- **Orvan, el Velador** (`js/jefes-velador.js`), en la nave. Su armadura está helada: solo le hiere un arma que arda, y se prende al
+  pasar junto a un pebetero encendido (11 s; el pebetero tarda 13 en volver). Cada cinco ataques sopla el frío y lo apaga todo: con
+  bastante daño de fuego mientras alza la espada se le rompe la guardia, y si no, toca alejarse. A media vida levanta a tres muertos.
+  Deja la *Vela del Velador*: levanta una vez al caer, hasta el próximo descanso.
+- El mapa (M) enseña dentro el plano de lo descubierto, por pisos, y la guía sigue el camino real por los pasillos.
+
+Cómo está hecho: `cripta.js` son las reglas, sin Three.js (con `test/cripta.test.js`); `cripta-escena.js`, bajar, subir, lámparas,
+velos, guía y plano; `cripta-enemigos.js`, el gestor de enemigos de dentro (rutas por la rejilla de la mazmorra, sin ver ni pegar a
+través de los muros). `aventura.js` usa dentro un fotograma aparte (`_actualizarDentro`): el reino espera quieto.
+
+El plano va hecho en `mundo/cripta.plano.json`, no como semilla: el generador ordena listas con `sort(() => rnd() - 0.5)`, y con eso una
+misma semilla puede dar planos distintos según el navegador. Si cambias las opciones del POI `cripta_doce`, vuelve a guardarlo con
+`node apps/cronicas/herramientas/cripta/plano.mjs` y mira la prueba, que comprueba que todo se alcanza.
+
 ## Las doce hogueras (`js/doce.js`, `js/apagadas.js`)
 
 Después de vencer al Guardián, el Ermitaño pide encender las seis hogueras que se apagaron. Las cenizas están en el mapa desde el
@@ -371,6 +395,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
+| `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
@@ -428,6 +453,7 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/esqueleto_arquero.glb` | Arquero Caído (arco de los titanes, Bastión) | `esqueleto_arquero/esqueleto_arquero_animado.glb`: piezas unidas (16 → 3 órdenes de dibujo), de 45.000 a 18.000 triángulos y de 2,8 a 0,6 MB. Ver [`herramientas/arqueros/`](herramientas/arqueros/unir-piezas.mjs) |
 | `modelos/orco_flechero.glb` | Arquero del Umbral (bosque, cascada, agujas) | Igual: 18.000 triángulos, 0,4 MB |
 | `modelos/gromak.glb` | Gromak, jefe del Sello del Bastión | Igual: 38.000 triángulos, 0,9 MB |
+| `modelos/velador.glb` | Orvan, jefe de la Cripta | Igual, receta `velador` de `herramientas/heroes/heroes.mjs`: 0,9 MB. Solo se descarga al bajar a la Cripta |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
 | `modelos/lobo.glb` | Lobo del Umbral | Lobo de Salón 3D: una malla, 8.000 triángulos, 0,3 MB. Ver [`herramientas/fauna/`](herramientas/fauna/preparar.mjs) |
 | `modelos/dragon.glb` | Brasa, la última dragona | Dragón de Salón 3D, igual: 8.200 triángulos, 0,5 MB |

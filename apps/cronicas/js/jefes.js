@@ -1,4 +1,4 @@
-// Los jefes de los tres Sellos: datos y reglas (sin Three.js ni DOM), probado en test/jefes.test.js.
+// Los jefes de los tres Sellos (y el de la Cripta): datos y reglas (sin Three.js ni DOM), probado en test/jefes.test.js.
 // La prueba de cada Sello despierta a su jefe, y al vencerlo el Sello brilla. Se vencen con lo que la prueba enseñó:
 //  · Raigón (bosque): la corteza para casi todos los golpes. Hay que atraerlo hasta el haz de luz de los tótems, que se la
 //    quema; mientras le crece otra vez se le puede herir. El haz tarda en recuperarse.
@@ -33,6 +33,15 @@ export const JEFES = {
     duro: 'Su armadura para los golpes: haz que embista contra un pebetero encendido', alto: 2.6, plano: 0.62,
     herido: '¡Tiene la armadura al rojo! Golpéalo ahora', crece: 'La armadura se enfría. Ese pebetero tardará en volver a arder', duerme: 'Gromak vuelve a montar guardia',
     fin: 'Gromak ha caído', finLema: 'El fuego del juramento vuelve a tener dueño'
+  },
+  // El de la Cripta de los Doce (cripta.js): no guarda ningún Sello y es opcional
+  cripta: {
+    tipo: 'velador', nombre: 'Orvan, el Velador', lema: 'El que juró velar a los Doce', color: '#9fdcff', vida: 1150, dano: 24,
+    entra: 27, sale: 85, reliquia: 'vela', escena: 'velador',
+    texto: 'Vence a Orvan: solo le hiere un arma que arda. Préndela en los pebeteros de la nave',
+    duro: 'Su armadura está helada: prende tu arma en un pebetero de la nave', alto: 2.2, plano: 0.55,
+    herido: '¡Le has roto la guardia! Golpéalo ahora', crece: 'Orvan vuelve a alzar la guardia', duerme: 'Orvan vuelve a su vela',
+    fin: 'Orvan descansa', finLema: 'Su guardia ha terminado'
   }
 };
 // Lo que le llega de cada golpe según esté protegido o herido, y lo que dura herido

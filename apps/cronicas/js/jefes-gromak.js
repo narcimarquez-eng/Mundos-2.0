@@ -19,9 +19,10 @@ export function crearGromak() {
   m.castShadow = true; g.add(m); g.userData = { altura: 3.1 }; return g;
 }
 
-const clip = (e, n, o) => { const an = e.modelo.userData.anim; if (an) an.reproducir(n, o); };
+export const clip = (e, n, o) => { const an = e.modelo.userData.anim; if (an) an.reproducir(n, o); };
 // Ataque que da a los `dur` segundos justos
-function golpe(e, n, dur) { const t = GOLPE[n]; clip(e, n, { unaVez: true, reiniciar: true, fundido: 0.12, desde: Math.max(0, t - dur), velocidad: Math.min(1, dur > t ? t / dur : 1) }); }
+export function golpeEn(e, n, t, dur) { clip(e, n, { unaVez: true, reiniciar: true, fundido: 0.12, desde: Math.max(0, t - dur), velocidad: Math.min(1, dur > t ? t / dur : 1) }); }
+const golpe = (e, n, dur) => golpeEn(e, n, GOLPE[n], dur);
 const enTemplete = (x, z, m = 0) => Math.hypot(x - FRAGUA.templete.x, z - FRAGUA.templete.z) < FRAGUA.templete.r + m;
 const cabe = (x, z) => Math.hypot(x - FRAGUA.x, z - FRAGUA.z) < BORDE && z < -122.5 && !enTemplete(x, z);
 
@@ -36,7 +37,7 @@ function mover(G, e, dt, x, z, vel) {
 }
 
 function polvo(G, x, z, n, color = '#b09a80') { G.vfx.emitir(x, G.alturaEn(x, z) + 0.2, z, { n, color, vel: 5, subida: 1.5, vida: 0.9, tam: 0.45, gravedad: 6, dispersion: 1.6 }); }
-function onda(G, e, radio, dur, fuerza) { G.ondas.push({ e, x: e.pos.x, z: e.pos.z, fx: G.vfx.onda(e.pos.x, e.pos.z, { radio, dur, color: '#ff8a3a' }), dano: false, fuerza }); }
+export function onda(G, e, radio, dur, fuerza, color = '#ff8a3a') { G.ondas.push({ e, x: e.pos.x, z: e.pos.z, fx: G.vfx.onda(e.pos.x, e.pos.z, { radio, dur, color }), dano: false, fuerza }); }
 
 function prepara(G, e, tipo, dur, jp) {
   pasar(e, 'prepara'); const a = e.ataqueActual = { tipo, dur }, x = e.pos.x, z = e.pos.z;
@@ -147,9 +148,9 @@ export function iaGromak(G, e, dt, jugador, dist, dx, dz) {
 }
 
 // La armadura al rojo: con el color del material, así no hay que compilar nada en plena pelea
-function tenir(e, dt, rojo) {
+export function tenir(e, dt, rojo, normal = NORMAL, alRojo = ROJO) {
   if (!e._mats) { e._mats = []; e.modelo.traverse(o => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); o.userData.matPropio = true; e._mats.push(o.material); } }); }
-  e._rojo = (e._rojo || 0) + ((rojo ? 0.75 + 0.25 * Math.sin(e.t * 7) : 0) - (e._rojo || 0)) * Math.min(1, dt * (rojo ? 9 : 1.6)); for (const m of e._mats) m.color.lerpColors(NORMAL, ROJO, e._rojo);
+  e._rojo = (e._rojo || 0) + ((rojo ? 0.75 + 0.25 * Math.sin(e.t * 7) : 0) - (e._rojo || 0)) * Math.min(1, dt * (rojo ? 9 : 1.6)); for (const m of e._mats) m.color.lerpColors(normal, alRojo, e._rojo);
 }
 
 export function morirGromak(G, e, dt) {

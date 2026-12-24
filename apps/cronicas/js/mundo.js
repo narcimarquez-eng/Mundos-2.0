@@ -40,7 +40,9 @@ const RELIQUIAS = {
   llama: { nombre: 'Llama de los Doce', desc: '+25 % de daño' },
   savia: { nombre: 'Savia de Raigón', desc: 'Los viales curan un 25 % más' },
   perla: { nombre: 'Perla de Ondina', desc: 'La Lanza Arcana cuesta un 30 % menos de aliento' },
-  cuerno: { nombre: 'Cuerno de Gromak', desc: 'La Sobrecarga dura un 40 % más' }
+  cuerno: { nombre: 'Cuerno de Gromak', desc: 'La Sobrecarga dura un 40 % más' },
+  caliz: { nombre: 'Cáliz de los Doce', desc: '+1 vial de curación' },
+  vela: { nombre: 'Vela de Orvan', desc: 'Al caer te levantas con media vida, una vez entre descanso y descanso' }
 };
 
 // Braseros del Juramento (Bastión) y Antorchas del Viento (Desfiladero de las Agujas)

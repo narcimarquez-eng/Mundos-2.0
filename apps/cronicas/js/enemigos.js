@@ -136,7 +136,7 @@ function crearGuardian() {
 }
 
 // Modelo animado por defecto de cada tipo (clave de MODELOS en modelos.js)
-const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', gromak: 'gromak', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon', jabali: 'jabali', oso: 'oso', ciervo: 'ciervoEspectral' };
+const MODELO_POR_TIPO = { centinela: 'esqueleto', acolito: 'chaman', gromak: 'gromak', velador: 'velador', bestia: 'bestia', arquero: 'esqueletoArquero', lobo: 'lobo', dragon: 'dragon', jabali: 'jabali', oso: 'oso', ciervo: 'ciervoEspectral' };
 
 function crearAnimado(datos) {
   const anim = new ModeloAnimado(datos);

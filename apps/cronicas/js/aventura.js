@@ -30,6 +30,7 @@ import { DICHOS, TOTAL_HOGUERAS, APAGADAS, estadoDoce, aceptarDoce, acabarDoce, 
 import { Apagadas } from './apagadas.js';
 import { FAVORES, TINTES, favorDe, favorListo, aceptarFavor, avanzarFavor, cobrarFavor, favoresHechos, ausentes } from './favores.js';
 import { Favores } from './favores-escena.js';
+import { Cripta } from './cripta-escena.js';
 import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
 import { tocarCristal } from './jefes-ia.js';
 import { Guia } from './guia.js';
@@ -51,7 +52,7 @@ const ICONO_SELLO = { bosque: '🌿', cascada: '💧', bastion: '🔥' };
 // la cascada; esqueletos (Centinelas Caídos) en el Bastión de las Ruinas y la cumbre; bestias en la cuenca.
 const SPAWNS = [
   ['centinela', -10, 204, 'orco'], // saqueador errante junto a la puerta sur (primer combate)
-  ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146, null, 'vharek'], ['acolito', -162, -176],
+  ['centinela', -116, -102], ['centinela', -128, -118], ['centinela', -146, -136], ['centinela', -166, -152], ['centinela', -178, -146, null, 'vharek'], ['acolito', -180, -156],
   ['acolito', -134, 22], ['acolito', -210, -24], ['centinela', -172, 30, 'orco'], ['bestia', -196, 42, null, 'colmillo'],
   ['acolito', 196, -36], ['acolito', 130, -54], ['centinela', 146, 6, 'orco', 'grom'], ['bestia', 128, -62], ['bestia', 196, -12],
   ['centinela', -7, -56], ['centinela', 7, -56],
@@ -232,6 +233,7 @@ export class ModoAventura {
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this.personaje] || modelos.caballero });
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
+    this.cripta = new Cripta(this);
     this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
     // uno de cada criatura, solo mientras se preparan los materiales: así no hay tirón al empezar
     const muestra = new THREE.Group();
@@ -277,7 +279,7 @@ export class ModoAventura {
     // partidas anteriores al mapa: lo ya descubierto se deduce de sus hogueras
     for (const h of this.mundo.hogueras) if (this.partida.hogueras.includes(h.id)) this._pisarRegion(regionEn(h.x, h.z));
     this._avisoEcos = false; this.tLento = 0; this.tEsquiva = 0;
-    this.mundo.sincronizar(this.partida);
+    this.mundo.sincronizar(this.partida); this.cripta.sincronizar();
     for (const s of Object.keys(this.pilares)) if (!(s === 'final' ? this.partida.jefeDerrotado : this.partida.sellos[s])) { this.vfx.quitarPilar(this.pilares[s]); delete this.pilares[s]; }
     for (const s of SELLOS) if (this.partida.sellos[s] && !this.pilares[s]) this._crearPilar(s);
     if (sellosActivos(this.partida) >= 3) this.mundo.abrirUmbral();
@@ -375,6 +377,7 @@ export class ModoAventura {
     this._listeners.length = 0;
     for (const l of this.lanzas) this._quitarLanza(l);
     this.lanzas.length = 0;
+    if (this.cripta) this.cripta.destruir();
     if (this.enemigos) this.enemigos.destruir();
     if (this.nav) this.nav.destruir();
     liberarModelos();
@@ -430,7 +433,7 @@ export class ModoAventura {
 
   guardar() {
     if (!this.partida || !this.j) return;
-    try { localStorage.setItem(CLAVE_GUARDADO, serializarPartida(this.partida, this.j, this.jugador.pos)); } catch (e) { /* sin almacenamiento */ }
+    try { localStorage.setItem(CLAVE_GUARDADO, serializarPartida(this.partida, this.j, this.cripta.dentro ? this.cripta.posGuardado() : this.jugador.pos)); } catch (e) { /* sin almacenamiento */ }
     this.tGuardado = 0;
   }
 
@@ -539,7 +542,7 @@ export class ModoAventura {
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
       { texto: this.audio.conVoces ? 'Voces: sí' : 'Voces: no', secundario: true, accion: () => { this.audio.alternarVoces(); this.pausa(); } },
-      { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
+      { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.cripta.dejar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
   }
@@ -559,6 +562,7 @@ export class ModoAventura {
 
   // Mapa del reino. volver: qué hacer al cerrarlo. hoguera: si se abre descansando en ella, tocar otra hoguera viaja allí.
   mostrarMapa(volver, hoguera) {
+    if (this.cripta.dentro) { this.cripta.plano(volver); return; }
     this.estado = 'pausa';
     this._soltarPuntero();
     if (!this.mapa) this.mapa = new MapaReino(this.E, this.esc, REGIONES);
@@ -570,6 +574,7 @@ export class ModoAventura {
     for (const q of sacosPendientes(p)) otros.push({ id: 'saco-' + q.i, tipo: 'saco', icono: '🌾', x: q.x, z: q.z, nombre: 'Saco de grano', hecho: false });
     for (const o of this.pastoreo.perdidas) otros.push({ id: 'oveja-' + o.i, tipo: 'saco', icono: '🐑', x: o.x, z: o.z, nombre: 'Oveja perdida', hecho: false });
     if (this.poni && !ju.montado) otros.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni', hecho: false });
+    const cr = this.cripta.marca(); if (cr) otros.push({ ...cr, tipo: 'saco' });
     const dg = this._destino();
     if (dg) otros.push({ id: 'destino', tipo: 'destino', icono: dg.icono, x: dg.x, z: dg.z, nombre: objetivo(p, this.fase).texto, hecho: false });
     // donde está el destino no se dibuja nada más debajo
@@ -819,6 +824,7 @@ export class ModoAventura {
     const saltar = this._saltoPendiente; this._saltoPendiente = false;
     const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
     if (r.pisada) this.audio.paso(this.jugador.superficie);
+    if (this.cripta.dentro) { this._actualizarDentro(dt, dtJ, dtM, enCine, r); return; }
     if (this.poni) this.poni.actualizar(dtJ, this.jugador.pos, this.jugador.montado ? this.jugador : null);
     this.vecinos.apartar(this.jugador.pos); this.gente.apartar(this.jugador.pos);
     this.apagadas.apartar(this.jugador.pos); this.favores.apartar(this.jugador.pos);
@@ -833,13 +839,7 @@ export class ModoAventura {
     if (lw && sup && sup.enAgua && (r.pisada || (this.jugador.dash > 0 && Math.random() < dt * 20))) {
       lw.vadear(this.jugador.pos.x, this.jugador.pos.z, this.jugador.dash > 0 ? 1.4 : r.corriendo ? 1.1 : 0.7);
     }
-    actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
-    if (digerir(this.partida, dtJ)) { recalcularJugador(this.j, this.partida, this.personaje); this.hud.aviso('Se te ha pasado el efecto de la comida', 2.4); }
-    if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);
-    if (this.j.sobrecarga > 0 && Math.random() < dt * 30) {
-      const p = this.jugador.pos;
-      this.vfx.emitir(p.x, p.y + 1.2, p.z, { color: '#ffc04a', vel: 0.8, subida: 1.4, vida: 0.7, tam: 0.18, dispersion: 0.8 });
-    }
+    this._estadoHeroe(dt, dtJ, r);
     const enArena = this.fase === 'jefe' || this.fase === 'jefe2';
     this.mundo.limitar(this.jugador.pos, this.jugador.vel, this.partida, enArena);
 
@@ -855,7 +855,7 @@ export class ModoAventura {
     this.mundo.actualizar(dtJ, this.partida);
     if (this.estado === 'juego') this.favores.actualizar(dtJ, this.jugador, this.enemigos.lista);
     this.apagadas.actualizar(dtJ, this.partida, this.jugador, this.enemigos.lista, this.ciclo.esNoche, this._faros);
-    this._comprobarJefe(dt);
+    this._comprobarJefe(dt); this.cripta.fuera(dt);
     this._actualizarFijado();
 
     // Cámara
@@ -875,6 +875,44 @@ export class ModoAventura {
     this.tGuardado += dt;
     if (this.tGuardado > 25 && this.estado === 'juego' && !this.fase) this.guardar();
   }
+
+  // Aliento, comida y Sobrecarga
+  _estadoHeroe(dt, dtJ, r) {
+    actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
+    if (digerir(this.partida, dtJ)) { recalcularJugador(this.j, this.partida, this.personaje); this.hud.aviso('Se te ha pasado el efecto de la comida', 2.4); }
+    if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);
+    if (this.j.sobrecarga > 0 && Math.random() < dt * 30) {
+      const p = this.jugador.pos;
+      this.vfx.emitir(p.x, p.y + 1.2, p.z, { color: '#ffc04a', vel: 0.8, subida: 1.4, vida: 0.7, tam: 0.18, dispersion: 0.8 });
+    }
+  }
+
+  // El fotograma dentro de la Cripta (cripta-escena.js): solo el héroe, sus enemigos y lo que hay allí. El reino espera.
+  _actualizarDentro(dt, dtJ, dtM, enCine, r) {
+    const ju = this.jugador;
+    this._estadoHeroe(dt, dtJ, r);
+    this.cripta.limitar(ju.pos, ju.vel);
+    this._actualizarAtaque(dtJ);
+    this._actualizarLanzas(dtJ);
+    if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
+    this.enemigos.activo = this.estado === 'juego';
+    this.enemigos.actualizar(dtM, { pos: ju.pos, vel: ju.vel, enAire: !ju.enSuelo, esquiva: this.tEsquiva > 0 ? this.posEsquiva : null }, this.camara);
+    this.cripta.actualizar(dt, dtJ);
+    this._barraCampeon();
+    this._actualizarFijado();
+    if (this.camAv.cinematica == null && this.estado === 'cine') this._finCine();
+    this.camAv.actualizar(dt, ju, this.fijado ? this._v3.copy(this.fijado.pos) : null);
+    if (!this.camAv.primeraPersona) ju.modelo.visible = !this.camAv.pegada;
+    this.vfx.actualizar(dtM);
+    this.cripta.hud();
+    this.tGuardado += dt;
+    if (this.tGuardado > 25 && this.estado === 'juego') this.guardar();
+  }
+
+  // ¿Puede alcanzarlo un golpe? Bajo tierra, no a través de un muro ni en otro piso
+  _alcanza(e) { return !this.cripta.dentro || (Math.abs(e.pos.y - this.jugador.pos.y) < 4 && this.enemigos.libre(this.jugador.pos, e.pos)); }
+  // ¿Se le puede apuntar?
+  _aLaVista(e) { return !this.cripta.dentro || (e.modelo.visible && this._alcanza(e)); }
 
   _medirFps(dt) {
     const f = this._fps; f.n++; f.t += dt;
@@ -976,7 +1014,7 @@ export class ModoAventura {
       a.contra = usarContraataque(this.j);
       a.runa = runaPuesta(this.partida);
       if (this.j.flechas) this._tirarFlecha(a);
-      else { this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra, a.runa && a.runa.color); this.audio.tajo(a.paso, sc); }
+      else { this.vfx.estela(this._v1.set(ju.pos.x, ju.pos.y + 1.15, ju.pos.z), ju.yaw, a.paso, sc, a.contra, this.cripta.fuego > 0 ? '#ffb02e' : a.runa && a.runa.color); this.audio.tajo(a.paso, sc); }
       const n = this.enemigos.reflejarOrbes(ju.pos, ju.yaw, sc ? 4.2 : 3.2);
       if (n) { this.hud.aviso('¡Orbe devuelto!', 1); this.hitStop = 0.05; }
       // cristales de enlace del jefe
@@ -996,8 +1034,9 @@ export class ModoAventura {
       let dif = Math.atan2(dx, dz) - ju.yaw;
       dif = Math.atan2(Math.sin(dif), Math.cos(dif));
       if (Math.abs(dif) > arcoMedio && d > e.radio + 0.6) continue;
+      if (!this._alcanza(e)) continue;
       a.golpeados.add(e);
-      const detras = this.j.espalda > 1 && porLaEspalda(e.yaw, dx, dz), dano = Math.round(danoGolpe(this.j, a.paso, a.contra) * (detras ? this.j.espalda : 1));
+      const detras = this.j.espalda > 1 && porLaEspalda(e.yaw, dx, dz), dano = Math.round(danoGolpe(this.j, a.paso, a.contra) * (detras ? this.j.espalda : 1) * this.cripta.mult(e));
       const ok = this.enemigos.golpear(e, dano, 'espada', ju.pos, a.contra || detras);
       if (ok) {
         ganarEsencia(this.j, 'golpe'); this._runa(a, e, dano);
@@ -1021,7 +1060,7 @@ export class ModoAventura {
     } else if (r.id === 'trueno' && a.paso === 2 && !a.rayo) {
       a.rayo = true;
       const p = e.pos, d = q => Math.hypot(q.pos.x - p.x, q.pos.z - p.z);
-      const l = this.enemigos.lista.filter(q => !q.muerto && q.estado !== 'dormido' && d(q) < EFECTO.radioTrueno).sort((x, y) => d(x) - d(y)).slice(0, r.valor);
+      const l = this.enemigos.lista.filter(q => !q.muerto && q.estado !== 'dormido' && d(q) < EFECTO.radioTrueno && this._alcanza(q)).sort((x, y) => d(x) - d(y)).slice(0, r.valor);
       if (l.length) this.audio.rayo();
       for (const q of l) { this.vfx.rayo(q.pos.x, q.pos.y, q.pos.z, r.color); this.enemigos.golpear(q, Math.round(dano * EFECTO.trueno), 'trueno', this.jugador.pos); }
     }
@@ -1039,7 +1078,7 @@ export class ModoAventura {
     for (const e of this.enemigos.lista) {
       if (e.muerto) continue;
       const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
-      if (d < AJUSTES.radioOnda + e.radio) this.enemigos.golpear(e, AJUSTES.danoOnda, 'onda', p);
+      if (d < AJUSTES.radioOnda + e.radio && this._alcanza(e)) this.enemigos.golpear(e, AJUSTES.danoOnda, 'onda', p);
     }
     const re = this.mundo.golpearEnlace(this._v1.set(p.x, p.y + 2.4, p.z), AJUSTES.radioOnda + 1);
     if (re) this._resultadoEnlace(re);
@@ -1078,8 +1117,8 @@ export class ModoAventura {
       objetivo = this.camara.position.clone().addScaledVector(dir, 90);
       // ayuda de puntería: el objetivo de puzle o enemigo más alineado con la mira
       let mejor = null, mejorAng = 0.07;
-      const cands = this.mundo.objetivosLanza(this.partida).concat(this.apagadas.objetivosLanza());
-      for (const e of this.enemigos.lista) if (!e.muerto) cands.push(new THREE.Vector3(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.55, e.pos.z));
+      const cands = this.cripta.dentro ? [] : this.mundo.objetivosLanza(this.partida).concat(this.apagadas.objetivosLanza());
+      for (const e of this.enemigos.lista) if (!e.muerto && this._aLaVista(e)) cands.push(new THREE.Vector3(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.55, e.pos.z));
       for (const c of cands) {
         const v = this._v3.copy(c).sub(this.camara.position);
         const d = v.length(); if (d > 85) continue;
@@ -1093,7 +1132,7 @@ export class ModoAventura {
       for (const e of this.enemigos.lista) {
         if (e.muerto || e.estado === 'dormido') continue;
         const dx = e.pos.x - ju.pos.x, dz = e.pos.z - ju.pos.z, d = Math.hypot(dx, dz), ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
-        if (d > 38 || ang > (d < 5 ? 1.1 : 0.4)) continue;
+        if (d > 38 || ang > (d < 5 ? 1.1 : 0.4) || !this._aLaVista(e)) continue;
         const n = d * (1 + ang * 4); if (n < nota) { nota = n; mejor = e; }
       }
       if (mejor) objetivo.set(mejor.pos.x, mejor.pos.y + mejor.modelo.userData.altura * 0.55, mejor.pos.z);
@@ -1113,7 +1152,7 @@ export class ModoAventura {
   _rebotar(l, e) {
     l.dados.add(e); if (l.saltos-- <= 0) return false;
     const p = l.m.position; let mejor = null, dm = 11;
-    for (const q of this.enemigos.lista) { if (q.muerto || q.invulnerable || l.dados.has(q) || q.estado === 'dormido') continue; const d = Math.hypot(q.pos.x - p.x, q.pos.z - p.z); if (d < dm && Math.abs(q.pos.y - p.y) < 6) { dm = d; mejor = q; } }
+    for (const q of this.enemigos.lista) { if (q.muerto || q.invulnerable || l.dados.has(q) || q.estado === 'dormido' || !this._aLaVista(q)) continue; const d = Math.hypot(q.pos.x - p.x, q.pos.z - p.z); if (d < dm && Math.abs(q.pos.y - p.y) < 6) { dm = d; mejor = q; } }
     if (!mejor) return false;
     l.vel.set(mejor.pos.x, mejor.pos.y + mejor.modelo.userData.altura * 0.55, mejor.pos.z).sub(p).normalize().multiplyScalar(46);
     l.m.lookAt(this._v3.copy(p).add(l.vel)); l.dano = Math.round(l.dano * 0.7); l.vida = 0.6;
@@ -1130,19 +1169,21 @@ export class ModoAventura {
       l.vida -= dt;
       let fin = l.vida <= 0;
       for (let s = 0; s < pasos && !fin; s++) {
-        l.m.position.addScaledVector(l.vel, dt / pasos);
-        const p = l.m.position;
+        const p = l.m.position, muro = this.cripta.dentro && this.cripta.maz.raycast(p, l.vel, l.vel.length() * dt / pasos + 0.1);
+        if (muro) { p.copy(muro.punto); this.vfx.chispas(p, l.flecha ? '#ffd27a' : '#9fe8ff', 10); fin = true; break; }
+        p.addScaledVector(l.vel, dt / pasos);
         // enemigos
         for (const e of this.enemigos.lista) {
           if (e.muerto || l.dados.has(e)) continue;
           const alto = e.modelo.userData.altura;
           if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < e.radio + 0.55 && p.y > e.pos.y - 0.3 && p.y < e.pos.y + alto + 0.3) {
-            const f = l.flecha, ok = this.enemigos.golpear(e, l.dano, f ? 'espada' : 'lanza', this.jugador.pos, f && f.contra);
+            const f = l.flecha, ok = this.enemigos.golpear(e, Math.round(l.dano * this.cripta.mult(e)), f ? 'espada' : 'lanza', this.jugador.pos, f && f.contra);
             if (ok) { ganarEsencia(this.j, 'golpe'); if (f) { this._runa(f, e, l.dano); this.camAv.sacudir(f.paso === 2 ? 0.2 : 0.08); } }
             fin = !this._rebotar(l, e); break;
           }
         }
         if (fin) break;
+        if (this.cripta.dentro) continue;
         const re = this.mundo.golpearEnlace(p, 2.2);
         if (re) { this._resultadoEnlace(re); fin = true; break; }
         if (this.mundo.impactoLanza(p, this.partida) || this.apagadas.impactoLanza(p)) { ganarEsencia(this.j, 'cristal'); fin = true; break; }
@@ -1168,7 +1209,7 @@ export class ModoAventura {
     for (const e of this.enemigos.lista) {
       if (e.muerto) continue;
       const dx = e.pos.x - ju.pos.x, dz = e.pos.z - ju.pos.z, d = Math.hypot(dx, dz);
-      if (d > 30) continue;
+      if (d > 30 || !this._aLaVista(e)) continue;
       const frente = (dx * fx + dz * fz) / (d || 1);
       const p = d * (1.6 - frente);
       if (p < mejorP) { mejorP = p; mejor = e; }
@@ -1249,6 +1290,7 @@ export class ModoAventura {
     setTimeout(() => {
       if (!this.activo) return;
       descansar(this.j);
+      if (this.cripta.dentro) { this.hud.aviso(this.cripta.revivir(), 2.5); this.hud.velo(false); this.estado = 'juego'; this.guardar(); return; }
       const h = this.partida.ultimaHoguera && this.mundo.hogueras.find(q => q.id === this.partida.ultimaHoguera);
       const s = h ? { x: h.x + 3, z: h.z + 3 } : this.mundo.spawn;
       if (this.fase) this._reiniciarJefe();
@@ -1273,9 +1315,10 @@ export class ModoAventura {
     if (this.fijado === e) this.fijado = null;
     if (e.tipo === 'guardian') { this._victoria(); return; }
     ganarEsencia(this.j, 'muerte');
-    const n = this._ganarEcos(e.campeon && e.tipo !== 'dragon' ? 'campeon' : e.tipo, (this.ciclo.esNoche ? AJUSTES.ecosNoche : 1) * DIFICULTADES[this.dificultad].ecos);
+    const n = this._ganarEcos((e.campeon && e.tipo !== 'dragon') || e.capitan ? 'campeon' : e.tipo, (this.ciclo.esNoche && !this.cripta.dentro ? AJUSTES.ecosNoche : 1) * DIFICULTADES[this.dificultad].ecos);
     this._numero(e, `+${n} ❖`, 'av-eco');
     if (e.sello) { this._jefeSelloVencido(e); return; }
+    if (this.cripta.dentro) { this.cripta.alMorir(e); return; }
     const av = avanzarEncargo(this.partida, e.tipo);
     if (av) this._avisoEncargo(av);
     if (e.tipo === 'dragon' && !this.partida.reliquias.includes('escama')) {
@@ -1300,8 +1343,8 @@ export class ModoAventura {
     if (this.fase) return;
     if (this.estado === 'cine') { if (this._campeonVisto) this.hud.jefe(null); this._campeonVisto = null; return; }
     const p = this.jugador.pos;
-    const e = this.enemigos.lista.find(q => (q.campeon || q.sello) && !q.muerto && !['patrulla', 'dormido', 'nace'].includes(q.estado) && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < (q.sello ? 80 : 48));
-    if (e) this.hud.jefe(e.nombre, e.vida / e.vidaMax, !!e.sello && !['quemado', 'cuajada'].includes(e.estado));
+    const e = this.enemigos.lista.find(q => (q.campeon || q.sello || q.capitan) && !q.muerto && !['patrulla', 'dormido', 'nace'].includes(q.estado) && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < (q.sello ? 80 : 48));
+    if (e) this.hud.jefe(e.nombre, e.vida / e.vidaMax, !!e.sello && !['quemado', 'cuajada', 'quebrado'].includes(e.estado) && !(e.tipo === 'velador' && this.cripta.fuego > 0));
     else if (this._campeonVisto) this.hud.jefe(null);
     if (e && this._campeonVisto !== e && !e.sello) this.audio.grunido();
     this._campeonVisto = e || null;
@@ -1314,11 +1357,18 @@ export class ModoAventura {
   _pruebaResuelta(s) {
     const J = JEFES[s]; if (!J) { this.activarSello(s); return; }
     this.audio.sello(); this.guardar();
-    const e = this._crearJefeSello(s), planos = ESCENAS[J.escena], P = this.jugador.pos, dx = P.x - e.pos.x, dz = P.z - e.pos.z, l = Math.hypot(dx, dz) || 1, X = dx / l, Z = dz / l, H = J.alto, K = J.plano || 1;
-    e.estado = 'nace'; e.tEstado = 0.6 - duracion(planos[0].texto); e.yaw = Math.atan2(dx, dz); // sale en el segundo plano
+    const e = this._crearJefeSello(s), planos = ESCENAS[J.escena];
+    e.estado = 'nace'; e.tEstado = 0.6 - duracion(planos[0].texto); // sale en el segundo plano
     this.enemigos.duelo = e; // las criaturas de alrededor se apartan ya
+    this._escenaJefe(e, J, planos, () => { if (!e.muerto && e.estado === 'nace') { e.estado = 'dormido'; e.tEstado = 0; } this.enemigos.duelo = null; });
+  }
+
+  // La escena que presenta a un jefe: los planos con `jefe` se encuadran donde esté, visto desde el héroe (`lejos`: más atrás)
+  _escenaJefe(e, J, planos, alFin) {
+    const P = this.jugador.pos, dx = P.x - e.pos.x, dz = P.z - e.pos.z, l = Math.hypot(dx, dz) || 1, X = dx / l, Z = dz / l, H = J.alto, K = J.plano || 1; e.yaw = Math.atan2(dx, dz);
     const pto = (a, b, h) => [e.pos.x + X * a + Z * b, e.pos.z + Z * a - X * b, h];
-    this._escena(planos.map(p => (p.jefe ? { ...p, de: pto(15 * K, 6 * K, 2.2), a: pto(12.5 * K, 1.5 * K, 2.8 * K), mira: pto(0, 0, 1.5), miraA: pto(0, 0, H) } : p)), () => { if (!e.muerto && e.estado === 'nace') { e.estado = 'dormido'; e.tEstado = 0; } this.enemigos.duelo = null; });
+    this._escena(planos.map(p => (!p.jefe ? p : p.lejos ? { ...p, de: pto(24, 4, 5.5), a: pto(17, 2.5, 3.4), mira: pto(0, 0, 3), miraA: pto(0, 0, H) }
+      : { ...p, de: pto(15 * K, 6 * K, 2.2), a: pto(12.5 * K, 1.5 * K, 2.8 * K), mira: pto(0, 0, 1.5), miraA: pto(0, 0, H) })), alFin);
   }
 
   _crearJefeSello(s) {
@@ -1336,7 +1386,8 @@ export class ModoAventura {
     else if (que === 'duro') di(J.duro, 4);
     else if (que === 'herido') { this.hitStop = 0.14; this.camAv.sacudir(1); this.audio.cristal(3); di(J.herido, 3.4); }
     else if (que === 'crece') di(J.crece, 2.8);
-    else if (que === 'llama') { this.camAv.sacudir(0.6); di('¡Gromak llama a los suyos!', 2.6); }
+    else if (que === 'llama') { this.camAv.sacudir(0.6); di(s === 'cripta' ? 'Orvan levanta a los que velaba' : '¡Gromak llama a los suyos!', 2.6); }
+    else if (que === 'soplo') di('Orvan alza la espada: interrúmpelo con fuego, o aléjate del frío', 2.4);
     else if (que === 'canta') { this.fijado = null; di(n === 1 ? 'Ondina canta: mira de qué cristal sale la luz' : `Ondina canta ${n} notas: recuerda el orden de los cristales`, 3); }
     else if (que === 'responde') di(n === 1 ? '¡Dispara la Lanza a ese cristal!' : '¡Responde a los cristales en el mismo orden!', 3);
     else if (que === 'fallo') { this.audio.error(); di('Esa no era la nota… Volverá a cantar'); }
@@ -1348,6 +1399,7 @@ export class ModoAventura {
     this.mundo.duelo = null; this.hitStop = 0.2; this.j.iframes = 99; this.audio.sello(); this.audio.setAmbiente({ tension: 0 });
     if (!this.partida.reliquias.includes(J.reliquia)) { this.partida.reliquias.push(J.reliquia); recalcularJugador(this.j, this.partida, this.personaje); }
     this.hud.region(J.fin, J.finLema); this.hud.aviso(`${r.nombre}: ${r.desc.charAt(0).toLowerCase() + r.desc.slice(1)}`, 4.2);
+    if (e.sello === 'cripta') { this.cripta.vencido(); return; }
     this._trasJefe = { s: e.sello, t: 4.4 }; // deja verlo caer antes de que brille el Sello
   }
 
@@ -1537,6 +1589,7 @@ export class ModoAventura {
   _usar() {
     const obj = this._interactuable();
     if (!obj) return;
+    if (obj.tipo === 'cripta') { this.cripta.usar(obj); return; }
     if (obj.tipo === 'vecino') { this._hablar(obj.id); return; }
     if (obj.tipo === 'poni') { this._montar(); return; }
     if (obj.tipo === 'favor') { this.favores.usar(obj, this.jugador.pos); return; }
@@ -1554,6 +1607,7 @@ export class ModoAventura {
   }
 
   _interactuable() {
+    if (this.cripta.dentro) return this.cripta.interactuable(this.jugador.pos);
     const p = this.jugador.pos, m = this.mundo.interactuable(p, this.partida), v = this.vecinos.cerca(p), E = '<span class="av-tecla">E</span> ';
     if (v) return { tipo: 'vecino', id: v.id, texto: E + 'Hablar con ' + corto(v.id) };
     const s = sacosPendientes(this.partida).find(q => Math.hypot(q.x - p.x, q.z - p.z) < 2.6);
@@ -1561,7 +1615,7 @@ export class ModoAventura {
     const o = this.pastoreo.cerca(p);
     if (o) return { tipo: 'oveja', o, texto: E + 'Llamar a la oveja' };
     if (m) return m;
-    const a = this.apagadas.interactuable(p);
+    const a = this.apagadas.interactuable(p) || this.cripta.interactuable(p);
     if (a) return a;
     const g = !this.jugador.montado && this.gente.cerca(p, 2.3);
     const fv = this.favores.interactuable(p); if (fv) return fv;
@@ -1771,6 +1825,7 @@ export class ModoAventura {
   // ---------------------------------------------------------------------------
   _montar() {
     const ju = this.jugador;
+    if (this.cripta.dentro) { this.hud.aviso('El poni no baja a las criptas', 1.4); return; }
     if (!this.poni) return;
     if (ju.montado) { this._desmontar(); return; }
     if (this.fase || ju.aturdido > 0 || ju.dash > 0) { this.hud.aviso('Ahora no', 1); return; }
@@ -1794,7 +1849,7 @@ export class ModoAventura {
     const p = this.jugador.pos, pelea = this.enemigos.lista.some(e => !e.muerto && !['patrulla', 'caza', 'dormido'].includes(e.estado) && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 34);
     this._tPelea = pelea ? 4 : Math.max(0, (this._tPelea || 0) - dt);
     const jefe = this.fase || (this._campeonVisto && !this._campeonVisto.muerto && (this._campeonVisto.sello || this._campeonVisto.tipo === 'dragon'));
-    this.audio.ponerMusica(jefe ? 'jefe' : this._tPelea > 0 && this.estado !== 'muerto' ? 'combate' : this.ciclo.esNoche ? 'noche' : 'calma');
+    this.audio.ponerMusica(jefe ? 'jefe' : this._tPelea > 0 && this.estado !== 'muerto' ? 'combate' : this.ciclo.esNoche || this.cripta.dentro ? 'noche' : 'calma');
   }
 
   // Dormir junto a la hoguera hasta la hora h
@@ -1927,6 +1982,7 @@ export class ModoAventura {
     };
     if (dg) add('guia', dg.icono, dg.x, dg.z, false, true);
     for (const s of SELLOS) if (!this.partida.sellos[s] && selloAbierto(this.partida, s) && !(dg && dg.icono === ICONO_SELLO[s])) { const b = this.mundo.altarSellos[s]; add('s-' + s, ICONO_SELLO[s], b.x, b.z, true); }
+    const cr = this.cripta.marca(); if (cr && !cr.hecho && Math.hypot(cr.x - p.x, cr.z - p.z) < 120) add('cripta', cr.icono, cr.x, cr.z, !cr.nueva);
     if (this.partida.marca) add('marca', '📍', this.partida.marca.x, this.partida.marca.z);
     if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
     if (estadoDoce(this.partida) === 'buscar' && !this.apagadas.reto) for (const h of apagadas(this.partida)) if (Math.hypot(h.x - p.x, h.z - p.z) < 130) add('ap-' + h.id, '🌑', h.x, h.z, true);

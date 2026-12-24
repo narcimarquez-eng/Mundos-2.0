@@ -291,9 +291,12 @@ export class Jugador {
     }
 
     this.vel.y -= GRAV * dt;
-    this.pos.x += this.vel.x * dt;
+    // bajo tierra se avanza a pasos cortos: en plena esquiva, un muro cabría entre dos fotogramas
+    const pasos = E.interior ? Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.3)) : 1;
+    for (let k = 1; k < pasos; k++) { this.pos.x += this.vel.x * dt / pasos; this.pos.z += this.vel.z * dt / pasos; this.sdk.resolverCapsula(this.pos, this.vel, { radio: 0.45, alto: 1.8, pasoAlto: 0.7 }); }
+    this.pos.x += this.vel.x * dt / pasos;
     this.pos.y += this.vel.y * dt;
-    this.pos.z += this.vel.z * dt;
+    this.pos.z += this.vel.z * dt / pasos;
     if (this.sdk) {
       const col = this.sdk.resolverCapsula(this.pos, this.vel, { radio: 0.45, alto: 1.8, pasoAlto: 0.7 });
       this.enSuelo = col.enSuelo;
@@ -612,6 +615,7 @@ export class CamaraAventura {
     // a caballo la cámara se aleja
     this._monta = (this._monta || 0) + ((jugador.montado ? 1 : 0) - (this._monta || 0)) * (1 - Math.exp(-3 * dt));
     let dist = this.dist + this._monta * 2.2;
+    if (this.E.interior) { this._bajoTierra(dt, dist, fx, fz, cp, sp, rx, rz, ruido); return; }
     const px = (d) => this._suave.x - fx * cp * d + rx * 0.55;
     const pz = (d) => this._suave.z - fz * cp * d + rz * 0.55;
     const py = (d) => this._suave.y + sp * d + 0.35;
@@ -625,6 +629,17 @@ export class CamaraAventura {
     if (y < hc + 0.5) y = hc + 0.5;
     cam.position.set(px(dist) + ruido(), y + ruido(), pz(dist) + ruido());
     cam.lookAt(this._suave.x + rx * 0.55, this._suave.y + 0.15, this._suave.z + rz * 0.55);
+  }
+
+  // Bajo tierra: más cerca del héroe, y nunca al otro lado de un muro. Se acerca de golpe y se aleja poco a poco
+  _bajoTierra(dt, dist, fx, fz, cp, sp, rx, rz, ruido) {
+    const maz = this.E.interior, s = this._suave, amplia = maz.salaJugador != null && maz.plano.espacios[maz.salaJugador]; dist = Math.min(dist, amplia && amplia.rol === 'catedral' ? 6.5 : 4.4);
+    const lado = 0.5, d = this._v || (this._v = new THREE.Vector3()); d.set(rx * lado - fx * cp * dist, 0.3 + sp * dist, rz * lado - fz * cp * dist);
+    const l = d.length(), r = maz.raycast(s, d, l + 0.35), k = r ? Math.max(0.12, Math.min(1, (r.distancia - 0.35) / l)) : 1, antes = this._cerca ?? 1;
+    this._cerca = k < antes ? k : antes + (k - antes) * (1 - Math.exp(-3.5 * dt)); const q = this._cerca;
+    this.cam.position.set(s.x + d.x * q + ruido(), s.y + d.y * q + ruido(), s.z + d.z * q + ruido());
+    this.cam.lookAt(s.x + rx * lado * q + fx * cp * 0.5, s.y + 0.15 - sp * 0.5 + (1 - q) * 0.1, s.z + rz * lado * q + fz * cp * 0.5);
+    this.pegada = l * q < 1; // tan cerca que solo se vería su nuca
   }
 
   // Dirección de puntería (centro de la pantalla) en el mundo
