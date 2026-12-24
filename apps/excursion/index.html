@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#2f7d4f">
+  <title>La excursión de Drako</title>
+  <base href="../../">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="apps/excursion/excursion.css">
+</head>
+<body>
+  <div id="vista"></div>
+  <div id="hud" hidden>
+    <div id="cuentas">
+      <span class="cuenta" id="c-huesos" aria-label="Huesos dorados">🦴 <b>0</b></span>
+      <span class="cuenta" id="c-ovejas" aria-label="Ovejas en el corral">🐑 <b>0</b></span>
+      <button class="cuenta" id="c-album" type="button" aria-label="Abrir el álbum de animales">📷 <b>0</b></button>
+    </div>
+    <div id="arriba">
+      <button id="sonido" type="button" aria-pressed="true" aria-label="Quitar el sonido">🔊</button>
+      <button id="salir" type="button" aria-label="Volver a la playa">🏖️</button>
+    </div>
+    <div id="aviso" role="status"></div>
+    <div id="mirando" hidden><i></i><span></span></div>
+    <button id="oler" type="button"><span>👃</span>Oler</button>
+    <button id="accion" type="button"><span>🐾</span><em>¡Guau!</em></button>
+    <button id="saltar" type="button"><span>⬆️</span>Saltar</button>
+    <div id="palanca" hidden><i></i></div>
+  </div>
+  <section id="album" hidden aria-label="Álbum de animales"><div><h2>Mis animales</h2><ul></ul><button type="button" id="cerrar-album">Seguir</button></div></section>
+  <section id="final" hidden><div><h2>¡Lo has conseguido!</h2><p>Drako ha encontrado todos los huesos, ha llevado las ovejas a casa y ha conocido a los animales del valle. Ahora lleva un collar dorado.</p><a class="boton" href="../mi-perro/web/">🏖️ A la playa</a><button type="button" id="seguir">Seguir paseando</button><button type="button" id="repetir">Empezar otra vez</button></div></section>
+  <section id="portada">
+    <h1>La excursión de Drako</h1>
+    <ul>
+      <li><span>🦴</span>Sigue las huellas y desentierra los huesos dorados</li>
+      <li><span>🐑</span>Lleva las ovejas perdidas a su corral</li>
+      <li><span>📷</span>Acércate despacio a los animales para conocerlos</li>
+    </ul>
+    <button id="empezar" type="button" disabled>Preparando la mochila…</button>
+    <div id="carga"><i></i></div>
+    <p class="ayuda">Móvil: pulgar izquierdo para andar (a tope, corre) y derecho para mirar. Teclado: WASD, Mayús corre, Q huele, E ladra y Espacio salta.</p>
+  </section>
+  <script src="js/escenario-core.js"></script>
+  <script src="js/rally-disenado.js"></script>
+  <script src="js/pradera-atlas.js"></script>
+  <script src="js/texturas-lib.js"></script>
+  <script src="js/catalogo-rpg.js"></script>
+  <script src="js/almacen.js"></script>
+  <script type="module" src="apps/excursion/js/main.js"></script>
+</body>
+</html>
