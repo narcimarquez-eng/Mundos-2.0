@@ -2025,6 +2025,9 @@ export class Escena3D {
     this.o = Object.assign({ editor: false, calidad: 'media', etiquetas: true, mostrarAreas: true }, opts);
     this.scene = opts.scene;
     this.renderer = opts.renderer;
+    // Las hojas cercanas (alphaToCoverage) dejan los bordes medio transparentes en el lienzo, y el navegador les suma el
+    // fondo de la página: con un fondo claro, los árboles salían con halo blanco. Sobre negro no se suma nada
+    if (this.renderer && this.renderer.domElement && this.renderer.domElement.style) this.renderer.domElement.style.background = '#000';
     this.raiz = new THREE.Group(); this.scene.add(this.raiz);
     this.gTerreno = new THREE.Group(); this.gCaminos = new THREE.Group(); this.gElementos = new THREE.Group(); this.gAreas = new THREE.Group();
     this.gBarreras = new THREE.Group(); this.gBarreras.name = 'barreras';
