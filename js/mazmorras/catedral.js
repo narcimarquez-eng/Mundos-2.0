@@ -62,7 +62,7 @@ export function amueblarCatedral(plano, e, rnd) {
     }
     for (let i = 0; i < b.n; i++) {
       const t = (i + 0.5) * ld;
-      poner('vidriera', sc, t, [haciaNave, 0], { ...V, v: rnd.ent(0, 999), sinLuz: i % 2 !== 0 });
+      poner('vidriera', sc, t, [haciaNave, 0], { ...V, v: (rnd.ent(0, 999), i + l * 2), sinLuz: i % 2 !== 0 });
       if (i === med && puertas.includes(l)) continue;
       if (i % 2) poner('estatua', muro + haciaNave * 1.5, t, [haciaNave, 0], { escala: 1.7 });
       else { poner('antorcha', muro, t, [haciaNave, 0], { y: 2.8 }); if (t > ini) poner('brasero', sc + haciaNave * 0.2, t, null, { grande: true }); }

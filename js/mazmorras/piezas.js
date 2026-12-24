@@ -2,12 +2,15 @@
 // una sola malla por sala. Cada pieza va en su sitio local: y = 0 en el suelo y mirando hacia +z.
 import { ALTO_PISO, azar } from './plano.js';
 import { ojiva, piedraCatedral } from './catedral.js';
+import { tumbado, sentado, monton, calavera, tonoHueso } from './huesos.js';
+import { montonTesoro } from './tesoro.js';
+import { trozoVentana, TROZO_ROSETON, TRAZADO } from './trazado.js';
 
 const RAD = Math.PI / 180;
 // Color de una pieza: [r, g, b, brillo, material]. brillo > 1,5: luce por sí misma. material: con qué foto se pinta
-// (0 ninguna, 1 madera, 2 metal, 3 tela, 5 cristal que no tiembla); la foto se tiñe con el color
+// (0 ninguna, 1 madera, 2 metal, 3 tela, 4 hueso, que usa `brillo` como sombra); la foto se tiñe con el color
 export const MADERA = [0.2, 0.115, 0.06, 0.15, 1], MADERA2 = [0.14, 0.082, 0.045, 0.15, 1], HIERRO = [0.085, 0.076, 0.07, 0.6, 2], ORO = [0.85, 0.56, 0.16, 0.95, 2];
-const HUESO = [0.62, 0.55, 0.42, 0.2], CERA = [0.75, 0.68, 0.5, 0.35];
+const CERA = [0.75, 0.68, 0.5, 0.35];
 
 export class Taller {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.tinte = []; this.mat = []; this.veta = 0; this.des = 0; this.idx = []; this.m = [1, 0, 0, 0, 0, 0]; this.color = [1, 1, 1, 0.2]; this.pila = []; this.inclina = null; }
@@ -119,15 +122,15 @@ export const PIEZAS = {
     D.de([1, 0.3, 0.05, 1.7]); D.torno([[0.36 * g, y + 0.28], [0.22 * g, y + 0.4], [0.001, y + 0.45]], 9);
   },
   sarcofago({ P, D, o, rnd }) {
-    P.caja(0, 0, 0, 2.4, 0.16, 1.24, 0.03); P.caja(0, 0.16, 0, 2.2, 0.5, 1.04, 0.0);
+    P.caja(0, 0, 0, 2.4, 0.16, 1.24, 0.03); if (!o.abierto) P.caja(0, 0.16, 0, 2.2, 0.5, 1.04, 0.0); else { for (const s of [-1, 1]) { P.caja(0, 0.16, s * 0.46, 2.2, 0.5, 0.12); P.caja(s * 1.04, 0.16, 0, 0.12, 0.5, 0.8); } P.caja(0, 0.1, 0, 1.96, 0.08, 0.8); }
     for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) P.caja(k * 0.68, 0.24, s * 0.53, 0.46, 0.34, 0.05);
-    if (o.abierto) { P.sub(0.25, 0.62, 0.5, 0.25, 0.32, 0); } else P.sub(0, 0.66, 0);
+    if (o.abierto) { P.sub(0.22, 0.5, 0.8, 0.62, 0.16, 0); } else P.sub(0, 0.66, 0);
     P.caja(0, 0, 0, 2.34, 0.13, 1.16, 0.03); P.caja(0, 0.13, 0, 2.1, 0.12, 0.92, 0.1); if (o.v % 3) { P.caja(0.1, 0.25, 0, 1.5, 0.05, 0.12, 0.02); P.caja(0.5, 0.25, 0, 0.12, 0.05, 0.6, 0.02); } else { P.bola(0.78, 0.31, 0, 0.15, 0.85, 1, 8); P.caja(0.1, 0.25, 0, 1.1, 0.16, 0.46, 0.08, 0.9); P.caja(0.32, 0.38, 0, 0.3, 0.07, 0.3, 0.03); P.caja(-0.55, 0.25, 0, 0.22, 0.22, 0.34, 0.06); }
     P.suelta();
-    if (o.abierto) { D.de([0.01, 0.01, 0.01, 0]); D.caja(0, 0.655, -0.05, 1.9, 0.01, 0.7); D.de(HUESO); D.bola(0.6, 0.72, -0.2, 0.1); D.palo(0.4, 0.69, -0.2, -0.4, 0.69, -0.15, 0.025); }
+    if (o.abierto) { D.m[3] += 0.18 * D.m[5]; tumbado(D, rnd, { recogido: true }); }
   },
   altar({ P, D }) { P.caja(0, 0, 0, 2.5, 0.2, 1.4, 0.04); P.caja(0, 0.2, 0, 1.9, 0.72, 0.9); P.caja(0, 0.92, 0, 2.3, 0.18, 1.2, 0.04); D.de([0.26, 0.02, 0.03, 0.1]); D.caja(0, 1.1, 0, 0.8, 0.012, 1.22); D.caja(0, 0.62, 0.61, 0.8, 0.5, 0.012); for (const [x, h] of [[-0.85, 0.34], [-0.7, 0.22], [0.8, 0.3], [0.94, 0.18]]) vela(D, x, 1.1, -0.1 + h, h); D.de(ORO); D.torno([[0.13, 1.1], [0.04, 1.14], [0.03, 1.26], [0.12, 1.36], [0.13, 1.46]], 8, { z: -0.2 }); },
-  trono({ P, D }) { P.caja(0, 0, 0.1, 2.4, 0.22, 2, 0.04); P.caja(0, 0.22, 0, 1.5, 0.45, 1.1, 0.03); P.caja(0, 0.22, -0.5, 1.7, 2.5, 0.35, 0.05, 0.94); P.caja(0, 2.72, -0.5, 0.9, 0.7, 0.33, 0.2, 0.7); for (const s of [-1, 1]) { P.caja(s * 0.68, 0.67, 0.05, 0.28, 0.42, 1.05, 0.04); P.caja(s * 0.98, 0.22, -0.5, 0.3, 3.1, 0.42, 0.12, 0.8); D.de(HUESO); D.bola(s * 0.68, 1.2, 0.5, 0.13, 1.1, 1.2); } D.de([0.2, 0.015, 0.03, 0.1]); D.caja(0, 0.67, 0.05, 1.0, 0.08, 0.95, 0.03); D.caja(0, 0.9, -0.31, 0.9, 1.5, 0.03); },
+  trono({ P, D, rnd }) { P.caja(0, 0, 0.1, 2.4, 0.22, 2, 0.04); P.caja(0, 0.22, 0, 1.5, 0.45, 1.1, 0.03); P.caja(0, 0.22, -0.5, 1.7, 2.5, 0.35, 0.05, 0.94); P.caja(0, 2.72, -0.5, 0.9, 0.7, 0.33, 0.2, 0.7); for (const s of [-1, 1]) { P.caja(s * 0.68, 0.67, 0.05, 0.28, 0.42, 1.05, 0.04); P.caja(s * 0.98, 0.22, -0.5, 0.3, 3.1, 0.42, 0.12, 0.8); calavera(D, s * 0.68, 1.085, 0.42, 0, rnd, tonoHueso(rnd), 1.15); } D.de([0.2, 0.015, 0.03, 0.1]); D.caja(0, 0.67, 0.05, 1.0, 0.08, 0.95, 0.03); D.caja(0, 0.9, -0.31, 0.9, 1.5, 0.03); },
   estatua({ P, D }) {
     P.caja(0, 0, 0, 1.3, 0.5, 1.3, 0.05); P.caja(0, 0.5, 0, 1.1, 0.16, 1.1, 0.04);
     P.torno([[0.46, 0.66], [0.42, 1.0], [0.34, 1.6], [0.3, 1.95], [0.4, 2.25], [0.34, 2.42], [0.13, 2.52]], 10, { sz: 0.78 });
@@ -137,7 +140,7 @@ export const PIEZAS = {
     D.de([0.005, 0.005, 0.006, 0]); D.bola(0, 2.66, 0.13, 0.115, 1.25, 0.8, 8);
   },
   velas({ D, o, rnd }) { const n = 3 + (o.v % 4); D.de([0.3, 0.26, 0.18, 0.2]); D.torno([[0.24, 0], [0.2, 0.02], [0.001, 0.025]], 9); for (let k = 0; k < n; k++) { const a = k * 2.4, r = k ? 0.07 + rnd() * 0.1 : 0; vela(D, Math.cos(a) * r, 0, Math.sin(a) * r, 0.1 + rnd() * 0.3); } },
-  huesos({ D, o, rnd }) { const n = 4 + (o.v % 6); D.de(HUESO); for (let k = 0; k < n; k++) { const a = rnd() * 6.28, r = rnd() * 0.5, b = rnd() * 6.28, l = 0.16 + rnd() * 0.16, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 0.03 + rnd() * 0.08; D.palo(x - Math.cos(b) * l, y, z - Math.sin(b) * l, x + Math.cos(b) * l, y + rnd() * 0.05, z + Math.sin(b) * l, 0.018, 4); } for (let k = 0; k < 1 + (o.v % 3); k++) { const x = (rnd() - 0.5) * 0.7, z = (rnd() - 0.5) * 0.7, y = 0.1; D.de(HUESO); D.bola(x, y, z, 0.105, 0.95, 1.2, 7); D.caja(x, y - 0.1, z + 0.09, 0.1, 0.07, 0.08); D.de([0.02, 0.015, 0.01, 0]); for (const s of [-1, 1]) D.bola(x + s * 0.04, y + 0.015, z + 0.105, 0.025, 1, 0.8, 5); } },
+  huesos({ D, o, rnd }) { monton(D, rnd, o.v || 0); },
   urna({ P, o }) { const e = 0.85 + (o.v % 5) * 0.08; P.torno([[0.13, 0], [0.16, 0.03], [0.28, 0.25], [0.29, 0.38], [0.2, 0.55], [0.12, 0.62], [0.17, 0.7], [0.13, 0.7], [0.09, 0.6]].map(([a, b]) => [a * e, b * e]), 11); },
   barril({ D }) { D.de(MADERA); D.torno([[0.3, 0], [0.37, 0.25], [0.39, 0.5], [0.37, 0.75], [0.3, 1], [0.27, 1], [0.27, 0.94]], 14); D.de(MADERA2); D.cara(Array.from({ length: 14 }, (_, k) => [Math.cos(k * 0.4488) * 0.275, 0.945, Math.sin(k * 0.4488) * 0.275]), [0, 1, 0]); D.de(HIERRO); for (const y of [0.17, 0.79]) D.torno([[0.355, y - 0.03], [0.372, y], [0.372, y + 0.04], [0.355, y + 0.06]].map(([r, h]) => [r + 0.008, h]), 12); },
   caja({ D, o }) { D.de(MADERA2); D.caja(0, 0.02, 0, 0.78, 0.74, 0.78); D.de(MADERA); for (const s of [-1, 1]) for (const y of [0, 0.66]) { D.caja(s * 0.37, y, 0, 0.1, 0.12, 0.84); D.caja(0, y, s * 0.37, 0.84, 0.12, 0.1); } for (const a of [-1, 1]) for (const b of [-1, 1]) D.caja(a * 0.37, 0, b * 0.37, 0.11, 0.78, 0.11); },
@@ -149,7 +152,7 @@ export const PIEZAS = {
     for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const x0 = -0.5 + i / N, x1 = x0 + 1 / N, y0 = -H * k / 4, y1 = -H * (k + 1) / 4, pico = x => (k === 3 ? -0.45 * (1 - Math.abs(x) * 2) : 0); D.de(i === 0 || i === N - 1 ? [0.5, 0.36, 0.12, 0.3] : [...c, 0.1, 3]); for (const s of [1, -1]) D.cara([[x0, y0, z(x0, k) + s * 0.004], [x1, y0, z(x1, k) + s * 0.004], [x1, y1 + pico(x1), z(x1, k + 1) + s * 0.004], [x0, y1 + pico(x0), z(x0, k + 1) + s * 0.004]], [0, 0, s]); }
     D.de([0.5, 0.36, 0.12, 0.3]); D.caja(0, -1.25, 0.15, 0.09, 0.62, 0.01); D.caja(0, -0.95, 0.15, 0.34, 0.09, 0.01);
   },
-  monedas({ D, rnd }) { D.de([0.62, 0.38, 0.09, 0.95]); D.torno([[0.55, 0], [0.4, 0.13], [0.2, 0.25], [0.001, 0.3]], 11); for (let k = 0; k < 46; k++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 0.75, h = Math.max(0.006, 0.3 - r * 0.55); D.de([0.8 + rnd() * 0.2, 0.52 + rnd() * 0.1, 0.14, 1]); D.sub(Math.cos(a) * r, h, Math.sin(a) * r, (rnd() - 0.5) * 0.9, 0, (rnd() - 0.5) * 0.9); D.torno([[0.05, 0], [0.05, 0.012], [0.001, 0.012]], 7); } D.suelta(); },
+  monedas({ O, o, rnd, libre }) { return montonTesoro(O, rnd, o.v || 0, libre); },
   // --- catedral (js/mazmorras/catedral.js) ---
   pilar({ P, o }) { // pilar con un baquetón que sube por el muro de la nave hasta la bóveda
     const r = o.radio, h = o.alto, H = o.sube; P.caja(0, 0, 0, r * 2.9, 0.5, r * 2.9, 0.1); P.caja(0, 0.5, 0, r * 2.5, 0.35, r * 2.5, 0.12);
@@ -159,31 +162,26 @@ export const PIEZAS = {
     const n = Math.ceil((H - 0.85) / 3); for (let i = 0; i < n; i++) P.torno([[r * 0.34, 0.85 + (H - 1.6) * i / n], [r * 0.34, 0.85 + (H - 1.6) * (i + 1) / n]], 8, { z: r * 0.92, uvR: r * 0.5 });
     P.torno([[r * 0.38, H - 0.75], [r * 0.5, H - 0.65], [r * 0.42, H - 0.55], [r * 0.85, H - 0.1], [r * 0.85, H + 0.12]], 8, { z: r * 0.92, uvR: r * 0.5 });
   },
-  vidriera({ P, D, o, estilo }) {
-    const { a, h, f } = o, N = 4, paso = h / 9, alto = x => h + f * ojiva(x / a), c = tinteCristal(estilo), g = 0.03; D.de(PLOMO);
-    for (let i = 0; i < 12; i++) { const x0 = -a + 2 * a * i / 12, x1 = x0 + a / 6; D.cara([[x0, 0, 0.1], [x1, 0, 0.1], [x1, alto(x1), 0.1], [x0, alto(x0), 0.1]], [0, 0, 1]); }
-    for (let i = 0; i < N; i++) for (let y = 0, k = 0; y < h + f; y += paso, k++) {
-      const x0 = -a + 2 * a * i / N + g, x1 = -a + 2 * a * (i + 1) / N - g, t0 = alto(x0) - g, t1 = alto(x1) - g, y0 = y + g; if (y0 > Math.max(t0, t1) - 0.05) break;
-      const borde = i === 0 || i === N - 1, y1 = y + paso - g, q = borde ? ((k + i) % 2 ? 0 : 1) : (k % 4 === 1 || k % 4 === 2) ? 2 : (k + o.v) % 3 ? 0 : 3;
-      D.de(c(q, 0.8 + ((k * 7 + i * 3 + o.v) % 5) * 0.12)); const A = Math.min(y1, t0), B = Math.min(y1, t1); if (A < y0 + 0.02 && B < y0 + 0.02) continue; D.cara([[x0, y0, 0.13], [x1, y0, 0.13], [x1, Math.max(B, y0), 0.13], [x0, Math.max(A, y0), 0.13]], [0, 0, 1]);
-    }
+  vidriera({ P, V, o }) {
+    const { a, h, f } = o, alto = x => h + f * ojiva(x / a), t = trozoVentana(o.v), N = 14; V.de([1, 1, 1, 0.2]);
+    for (let i = 0; i <= N; i++) { const x = -a + 2 * a * i / N, u = t.u0 + (t.u1 - t.u0) * i / N; V.vert([x, 0, 0.13], [0, 0, 1], u, t.v0); V.vert([x, alto(x), 0.13], [0, 0, 1], u, t.v0 + (t.v1 - t.v0) * alto(x) / (h + f)); if (i) { const q = V.n; V.idx.push(q - 4, q - 2, q - 3, q - 2, q - 1, q - 3); } }
     P.caja(0, -0.5, 0.18, a * 2 + 1.5, 0.42, 0.7, 0.12); for (const s of [-1, 1]) for (const y of [0, h / 2]) P.caja(s * (a + 0.26), y - 0.09, 0.14, 0.52, h / 2 + 0.09, 0.5);
-    for (const x of [0]) P.caja(x, 0, 0.16, 0.14, alto(x) - 0.02, 0.14);
+    for (const x of [0]) P.caja(x, 0, 0.16, 0.14, a * TRAZADO.arranque + 0.1, 0.14);
+    // trazado: dos lancetas y un óculo de piedra, sobre las líneas del dibujo
+    const L = TRAZADO, tira = (ps, w) => { for (let i = 0; i < ps.length - 1; i++) { const [A, B] = [ps[i], ps[i + 1]], d = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...d), n = [-d[1] / l * w, d[0] / l * w]; P.cara([[A[0] - n[0], A[1] - n[1], 0.235], [B[0] - n[0], B[1] - n[1], 0.235], [B[0] + n[0], B[1] + n[1], 0.235], [A[0] + n[0], A[1] + n[1], 0.235]], [0, 0, 1]); for (const s of [-1, 1]) P.cara([[A[0] + n[0] * s, A[1] + n[1] * s, 0.12], [B[0] + n[0] * s, B[1] + n[1] * s, 0.12], [B[0] + n[0] * s, B[1] + n[1] * s, 0.235], [A[0] + n[0] * s, A[1] + n[1] * s, 0.235]], [n[0] / w * s, n[1] / w * s, 0]); } };
+    for (const s of [-1, 1]) tira(Array.from({ length: 13 }, (_, i) => { const u = i / 6 - 1; return [a * (s * L.centro + u * L.lanceta), a * (L.arranque + L.flecha * ojiva(u))]; }), 0.055); tira(Array.from({ length: 21 }, (_, i) => [Math.cos(Math.PI * i / 10) * a * L.radio, a * L.oculo + Math.sin(Math.PI * i / 10) * a * L.radio]), 0.055);
     const n = 12, pt = (u, m) => [u * (a + m), h + (f + m) * ojiva(u)];
     for (let i = 0; i < n; i++) { // arco apuntado de la ventana
       const u0 = Math.cos(Math.PI * i / n), u1 = Math.cos(Math.PI * (i + 1) / n), A = pt(u0, 0), B = pt(u1, 0), C = pt(u1, 0.52), E = pt(u0, 0.52); P.cara([[...A, 0.39], [...B, 0.39], [...C, 0.39], [...E, 0.39]], [0, 0, 1]);
       const m = [A[1] - B[1], B[0] - A[0]], l = Math.hypot(...m) || 1, s = m[0] * (A[0] + B[0]) / 2 + m[1] * (A[1] - h) > 0 ? -1 : 1; for (const [p, q, d] of [[A, B, s], [E, C, -s]]) P.cara([[...p, 0], [...q, 0], [...q, 0.39], [...p, 0.39]], [m[0] / l * d, m[1] / l * d, 0]);
     }
   },
-  roseton({ P, D, o, estilo }) {
-    const R = o.radio, S = 16, c = tinteCristal(estilo), anillos = [0, 0.16, 0.42, 0.74, 1], pt = (r, t, z) => [Math.cos(t) * r, Math.sin(t) * r, z];
-    D.de(PLOMO); D.cara(Array.from({ length: 32 }, (_, k) => pt(R, Math.PI * k / 16, 0.1)), [0, 0, 1]);
-    for (let i = 0; i < 4; i++) for (let k = 0; k < S; k++) {
-      const d = i ? 0.035 / Math.max(0.2, anillos[i]) / R : 0, t0 = Math.PI * 2 * k / S + d, t1 = Math.PI * 2 * (k + 1) / S - d, r0 = R * anillos[i] + (i ? 0.05 : 0), r1 = R * anillos[i + 1] - 0.05, tm = (t0 + t1) / 2;
-      D.de(c([2, 1, 0, k % 2 ? 2 : 1][i], 0.85 + ((k * 5 + i) % 4) * 0.12)); const petalo = i === 2 || i === 3 ? 1.05 : 1; D.cara(i ? [pt(r0, t0, 0.13), pt(r0, t1, 0.13), pt(r1, t1, 0.13), pt(Math.min(R - 0.03, r1 * petalo), tm, 0.13), pt(r1, t0, 0.13)] : [[0, 0, 0.13], pt(r1, t0, 0.13), pt(r1, t1, 0.13)], [0, 0, 1]);
-    }
-    P.sub(0, 0, 0, Math.PI / 2, 0, 0); P.torno([[R - 0.02, 0], [R, 0.42], [R + 0.3, 0.5], [R + 0.55, 0.36], [R + 0.7, 0]], 32, { uvR: R }); P.torno([[R * 0.13, 0.1], [R * 0.14, 0.26], [R * 0.18, 0.26], [R * 0.19, 0.1]], 16); P.suelta();
-    for (let k = 0; k < S / 2; k++) { const t = Math.PI * 4 * k / S, p = pt(R * 0.17, t, 0.17), q = pt(R, t, 0.17); P.palo(...p, ...q, 0.07, 5); }
+  roseton({ P, V, o }) {
+    const R = o.radio, S = 16, t = TROZO_ROSETON, pt = (r, a, z) => [Math.cos(a) * r, Math.sin(a) * r, z]; V.de([1, 1, 1, 0.2]);
+    const m = V.vert([0, 0, 0.13], [0, 0, 1], (t.u0 + t.u1) / 2, 0.5); for (let k = 0; k <= 48; k++) { const a = Math.PI * k / 24; V.vert(pt(R, a, 0.13), [0, 0, 1], (t.u0 + t.u1) / 2 + Math.cos(a) * 0.248, 0.5 + Math.sin(a) * 0.496); if (k) V.idx.push(m, V.n - 2, V.n - 1); }
+    P.sub(0, 0, 0, Math.PI / 2, 0, 0); P.torno([[R + 0.7, 0], [R + 0.55, 0.36], [R + 0.3, 0.5], [R, 0.42], [R - 0.02, 0]], 40, { uvR: R }); P.torno([[R * 0.195, 0.1], [R * 0.19, 0.26], [R * 0.165, 0.26], [R * 0.16, 0.1]], 20); P.suelta();
+    for (let k = 0; k < S / 2; k++) { const t = Math.PI * 4 * k / S, p = pt(R * 0.17, t, 0.17), q = pt(R * 0.785, t, 0.17); P.palo(...p, ...q, 0.07, 5); }
+    P.sub(0, 0, 0, Math.PI / 2, 0, 0); for (const r of [0.44, 0.785]) P.torno([[R * r + 0.08, 0.1], [R * r + 0.055, 0.24], [R * r - 0.055, 0.24], [R * r - 0.08, 0.1]], 40); P.suelta();
   },
   lampara({ D, o, rnd }) { // corona de velas colgada de la bóveda
     const R = o.radio, n = 12; D.de(HIERRO); D.torno([[R - 0.07, 0], [R - 0.07, 0.14], [R + 0.07, 0.14], [R + 0.07, 0], [R - 0.07, 0]], 20); D.torno([[R * 0.5, 0.45], [R * 0.5, 0.54], [R * 0.5 + 0.06, 0.54], [R * 0.5 + 0.06, 0.45]], 14);
@@ -203,10 +201,6 @@ export const PIEZAS = {
   },
   portal({ P }) { for (const s of [-1, 1]) { P.caja(s * 1.35, 0, 0, 0.7, 2.3, 0.7, 0.04, 0.94); P.caja(s * 1.35, 0, 0, 0.95, 0.3, 0.95, 0.05); } arcoPiedra(P, 1.05, 2.3, 1.0, 0.5, 0.66, 0); }
 };
-const PLOMO = [0.006, 0.007, 0.01, 0];
-// Colores de las vidrieras, llevados hacia el tono del estilo
-const CRISTALES = [[0.04, 0.13, 0.75], [0.62, 0.03, 0.05], [0.95, 0.52, 0.1], [0.06, 0.42, 0.3]];
-const tinteCristal = estilo => { const t = estilo.colores.cristal, m = Math.max(...t); return (q, k) => [...CRISTALES[q].map((v, i) => (v * 0.7 + 0.3 * v * t[i] / m) * k * 0.62), 1.75, 5]; };
 function vela(D, x, y, z, h) { D.de(CERA); D.torno([[0.04, y], [0.035, y + h - 0.01], [0.012, y + h]], 7, { x, z }); D.de([1, 0.62, 0.2, 4]); D.torno([[0.004, y + h], [0.017, y + h + 0.03], [0.001, y + h + 0.1]], 5, { x, z }); }
 
 // Arco de dovelas: semiancho a, arranque h, flecha f; grosor `g` hacia fuera y fondo `p`, centrado en z
@@ -220,15 +214,34 @@ export function arcoPiedra(P, a, h, f, g, p, z, n = 11) {
   }
 }
 
+// Un montón de huesos de cada dos o tres es un esqueleto entero, si cabe: sentado contra la pared más cercana o tumbado.
+// Se decide aquí y no en el plano para que cada semilla siga dando la misma mazmorra.
+function esqueleto(rej, o, y, D, rnd, sala) {
+  const e = rej.plano.espacios[o.e], q = (o.v || 0) % 6; if (q > 2 || e.tipo !== 'sala' || sala.restos >= (e.rol === 'osario' ? 2 : 1)) return false;
+  const cerca = (x, z, d) => rej.plano.objetos.some(p => p !== o && p.e === o.e && (p.y || 0) < 1.2 && !['velas', 'huesos', 'alfombra', 'resplandor', 'monedas'].includes(p.t) && Math.hypot(p.x - x, p.z - z) < d + (p.radio || 0)) || rej.plano.puntos.cofres.some(p => p.e === o.e && Math.hypot(p.x - x, p.z - z) < d + 0.4) || rej.puertas.some(p => Math.hypot(p.x - x, p.z - z) < d + 1.6);
+  const llano = (x, z) => { const c = rej.celda(x, y + 0.3, z); return !!c && c.e.id === o.e && Math.abs(c.suelo - y) < 0.05; };
+  if (q < 2) for (let k = 0; k < 4; k++) {
+    const g = (k + (o.v % 4)) * 90, dx = Math.sin(g * RAD), dz = Math.cos(g * RAD), t = [-0.35, 0, 0.35].map(l => { const r = rej.rayo(o.x + dz * l, y + 0.5, o.z - dx * l, -dx, 0, -dz, 6); return r ? r.t : 99; }); if (Math.max(...t) > 5 || Math.max(...t) - Math.min(...t) > 0.05) continue;
+    const x = o.x - dx * t[1], z = o.z - dz * t[1]; if (cerca(x + dx * 0.5, z + dz * 0.5, 0.95) || ![0.3, 0.7, 1.05].every(d => llano(x + dx * d, z + dz * d))) continue;
+    D.en(x + dx * 0.03, y, z + dz * 0.03, g); sentado(D, rnd); D.suelta(); sala.restos++; return true;
+  }
+  for (let k = 0; k < 6; k++) {
+    const g = (o.v % 360) + k * 60, dx = Math.cos(g * RAD), dz = -Math.sin(g * RAD); if (![-0.95, -0.5, 0, 0.5, 0.95].every(d => [-0.36, 0.36].every(l => llano(o.x + dx * d - dz * l, o.z + dz * d + dx * l)) && !cerca(o.x + dx * d, o.z + dz * d, 0.75))) continue;
+    D.en(o.x, y, o.z, g); tumbado(D, rnd); D.suelta(); sala.restos++; return true;
+  }
+  return false;
+}
 // Todo lo que va fijo, por sala: { piedra, pintado } con sus vértices
 export function amueblarMallas(rej, estilo, luces) {
-  const { plano } = rej, out = plano.espacios.map(() => ({ piedra: new Taller(), pintado: new Taller() }));
+  // piedra y muebles; `oro`: monedas y lingotes; `cristal`: vidrieras; `brillos`: dónde destella el metal
+  const { plano } = rej, out = plano.espacios.map(() => ({ piedra: new Taller(), pintado: new Taller(), oro: new Taller(), cristal: new Taller(), brillos: [], restos: 0 }));
   plano.objetos.forEach((o, i) => {
     const f = PIEZAS[o.t]; if (!f) return;
-    const e = plano.espacios[o.e], y = (e.tipo === 'escalera' ? 0 : -e.piso * ALTO_PISO) + (o.y || 0), { piedra: P, pintado: D } = out[o.e];
-    P.en(o.x, y, o.z, o.r || 0, o.escala || 1); D.en(o.x, y, o.z, o.r || 0, o.escala || 1); P.de([1, 1, 1, 0.2]);
-    f({ P, D, o, estilo, rnd: azar(i * 77 + plano.semilla) });
-    P.suelta(); D.suelta();
+    const e = plano.espacios[o.e], y = (e.tipo === 'escalera' ? 0 : -e.piso * ALTO_PISO) + (o.y || 0), { piedra: P, pintado: D, oro: O, cristal: V, brillos } = out[o.e], rnd = azar(i * 77 + plano.semilla);
+    for (const T of [P, D, O, V]) T.en(o.x, y, o.z, o.r || 0, o.escala || 1); P.de([1, 1, 1, 0.2]);
+    if (o.t === 'huesos' && esqueleto(rej, o, y, D, rnd, out[o.e])) return;
+    const b = f({ P, D, O, V, o, estilo, rnd, libre: (x, z) => { const c = rej.celda(o.x + x, y + 0.3, o.z + z); return !!c && c.e.id === o.e && Math.abs(c.suelo - y) < 0.05; } });
+    if (Array.isArray(b)) for (const q of b) brillos.push(O._v(...q)); for (const T of [P, D, O, V]) T.suelta();
   });
   // jambas y arcos de las puertas, a los dos lados del muro
   for (const p of rej.puertas) {
