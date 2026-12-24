@@ -662,6 +662,8 @@ test('MundoAPI conoce las mismas opciones de pueblo que WorldAPI y actualizar un
   const { PUEBLO_CLAVES, PUEBLO_VALE, PUEBLO_RANGO } = await import('../js/world-api.js'), { obtenerCapacidades, crearMundoAPI } = await import('../js/api.js');
   const O = obtenerCapacidades(E).opcionesPueblo;
   assert.deepStrictEqual(Object.keys(O).sort(), Object.values(PUEBLO_CLAVES).sort());
+  const guia = require('node:fs').readFileSync(require('node:path').join(__dirname, '../AGENTS.md'), 'utf8');
+  for (const k of Object.keys(PUEBLO_CLAVES)) assert.ok(guia.includes('`' + k + '`'), 'falta en AGENTS.md: ' + k);
   for (const [k, v] of Object.entries(PUEBLO_VALE)) assert.deepStrictEqual([...O[PUEBLO_CLAVES[k]].valores].sort(), [...v].sort(), k);
   for (const [k, v] of Object.entries(PUEBLO_RANGO)) assert.deepStrictEqual([O[PUEBLO_CLAVES[k]].min, O[PUEBLO_CLAVES[k]].max], v, k);
   const { api, ctx } = await nuevaAPI(); api.loadBlueprint(Object.assign({}, BASE, { pois: [], paths: [] }));
