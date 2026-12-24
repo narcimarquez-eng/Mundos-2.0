@@ -878,9 +878,11 @@ function azotea(g, p, h, piedraClara, madera) {
   for (const [w, d, x, z] of [[A + 0.2, 0.16, 0, F / 2 + 0.02], [A + 0.2, 0.16, 0, -F / 2 - 0.02], [0.16, F + 0.2, A / 2 + 0.02, 0], [0.16, F + 0.2, -A / 2 - 0.02, 0]]) {
     const m = malla(uvEnMetros(new THREE.BoxGeometry(w, 0.22, d), 1), pretil); m.position.set(x, H + 0.11, z); g.add(m);
   }
-  const esquinas = [[1, 1], [-1, 1], [1, -1], [-1, -1]].sort(() => rnd() - 0.5), en = (e, m) => [e[0] * (A / 2 - m), e[1] * (F / 2 - m)];
+  // barajar con sort() da otro orden en cada navegador
+  const mezcla = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; };
+  const esquinas = mezcla([[1, 1], [-1, 1], [1, -1], [-1, -1]]), en = (e, m) => [e[0] * (A / 2 - m), e[1] * (F / 2 - m)];
   const barro = new THREE.MeshStandardMaterial({ color: '#9a5232', roughness: 0.9 }), verde = new THREE.MeshStandardMaterial({ color: '#4a7a32', roughness: 0.9 });
-  const extras = ['chimenea', 'deposito', 'tendedero', 'macetas', 'macetas'].sort(() => rnd() - 0.5).slice(0, 2 + Math.floor(rnd() * 2));
+  const extras = mezcla(['chimenea', 'deposito', 'tendedero', 'macetas', 'macetas']).slice(0, 2 + Math.floor(rnd() * 2));
   extras.forEach((tipo, k) => {
     const e = esquinas[k % 4];
     if (tipo === 'chimenea') { const [x, z] = en(e, 0.45); const c = malla(uvEnMetros(new THREE.BoxGeometry(0.55, 1.1, 0.55), 1), piedraClara); c.position.set(x, H + 0.55, z); g.add(c);

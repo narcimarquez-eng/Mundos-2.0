@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { VECINOS, encargoDe, encargoAbierto, encargoListo, sacosPendientes, SACOS } from './encargos.js';
 import { estadoDoce } from './doce.js';
+import { estadoCripta } from './cripta.js';
 
 const RECORTE = { radio: 1.2, alto: 1, distancia: { movil: 90, equilibrado: 110, cinematografico: 140 } };
 
@@ -16,6 +17,7 @@ export function texturaSenal(txt, color) {
   return t;
 }
 
+const SENAL = { pedir: '!', volver: '?' };
 export class Vecinos {
   constructor({ scene, modelos, alturaEn }) {
     this.scene = scene; this.alturaEn = alturaEn; this.t = 0; this.enEscena = false; // sin señales mientras los enseña una escena
@@ -78,7 +80,7 @@ export class Vecinos {
     for (const v of this.lista) {
       const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz);
       if (d > 140) continue;
-      const id = encargoDe(partida, v.id), signo = encargoListo(partida, id) ? '?' : partida.encargos[id].estado === 'disponible' && encargoAbierto(partida, id) ? '!' : v.id === 'ermitano' ? { pedir: '!', volver: '?' }[estadoDoce(partida)] || null : null;
+      const id = encargoDe(partida, v.id), signo = encargoListo(partida, id) ? '?' : partida.encargos[id].estado === 'disponible' && encargoAbierto(partida, id) ? '!' : v.id === 'ermitano' ? SENAL[estadoCripta(partida)] || SENAL[estadoDoce(partida)] || null : null;
       v.senal.visible = !!signo && !this.enEscena;
       if (signo) { v.senal.material.map = this.tex[signo]; v.senal.position.y = 2.25 + Math.sin(this.t * 2.4 + v.fase) * 0.07; }
       const atento = d < 9, ang = Math.atan2(dx, dz), dif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), k = 1 - Math.exp(-4 * dt);

@@ -18,7 +18,10 @@ import { medidasCatedral, formaCatedral, amueblarCatedral, marco } from './cated
 import { SUPERFICIES } from './estilos.js';
 
 export const ALTO_PISO = 12;
-export const VERSION_PLANO = 1;
+// 2: el orden al azar ya no depende del navegador. Los planos de la versión 1 salían distintos según dónde se hicieran
+export const VERSION_PLANO = 2;
+// Math.hypot puede cambiar en la última cifra de un navegador a otro, y con ella un desempate
+const dist2 = (x, z) => Math.sqrt(x * x + z * z);
 
 export function azar(semilla) {
   let a = (Math.imul(semilla | 0, 2654435761) ^ 0x9e3779b9) >>> 0;
@@ -27,6 +30,8 @@ export function azar(semilla) {
   f.ent = (x, y) => Math.floor(x + (y - x + 1) * f());
   f.uno = l => l[Math.floor(f() * l.length)];
   f.si = p => f() < p;
+  // Lista barajada. Nunca con sort(() => f() - 0.5): cada navegador (y cada vez) compara a su manera y sale otro orden
+  f.mezcla = l => { const m = l.slice(); for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(f() * (i + 1)), t = m[i]; m[i] = m[j]; m[j] = t; } return m; };
   return f;
 }
 
@@ -101,8 +106,8 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
     for (let k = 0; k < 420; k++) {
       const x = rnd.ent(4, L - 4 - w), z = rnd.ent(4, L - 4 - d), r = [x, z, x + w, z + d];
       if (!cabe(r, p, 6)) continue;
-      let pun = Math.hypot(x + w / 2 - cx, z + d / 2 - cz);
-      if (lejosDe) pun = -Math.hypot(x + w / 2 - lejosDe[0], z + d / 2 - lejosDe[1]);
+      let pun = dist2(x + w / 2 - cx, z + d / 2 - cz);
+      if (lejosDe) pun = -dist2(x + w / 2 - lejosDe[0], z + d / 2 - lejosDe[1]);
       if (pun < mp) { mp = pun; mejor = r; }
     }
     return mejor && nuevaSala(rol, mejor, p);
@@ -140,10 +145,10 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
     // Escaleras al piso de abajo: salen del centro de una pared y llegan a un vestíbulo nuevo
     if (!ultimo) {
       let hechas = 0;
-      const cand = salasDe(p).filter(s => s.rol !== 'inicio' && s.rol !== 'catedral').sort(() => rnd() - 0.5);
+      const cand = rnd.mezcla(salasDe(p).filter(s => s.rol !== 'inicio' && s.rol !== 'catedral'));
       for (const s of cand) {
         if (hechas >= (nSalas / pisos >= 10 ? 2 : 1)) break;
-        const bajo = LADOS.slice().sort(() => rnd() - 0.5).map(l => escalera(s, l)).find(Boolean);
+        const bajo = rnd.mezcla(LADOS).map(l => escalera(s, l)).find(Boolean);
         if (bajo) hechas++;
       }
       if (!hechas && !altas.some(s => s.piso === p + 1)) return null;
@@ -195,7 +200,7 @@ function intentar(o, pisos, nSalas, rnd, holgura) {
     for (const s of sobre(p)) llenar(s.rects[0], 2);
     const foco = s => { const c = centro(s), r = s.rects[0]; return s.pies ? [c[0] + s.pies[0] * (r[2] - r[0]) / 2, c[1] + s.pies[1] * (r[3] - r[1]) / 2] : c; };
     const aristas = [];
-    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = foco(salas[a]), B = foco(salas[b]); aristas.push([Math.hypot(A[0] - B[0], A[1] - B[1]), a, b]); }
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = foco(salas[a]), B = foco(salas[b]); aristas.push([dist2(A[0] - B[0], A[1] - B[1]), a, b]); }
     aristas.sort((x, y) => x[0] - y[0]);
     const padre = salas.map((_, i) => i), raiz = i => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
     const grado = new Array(n).fill(0), unidas = [], sobran = [];
@@ -360,7 +365,7 @@ function amueblar(plano, rnd, dist, f) {
       if (ladoPuerta.s && Math.abs(x - cx) < m + 1.2 && z > cz) return false;
       if (ladoPuerta.o && Math.abs(z - cz) < m + 1.2 && x < cx) return false;
       if (ladoPuerta.e && Math.abs(z - cz) < m + 1.2 && x > cx) return false;
-      return !ocupado.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + m);
+      return !ocupado.some(q => dist2(q[0] - x, q[1] - z) < q[2] + m);
     };
     const mueble = (t, x, z, m, rot, mas) => { if (!libre(x, z, m)) return null; ocupado.push([x, z, m]); return poner(t, x, z, rot, mas); };
     const alAzar = (t, m, veces, mas) => { for (let k = 0; k < veces * 9 && veces > 0; k++) { const pared = rnd.si(0.7); let x = rnd.entre(r[0] + m, r[2] - m), z = rnd.entre(r[1] + m, r[3] - m); if (pared) { if (rnd.si(0.5)) x = rnd.si(0.5) ? r[0] + m + 0.1 : r[2] - m - 0.1; else z = rnd.si(0.5) ? r[1] + m + 0.1 : r[3] - m - 0.1; } if (mueble(t, x, z, m, rnd.ent(0, 359), { v: rnd.ent(0, 999), ...mas })) veces--; } };
@@ -417,7 +422,7 @@ function amueblar(plano, rnd, dist, f) {
         const tar = (m, f) => dx ? [dx > 0 ? r[2] - f : r[0], Math.round(cz - A - 0.5) - m, dx > 0 ? r[2] : r[0] + f, Math.round(cz + A + 0.5) + m] : [Math.round(cx - A - 0.5) - m, dz > 0 ? r[3] - f : r[1], Math.round(cx + A + 0.5) + m, dz > 0 ? r[3] : r[1] + f];
         s.desniveles.push({ rect: tar(1, F + 1), suelo: 0.22 }, { rect: tar(0, F), suelo: 0.44 });
         const ax = cx + dx * (w / 2 - 2), az = cz + dz * (d / 2 - 2), rot = dx ? (dx > 0 ? 270 : 90) : (dz > 0 ? 180 : 0);
-        for (let k = objetos.length - 1; k >= 0; k--) { const q = objetos[k]; if (q.e === s.id && q.t === 'columna' && Math.hypot(q.x - ax, q.z - az) < 2) objetos.splice(k, 1); }
+        for (let k = objetos.length - 1; k >= 0; k--) { const q = objetos[k]; if (q.e === s.id && q.t === 'columna' && dist2(q.x - ax, q.z - az) < 2) objetos.splice(k, 1); }
         ocupado.push([ax, az, 3.2]);
         poner(s.rol === 'jefe' ? 'trono' : 'altar', ax, az, rot, { y: 0.44 });
         for (const l of [-1, 1]) { const q = l * 2.9; poner('brasero', ax + (dz ? q : 0), az + (dx ? q : 0), 0, { y: 0.44 }); }

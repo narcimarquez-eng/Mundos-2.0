@@ -29,6 +29,29 @@ test('la misma semilla da siempre la misma mazmorra y otra distinta, otra', asyn
   assert.equal(f(7), f(7)); assert.notEqual(f(7), f(8));
 });
 
+test('el plano no depende de cómo ordene cada navegador: con otro sort, el mismo', async () => {
+  const { generarPlano } = await mod('plano.js'), opc = [{ semilla: 7, salas: 30, pisos: 2 }, { semilla: 39, salas: 18, pisos: 2, catedrales: 1 }, { semilla: 11, salas: 60, pisos: 3, tamano: 'grandes' }];
+  const antes = opc.map(o => JSON.stringify(generarPlano(o))), suyo = Array.prototype.sort;
+  // otro algoritmo estable (inserción): mismo resultado si el criterio es de verdad, otro si es al azar
+  Array.prototype.sort = function (c) { if (!c) return suyo.call(this); for (let i = 1; i < this.length; i++) { const v = this[i]; let j = i - 1; while (j >= 0 && c(this[j], v) > 0) { this[j + 1] = this[j]; j--; } this[j + 1] = v; } return this; };
+  try { opc.forEach((o, i) => assert.ok(JSON.stringify(generarPlano(o)) === antes[i], 'semilla ' + o.semilla)); } finally { Array.prototype.sort = suyo; }
+});
+
+test('ningún muro de pasillo se atraviesa, tampoco encima de una sala con foso', async () => {
+  const { generarPlano, ALTO_PISO } = await mod('plano.js'), { Rejilla } = await mod('rejilla.js'); let sobreFoso = 0;
+  for (const c of [{ semilla: 1, salas: 30, pisos: 2 }, { semilla: 3, salas: 60, pisos: 3 }, { semilla: 5, salas: 30, pisos: 2, catedrales: 1 }]) {
+    const p = generarPlano(c), r = new Rejilla(p), malos = [], fosos = p.espacios.filter(e => e.desniveles && e.desniveles.length && e.rol !== 'catedral');
+    for (const e of p.espacios) if (e.tipo === 'pasillo') for (const [x0, z0, x1, z1] of e.rects) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+      const y = -e.piso * ALTO_PISO, k = r.celda(x + 0.5, y + 0.2, z + 0.5); if (!k || k.e !== e) continue;
+      if (fosos.some(f => f.piso > e.piso && x >= f.rects[0][0] && x < f.rects[0][2] && z >= f.rects[0][1] && z < f.rects[0][3])) sobreFoso++; else if ((x + z) % 3) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = { x: x + 0.5, y, z: z + 0.5 };
+        for (let i = 0; i < 20; i++) { q.x += dx * 0.2; q.z += dz * 0.2; r.resolver(q, null, { radio: 0.45, alto: 1.8, pasoAlto: 0.7 }); const s = r.suelo(q.x, q.y, q.z); if (!s || (s.altura < y - 1 && s.espacio.tipo !== 'escalera' && s.espacio.rol !== 'catedral')) { malos.push([e.id, x, z]); break; } } }
+    }
+    assert.deepEqual(malos, [], JSON.stringify(c));
+  }
+  assert.ok(sobreFoso > 20, 'los casos ya no tienen pasillos sobre un foso: elige otras semillas (' + sobreFoso + ')');
+});
+
 test('un cuerpo recorre andando la ruta hasta el salón final, escaleras incluidas, sin atravesar muros', async () => {
   const { generarPlano, ALTO_PISO } = await mod('plano.js'), { Rejilla } = await mod('rejilla.js');
   const p = generarPlano({ semilla: 7, salas: 30, pisos: 2 }), r = new Rejilla(p); for (const d of r.puertas) d.abierta = true;

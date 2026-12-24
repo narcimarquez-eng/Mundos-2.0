@@ -187,14 +187,15 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 
 ## La historia (`js/historia.js`, `js/guia.js`)
 
-Los encargos de los vecinos y la misión principal son una sola historia, en cuatro capítulos que van en orden:
+Los encargos de los vecinos y la misión principal son una sola historia, en cinco capítulos que van en orden:
 
 | Capítulo | Pasos |
 |---|---|
 | I · El pan del valle | Curro y sus sacos → **Runa de Savia** → primera mejora en la forja → los tótems → **Raigón** → Sello del Bosque |
 | II · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → los cristales → **Ondina** → Sello de la Cascada |
 | III · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
-| IV · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+| IV · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
+| V · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
 
 - La prueba de cada Sello duerme tras una cortina de runas hasta que el vecino entrega lo que la despierta (`selloAbierto`,
   `premio` en `encargos.js`). Al tocarla antes, dice a quién hay que ver. El resto del mapa se puede explorar sin orden.
@@ -202,6 +203,8 @@ Los encargos de los vecinos y la misión principal son una sola historia, en cua
   una flecha); en el mundo, con una columna de luz dorada, y en el mapa, con una marca que late.
 - El capítulo y el paso **no se guardan**: se deducen de la partida (`pasoActual`). En una partida anterior, un Sello que ya
   brilla da por hecho su capítulo, y los encargos que quedaran son opcionales.
+- El Arco se abre con el tercer Sello, así que se puede subir a la cumbre sin pasar por la Cripta: la guía lleva a ella, pero nadie se
+  queda atascado. Si se vence al Guardián sin bajar, el capítulo IV sigue abierto en el diario.
 - Para añadir un paso: una entrada `{ texto, destino, hecho }` en `CAPITULOS` y, si el `destino` es de un tipo nuevo, su sitio
   en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
 - Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
@@ -226,8 +229,9 @@ Las pruebas de los tres Sellos despiertan a un jefe, y el Sello brilla al vencer
 
 ## La Cripta de los Doce (`js/cripta.js`, `js/cripta-escena.js`)
 
-Mazmorra opcional de dos pisos, hecha con el generador del motor. Su puerta está en el Bastión, junto a las ruinas, con un velo de
-runas que se deshace al vencer a Gromak. No hace falta para acabar la historia: sale en el diario, en el mapa y en la brújula.
+Mazmorra de dos pisos, hecha con el generador del motor. Es el capítulo IV: el Ermitaño manda bajar, y a él se le cuenta el final
+(`estadoCripta`, `DICHOS_CRIPTA`). Su puerta está en el Bastión, junto a las ruinas, con un velo de runas que se deshace al vencer a
+Gromak.
 
 - **Tres lámparas votivas** (Aldara, Teón y Nadir). Con la sala despejada se encienden: curan, guardan, prenden el arma 40 s (un 40 %
   más de daño a los esqueletos) y son el sitio donde se despierta al caer. Descansar en una encendida devuelve a los enemigos de las
@@ -244,9 +248,9 @@ Cómo está hecho: `cripta.js` son las reglas, sin Three.js (con `test/cripta.te
 velos, guía y plano; `cripta-enemigos.js`, el gestor de enemigos de dentro (rutas por la rejilla de la mazmorra, sin ver ni pegar a
 través de los muros). `aventura.js` usa dentro un fotograma aparte (`_actualizarDentro`): el reino espera quieto.
 
-El plano va hecho en `mundo/cripta.plano.json`, no como semilla: el generador ordena listas con `sort(() => rnd() - 0.5)`, y con eso una
-misma semilla puede dar planos distintos según el navegador. Si cambias las opciones del POI `cripta_doce`, vuelve a guardarlo con
-`node apps/cronicas/herramientas/cripta/plano.mjs` y mira la prueba, que comprueba que todo se alcanza.
+El plano va hecho en `mundo/cripta.plano.json`, no como semilla: así la Cripta no cambia aunque cambie el generador, y las partidas
+guardadas siguen valiendo. Salió de la versión 1 del generador, que ya no se puede repetir. `herramientas/cripta/plano.mjs --nueva`
+hace otro con las opciones del POI `cripta_doce`, pero mueve las salas de sitio: solo si se quiere una Cripta distinta.
 
 ## Las doce hogueras (`js/doce.js`, `js/apagadas.js`)
 
@@ -398,7 +402,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
-| `historia.js` | Los cuatro capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `historia.js` | Los cinco capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |
 | `apagadas.js` | Lo que se ve y se toca de esas seis: losas, leña, piedras, fuegos fatuos, oleadas y columnas de luz |

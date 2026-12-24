@@ -55,7 +55,9 @@ export class Rejilla {
     for (let j = 0; j < 3 + this.saltos; j++) {
       const p = j === 1 ? p0 - 1 : j ? p0 + j - 1 : p0, P = this.pisos[p]; if (!P || P.esp[k] < 0) continue;
       const s = this.sueloDe(p, k, x, z), e = this.plano.espacios[P.esp[k]];
-      if (y >= s - margen && y <= s + e.alto + (e.desniveles && e.desniveles.length ? 10 : 0.6)) return { p, k, ix, iz, e, suelo: s };
+      // el techo se mide desde el suelo de la sala, no desde el fondo de un foso ni por encima: si no, un pasillo que pase
+      // sobre ella tendría muros que no frenan
+      if (y >= s - margen && y <= (e.tipo === 'escalera' ? s : Math.max(s, -e.piso * ALTO_PISO)) + e.alto + 0.6) return { p, k, ix, iz, e, suelo: s };
     }
     return null;
   }

@@ -21,10 +21,16 @@ export const ESCENAS = {
     { de: [198, 209, 8], a: [187, 198, 2.8], mira: [178, 188, 2.2], texto: 'Solo prenden con fuego de dragón. Y dragones, en todo el reino, queda una.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Yo también fui Guardián. Ven a mi hoguera: hay un nombre que tengo que contarte».' }
   ],
-  // IV · El Umbral Roto (empieza con las barreras del Arco deshaciéndose)
+  // IV · El último velador (empieza con las barreras del Arco deshaciéndose)
   3: [
     { de: [30, -10, 20], a: [20, -28, 13], mira: [0, -86, 14], texto: 'Los tres Sellos brillan. El Arco de los Titanes vuelve a abrirse.' },
-    { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado aguarda el Guardián Colosal, que cerraba el paso hasta que la grieta lo volvió loco.' },
+    { de: [-157, -153, 6], a: [-162.5, -163, 2.8], mira: [-170, -175, 2], texto: 'Con Gromak ha caído otro velo: el de la cripta donde duermen los Doce. Y no todos duermen.' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Antes de subir, ven a verme. Ahí abajo hay alguien esperando un relevo que nunca llegó».' }
+  ],
+  // V · El Umbral Roto
+  4: [
+    { de: [8, -52, 10], a: [4, -62, 6], mira: [0, -86, 14], texto: 'Orvan descansa al fin. De toda la guardia del Umbral, solo queda uno en su puesto.' },
+    { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado del Arco aguarda el Guardián Colosal. Cerraba el paso, hasta que la grieta lo volvió loco.' },
     { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Lo hicimos nosotros. Darle descanso es un favor, y solo puedes hacérselo tú».' }
   ],
   // Los jefes de los Sellos, al resolver su prueba (jefes.js). `jefe`: el plano se encuadra donde esté

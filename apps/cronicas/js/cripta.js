@@ -20,11 +20,11 @@ export const LAMPARAS = [
   { nombre: 'Lámpara de Nadir', epitafio: '«La última guardia la hago yo»' }
 ];
 
-export const criptaNueva = () => ({ visitada: false, lamparas: [], ultima: null, cofres: [], llave: false, reja: false, urzog: false, visto: false, jefe: false, vistas: [] });
+export const criptaNueva = () => ({ visitada: false, lamparas: [], ultima: null, cofres: [], llave: false, reja: false, urzog: false, visto: false, jefe: false, pedida: false, contada: false, vistas: [] });
 export function sanearCripta(o) {
   const n = criptaNueva(); if (!o || typeof o !== 'object') return n;
   const lista = (v, ok) => (Array.isArray(v) ? [...new Set(v.filter(ok))] : []);
-  for (const k of ['visitada', 'llave', 'reja', 'urzog', 'visto', 'jefe']) n[k] = o[k] === true;
+  for (const k of ['visitada', 'llave', 'reja', 'urzog', 'visto', 'jefe', 'pedida', 'contada']) n[k] = o[k] === true;
   n.lamparas = lista(o.lamparas, i => Number.isInteger(i) && i >= 0 && i < LAMPARAS.length);
   n.ultima = n.lamparas.includes(o.ultima) ? o.ultima : null;
   n.cofres = lista(o.cofres, c => typeof c === 'string' && c.length < 12);
@@ -116,14 +116,22 @@ export function diarioCripta(p) {
   return { icono: '⚰️', texto: c.jefe ? `${NOMBRE}: Orvan descansa${p.reliquias.includes('caliz') ? '' : '. Su cámara del tesoro sigue cerrada'}` : `${NOMBRE}, abierta en el Bastión tras caer Gromak: lámparas encendidas ${c.lamparas.length}/${LAMPARAS.length}`, hecho: c.jefe && p.reliquias.includes('caliz') };
 }
 
-// Muros sobre un foso. En la rejilla del motor, una sala con desniveles cuenta como abierta hasta 10 m por encima de su techo,
-// así que un pasillo que pase sobre ella tiene muros que no frenan: se cruzan y se cae al piso de abajo. Aquí se corrige solo
-// en la mazmorra de la Cripta. Si el motor lo arregla en Rejilla.celda, esto sobra.
-export function cerrarHuecos(rej) {
-  const celda = rej.celda;
-  rej.celda = function (x, y, z, margen) {
-    const c = celda.call(this, x, y, z, margen); if (!c || c.e.tipo === 'escalera' || !c.e.desniveles || !c.e.desniveles.length) return c;
-    return y > Math.max(c.suelo, alturaPiso(c.e)) + c.e.alto + 0.6 ? null : c;
-  };
-  return rej;
+// --- El Ermitaño y la Cripta (capítulo IV de historia.js) -------------------
+// 'cerrado' | 'pedir' (te manda bajar) | 'buscar' | 'volver' (Orvan ya descansa) | 'hecho'
+export function estadoCripta(p) {
+  const c = p.cripta;
+  if (!criptaAbierta(p)) return 'cerrado';
+  if (c.contada) return 'hecho';
+  if (c.jefe) return 'volver';
+  if (c.pedida || c.visitada) return 'buscar';
+  return p.jefeDerrotado ? 'cerrado' : 'pedir';
 }
+export function aceptarCripta(p) { if (estadoCripta(p) !== 'pedir') return false; p.cripta.pedida = true; return true; }
+export const PAGA = 200;
+export function contarCripta(p) { if (estadoCripta(p) !== 'volver') return 0; p.cripta.contada = true; return PAGA; }
+export const DICHOS_CRIPTA = {
+  pedir: 'Con Gromak ha caído el velo de la cripta. Ahí abajo están los Doce… y Orvan. Juró velarlos hasta que llegara el relevo, y el relevo éramos nosotros. No fuimos. Sigue en pie, muerto y de guardia. Enciende las lámparas de Aldara, Teón y Nadir, y dile que ya puede descansar. A la cumbre no se sube sin la luz que él guarda.',
+  buscar: 'La puerta está en el Bastión, junto a las ruinas. La armadura de Orvan es hielo: ninguna espada le hace nada si no arde. Préndela en los fuegos de la nave, y cuando alce la suya, apártate.',
+  volver: 'No hace falta que me lo cuentes: anoche, por primera vez, no oí sus pasos. Yo tendría que haber bajado hace un siglo. La tumba sin nombre era la suya, y lo grabaré con mis propias manos.',
+  hecho: 'Ya solo queda uno de guardia, y está en la cumbre. Lleva la vela de Orvan: si caes, te levantará una vez.'
+};

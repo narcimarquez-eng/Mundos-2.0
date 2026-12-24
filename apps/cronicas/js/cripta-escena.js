@@ -5,7 +5,7 @@
 // Mientras se está dentro, `aventura.js` cambia a su versión corta del fotograma (_actualizarDentro) y usa otro gestor de
 // enemigos y otro «Escenario» (`E.interior`), cuyo suelo es el de la mazmorra. Lo de la superficie queda quieto y oculto.
 import * as THREE from 'three';
-import { ID_ENTRADA, NOMBRE, LAMPARAS, FUEGO, criptaAbierta, puertaAlta, encenderLampara, abrirCofreCripta, salasLampara, poblacion, puertasCatedral, naveCatedral, alturaPiso, cerrarHuecos, objetivoCripta, pistaCripta } from './cripta.js';
+import { ID_ENTRADA, NOMBRE, LAMPARAS, FUEGO, criptaAbierta, puertaAlta, encenderLampara, abrirCofreCripta, salasLampara, poblacion, puertasCatedral, naveCatedral, alturaPiso, objetivoCripta, pistaCripta } from './cripta.js';
 import { GestorCripta } from './cripta-enemigos.js';
 import { JEFES } from './jefes.js';
 import { ESCENAS, duracion } from './escenas.js';
@@ -41,7 +41,7 @@ export class Cripta {
   }
   fuera(dt) { // al caer Gromak se deshace el velo
     if (!this.el) return;
-    if (this.velo && criptaAbierta(this.A.partida)) { this.A.vfx.disolverBarrera(this.velo, 1); this.velo = null; this._aviso = 9; }
+    if (this.velo && criptaAbierta(this.A.partida)) { this.A.vfx.disolverBarrera(this.velo, 1); this.velo = null; if (sellosActivos(this.A.partida) < 3) this._aviso = 9; } // con los tres Sellos lo cuenta la escena del capítulo IV
     if (this._aviso > 0 && this.A.estado === 'juego' && (this._aviso -= dt) <= 0) { this.A.audio.sello(); this.A.hud.aviso('Con Gromak ha caído el velo de la cripta: su puerta, en el Bastión, está abierta', 5); }
   }
   interactuable(p) {
@@ -101,7 +101,7 @@ export class Cripta {
   _montar(maz) {
     if (this.maz === maz) return;
     if (this.maz) this._desmontarCosas();
-    const A = this.A, plano = maz.plano; this.maz = maz; cerrarHuecos(maz.rej);
+    const A = this.A, plano = maz.plano; this.maz = maz;
     // La luz de los personajes: la del motor, algo más viva (las armaduras oscuras se perdían) y más cálida si arde el arma
     const luz = maz.luzEn; maz.luzEn = p => {
       const L = luz.call(maz, p), k = Math.min(1, this.fuego / 2), v = k ? 0.9 + Math.sin((this.t || 0) * 17) * 0.1 : 0, a = L.ambiente, c = L.color;
@@ -251,7 +251,7 @@ export class Cripta {
   alMorir(e) { if (e.capitan === 'urzog') { this.c.urzog = true; this.A.hud.region('Urzog ha caído', 'Los Doce recuperan lo suyo'); this.A.audio.sello(); this.A.hitStop = 0.16; this.A.guardar(); } }
   vencido() {
     const A = this.A; this.c.jefe = true; A.j.iframes = 4; this.fuego = 0; for (const q of this.pebeteros) q.t = 0; this.G.duelo = null; A.guardar();
-    this._luego(5.5, 'Las puertas de la catedral se abren. En el altar, un paso lleva a la superficie', 5);
+    this._luego(5.5, 'Las puertas se abren. En el altar, un paso lleva a la superficie: el Ermitaño querrá saberlo', 5);
   }
 
   // --- Lo que se puede tocar ---------------------------------------------------------

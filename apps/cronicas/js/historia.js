@@ -1,11 +1,11 @@
-// La historia, paso a paso: cuatro capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos y el
+// La historia, paso a paso: cinco capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos y el
 // Guardián. Lógica pura (sin Three.js ni DOM), probada en test/historia.test.js.
 // Nada de esto se guarda: el capítulo y el paso se deducen de la partida, así que las partidas antiguas siguen valiendo
 // (un capítulo cuyo Sello ya brilla cuenta como hecho, y sus encargos quedan como opcionales).
 import { ENCARGOS, corto } from './encargos.js';
 import { objetivoDoce } from './doce.js';
 import { diarioFavores } from './favores.js';
-import { diarioCripta } from './cripta.js';
+import { diarioCripta, puertaAlta, LAMPARAS } from './cripta.js';
 import { JEFES, pruebaHecha } from './jefes.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
 
@@ -56,8 +56,19 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'IV', nombre: 'El Umbral Roto', encargos: [],
-    intro: 'Los tres Sellos brillan y el Arco de los Titanes está abierto. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
+    num: 'IV', nombre: 'El último velador', encargos: [], cripta: true,
+    intro: 'Los tres Sellos brillan. Con Gromak ha caído también el velo de la Cripta de los Doce, y el Ermitaño sabe quién sigue de guardia ahí abajo.',
+    pasos: [ // el Arco ya está abierto: quien suba antes a la cumbre no se queda atascado, y esto lo espera en el diario
+      { texto: () => 'Habla con el Ermitaño: sabe qué hay bajo el Bastión', destino: { tipo: 'vecino', id: 'ermitano' }, hecho: p => p.cripta.pedida || p.cripta.visitada || p.cripta.jefe || !!p.jefeDerrotado },
+      { texto: () => 'Baja a la Cripta de los Doce, junto a las ruinas del Bastión', destino: { tipo: 'cripta' }, hecho: p => p.cripta.visitada || p.cripta.jefe },
+      { texto: p => `Enciende las lámparas votivas de la Cripta (${p.cripta.lamparas.length}/${LAMPARAS.length})`, destino: { tipo: 'cripta' }, hecho: p => puertaAlta(p.cripta) },
+      { texto: () => 'Da descanso a Orvan, el Velador, en la catedral de la Cripta', destino: { tipo: 'cripta' }, hecho: p => p.cripta.jefe },
+      { texto: () => 'Cuéntale al Ermitaño que Orvan ya descansa', destino: { tipo: 'vecino', id: 'ermitano' }, hecho: p => p.cripta.contada }
+    ]
+  },
+  {
+    num: 'V', nombre: 'El Umbral Roto', encargos: [],
+    intro: 'Los Doce descansan y el Arco de los Titanes está abierto. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
     pasos: [
       { texto: () => 'Cruza el Arco de los Titanes y sube a la cumbre', destino: { tipo: 'cumbre' }, hecho: p => sellos(p) === 3 && p.regiones.includes('cumbre') },
       { texto: () => 'Derrota al Guardián Colosal del Umbral', destino: { tipo: 'jefe' }, hecho: p => !!p.jefeDerrotado }
@@ -93,10 +104,11 @@ export function encargosAparte(p) {
   return Object.keys(ENCARGOS).filter(k => p.encargos[k].estado === 'activo' && !suyos.includes(k));
 }
 
+const ULTIMO = `${CAPITULOS[CAPITULOS.length - 1].num} · ${CAPITULOS[CAPITULOS.length - 1].nombre}`;
 // Texto para el HUD: { capitulo, texto }
 export function objetivo(p, fase) {
-  if (fase === 'jefe2') return { capitulo: 'IV · El Umbral Roto', texto: 'Destruye los Cristales de Enlace para romper el escudo' };
-  if (fase === 'jefe') return { capitulo: 'IV · El Umbral Roto', texto: 'Derrota al Guardián Colosal del Umbral' };
+  if (fase === 'jefe2') return { capitulo: ULTIMO, texto: 'Destruye los Cristales de Enlace para romper el escudo' };
+  if (fase === 'jefe') return { capitulo: ULTIMO, texto: 'Derrota al Guardián Colosal del Umbral' };
   const a = pasoActual(p);
   if (!a) return objetivoDoce(p);
   return { capitulo: `${a.cap.num} · ${a.cap.nombre}`, texto: a.paso.texto(p) };
@@ -107,16 +119,16 @@ export function objetivo(p, fase) {
 export function diario(p) {
   const a = pasoActual(p);
   return CAPITULOS.map((c, i) => {
-    const estado = capHecho(p, c) ? 'hecho' : a && i === a.n ? 'actual' : 'oculto';
+    const estado = capHecho(p, c) ? 'hecho' : (a ? i === a.n : c.cripta) ? 'actual' : 'oculto'; // sin historia pendiente, la Cripta que se dejó atrás
     if (estado === 'oculto') return { num: c.num, nombre: '¿?', estado, intro: '', pasos: [] };
-    const tope = estado === 'actual' ? c.pasos.indexOf(a.paso) : c.pasos.length;
+    const tope = estado === 'actual' ? c.pasos.findIndex(x => !x.hecho(p)) : c.pasos.length;
     return { num: c.num, nombre: c.nombre, estado, intro: c.intro, pasos: c.pasos.slice(0, tope + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tope })) };
   });
 }
 
 // Lo que queda fuera de la historia: [{ icono, texto, hecho }]
 export function opcionales(p, totalCampeones = 0) {
-  const cripta = diarioCripta(p), n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length;
+  const cripta = !diario(p).some((c, i) => CAPITULOS[i].cripta && c.estado === 'actual') && diarioCripta(p), n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length;
   return [
     ...diarioFavores(p),
     ...(cripta ? [cripta] : []),

@@ -31,6 +31,7 @@ import { Apagadas } from './apagadas.js';
 import { FAVORES, TINTES, favorDe, favorListo, aceptarFavor, avanzarFavor, cobrarFavor, favoresHechos, ausentes } from './favores.js';
 import { Favores } from './favores-escena.js';
 import { Cripta } from './cripta-escena.js';
+import { estadoCripta, aceptarCripta, contarCripta, DICHOS_CRIPTA, PAGA } from './cripta.js';
 import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
 import { tocarCristal } from './jefes-ia.js';
 import { Guia } from './guia.js';
@@ -628,6 +629,7 @@ export class ModoAventura {
     const cercano = l => l.reduce((m, q) => { const d = Math.hypot(q.x - J.x, q.z - J.z); return !m || d < m.d ? { d, x: q.x, z: q.z } : m; }, null);
     const con = (q, icono) => (q ? { x: q.x, z: q.z, icono } : null);
     if (tipo === 'vecino') return con0(id);
+    if (tipo === 'cripta') return con(this.cripta.marca(), '⚰️');
     if (tipo === 'forja') return con(cercano(M.hogueras.filter(h => p.hogueras.includes(h.id))) || M.hogueras.find(h => h.id === 'hoguera_aldea'), '🔥');
     if (tipo === 'encargo') {
       if (id === 'curro') return con(cercano(sacosPendientes(p)), '🌾');
@@ -650,7 +652,7 @@ export class ModoAventura {
     if (this.estado === 'juego') {
       const abiertos = this.mundo.sincronizarVelos(p);
       if (abiertos.length) { this._despertarPrueba(abiertos[0]); return; }
-      const cap = a ? a.n : 4, paso = a ? a.n + '-' + a.cap.pasos.indexOf(a.paso) : 'fin' + estadoDoce(p) + apagadas(p).length;
+      const cap = a ? a.n : CAPITULOS.length, paso = a ? a.n + '-' + a.cap.pasos.indexOf(a.paso) : 'fin' + estadoDoce(p) + apagadas(p).length;
       if (paso !== this._pasoVisto) { if (this._pasoVisto !== undefined) { this.hud.destelloObjetivo(); if (cap === this._capVisto) this.audio.ui(); } this._pasoVisto = paso; this._tDestino = 0; }
       if (cap !== this._capVisto && !this.fase && (this._tCapitulo -= dt) <= 0 && !(this._escenaCap && this._tPelea > 0)) {
         const titulo = () => { if (!a) return; this.hud.region('Capítulo ' + a.cap.num, a.cap.nombre); this.hud.destelloObjetivo(); this.audio.cristal(0); };
@@ -1562,9 +1564,9 @@ export class ModoAventura {
     this.mundo.abrirUmbral();
     if (!this.jefe && !this.partida.jefeDerrotado) this._crearJefe();
     this.audio.carga();
-    this._capVisto = 3; this._escenaCap = true; // la apertura del Arco es ya la escena del capítulo IV
-    const cap = CAPITULOS[3];
-    this._escena(ESCENAS[3], () => { this.hud.region('Capítulo ' + cap.num, cap.nombre); this.hud.destelloObjetivo(); this.guardar(); });
+    const a = pasoActual(this.partida), n = a ? a.n : 3, cap = CAPITULOS[n];
+    this._capVisto = n; this._escenaCap = true; // la apertura del Arco es ya la escena del capítulo que empieza
+    this._escena(n === 3 ? ESCENAS[3] : [ESCENAS[3][0], ...ESCENAS[n].slice(1)], () => { this.hud.region('Capítulo ' + cap.num, cap.nombre); this.hud.destelloObjetivo(); this.guardar(); });
   }
 
   _finCine() {
@@ -1797,8 +1799,14 @@ export class ModoAventura {
       if (pagina + 1 < v.historia.length) botones.push({ texto: 'Sigue…', accion: () => this._hablar(id, pagina + 1) });
       botones.push({ texto: 'Volver', secundario: pagina + 1 < v.historia.length, accion: () => this._hablar(id) });
     } else {
-      const doce = id === 'ermitano' && est === 'cobrado' ? estadoDoce(p) : 'cerrado';
-      if (doce !== 'cerrado') {
+      const doce = id === 'ermitano' && est === 'cobrado' ? estadoDoce(p) : 'cerrado', ec = id === 'ermitano' && !encargoListo(p, q) ? estadoCripta(p) : 'cerrado';
+      const cripta = ec === 'pedir' || ec === 'volver' || (est === 'cobrado' && doce === 'cerrado' && (ec === 'buscar' || ec === 'hecho'));
+      if (cripta) {
+        txt = txt || DICHOS_CRIPTA[ec];
+        if (ec === 'pedir') { pie = '<div class="av-encargo"><b>⚰️ El último velador</b><br>Baja a la Cripta de los Doce y da descanso a Orvan</div>'; botones.push({ texto: 'Bajaré', accion: () => { aceptarCripta(p); this.audio.sello(); this.guardar(); this._hablar(id); } }); }
+        if (ec === 'buscar') botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(() => this.reanudar()) });
+        if (ec === 'volver') botones.push({ texto: `Recibir ${PAGA} ❖`, accion: () => { const n = contarCripta(p); if (!n) return; this._ganarEcos(n); this.audio.sello(); this.guardar(); this._hablar(id, null, p.jefeDerrotado ? 'Descansa, viejo amigo. Ya no queda nadie de guardia.' : null); } });
+      } else if (doce !== 'cerrado') {
         txt = txt || DICHOS[doce];
         if (doce === 'pedir') { pie = '<div class="av-encargo"><b>🔥 Las doce hogueras</b><br>Enciende las seis que se apagaron</div>'; botones.push({ texto: 'Las encenderé', accion: () => { aceptarDoce(p); this.audio.sello(); this.guardar(); this._hablar(id); } }); }
         if (doce === 'buscar') botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(() => this.reanudar()) });
@@ -1982,7 +1990,7 @@ export class ModoAventura {
     };
     if (dg) add('guia', dg.icono, dg.x, dg.z, false, true);
     for (const s of SELLOS) if (!this.partida.sellos[s] && selloAbierto(this.partida, s) && !(dg && dg.icono === ICONO_SELLO[s])) { const b = this.mundo.altarSellos[s]; add('s-' + s, ICONO_SELLO[s], b.x, b.z, true); }
-    const cr = this.cripta.marca(); if (cr && !cr.hecho && Math.hypot(cr.x - p.x, cr.z - p.z) < 120) add('cripta', cr.icono, cr.x, cr.z, !cr.nueva);
+    const cr = this.cripta.marca(), dc = this._destinoGuia; if (cr && !cr.hecho && !(dc && dc.x === cr.x && dc.z === cr.z) && Math.hypot(cr.x - p.x, cr.z - p.z) < 120) add('cripta', cr.icono, cr.x, cr.z, !cr.nueva);
     if (this.partida.marca) add('marca', '📍', this.partida.marca.x, this.partida.marca.z);
     if (n >= 3 && !this.partida.jefeDerrotado) add('portal', '✦', this.mundo.portal.x, this.mundo.portal.z);
     if (estadoDoce(this.partida) === 'buscar' && !this.apagadas.reto) for (const h of apagadas(this.partida)) if (Math.hypot(h.x - p.x, h.z - p.z) < 130) add('ap-' + h.id, '🌑', h.x, h.z, true);

@@ -59,7 +59,7 @@ test('las reliquias de la Cripta: un vial más, y levantarse una vez hasta desca
 });
 
 test('nadie atraviesa un muro ni cae al piso de abajo desde un pasillo que pasa sobre un foso', async () => {
-  const C = await js('cripta.js'), { Rejilla } = await motor('rejilla.js'), p = await plano(), r = C.cerrarHuecos(new Rejilla(p)), malos = [];
+  const C = await js('cripta.js'), { Rejilla } = await motor('rejilla.js'), p = await plano(), r = new Rejilla(p), malos = [];
   // desde cada celda de pasillo o de sala, empujando un buen rato contra cada lado
   for (const e of p.espacios) for (const [x0, z0, x1, z1] of e.rects) for (let z = z0; z < z1; z += 2) for (let x = x0; x < x1; x += 2) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const y = C.alturaPiso(e), q = { x: x + 0.5, y, z: z + 0.5 }, c = r.celda(q.x, y + 0.2, q.z); if (e.tipo !== 'pasillo' || !c || c.e !== e) continue;
