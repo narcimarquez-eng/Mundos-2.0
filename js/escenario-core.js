@@ -1143,17 +1143,19 @@
   }
 
   // Configuración del Creador de Pueblos (misma forma que defaultTownCfg de Creador-de-mundos-Rpg/js/world-core.js)
-  function cfgPuebloPorDefecto(semilla, size) {
+  function cfgPuebloPorDefecto(semilla, size, trazado) {
     const r = crearAzar(semilla || 1);
     const style = r.pick(['l2_fantasy', 'european', 'fortified', 'trade']);
     size = size || 3;
-    return {
+    const cfg = {
       style, terrainType: r.pick(['plains', 'valley', 'hills']), relief: r.int(20, 60), seed: r.int(1, 99999), size,
       houseDensity: r.int(65, 95), specialCount: clamp(size * 2 + r.int(-1, 1), 2, 10), maxFloors: r.int(2, 3), roadWidth: 7.0,
-      trazado: 'villa', curve: Math.round(r.range(2, 9) * 2) / 2, treeDensity: r.int(55, 85),
+      trazado: trazado || 'villa', curve: Math.round(r.range(2, 9) * 2) / 2, treeDensity: r.int(55, 85),
       hasWalls: size >= 3, hasRiver: false, hasMagic: true, hasProps: true, hasLamps: true, hasFences: true, hasGardens: true,
-      time: 'day', rotation: 0, vida: true, exits: []
+      time: 'day', rotation: 0, exits: []
     };
+    if (cfg.trazado === 'villa') cfg.vida = true; // solo la villa tiene vecinos: los demás pueblos se guardan como siempre
+    return cfg;
   }
   function radioPueblo(size) { return 42 + size * 14 + 30; }
 
@@ -2197,7 +2199,7 @@
     };
     delete el.props.nombre;
     if (tipo === 'pueblo') {
-      const baseCfg = cfgPuebloPorDefecto(hashTexto(el.id + esc.semilla), (el.props.cfg && el.props.cfg.size) || 3);
+      const baseCfg = cfgPuebloPorDefecto(hashTexto(el.id + esc.semilla), (el.props.cfg && el.props.cfg.size) || 3, el.props.cfg && el.props.cfg.trazado);
       el.props.cfg = el.props.cfg ? Object.assign(baseCfg, el.props.cfg) : baseCfg;
       if (el.props.cfg.style === 'andaluz' && (!props || !props.cfg || !props.cfg.casas)) el.props.cfg.casas = 'andaluza';
       if (!props || props.radio == null) el.props.radio = radioPueblo(el.props.cfg.size);
@@ -5750,7 +5752,7 @@
     const pueblos = [];
     const sP = buscarSitio(esc, rng, (x, z) => dentroM(x, z, 110) && dR(x, z) > 215 && bajo(x, z) && llano(esc, x, z, 30), 1500);
     if (sP) {
-      const cfg = Object.assign(cfgPuebloPorDefecto(rng.int(1, 99999), 2), { trazado: 'manzanas' });
+      const cfg = cfgPuebloPorDefecto(rng.int(1, 99999), 2, 'manzanas');
       if (pal.pueblos) { // el estilo del bioma
         const st = rng.pick(pal.pueblos);
         Object.assign(cfg, st === 'andaluz' ? { style: 'andaluz', casas: 'andaluza', trazado: 'adosadas' } : { style: st }, { hasWalls: false, hasMagic: false });
@@ -5832,7 +5834,7 @@
         const x = q0.x + dx * D, z = q0.z + dz * D;
         if (!dentroM(x, z, R * (laxo ? 0.35 : 0.8))) continue;
         if (nivel.eje.some(q => q.s > tr1.s1 + 25 && Math.hypot(q.x - x, q.z - z) < (size === 2 && !laxo ? R + 6 : laxo ? R * 0.6 + 6 : R * 0.8 + 6))) continue;
-        const cfg = Object.assign(cfgPuebloPorDefecto(rng.int(1, 99999), size), { trazado: 'manzanas' });
+        const cfg = cfgPuebloPorDefecto(rng.int(1, 99999), size, 'manzanas');
         const st = pal.pueblos ? rng.pick(pal.pueblos) : rng.pick(['andaluz', 'european']);
         Object.assign(cfg, st === 'andaluz' ? { style: 'andaluz', casas: 'andaluza', trazado: 'adosadas' } : { style: st }, { hasWalls: false, hasMagic: false, treeDensity: 40,
           rotation: Math.round(Math.atan2(q0.tz, q0.tx) * 180 / Math.PI) }); // ejes del pueblo a lo largo de la calle de los tejados
