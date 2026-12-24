@@ -45,6 +45,7 @@ export function obtenerCapacidades(E) {
     tiposTerreno: E.TIPOS_TERRENO || [],
     tiposCamino: E.TIPOS_CAMINO || [],
     climas: E.CLIMAS || [],
+    opcionesPueblo: E.OPCIONES_PUEBLO || {},
     praderaAuto: ['hierba', 'flores', 'hierbaAlta', 'juncos', 'trigo', 'bambu'],
     interaccionesModoPrueba: [
       'puerta_monumental (abrir/cerrar con [E])',
@@ -182,7 +183,11 @@ export function crearMundoAPI(ctx) {
         if (!el) return null;
         if (cambios) {
           for (const [k, v] of Object.entries(cambios)) {
-            if (k === 'props' && v && typeof v === 'object') Object.assign(el.props, v);
+            if (k === 'props' && v && typeof v === 'object') {
+              const cfg = el.tipo === 'pueblo' && v.cfg && el.props.cfg; // un pueblo conserva las opciones que no se nombran
+              Object.assign(el.props, v, cfg ? { cfg: Object.assign({}, cfg, v.cfg) } : null);
+              if (cfg && v.cfg.size != null && v.radio == null) el.props.radio = E.radioPueblo(el.props.cfg.size);
+            }
             else el[k] = v;
           }
         }

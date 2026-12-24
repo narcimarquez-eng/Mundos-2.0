@@ -9,6 +9,7 @@ const STUB = 'data:text/javascript,' + encodeURIComponent(`
   export class Group {} export class Box3 {} export class Vector3 {}
   export class GLTFLoader {} export class DRACOLoader {} export const MeshoptDecoder = {};
   export function clone() { return null; }
+  export class TextureLoader { setCrossOrigin() { return this; } }
   export default {};
 `);
 register('data:text/javascript,' + encodeURIComponent(`
@@ -655,4 +656,18 @@ test('village_cluster: la IA dispone de todas las opciones del creador y un patc
   const g = JSON.parse(JSON.stringify(api.getCurrentBlueprint())), tras = JSON.parse(JSON.stringify(c()));
   assert.ok(api.loadBlueprint(g).ok);
   for (const k of Object.keys(quiero)) assert.strictEqual(c()[k], tras[k], 'al recargar: ' + k);
+});
+
+test('MundoAPI conoce las mismas opciones de pueblo que WorldAPI y actualizar un pueblo conserva las demás', async () => {
+  const { PUEBLO_CLAVES, PUEBLO_VALE, PUEBLO_RANGO } = await import('../js/world-api.js'), { obtenerCapacidades, crearMundoAPI } = await import('../js/api.js');
+  const O = obtenerCapacidades(E).opcionesPueblo;
+  assert.deepStrictEqual(Object.keys(O).sort(), Object.values(PUEBLO_CLAVES).sort());
+  const guia = require('node:fs').readFileSync(require('node:path').join(__dirname, '../AGENTS.md'), 'utf8');
+  for (const k of Object.keys(PUEBLO_CLAVES)) assert.ok(guia.includes('`' + k + '`'), 'falta en AGENTS.md: ' + k);
+  for (const [k, v] of Object.entries(PUEBLO_VALE)) assert.deepStrictEqual([...O[PUEBLO_CLAVES[k]].valores].sort(), [...v].sort(), k);
+  for (const [k, v] of Object.entries(PUEBLO_RANGO)) assert.deepStrictEqual([O[PUEBLO_CLAVES[k]].min, O[PUEBLO_CLAVES[k]].max], v, k);
+  const { api, ctx } = await nuevaAPI(); api.loadBlueprint(Object.assign({}, BASE, { pois: [], paths: [] }));
+  const m = crearMundoAPI(ctx), el = m.elementos.crear('pueblo', 0, 0, { cfg: { style: 'andaluz', size: 2, forma: 'anillos', seed: 9 } });
+  m.elementos.actualizar(el.id, { props: { cfg: { hasWalls: true, size: 4 } } });
+  const c = el.props.cfg; assert.deepStrictEqual([c.style, c.forma, c.seed, c.hasWalls, c.size, el.props.radio], ['andaluz', 'anillos', 9, true, 4, E.radioPueblo(4)]);
 });

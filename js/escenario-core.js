@@ -1093,6 +1093,24 @@
 
   const ESTILOS_PUEBLO = [['andaluz', 'Pueblo Andaluz (casas encaladas)'], ['l2_fantasy', 'Fantasía (Talking Island / Dion)'], ['european', 'Medieval Europeo (Gludio)'], ['frontier', 'Rural de Frontera (Floran)'], ['fortified', 'Bastión Fortificado (Oren)'], ['trade', 'Ciudad Comercial (Giran)'], ['dwarven', 'Aldea Enana de Piedra'], ['elven', 'Pueblo Élfico Sagrado']];
   const FORMAS_VILLA = [['aldea', 'Aldea (sendas que se ramifican)'], ['calle_mayor', 'Calle mayor'], ['radial', 'Radial, con ronda'], ['anillos', 'Anillos alrededor de la plaza'], ['ladera', 'En ladera, por bancales']];
+  // Todo lo que se puede elegir en `props.cfg` de un pueblo: lo publican MundoAPI.capacidades() y /api/capacidades.
+  // En WorldAPI son las props de village_cluster (PUEBLO_CLAVES en js/world-api.js; un test comprueba que coinciden).
+  const OPCIONES_PUEBLO = {
+    style: { valores: ESTILOS_PUEBLO.map(e => e[0]), nota: 'estilo arquitectónico' },
+    size: { min: 2, max: 5, nota: 'de aldea a ciudadela' },
+    seed: { min: 1, max: 99999, nota: 'misma semilla, mismo pueblo' },
+    trazado: { valores: ['villa', 'manzanas', 'adosadas', 'clasico'], nota: 'villa: calles orgánicas, plazuelas, huertos y vecinos' },
+    forma: { valores: ['auto'].concat(FORMAS_VILLA.map(f => f[0])), nota: 'solo con trazado villa' },
+    casas: { valores: ['variada', 'andaluza', 'glb', 'casa_entramado', 'cabana', 'madera', 'original', 'mixta'], nota: 'variada: casas distintas según el estilo' },
+    casaVar: { valores: ['alta', 'libre', 'alineada'], nota: 'no afecta al trazado villa' },
+    hasWalls: { tipo: 'bool', nota: 'murallas' }, hasFences: { tipo: 'bool', nota: 'cercas, tapias y setos' }, hasGardens: { tipo: 'bool', nota: 'jardines y huertos' },
+    hasLamps: { tipo: 'bool', nota: 'farolas' }, hasProps: { tipo: 'bool', nota: 'macetas, barriles, bancos, carros y puestos' }, puestos: { tipo: 'bool', nota: 'puestos del mercado' },
+    hasMagic: { tipo: 'bool', nota: 'cristales mágicos' }, vida: { tipo: 'bool', nota: 'vecinos y ganado (villa)' }, fiesta: { tipo: 'bool', nota: 'banderines (villa)' },
+    houseDensity: { min: 0, max: 100, nota: 'densidad de casas' }, treeDensity: { min: 0, max: 100, nota: 'árboles' }, maxFloors: { min: 1, max: 3, nota: 'plantas' },
+    specialCount: { min: 0, max: 10, nota: 'edificios singulares' }, roadWidth: { min: 5, max: 10, nota: 'ancho de la calle principal, en m' }, curve: { min: 0, max: 14, nota: 'cuánto serpentean las calles' },
+    streetTexture: { valores: ['auto', 'atlas', 't01', 't02', 't03', 't04', 't05', 't06', 't07', 't08', 't09', 't10'], nota: 'atlas: la del estilo; t01 adoquín, t02 loseta, t03 grava, t04 rocoso, t05 musgo, t06 rústico, t07 polvo, t08 antigua, t09 lajas, t10 rota' },
+    rotation: { min: -360, max: 360, nota: 'giro del pueblo en grados (rotY no lo gira)' }
+  };
   registrarTipo({ id: 'pueblo', nombre: 'Pueblo completo', icono: '🏘', grupo: 'casas', forma: 'area', radioDefecto: 100,
     props: { radio: 100, nivel: 1, cfg: null, notas: '' },
     campos: [
@@ -6714,7 +6732,7 @@
   ];
 
   const API = {
-    FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, registrarArbolGlb,
+    OPCIONES_PUEBLO, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, registrarArbolGlb,
     mulberry32, crearAzar, crearRuido, hashTexto, clamp, lerp,
     registrarTipo, registrarPlantilla, leerRuta, escribirRuta, cfgPuebloPorDefecto, radioPueblo,
     crearVacio, crear, generarTerreno, paso, idx, xDe, aRejilla, dentro, alturaEn, sueloEn, pendienteIdx, pendienteEn, MAX_PENDIENTE_ARBOL, rangoAlturas, rangoCache, olvidarRango,

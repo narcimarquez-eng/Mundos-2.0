@@ -986,9 +986,9 @@ const PUEBLO_EN = {
   houseVariety: { high: 'alta', free: 'libre', aligned: 'alineada' }
 };
 // Lo que se admite en cada opción cerrada: otro valor se ignora y queda el de por defecto
-const PUEBLO_VALE = { layout: ['villa', 'manzanas', 'adosadas', 'clasico'], form: ['auto', 'aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'], houses: Object.values(PUEBLO_EN.houses).concat('andaluza'), paving: Object.values(PUEBLO_EN.paving).concat('auto'), houseVariety: Object.values(PUEBLO_EN.houseVariety) };
-const PUEBLO_RANGO = { houseDensity: [0, 100], treeDensity: [0, 100], maxFloors: [1, 3], roadWidth: [5, 10], buildings: [0, 10], curve: [0, 14], turn: [-360, 360] };
-const PUEBLO_CLAVES = {
+export const PUEBLO_VALE = { layout: ['villa', 'manzanas', 'adosadas', 'clasico'], form: ['auto', 'aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'], houses: Object.values(PUEBLO_EN.houses).concat('andaluza'), paving: Object.values(PUEBLO_EN.paving).concat('auto'), houseVariety: Object.values(PUEBLO_EN.houseVariety) };
+export const PUEBLO_RANGO = { houseDensity: [0, 100], treeDensity: [0, 100], maxFloors: [1, 3], roadWidth: [5, 10], buildings: [0, 10], curve: [0, 14], turn: [-360, 360] };
+export const PUEBLO_CLAVES = {
   style: 'style', size: 'size', seed: 'seed', layout: 'trazado', form: 'forma', houses: 'casas', walls: 'hasWalls', gardens: 'hasGardens', lamps: 'hasLamps',
   people: 'vida', festive: 'fiesta', houseDensity: 'houseDensity', treeDensity: 'treeDensity', maxFloors: 'maxFloors', roadWidth: 'roadWidth',
   fences: 'hasFences', furniture: 'hasProps', stalls: 'puestos', magic: 'hasMagic', buildings: 'specialCount', curve: 'curve', paving: 'streetTexture', houseVariety: 'casaVar', turn: 'rotation'
