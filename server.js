@@ -532,6 +532,7 @@ app.get('/api/capacidades', (_req, res) => {
     versionAPI: '2.0.0',
     formato: core.FORMATO,
     versionFormato: core.VERSION,
+    opcionesPueblo: core.OPCIONES_PUEBLO || {},
     plantillas: Object.keys(core.PLANTILLAS || {}),
     elementos: Object.keys(core.TIPOS || {}),
     especiesArboles: (core.ESPECIES || []).map(([id, nombre]) => ({ id, nombre })),

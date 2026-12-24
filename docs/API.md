@@ -285,6 +285,18 @@ A.acosar(q, lobo, lobo.pos); A.abatir(q);                 // perseguir, cada fot
 
 ---
 
+## Pueblos
+
+```js
+WorldAPI.patch({ pois: [{ id: 'villa', type: 'village_cluster', pos: [0, 0], props: {
+  style: 'andaluz', size: 4, form: 'rings', walls: false, paving: 'flagstone', fences: true, festive: true, maxFloors: 2 } }] });
+WorldAPI.patch({ updatePois: [{ id: 'villa', props: { walls: true } }] });   // lo que no se nombra se queda como estaba
+WorldAPI.getBlueprintSchema();                                               // en `village`, todas las opciones
+
+MundoAPI.capacidades().opcionesPueblo;                                       // las mismas, con sus nombres en `cfg`
+MundoAPI.elementos.crear('pueblo', 0, 0, { cfg: { style: 'andaluz', size: 4, forma: 'anillos', hasWalls: false } });
+```
+
 ## Dibujar el relieve y componer con `window.WorldAPI`
 
 ```js

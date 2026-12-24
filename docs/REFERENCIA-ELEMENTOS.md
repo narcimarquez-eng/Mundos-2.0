@@ -312,7 +312,8 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 ### `pueblo` — Pueblo completo (área)
 - **Forma**: `area` (el giro del pueblo se guarda en `props.cfg.rotation`, no en `el.rotY`).
 - **Colocación**: centro del asentamiento; genera calles, murallas, río interior, plazas y casas adaptadas al terreno. Se instancia completo al acercarse la cámara (< 900 m).
-- **Propiedades**: `radio` (`100`), `nivel` (`1`), `notas` (`''`), `cfg` (`style`: `'andaluz'` | `'l2_fantasy'` | `'european'` | `'frontier'` | `'fortified'` | `'trade'` | `'dwarven'` | `'elven'`, `size`: 2–5, `casas`, `trazado`, `casaVar`, `seed`, `hasWalls`, `hasRiver`, `rotation`, `exits`).
+- **Propiedades**: `radio` (`100`), `nivel` (`1`), `notas` (`''`), `cfg` (`style`: `'andaluz'` | `'l2_fantasy'` | `'european'` | `'frontier'` | `'fortified'` | `'trade'` | `'dwarven'` | `'elven'`, `size`: 2–5, y las demás de abajo).
+- **Opciones de `cfg`** (valores y límites en `MundoAPI.capacidades().opcionesPueblo`; entre paréntesis, su nombre en `village_cluster` de `WorldAPI`): `trazado` (`layout`), `forma` (`form`), `seed`, `casas` (`houses`), `casaVar` (`houseVariety`), `hasWalls` (`walls`), `hasFences` (`fences`), `hasGardens` (`gardens`), `hasLamps` (`lamps`), `hasProps` (`furniture`), `puestos` (`stalls`), `hasMagic` (`magic`), `vida` (`people`), `fiesta` (`festive`), `houseDensity`, `treeDensity`, `maxFloors`, `specialCount` (`buildings`), `roadWidth`, `curve`, `streetTexture` (`paving`), `rotation` (`turn`). `exits` lo rellenan los caminos. El río y el relieve son los del mapa.
 
 ---
 
