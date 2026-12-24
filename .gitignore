@@ -3,3 +3,6 @@ _site/
 .env
 .env.local
 .env.*.local
+
+# El modelo de Manuel se basa en un niño de verdad: no se sube nunca
+manuel.glb

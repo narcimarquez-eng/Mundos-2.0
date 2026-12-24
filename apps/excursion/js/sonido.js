@@ -9,12 +9,16 @@ export class Sonido {
     if (this.ctx) return;
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.salida = this.ctx.createGain(); this.salida.gain.value = this.on ? 1 : 0; this.salida.connect(this.ctx.destination);
-      this.musica = new MusicaGenerativa(this.ctx, this.salida); this.musica.poner('calma');
+      this.musica = new MusicaGenerativa(this.ctx, this.salida); this.musica.poner(this.clima || 'calma');
       this.lugares = new SonidoLugares(this.ctx, this.salida);
-      this.lugares.poner({ id: 'salto', tipo: 'cascada', x: 0, z: -58, alcance: 80, volumen: 0.5 });
-      for (const [x, z] of [[-2, 0], [-2, 42], [3, 84]]) this.lugares.poner({ id: 'rio' + z, tipo: 'agua', x, z, alcance: 28, volumen: 0.35 });
-      this.lugares.poner({ id: 'hoguera', tipo: 'fuego', x: 22, z: 88, alcance: 16, volumen: 0.5 });
+      this.poblar();
     } catch (e) { console.warn('Sin sonido', e); this.ctx = null; }
+  }
+  // Lo que suena en cada sitio del valle
+  poblar() {
+    this.lugares.poner({ id: 'salto', tipo: 'cascada', x: 0, z: -58, alcance: 80, volumen: 0.5 });
+    for (const [x, z] of [[-2, 0], [-2, 42], [3, 84]]) this.lugares.poner({ id: 'rio' + z, tipo: 'agua', x, z, alcance: 28, volumen: 0.35 });
+    this.lugares.poner({ id: 'hoguera', tipo: 'fuego', x: 22, z: 88, alcance: 16, volumen: 0.5 });
   }
   alternar() { this.on = !this.on; if (this.ctx) this.salida.gain.setTargetAtTime(this.on ? 1 : 0, this.ctx.currentTime, 0.05); if (!this.on && window.speechSynthesis) speechSynthesis.cancel(); try { localStorage.setItem('excursion-drako-sonido', this.on ? 'si' : 'no'); } catch (e) { /* sin guardar */ } return this.on; }
   actualizar(oyente) { if (!this.ctx) return; this.musica.actualizar(); this.lugares.actualizar(oyente); }
