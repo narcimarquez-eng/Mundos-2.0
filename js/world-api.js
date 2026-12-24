@@ -980,17 +980,26 @@ function resolvePoiSpec(E, rawType, poi) {
 const PUEBLO_EN = {
   style: { andalusian: 'andaluz', fantasy: 'l2_fantasy', medieval: 'european', rural: 'frontier', commercial: 'trade' },
   layout: { organic: 'villa', living: 'villa', blocks: 'manzanas', rows: 'adosadas', classic: 'clasico' },
-  form: { hamlet: 'aldea', main_street: 'calle_mayor', rings: 'anillos', hillside: 'ladera' }
+  form: { hamlet: 'aldea', main_street: 'calle_mayor', rings: 'anillos', hillside: 'ladera' },
+  houses: { varied: 'variada', half_timbered: 'casa_entramado', log_cabin: 'cabana', wooden: 'madera', stone: 'original', mixed: 'mixta', models: 'glb' },
+  paving: { style: 'atlas', cobblestone: 't01', square_tiles: 't02', gravel: 't03', rocky: 't04', mossy: 't05', rustic: 't06', dusty: 't07', ancient: 't08', flagstone: 't09', broken: 't10' },
+  houseVariety: { high: 'alta', free: 'libre', aligned: 'alineada' }
 };
+// Lo que se admite en cada opción cerrada: otro valor se ignora y queda el de por defecto
+const PUEBLO_VALE = { layout: ['villa', 'manzanas', 'adosadas', 'clasico'], form: ['auto', 'aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'], houses: Object.values(PUEBLO_EN.houses).concat('andaluza'), paving: Object.values(PUEBLO_EN.paving).concat('auto'), houseVariety: Object.values(PUEBLO_EN.houseVariety) };
+const PUEBLO_RANGO = { houseDensity: [0, 100], treeDensity: [0, 100], maxFloors: [1, 3], roadWidth: [5, 10], buildings: [0, 10], curve: [0, 14], turn: [-360, 360] };
 const PUEBLO_CLAVES = {
   style: 'style', size: 'size', seed: 'seed', layout: 'trazado', form: 'forma', houses: 'casas', walls: 'hasWalls', gardens: 'hasGardens', lamps: 'hasLamps',
-  people: 'vida', festive: 'fiesta', houseDensity: 'houseDensity', treeDensity: 'treeDensity', maxFloors: 'maxFloors', roadWidth: 'roadWidth'
+  people: 'vida', festive: 'fiesta', houseDensity: 'houseDensity', treeDensity: 'treeDensity', maxFloors: 'maxFloors', roadWidth: 'roadWidth',
+  fences: 'hasFences', furniture: 'hasProps', stalls: 'puestos', magic: 'hasMagic', buildings: 'specialCount', curve: 'curve', paving: 'streetTexture', houseVariety: 'casaVar', turn: 'rotation'
 };
 function cfgDePueblo(props) {
   const cfg = Object.assign({}, props.cfg);
   for (const [k, n] of Object.entries(PUEBLO_CLAVES)) {
     if (props[k] == null) continue;
-    const v = PUEBLO_EN[k] && PUEBLO_EN[k][props[k]] || props[k];
+    let v = PUEBLO_EN[k] && PUEBLO_EN[k][props[k]] || props[k];
+    if (PUEBLO_VALE[k] && !PUEBLO_VALE[k].includes(v)) continue;
+    if (PUEBLO_RANGO[k]) { v = Number(v); if (!Number.isFinite(v)) continue; v = clamp(v, ...PUEBLO_RANGO[k]); if (k === 'maxFloors' || k === 'buildings') v = Math.round(v); }
     cfg[n] = n === 'size' ? clamp(Math.round(Number(v)) || 3, 2, 5) : v;
   }
   if (cfg.style === 'andaluz' && !cfg.casas) cfg.casas = 'andaluza';
@@ -1005,7 +1014,7 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     const cfg = cfgDePueblo(userProps);
     userProps = Object.assign({}, userProps);
     for (const k in PUEBLO_CLAVES) delete userProps[k];
-    if (cfg) userProps.cfg = cfg;
+    if (cfg) userProps.cfg = Object.assign({}, baseProps && baseProps.cfg, cfg); // en un patch, lo que no se nombra se queda como estaba
   }
   const alias = {
     style: 'estilo',
@@ -2334,7 +2343,7 @@ export function getBlueprintSchema(E) {
           dungeonMaterials: 'para wall/floor/ceiling/corridor* de un dungeon: ' + Object.keys(MAZMORRA_EN.materiales).join(' | '),
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeBasin: 'Un lake excava su vaso al cargar. waterDepth = metros de agua en el centro (por defecto, según el radio); keepCliffs: true conserva las paredes que toque (lago al pie de una cascada); carveBasin: false no excava (úsalo solo si el relieve ya trae el hueco).',
-          village: 'props de village_cluster: { style: andaluz | european | l2_fantasy | frontier | fortified | trade | dwarven | elven, size: 2 (aldea) .. 5 (ciudadela), seed, layout: organic (por defecto: calles orgánicas, plazuelas, huertos, corrales, lavadero, lonja, granero, molino, cementerio, parque, vecinos y ganado) | blocks | rows | classic, form (solo organic): auto | hamlet | main_street | radial | rings | hillside, walls: bool, gardens: bool, lamps: bool, people: bool (vecinos y ganado; false si el juego pone los suyos), festive: bool (banderines), houseDensity 0..100, treeDensity 0..100 }. Los paths con from/to a su id se enganchan solos a sus calles. Ocupa un cuadrado de lado max(240, 214 + 28·size) m: déjale sitio',
+          village: 'props de village_cluster: { style: andaluz | european | l2_fantasy | frontier | fortified | trade | dwarven | elven, size: 2 (aldea) .. 5 (ciudadela), seed, layout: organic (por defecto: calles orgánicas, plazuelas, huertos, corrales, lavadero, lonja, granero, molino, cementerio, parque, vecinos y ganado) | blocks | rows | classic, form (solo organic): auto | hamlet | main_street | radial | rings | hillside, walls: bool, gardens: bool, lamps: bool, people: bool (vecinos y ganado; false si el juego pone los suyos), festive: bool (banderines), houseDensity 0..100, treeDensity 0..100, maxFloors 1..3, buildings 0..10 (cuántos edificios singulares: taberna, herrería, gremio, lonja, granero, molino…), roadWidth 5..10 (m de la calle principal), curve 0..14 (lo que serpentean las calles), paving: auto | style | cobblestone | square_tiles | gravel | rocky | mossy | rustic | dusty | ancient | flagstone | broken, fences: bool (cercas, tapias y setos de las parcelas, según el estilo), furniture: bool (macetas, barriles, bancos, letreros, carros y puestos), stalls: bool (solo los puestos del mercado), magic: bool (cristales mágicos), houses: varied (por defecto y lo mejor con organic: casas distintas según el estilo, con soportales, balcones, galerías, buhardillas, entramado e hiedra) | half_timbered | log_cabin | wooden | stone | mixed | models (repiten un modelo), houseVariety: high | free | aligned (solo blocks, rows y classic), turn: grados que gira el pueblo entero (rotation no lo gira) }. Con updatePois en un patch basta con dar las props que cambian. Un río que lo cruce, el relieve y la hora no van aquí: son paths, terrain y atmosphere del mapa. Los paths con from/to a su id se enganchan solos a sus calles. Ocupa un cuadrado de lado max(240, 214 + 28·size) m: déjale sitio',
           roadGates: 'roadGates: true (en props) en un village_cluster amurallado = la muralla abre sus puertas justo donde la cruzan los paths. Pónselo siempre que un path entre en el pueblo; sin él, las puertas siguen sus calles y un path puede acabar contra el muro',
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
@@ -3143,6 +3152,7 @@ export function crearWorldAPI(ctx) {
             if (Object.keys(directUpdates).length) {
               Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, directUpdates, existing.props));
               if (existing.tipo === 'animales') ajustarManada(existing.props);
+              if (existing.tipo === 'pueblo' && directUpdates.size != null && existing.props.cfg) existing.props.radio = E.radioPueblo(existing.props.cfg.size);
             }
             const moved = Math.hypot(existing.x - prevX, existing.z - prevZ) > 0.25;
             if (moved && (poi.levelGround || (poi.levelGround !== false && LEVEL_TYPES_NATIVE.has(existing.tipo)))) {

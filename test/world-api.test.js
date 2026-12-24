@@ -637,3 +637,22 @@ test('village_cluster: estilo, tamaño y forma desde el Blueprint; los caminos s
   assert.ok(api.loadBlueprint(g).ok);
   const d = pu().props.cfg; assert.deepStrictEqual([d.style, d.size, d.forma, d.seed, d.vida], ['andaluz', 2, 'calle_mayor', 77, false]);
 });
+
+test('village_cluster: la IA dispone de todas las opciones del creador y un patch solo cambia lo que nombra', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const props = { style: 'european', size: 3, seed: 5, layout: 'organic', form: 'rings', houses: 'varied', walls: true, gardens: false, lamps: false, people: false, festive: true, houseDensity: 300, treeDensity: 20, maxFloors: 9, roadWidth: 6,
+    fences: false, furniture: false, stalls: false, magic: false, buildings: 3, curve: 2, paving: 'flagstone', houseVariety: 'aligned', turn: 30 };
+  const ayuda = JSON.stringify(api.getBlueprintSchema());
+  for (const k of Object.keys(props)) assert.ok(ayuda.includes(k), 'falta en el esquema: ' + k);
+  assert.ok(api.loadBlueprint(Object.assign({}, BASE, { size: 640, pois: [{ id: 'villa', type: 'village_cluster', pos: { x: 0, z: 0 }, props }], paths: [] })).ok);
+  const pu = () => ctx.esc.elementos.find(e => e.tipo === 'pueblo'), c = () => pu().props.cfg;
+  const quiero = { style: 'european', size: 3, seed: 5, trazado: 'villa', forma: 'anillos', casas: 'variada', hasWalls: true, hasGardens: false, hasLamps: false, vida: false, fiesta: true, houseDensity: 100, treeDensity: 20, maxFloors: 3,
+    roadWidth: 6, hasFences: false, hasProps: false, puestos: false, hasMagic: false, specialCount: 3, curve: 2, streetTexture: 't09', casaVar: 'alineada', rotation: 30 };
+  for (const [k, v] of Object.entries(quiero)) assert.strictEqual(c()[k], v, k);
+  const antes = JSON.parse(JSON.stringify(c()));
+  assert.ok(api.patch({ updatePois: [{ id: 'villa', props: { walls: false, paving: 'inventado', size: 4 } }] }).ok);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c())), Object.assign(antes, { hasWalls: false, size: 4 }));
+  const g = JSON.parse(JSON.stringify(api.getCurrentBlueprint())), tras = JSON.parse(JSON.stringify(c()));
+  assert.ok(api.loadBlueprint(g).ok);
+  for (const k of Object.keys(quiero)) assert.strictEqual(c()[k], tras[k], 'al recargar: ' + k);
+});
