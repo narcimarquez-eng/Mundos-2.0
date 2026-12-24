@@ -4,6 +4,7 @@ import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
 import { leerPreferencia, resolverCalidad, NIVELES } from './calidad.js';
 import { esTactil } from './tactil.js';
+import { esDirecto } from './directo.js';
 
 const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
 const aviso = document.getElementById('arranque');
@@ -21,6 +22,7 @@ async function iniciar() {
     redimensionar: mundo.redimensionar,
     urlEditor: URL_EDITOR,             // enlace opcional «Editor de mundos» en el título
     tiempos,
+    directo: esDirecto(location.search), // ?cripta: directo a la Cripta de los Doce, con su propia partida (js/directo.js)
     preparar: () => mundo.preparar(),
     dibujar: v => { mundo.dibujar = v; },
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)

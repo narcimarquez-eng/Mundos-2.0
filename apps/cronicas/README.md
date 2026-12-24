@@ -39,6 +39,9 @@ renombras ids del Blueprint, actualiza también ese módulo.
 3. **Comenzar la travesía** (o **Continuar** si hay una partida guardada). El primer clic sobre la vista captura el ratón.
 4. Pausa: botón **☰ Menú** (arriba a la derecha) o **Esc**. **Guardar y volver al título** recarga la app; la partida queda guardada en el navegador.
 
+**Directo a la Cripta de los Doce:** `apps/cronicas/?cripta` empieza abajo, con los tres Sellos, las reliquias de sus jefes y las mejoras
+a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
+
 ## Controles
 
 | Tecla | Acción |

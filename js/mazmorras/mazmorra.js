@@ -175,12 +175,12 @@ export class Mazmorra {
   }
   _portal() { // el hueco luminoso por el que se sale
     const p = this.plano.objetos.find(o => o.t === 'portal'); if (!p) return;
-    const y = -this.plano.espacios[p.e].piso * ALTO_PISO, m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 3.3), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTiempo: this.mat.comunes.uTiempo, uColor: { value: new THREE.Vector3(...this.estilo.colores.portal) } },
+    const y = -this.plano.espacios[p.e].piso * ALTO_PISO, m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 3.3), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTiempo: this.mat.comunes.uTiempo, uColor: { value: new THREE.Vector3(...this.estilo.colores.portal) }, uFuerza: { value: 1 } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `precision highp float; varying vec2 v; uniform float uTiempo; uniform vec3 uColor;
+      fragmentShader: `precision highp float; varying vec2 v; uniform float uTiempo, uFuerza; uniform vec3 uColor;
 void main(){ vec2 p = (v - 0.5) * vec2(2.1, 3.3); float t = uTiempo, q = length(p * vec2(1.0, 0.7)), a = atan(p.y, p.x);
 float o = 0.5 + 0.5 * sin(a * 3.0 - q * 9.0 + t * 1.6) * cos(a * 2.0 + q * 5.0 - t); float arco = p.y > 0.65 ? length(vec2(p.x, p.y - 0.65) / vec2(1.05, 1.0)) : abs(p.x) / 1.05;
-gl_FragColor = vec4(uColor * (0.12 + 0.5 * o * o) * smoothstep(1.0, 0.7, arco) * 0.8, 1.0);
+gl_FragColor = vec4(uColor * (0.12 + 0.5 * o * o) * smoothstep(1.0, 0.7, arco) * 0.8 * uFuerza, 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }));
@@ -226,7 +226,10 @@ gl_FragColor = vec4(uColor * (0.12 + 0.5 * o * o) * smoothstep(1.0, 0.7, arco) *
     for (let i = 0; i < this.salas.length; i++) this.salas[i].visible = vis.has(i);
     for (const p of this.rej.puertas) if (p.mallas) { const v = p.espacios.some(i => vis.has(i)); for (const q of p.mallas) q.m.visible = v; }
     for (const q of this.cofres) for (const g of q.mallas) g.visible = vis.has(q.e);
-    if (this.portal) this.portal.malla.visible = vis.has(this.portal.e);
+    if (this.portal) { // pegada a la pared, una cámara en tercera persona queda detrás: vista a través de él, la sala entera saldría blanca
+      const q = this.portal, a = q.r * Math.PI / 180, d = (ojo.x - q.x) * Math.sin(a) + (ojo.z - q.z) * Math.cos(a), f = Math.max(0, Math.min(1, (d - 0.3) / 1.7));
+      q.malla.material.uniforms.uFuerza.value = f; q.malla.visible = f > 0 && vis.has(q.e);
+    }
   }
   // Lo que se puede usar al lado: { tipo: 'cofre' | 'reja' | 'salida', … } o null
   cerca(pos, alcance = 1.9) {

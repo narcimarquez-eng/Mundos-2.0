@@ -3,7 +3,7 @@
 // window.WorldAPI y toma el control de la cámara. Al salir libera sus recursos y llama a ctx.alSalir.
 import * as THREE from 'three';
 import {
-  AJUSTES, CLAVE_GUARDADO, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza, porLaEspalda,
+  AJUSTES, SELLOS, crearEstadoJugador, gastarEstamina, actualizarJugador, danoGolpe, danoLanza, porLaEspalda,
   recibirDano, ganarEsencia, activarSobrecarga, beberVial, descansar, crearPartida, sellosActivos,
   ESTILOS, MEJORAS, NIVEL_MEJORA_MAX, costeMejora, comprarMejora, hayMejoraDisponible, ganarEcos, recalcularJugador,
   costeGolpe, costeLanza, esquivaPerfecta, usarContraataque,
@@ -31,6 +31,7 @@ import { Apagadas } from './apagadas.js';
 import { FAVORES, TINTES, favorDe, favorListo, aceptarFavor, avanzarFavor, cobrarFavor, favoresHechos, ausentes } from './favores.js';
 import { Favores } from './favores-escena.js';
 import { Cripta } from './cripta-escena.js';
+import { claveGuardado, partidaCripta } from './directo.js';
 import { estadoCripta, aceptarCripta, contarCripta, DICHOS_CRIPTA, PAGA } from './cripta.js';
 import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
 import { tocarCristal } from './jefes-ia.js';
@@ -235,7 +236,7 @@ export class ModoAventura {
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.cripta = new Cripta(this);
-    this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO));
+    this.guardado = deserializarPartida(localStorage.getItem(claveGuardado(this.ctx.directo)));
     // uno de cada criatura, solo mientras se preparan los materiales: así no hay tirón al empezar
     const muestra = new THREE.Group();
     for (const d of Object.values(modelos)) { const o = d.scene.clone(); o.position.set(0, -500, 0); muestra.add(o); }
@@ -258,12 +259,18 @@ export class ModoAventura {
 
   menuTitulo() {
     const botones = [];
-    if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
-    botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.mostrarDificultad(() => this.comenzar(true)) });
+    if (this.ctx.directo) {
+      if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
+      botones.push({ texto: this.guardado ? 'Empezar de nuevo' : 'Bajar a la Cripta', accion: () => this.mostrarDificultad(() => { this.guardado = partidaCripta(); this.comenzar(false); }) });
+    } else {
+      if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
+      botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.mostrarDificultad(() => this.comenzar(true)) });
+    }
     botones.push({ texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() });
     botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
     botones.push({ texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() });
-    if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
+    if (this.ctx.directo) botones.push({ texto: 'Ir al juego completo', secundario: true, accion: () => { location.href = location.pathname; } });
+    else if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
     this.hud.mostrarTitulo(botones);
   }
 
@@ -309,6 +316,8 @@ export class ModoAventura {
     this._pasoVisto = undefined; this._capVisto = undefined; this._tCapitulo = nueva ? 0 : 1.2; this._destinoGuia = null; this._escenaCap = !!nueva;
     this.vecinos.reunir(null); this.gente.reunir(null); this._cargarGente(); this._poblarCiudad();
     this.hud.aviso(nueva ? 'El Umbral se resquebraja…' : 'Retomas tu travesía…', 3);
+    // por el enlace directo se empieza ya abajo, mientras quede algo por hacer allí
+    if (this.ctx.directo && !this.partida.cripta.jefe) { const q = this.cripta.frente(4.5); this.jugador.colocar(q.x, q.z, 0); this.cripta.bajar(); }
     this.guardar();
     this._bloquearPuntero();
   }
@@ -434,7 +443,7 @@ export class ModoAventura {
 
   guardar() {
     if (!this.partida || !this.j) return;
-    try { localStorage.setItem(CLAVE_GUARDADO, serializarPartida(this.partida, this.j, this.cripta.dentro ? this.cripta.posGuardado() : this.jugador.pos)); } catch (e) { /* sin almacenamiento */ }
+    try { localStorage.setItem(claveGuardado(this.ctx.directo), serializarPartida(this.partida, this.j, this.cripta.dentro ? this.cripta.posGuardado() : this.jugador.pos)); } catch (e) { /* sin almacenamiento */ }
     this.tGuardado = 0;
   }
 
@@ -543,7 +552,7 @@ export class ModoAventura {
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
       { texto: this.audio.conVoces ? 'Voces: sí' : 'Voces: no', secundario: true, accion: () => { this.audio.alternarVoces(); this.pausa(); } },
-      { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.cripta.dejar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(CLAVE_GUARDADO)); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
+      { texto: 'Volver al título', secundario: true, accion: () => { this.guardar(); this.cripta.dejar(); this.hud.cerrarPanel(); this.guardado = deserializarPartida(localStorage.getItem(claveGuardado(this.ctx.directo))); this.estado = 'titulo'; this.jugador.setVisible(false); this.hud.jefe(null); this.menuTitulo(); } },
       { texto: 'Guardar y volver al título', secundario: true, accion: () => { this.guardar(); this.salir(); } }
     ]);
   }
