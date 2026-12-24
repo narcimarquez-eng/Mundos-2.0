@@ -160,17 +160,11 @@ Consulta la referencia completa en **[`docs/API.md`](docs/API.md)** y **[`docs/F
 
 ---
 
-## Configurar la API de Gemini directamente en GitHub
+## Crear mundos con una IA
 
-La clave `GEMINI_API_KEY` se lee **siempre en el servidor (`server.js`)** mediante `@google/genai` y nunca se guarda en el repositorio (`.env` está en `.gitignore`). Puedes configurarla directamente desde GitHub según cómo ejecutes el proyecto:
+En el editor, «✨ Generar con IA» copia un prompt con todas las opciones del motor. Pégalo en cualquier chat de IA y trae el JSON que devuelva: el editor lo carga o lo aplica como retoque. No hace falta servidor, ni clave, ni pagar nada.
 
-1. **GitHub Codespaces (listo con `.devcontainer/devcontainer.json`)**:
-   - En tu repositorio de GitHub ve a **Settings → Secrets and variables → Codespaces → New repository secret**.
-   - Crea el secreto `GEMINI_API_KEY` con tu clave de Gemini y abre un Codespace: `npm start` la detectará automáticamente.
-2. **Despliegue de `server.js` desde GitHub (Cloud Run, Render, Railway, Fly.io) o local**:
-   - Define el secreto `GEMINI_API_KEY` en **Settings → Secrets and variables → Actions** (o en las variables de entorno de tu plataforma conectada al repo), o crea un `.env` local a partir de `.env.example`.
-3. **GitHub Pages (estático, mediante `.github/workflows/deploy-pages.yml`)**:
-   - Al subir a `main`, el workflow ejecuta `npm run empaquetar` (`tools/empaquetar.mjs`): junta y comprime el código en `_site/` y publica esa carpeta. Para verla en local: `npm run empaquetar` y sirve `_site/` con cualquier servidor estático.
-   - GitHub Pages no ejecuta Node.js y por seguridad no debe llevar `GEMINI_API_KEY` en archivos públicos.
-   - Puedes usar el modo **Puente JSON (Sin API / 0 €)** sin servidor, o crear en GitHub la variable pública **Settings → Secrets and variables → Actions → Variables → `AI_API_BASE_URL`** apuntando a tu instancia desplegada de `server.js` (donde vive `GEMINI_API_KEY` con `AI_CORS_ORIGIN=https://<tu-usuario>.github.io`).
+## Publicación en GitHub Pages
+
+Al subir a `main`, el workflow ejecuta `npm run empaquetar` (`tools/empaquetar.mjs`): junta y comprime el código en `_site/` y publica esa carpeta. Para verla en local: `npm run empaquetar` y sirve `_site/` con cualquier servidor estático.
 

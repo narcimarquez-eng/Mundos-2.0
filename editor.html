@@ -156,67 +156,25 @@
         <button type="button" id="ia-cerrar-x" class="ia-x" title="Cerrar">✕</button>
       </div>
 
-      <div class="tabs-mini ia-tabs">
-        <button type="button" data-ia-tab="auto" class="activa">⚡ Automático (API Gemini)</button>
-        <button type="button" data-ia-tab="puente">📋 Puente JSON (Sin API / 0 €)</button>
-      </div>
-
       <div class="ia-body">
-        <!-- Pestaña 1: Automático (API Gemini) -->
-        <section id="ia-pag-auto" class="ia-sec">
-          <label class="ia-lbl">Describe el mundo que quieres generar
-            <textarea id="ia-desc" rows="3" placeholder="Ej. Valle verde rodeado de acantilados al norte con cascada, arco de piedra musgoso, fuente en la plaza y un molino al atardecer…"></textarea>
-          </label>
-
-          <div class="ia-chips">
-            <button type="button" class="ia-chip" data-ia-chip="0">Valle Pandora al atardecer</button>
-            <button type="button" class="ia-chip" data-ia-chip="1">Aldea medieval con molino y cascada</button>
-            <button type="button" class="ia-chip" data-ia-chip="2">Santuario nocturno con portal</button>
-          </div>
-
-          <div class="ia-ctrl-fila">
-            <label class="ia-modelo-lbl">Modelo (texto / visión)
-              <select id="ia-modelo">
-                <option value="gemini-4-hydrogen" selected>Gemini 4 Flash · gemini-4-hydrogen (rápido · recomendado)</option>
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite · gemini-3.5-flash-lite (ultraligero)</option>
-              </select>
-            </label>
-            <div class="ia-acciones">
-              <button type="button" id="ia-btn-generar" class="primario">✨ Generar mundo</button>
-              <button type="button" id="ia-btn-mejorar" disabled>🪄 Auto-mejorar visualmente (1 pasada)</button>
-              <button type="button" id="ia-btn-deshacer" hidden>↶ Deshacer mejora</button>
-            </div>
-          </div>
-
-          <div id="ia-estado" class="ia-estado" hidden></div>
-
-          <div id="ia-error" class="ia-error" hidden>
-            <span id="ia-error-txt"></span>
-            <button type="button" id="ia-ir-puente" class="ia-btn-link">Ir a Puente JSON (Sin API / 0 €) →</button>
-          </div>
-
-          <div id="ia-notas" class="ia-notas" hidden></div>
-          <div id="ia-galeria-auto" class="ia-galeria" hidden></div>
-          <div id="ia-warnings" class="ia-warnings" hidden></div>
-
-          <details id="ia-det-json" class="ia-det-json" hidden>
-            <summary>Ver JSON generado</summary>
-            <pre id="ia-json-pre"></pre>
-          </details>
-        </section>
-
-        <!-- Pestaña 2: Puente JSON (Sin API / 0 €) -->
-        <section id="ia-pag-puente" class="ia-sec" hidden>
-          <p class="ayuda">Usa gratis cualquier chat de Gemini o Antigravity: copia el prompt con el esquema, pega aquí el Blueprint o Patch devuelto y captura las 3 vistas para iterar.</p>
+        <section class="ia-sec">
+          <p class="ayuda">Funciona gratis con cualquier chat de IA (Claude, ChatGPT…): describe el mundo, copia el prompt, pégalo en el chat y trae aquí el JSON que te devuelva.</p>
 
           <div class="ia-paso">
-            <div class="ia-paso-head"><b>1. Preparar prompt para el chat</b></div>
-            <button type="button" id="ia-copiar-prompt" class="primario">📋 Copiar prompt + esquema para Gemini</button>
+            <label class="ia-lbl">1. Describe el mundo que quieres
+              <textarea id="ia-desc" rows="3" placeholder="Ej. Un pueblo andaluz grande en anillos, sin muralla, con calles de lajas y la plaza en fiestas, junto a un lago al atardecer…"></textarea>
+            </label>
+            <div class="ia-chips">
+              <button type="button" class="ia-chip" data-ia-chip="0">Valle Pandora al atardecer</button>
+              <button type="button" class="ia-chip" data-ia-chip="1">Aldea medieval con molino y cascada</button>
+              <button type="button" class="ia-chip" data-ia-chip="2">Santuario nocturno con portal</button>
+            </div>
+            <button type="button" id="ia-copiar-prompt" class="primario">📋 Copiar prompt para la IA</button>
           </div>
 
           <div class="ia-paso">
             <label class="ia-lbl">2. Pegar Blueprint JSON o Patch JSON (limpia bloques ```json automáticamente)
-              <textarea id="ia-json-pegar" rows="6" spellcheck="false" placeholder='Pega aquí el JSON devuelto por Gemini o Antigravity…'></textarea>
+              <textarea id="ia-json-pegar" rows="6" spellcheck="false" placeholder='Pega aquí el JSON que te ha devuelto la IA…'></textarea>
             </label>
             <div class="ia-acciones">
               <button type="button" id="ia-cargar-bp" class="primario">🌍 Cargar Blueprint completo</button>
@@ -234,6 +192,11 @@
             <div id="ia-galeria-puente" class="ia-galeria" hidden></div>
             <div id="ia-warnings-puente" class="ia-warnings" hidden></div>
           </div>
+
+          <details id="ia-det-json" class="ia-det-json" hidden>
+            <summary>Ver JSON del mundo actual</summary>
+            <pre id="ia-json-pre"></pre>
+          </details>
         </section>
       </div>
 
@@ -395,7 +358,6 @@
   <script src="js/texturas-lib.js"></script>
   <script src="js/catalogo-rpg.js"></script>
   <script src="js/almacen.js"></script>
-  <script src="js/ai-config.js"></script>
   <!-- ?v= obliga a descargar el editor nuevo aunque el navegador tenga en caché una versión anterior (GitHub Pages cachea 10 min) -->
   <script type="module" src="js/editor.js?v=motor-2"></script>
 </body>
