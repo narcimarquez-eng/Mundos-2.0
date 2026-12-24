@@ -1,4 +1,4 @@
-// La pista y las reglas de «Drako en la nieve», sin Three.js ni página: por dónde baja, qué hay en ella y qué se gana.
+// La pista y las reglas de «Manuel en la nieve», sin Three.js ni página: por dónde baja, qué hay en ella y qué se gana.
 // Todo se mide sobre la pista: s = metros desde la salida, u = metros a la derecha del centro.
 export const CLAVE = 'nieve-drako';
 export const ANCHO = 7; // m a cada lado del centro

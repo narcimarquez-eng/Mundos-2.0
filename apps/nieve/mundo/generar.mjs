@@ -31,7 +31,7 @@ pois.push(
 );
 const m = TAM / 2;
 const bp = {
-  name: 'Drako en la nieve', size: TAM, res: 257, biome: 'nevado', skyboxPreset: 'dynamic_day', rockStyle: 'snowy', mapEdge: 'mountains',
+  name: 'Manuel en la nieve', size: TAM, res: 257, biome: 'nevado', skyboxPreset: 'dynamic_day', rockStyle: 'snowy', mapEdge: 'mountains',
   atmosphere: { timeOfDay: 11, sunAzimuth: 60, exposure: 1.12, sunIntensity: 1.35, ambientLight: 1, fogDensity: 0.06, clouds: 0.3, weather: 'clear' },
   terrain: { preset: 'plains', seed: 5, reliefScale: 0.4, zones: [{ mode: 'heightmap', pos: { x: 0, z: 0 }, size: TAM, soft: 0, heights }] },
   pois, paint: [{ material: 'snow', vegetation: 'none', area: [[-m, -m], [m, -m], [m, m], [-m, m]], soft: 0 }],
