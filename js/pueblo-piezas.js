@@ -9,8 +9,11 @@
  * fachada, y desde el suelo) y su llamada en ZONAS, EDIFICIOS_3D o construirPiezasPueblo.
  */
 import { SUELO } from './pueblo-plano.js';
+import { levantarCasa, CUERPO, DETALLE } from './pueblo-casas.js';
+import { levantarCerca, levantarSeto, cancela, arcoFlorido, bolaBoj } from './pueblo-cercas.js';
 
 const CELDA = 78, LEJOS = 125, LEJOS_CAMPO = 340;
+const CELDA_CASAS = 52, LEJOS_CASAS = 78; // las casas van en parcelas más pequeñas: sus detalles solo se dibujan alrededor de la cámara
 const TAU = Math.PI * 2;
 
 const COLOR = {
@@ -27,6 +30,12 @@ function mata(T) {
   g.computeVertexNormals(); return g;
 }
 
+// Tabla acabada en punta
+function estaca(T) {
+  const s = new T.Shape([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.38], [0, 0.5], [-0.5, 0.38]].map(q => new T.Vector2(q[0], q[1])));
+  const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); return g;
+}
+
 export class Taller {
   constructor(THREE, mats, altura) {
     this.T = THREE; this.mats = mats; this.altura = altura; this.lotes = new Map(); this.formas = new Map();
@@ -39,6 +48,7 @@ export class Taller {
       : t === 'tubo' ? new T.CylinderGeometry(Number(b) / 100, 1, 1, Number(a))
       : t === 'bola' ? new T.IcosahedronGeometry(1, Number(a))
       : t === 'mata' ? mata(T)
+      : t === 'estaca' ? estaca(T)
       : t === 'aro' ? new T.TorusGeometry(1, Number(b) / 100, 5, Number(a)) : null;
     if (t === 'bola') g.computeVertexNormals();
     const d = { p: g.attributes.position.array, n: g.attributes.normal.array, i: g.index ? g.index.array : null };
@@ -47,9 +57,9 @@ export class Taller {
   sitio(x, z, rot = 0, opts = {}) { return new Sitio(this, x, z, rot, opts); }
   lote(mat, x, z, grande) {
     if (mat === 'trim' && grande !== 1) mat = 'piedra'; // en las piezas pequeñas no se distingue: un material menos
-    const cx = Math.floor(x / CELDA), cz = Math.floor(z / CELDA), k = mat + '|' + cx + '|' + cz + '|' + Number(grande || 0);
+    const C = grande >= CUERPO ? CELDA_CASAS : CELDA, cx = Math.floor(x / C), cz = Math.floor(z / C), k = mat + '|' + cx + '|' + cz + '|' + Number(grande || 0);
     let l = this.lotes.get(k);
-    if (!l) this.lotes.set(k, l = { mat, grande: Number(grande || 0), x: (cx + 0.5) * CELDA, z: (cz + 0.5) * CELDA, p: [], n: [], u: [], c: [], i: [] });
+    if (!l) this.lotes.set(k, l = { mat, grande: Number(grande || 0), x: (cx + 0.5) * C, z: (cz + 0.5) * C, p: [], n: [], u: [], c: [], i: [] });
     return l;
   }
   /** Triángulos sueltos ya en coordenadas del pueblo: puntos [x,y,z…], índices y color. */
@@ -73,8 +83,8 @@ export class Taller {
       if (m.vertexColors) g.setAttribute('color', new T.Float32BufferAttribute(l.c, 3));
       g.setIndex(l.i); g.computeBoundingSphere();
       const o = new T.Mesh(g, m);
-      o.castShadow = l.mat !== 'labor' && l.mat !== 'follaje' && l.mat !== 'brillo' && l.mat !== 'agua'; o.receiveShadow = l.mat !== 'brillo';
-      o.name = 'villa-' + l.mat; o.userData.detalle = l.grande !== 1; o.userData.hasta = l.grande ? LEJOS_CAMPO : LEJOS; o.userData.celda = { x: l.x, z: l.z };
+      o.castShadow = l.mat !== 'cCristal' && !(l.grande === DETALLE && l.mat === 'color') && l.mat !== 'cHoja' && l.mat !== 'labor' && l.mat !== 'follaje' && l.mat !== 'brillo' && l.mat !== 'agua'; o.receiveShadow = l.mat !== 'brillo';
+      o.name = 'villa-' + l.mat; o.userData.detalle = l.grande !== 1 && l.grande !== CUERPO; o.userData.hasta = l.grande === DETALLE ? LEJOS_CASAS : l.grande ? LEJOS_CAMPO : LEJOS; o.userData.celda = { x: l.x, z: l.z };
       out.push(o);
     });
     this.lotes.clear();
@@ -111,7 +121,7 @@ class Sitio {
       const mx = px * sx, my = py * sy, mz = pz * sz, bx = Math.abs(ax), by = Math.abs(ay), bz = Math.abs(az);
       let u, v; if (by >= bx && by >= bz) { u = mx; v = mz; if (sz > sx * 1.5) { u = mz; v = mx; } } else if (bz >= bx) { u = mx; v = my; } else { u = mz; v = my; }
       if (forma[0] === 't' && by < 0.6) { u = Math.atan2(pz, px) * Math.max(sx, sz) * 0.9; v = my; }
-      if (mat === 'madera' && sy > Math.max(sx, sz) * 1.6) { const w = u; u = v; v = w; }
+      if ((mat === 'madera' || mat === 'cMadera') && sy > Math.max(sx, sz) * 1.6) { const w = u; u = v; v = w; }
       // las hojas usan solo el centro de la foto (el borde del seto es transparente)
       if (mat === 'follaje') l.u.push(0.22 + 0.56 * vaiven((mx + mz) * 1.7 + this.x), 0.22 + 0.56 * vaiven(my * 1.9 + mz)); else l.u.push(u * esc, v * esc);
       const w = forma === 'mata' ? 0.55 + 0.45 * Math.max(0, Math.min(1, (Math.hypot(px, py, pz) - 0.86) * 3.4 + py * 0.25)) : 1 + var_ * (Math.sin((px * 3.1 + py * 5.7 + pz * 4.3 + this.x) * 7) * 0.5);
@@ -536,6 +546,18 @@ export function construirPiezasPueblo(ctx) {
     }
   };
 
+  // Casas por piezas (js/pueblo-casas.js)
+  const chimeneas = [];
+  (ctx.fichas || []).forEach(({ h, f }) => { const q = levantarCasa(t, h, f); if (q.chimenea) chimeneas.push(q.chimenea); });
+
+  // Cercas, setos y sus entradas (js/pueblo-cercas.js)
+  (ctx.cercas || []).forEach(c => (c.seto ? levantarSeto : levantarCerca)(t, c.p, c.q, c.e));
+  (ctx.entradas || []).forEach(c => {
+    if (!c.seto) return cancela(t, c, c.ancho, c.e);
+    if (c.arco) arcoFlorido(t, c, c.ancho, c.e);
+    else if (c.e.bolas) for (const k of [-1, 1]) bolaBoj(t, c.x + k * (c.ancho / 2 + 0.2) * Math.cos(c.rot), c.z - k * (c.ancho / 2 + 0.2) * Math.sin(c.rot), c.e);
+  });
+
   // Edificios nuevos (los de siempre los hace js/village-core.js)
   plano.edificios.forEach(e => {
     const f = EDIFICIOS_3D[e.type]; if (!f || ctx.sinEdificio && ctx.sinEdificio(e.id)) return;
@@ -572,7 +594,7 @@ export function construirPiezasPueblo(ctx) {
     if (z.tipo === 'pajar') { caja(s, -z.hx * 0.45, -z.hz * 0.35, 1.6, 1.6, 3); caja(s, z.hx * 0.45, z.hz * 0.1, 1.3, 1.3, 3); }
     if (z.tipo === 'parque') circulo(z.x, z.z, Math.min(z.hx, z.hz) * 0.42 + 0.3, 0.5);
     // tapia baja de piedra: tres lados en los patios (el cuarto es la casa), y cuatro con paso en el resto
-    if (z.cerca === 'muro' || z.tipo === 'cementerio') {
+    if (z.tipo === 'cementerio') {
       const lados = [[-z.hx, -z.hz, z.hx, -z.hz], [-z.hx, -z.hz, -z.hx, z.hz], [z.hx, -z.hz, z.hx, z.hz]], h = z.tipo === 'cementerio' ? 1.25 : 1.0;
       if (!z.casa) lados.push([-z.hx, z.hz, -1.2, z.hz], [1.2, z.hz, z.hx, z.hz]);
       lados.forEach(([x0, z0, x1, z1]) => {
@@ -585,7 +607,7 @@ export function construirPiezasPueblo(ctx) {
 
   // Delante de cada casa: macetas, barriles, bancos, leña y los letreros de los oficios
   if (ctx.conMenaje) ctx.casas.forEach(c => {
-    const r = aleatorio('f' + c.id), s = t.sitio(c.x, c.z, c.rot), z = c.d / 2 + 0.38, w = c.w, lado = r() < 0.5 ? -1 : 1;
+    const r = aleatorio('f' + c.id), s = t.sitio(c.x, c.z, c.rot), z = c.d / 2 + 0.38, w = c.w, az = r(), lado = c.ficha && Math.abs(c.ficha.puertaX) > 0.5 ? -Math.sign(c.ficha.puertaX) : az < 0.5 ? -1 : 1; // el menaje, lejos de la puerta
     s.y = altura(c.x, c.z);
     if (c.oficio) { letrero(s, c.oficio, -lado * (w / 2 - 0.75), 2.95, c.d / 2 - 0.05); const g = s.otro(0, 0, 0, { y: s.y + s.suelo(0, z) }); genero(g, c.oficio, w * (lado > 0 ? 1 : 1), z); }
     else {
@@ -624,7 +646,7 @@ export function construirPiezasPueblo(ctx) {
   const celdas = mallas.filter(m => m.userData.detalle);
   let ux = Infinity, uz = 0;
   return {
-    mallas, moviles, colisiones, decor, arboles, manadas,
+    mallas, moviles, colisiones, decor, arboles, manadas, chimeneas,
     actualizar(e) { for (const f of animar) f(e); },
     detalle(cam) { // oculta las parcelas de detalles que quedan lejos
       if (Math.hypot(cam.x - ux, cam.z - uz) < 3) return; ux = cam.x; uz = cam.z;

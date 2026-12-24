@@ -1,6 +1,8 @@
 import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './muralla-fortificada.js';
 import { planificarPueblo, RADIO_PLAZA } from './pueblo-plano.js';
 import { construirPiezasPueblo } from './pueblo-piezas.js';
+import { elegirCerca, elegirSeto } from './pueblo-cercas.js';
+import { disenarCasa, cajasCasa, materialesCasas } from './pueblo-casas.js';
 import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
 
 (function () {
@@ -1884,6 +1886,21 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
       if (Ra && tex) Ra.aplicarRelieveFoto(THREE, m, tex, { fuerza: 2.0, escala: 0.78, rugMin: 0.74, rugMax: 0.96, env: 0.90 });
       extraMatCache.set(key, m);
       return m;
+    };
+    // Materiales de las casas por piezas (js/pueblo-casas.js): uno por superficie para todo el kit
+    const TEJAS_CASAS = { l2_fantasy: ['t02', 't08'], european: ['t01', 't08'], frontier: ['t03', 't03'], elven: ['t09', 't03'], dwarven: ['t02', 't10'], fortified: ['t02', 't10'], trade: ['t08', 't01'], andaluz: ['t01', 't01'] };
+    let matsCasas = null;
+    const getMaterialesCasas = () => {
+      if (matsCasas) return Object.assign({}, matsCasas);
+      const Rc = getRelieve(), tj = TEJAS_CASAS[styleKey] || TEJAS_CASAS.european;
+      matsCasas = materialesCasas(THREE, {
+        foto: ruta => getExtraPhotoTex(ruta, false), relieve: Rc ? (m, t, o) => Rc.aplicarRelieveFoto(THREE, m, t, o) : null,
+        piedra: 'assets/texturas/piedra/' + archCfg.stone + '.jpg', madera: 'assets/texturas/madera/t03.jpg',
+        tejas: tj.concat('t07').map(t => 'assets/texturas/tejados/' + t + '.jpg')
+      });
+      if (tj[0] === tj[1]) matsCasas.cTeja1 = matsCasas.cTeja0;
+      matsCasas.cCristal.emissiveIntensity = Math.max(0, (kitState.ventanas || 0) - 0.15) * 1.8;
+      return Object.assign({}, matsCasas);
     };
     const getArchStoneMaterial = (role = 'stone') => {
       const texId = archCfg[role] || archCfg.stone || 't02';
@@ -4895,19 +4912,26 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         // Los colores del estilo son vivos: sobre el revoco quedan mejor apagados con blanco roto
         const base = new THREE.Color('#efe6d6'), c = new THREE.Color();
         const tinte = (hex, k) => c.setHex(hex).lerp(base, k).getHex();
+        const porPiezas = this.casasPorPiezas();
         plano.casas.forEach((h, i) => {
           if (edit.removedHouses.has(h.id)) return;
           const mv = edit.movedHouses.get(h.id), x = mv ? mv.x : h.x, z = mv ? mv.z : h.z, r = new PRNG((cfg.seed ^ hashStr(h.id)) >>> 0);
           const alto = h.zona === 'plaza' ? Math.max(2, cfg.maxFloors) : r.int(h.adosada ? Math.min(2, cfg.maxFloors) : 1, cfg.maxFloors);
+          const ficha = porPiezas ? disenarCasa(h, cfg) : null;
           houses.push({
-            id: h.id, x, y: this.getTerrainHeight(x, z), z, rot: h.rot, villa: true, plano: h, wScale: h.w / 6.2, dScale: h.d / 7.4, anchoSlot: h.w,
+            id: h.id, x, y: this.getTerrainHeight(x, z), z, rot: h.rot, villa: true, plano: h, ficha, wScale: h.w / 6.2, dScale: h.d / 7.4, anchoSlot: h.w,
             floors: Math.min(alto, cfg.maxFloors), tint: tinte(r.pick(styleObj.wallTints), r.range(0.45, 0.8)), chimney: r.next() > 0.3, balcony: alto >= 2 && r.next() > 0.45, slotIdx: i, distCentro: Math.hypot(x, z)
           });
           if (houses.length === 1) this.sampleHousePos.set(x, this.getTerrainHeight(x, z), z);
+          if (ficha) { this.chocarCasa(ficha, x, z, h.rot); return; }
           this.colliders.push({ type: 'box', house: true, id: h.id, x, z, hx: h.w / 2 + 0.05, hz: h.d / 2 + 0.05, rot: h.rot, h: 3 + alto * 3, minX: x - 3.8, maxX: x + 3.8, minZ: z - 3.8, maxZ: z + 3.8 });
         });
         const puestas = []; // para no repetir la cerca que comparten dos huertos
-        const cercar = (id, a, b, seto) => {
+        const cercas = this._cercas = [], entradas = this._entradas = [], ricos = new Map();
+        houses.forEach(h => { if (h.ficha) ricos.set(h.id, h.ficha.rico); });
+        // cada finca lleva la misma cerca por todos sus lados
+        const elegir = (dueno, seto) => { const r = new PRNG((cfg.seed ^ hashStr('cerca' + dueno)) >>> 0), rico = ricos.has(dueno) ? ricos.get(dueno) : r.range(0, 0.5); return (seto ? elegirSeto : elegirCerca)(cfg.style, rico, () => r.next()); };
+        const cercar = (id, a, b, seto, e) => {
           const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(L / (seto ? 2.6 : 4.5)));
           if (L < 1.2) return;
           for (let k = 0; k < n; k++) {
@@ -4916,20 +4940,21 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             if (puestas.some(t => Math.hypot(t.x - x, t.z - z) < 1.3 && Math.abs(Math.sin(t.rot - rot)) < 0.35)) continue;
             if (plano.enCalle(x, z)) continue;
             puestas.push({ x, z, rot });
-            if (seto) { if (!edit.removedHedges.has(fid)) hedges.push({ id: fid, x, y: this.getTerrainHeight(x, z), z, rot, len: L / n }); }
+            if (seto) { if (!edit.removedHedges.has(fid)) { hedges.push({ id: fid, x, y: this.getTerrainHeight(x, z), z, rot, len: L / n, villa: true }); cercas.push({ id: fid, p, q, e, seto }); } }
             else if (!edit.removedFences.has(fid)) {
               const yT = this.getTerrainHeight(x, z) + 1.0, yB = Math.min(this.getTerrainHeight(p.x, p.z), this.getTerrainHeight(q.x, q.z), yT - 1) - 0.1;
-              fences.push({ id: fid, x, y: yB, z, rot, len: L / n, alto: yT - yB });
+              fences.push({ id: fid, x, y: yB, z, rot, len: L / n, alto: yT - yB, villa: true }); cercas.push({ id: fid, p, q, e });
             }
           }
         };
         const esquina = (o, u, v) => { const co = Math.cos(o.rot), si = Math.sin(o.rot); return { x: o.x + u * co + v * si, z: o.z - u * si + v * co }; };
         plano.zonas.forEach(z => {
-          if (z.cerca !== 'valla' && z.cerca !== 'seto') return;
+          if (z.cerca !== 'valla' && z.cerca !== 'seto' && z.cerca !== 'muro') return;
+          const e = elegir(z.casa || z.id, z.cerca === 'seto'); if (z.cerca === 'muro') Object.assign(e, { tipo: cfg.style === 'andaluz' ? 'encalada' : 'piedra', alto: 1.05 });
           const seto = z.cerca === 'seto', X = z.hx, Z = z.hz, C = (u, v) => esquina(z, u, v);
           if ((seto && cfg.hasGardens === false) || (!seto && !cfg.hasFences)) return;
-          cercar(z.id + 'b', C(-X, -Z), C(X, -Z), seto); cercar(z.id + 'i', C(-X, -Z), C(-X, Z), seto); cercar(z.id + 'd', C(X, -Z), C(X, Z), seto);
-          if (!z.casa) { cercar(z.id + 'f', C(-X, Z), C(-1.3, Z), seto); cercar(z.id + 'g', C(z.tipo === 'corral' ? -1.3 : 1.3, Z), C(X, Z), seto); }
+          cercar(z.id + 'b', C(-X, -Z), C(X, -Z), seto, e); cercar(z.id + 'i', C(-X, -Z), C(-X, Z), seto, e); cercar(z.id + 'd', C(X, -Z), C(X, Z), seto, e);
+          if (!z.casa) { cercar(z.id + 'f', C(-X, Z), C(-1.3, Z), seto, e); cercar(z.id + 'g', C(z.tipo === 'corral' ? -1.3 : 1.3, Z), C(X, Z), seto, e); if (z.tipo !== 'corral') entradas.push(Object.assign(C(0, Z), { rot: z.rot, ancho: 2.6, e, seto })); }
         });
         // Jardín delantero de las casas sueltas
         plano.casas.forEach(h => {
@@ -4937,31 +4962,52 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           const r = new PRNG((cfg.seed ^ hashStr('j' + h.id)) >>> 0), f = r.next(); if (f > 0.75) return;
           const seto = f < 0.4, v = h.d / 2 + h.retiro - 0.55, X = h.w / 2 + 0.7, C = (u, w) => esquina(h, u, w);
           if (seto ? cfg.hasGardens === false : !cfg.hasFences) return;
-          cercar('j' + h.id + 'a', C(-X, v), C(-1.1, v), seto); cercar('j' + h.id + 'b', C(1.1, v), C(X, v), seto);
+          const e = elegir(h.id, seto), n0 = cercas.length;
+          cercar('j' + h.id + 'a', C(-X, v), C(-1.1, v), seto, e); cercar('j' + h.id + 'b', C(1.1, v), C(X, v), seto, e);
+          if (cercas.length > n0) entradas.push(Object.assign(C(0, v), { rot: h.rot, ancho: 2.1, e, seto, arco: r.next() < 0.45 }));
+        });
+      }
+
+      // Las casas de «villa» se levantan por piezas (js/pueblo-casas.js) salvo que se elija un modelo concreto
+      casasPorPiezas() { const c = this.cfg; return c.trazado === 'villa' && (!c.casas || c.casas === 'variada' || c.casas === 'andaluza'); }
+      chocarCasa(ficha, x, z, rot) {
+        const co = Math.cos(rot), si = Math.sin(rot);
+        cajasCasa(ficha).forEach(q => {
+          const px = x + q.x * co + q.z * si, pz = z - q.x * si + q.z * co, e = Math.max(q.hx, q.hz) + 0.2;
+          this.colliders.push({ type: 'box', house: true, id: ficha.id, x: px, z: pz, hx: q.hx, hz: q.hz, rot, h: q.h, minX: px - e, maxX: px + e, minZ: pz - e, maxZ: pz + e });
         });
       }
 
       // Lo que hace que el pueblo parezca vivido: lonja, lavadero, huertos, corrales, plazuelas, macetas, humo…
       montarVilla(plano, ctx) {
         const { houses, trees, edit, styleObj, FH, especieFor } = ctx, cfg = this.cfg;
-        const casas = houses.filter(h => h.plano && !edit.movedHouses.has(h.id)).map(h => ({ id: h.id, x: h.x, z: h.z, rot: h.rot, w: h.anchoSlot, d: h.plano.d, oficio: h.plano.oficio, adosada: h.plano.adosada }));
+        const casas = houses.filter(h => h.plano && !edit.movedHouses.has(h.id)).map(h => ({ id: h.id, x: h.x, z: h.z, rot: h.rot, w: h.anchoSlot, d: h.plano.d, oficio: h.plano.oficio, adosada: h.plano.adosada, ficha: h.ficha }));
+        // las cercas que siguen en pie (un camino o una edición pueden haber quitado alguna) y las puestas a mano
+        const enPie = new Set(ctx.fences.concat(ctx.hedges).map(f => f.id)), cercas = this._cercas.filter(c => enPie.has(c.id)), rc = new PRNG((cfg.seed ^ hashStr('cerca')) >>> 0), azarC = () => rc.next();
+        const eValla = elegirCerca(cfg.style, 0.5, azarC), eSeto = elegirSeto(cfg.style, 0.7, azarC);
+        edit.addedFences.forEach(f => {
+          const L = Math.hypot(f.x2 - f.x1, f.z2 - f.z1), n = Math.max(1, Math.round(L / 4.5)), P = k => ({ x: f.x1 + (f.x2 - f.x1) * k / n, z: f.z1 + (f.z2 - f.z1) * k / n });
+          if (L >= 1) for (let k = 0; k < n; k++) if (!edit.removedFences.has(f.id + '.' + k)) cercas.push({ p: P(k), q: P(k + 1), e: eValla });
+        });
+        edit.addedHedges.forEach(h => { if (edit.removedHedges.has(h.id)) return; const a = h.rot || 0, u = Math.cos(a) * 1.3, w = -Math.sin(a) * 1.3; cercas.push({ p: { x: h.x - u, z: h.z - w }, q: { x: h.x + u, z: h.z + w }, e: eSeto, seto: true }); });
         const bocas = this._bocas = [];
         houses.forEach(h => {
-          if (h.madera || h.glb || !h.chimney) return;
+          if (h.ficha || h.madera || h.glb || !h.chimney) return;
           const c = Math.cos(h.rot), s = Math.sin(h.rot), lx = 1.6 * h.wScale, lz = 1.3 * h.dScale;
           bocas.push({ x: h.x + lx * c + lz * s, y: h.y + 0.6 + h.floors * FH + 2.35, z: h.z - lx * s + lz * c, fuerza: 0.8 });
         });
         const v = this.villa = construirPiezasPueblo({
-          THREE, plano, casas, edit, conMenaje: cfg.hasProps !== false,
+          THREE, plano, casas, cercas, entradas: this._entradas, fichas: houses.filter(h => h.ficha).map(h => ({ h, f: h.ficha })), edit, conMenaje: cfg.hasProps !== false,
           fiesta: cfg.fiesta != null ? !!cfg.fiesta : (cfg.seed % 3 === 0),
           sinEdificio: id => !!(edit.removedSpecials && edit.removedSpecials.has(id)),
           altura: (x, z) => this.getTerrainHeight(x, z),
-          mats: {
+          mats: Object.assign(getMaterialesCasas(), {
             piedra: getArchStoneMaterial('stone'), trim: getArchStoneMaterial('trim'), pared: getArchWallMaterial(),
             madera: getWoodMaterialById(archCfg.woodAlt || 't01', '#cdb496'), tejado: getStyleStaticRoofMaterial(), hierro: matIron, brillo: matWarmWindow,
             follaje: getHedgeMaterialById(HEDGE_TEXTURES[cfg.seed % 3].id)
-          }
+          })
         });
+        v.chimeneas.forEach(c => bocas.push({ x: c.x, y: c.y, z: c.z, fuerza: 0.8 }));
         v.mallas.concat(v.moviles).forEach(m => { this.scene.add(m); this.objects.push(m); });
         if (!houses.some(h => h.glb)) this.ponerHumo();
         v.colisiones.forEach(c => this.colliders.push(c));
@@ -6167,6 +6213,11 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           const floors = ar.int(1, cfg.maxFloors);
           const hRot = villa ? this.rumboACalle(px, pz) : (px < this.getMainRoadX(pz) ? Math.PI * 0.5 : -Math.PI * 0.5) + ar.range(-0.08, 0.08);
           const hy = this.getTerrainHeight(px, pz);
+          if (this.casasPorPiezas()) {
+            const h = { id: ad.id, x: px, z: pz, rot: hRot, w: ar.pick([7.2, 7.8, 8.4]), d: 7.6, adosada: false, zona: 'afueras' }, ficha = disenarCasa(h, cfg);
+            houses.push({ id: ad.id, x: px, y: hy, z: pz, rot: hRot, villa: true, plano: h, ficha, anchoSlot: h.w, wScale: 1, dScale: 1, floors: ficha.plantas });
+            this.chocarCasa(ficha, px, pz, hRot);
+          } else {
           houses.push({
             id: ad.id,
             x: px, y: hy, z: pz,
@@ -6184,6 +6235,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             minX: px - 3.6, maxX: px + 3.6,
             minZ: pz - 3.9, maxZ: pz + 3.9
           });
+          }
 
           const doorDirX = Math.sin(hRot);
           const doorDirZ = Math.cos(hRot);
@@ -6760,6 +6812,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         const conGLB = !!window.CasasGLBLib;
         const andaluz = modoCasas === 'andaluza' || (cfg.style === 'andaluz' && (modoCasas === 'variada' || modoCasas === 'glb'));
         houses.forEach((h, idx) => {
+          if (h.ficha) { h.glb = h.madera = false; return; }
           if (h.villa) h.wScale = h.anchoSlot / HW;
           const r = hash01(h.x, h.z);
           const r2 = hash01(h.z * 1.3 + 5, h.x * 0.7 - 3);
@@ -6809,7 +6862,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             h.rot += (r2 - 0.5) * 2 * (12 * Math.PI / 180);
           }
         });
-        const casas = houses.filter(h => !h.madera && !h.glb);
+        const casas = houses.filter(h => !h.madera && !h.glb && !h.ficha);
         const maderas = houses.filter(h => h.madera);
         const glbs = houses.filter(h => h.glb);
 
@@ -6914,7 +6967,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
 
         this.construirCasasMadera(maderas, HW, HD);
         this.construirCasasGLB(glbs, HW, HD, cfg);
-        if (villa) this.montarVilla(plano, { houses, trees, edit, styleObj, FH, especieFor });
+        if (villa) this.montarVilla(plano, { houses, fences, hedges, trees, edit, styleObj, FH, especieFor });
 
         const iBarrel = makeInstanced(barrelG, matAtlas, barrels.length, { castShadow: false });
         barrels.forEach((b, idx) => {
@@ -6996,7 +7049,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             const px = af.x1 + dx * t, pz = af.z1 + dz * t;
             const id = af.id + '.' + k;
             if (edit.removedFences.has(id)) continue;
-            fences.push({ id: id, x: px, y: this.getTerrainHeight(px, pz), z: pz, rot: rot, len: len });
+            fences.push({ id: id, x: px, y: this.getTerrainHeight(px, pz), z: pz, rot: rot, len: len, villa });
           }
         });
         edit.addedRocks.forEach(ar => {
@@ -7005,7 +7058,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         });
         edit.addedHedges.forEach(ah => {
           if (edit.removedHedges.has(ah.id)) return;
-          hedges.push({ id: ah.id, x: ah.x, y: this.getTerrainHeight(ah.x, ah.z), z: ah.z, rot: ah.rot || 0 });
+          hedges.push({ id: ah.id, x: ah.x, y: this.getTerrainHeight(ah.x, ah.z), z: ah.z, rot: ah.rot || 0, villa });
         });
         this.editables.rocks = rocks.map(r => ({ id: r.id, x: r.x, z: r.z }));
         this.editables.hedges = hedges.map(h => ({ id: h.id, x: h.x, z: h.z }));
@@ -7049,6 +7102,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         const majorityHedgeTexIdx = hedgeTownRng.int(0, HEDGE_TEXTURES.length - 1);
         const hedgesByTex = Array.from({ length: HEDGE_TEXTURES.length }, () => []);
         hedges.forEach((h, idx) => {
+          if (h.villa) return;
           const hr = new PRNG((hedgeSeed ^ hashStr(h.id || ('idx:' + idx))) >>> 0);
           let texIdx = majorityHedgeTexIdx;
           if (hr.next() >= 0.75) {
@@ -7059,7 +7113,8 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         });
 
         const hedgeMeshes = [];
-        const iFence = makeInstanced(fenceG, matAtlas, fences.length);
+        const vallasClasicas = fences.filter(f => !f.villa); // las de «villa» las hace js/pueblo-cercas.js
+        const iFence = makeInstanced(fenceG, matAtlas, vallasClasicas.length);
         const iRock = makeInstanced(rockG, matRock, rocks.length, { castShadow: false });
         const iEdgePebble = makeInstanced(edgePebbleGeometry(), matGuijarro, edgePebbles.length, { castShadow: false });
 
@@ -7087,7 +7142,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           hedgeMeshes.push(mesh);
         });
 
-        fences.forEach((f, idx) => {
+        vallasClasicas.forEach((f, idx) => {
           dPos.set(f.x, f.y, f.z);
           dQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.rot);
           dScale.set(f.len ? f.len / 4.5 : 1, f.alto || 1, 1);
@@ -7190,6 +7245,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         matGlassGlow.emissiveIntensity = a.glow;
         matWindowGlass.emissiveIntensity = a.window;
         matWarmWindow.emissiveIntensity = Math.max(0.32, a.window * 0.95);
+        kitState.ventanas = a.window; if (matsCasas) matsCasas.cCristal.emissiveIntensity = Math.max(0, a.window - 0.15) * 1.8;
         matRoseGlass.emissiveIntensity = Math.max(0.38, a.window * 1.05);
         matLightPool.opacity = a.pool;
         kitState.levels = { plaza: a.plaza, forge: a.forge };
@@ -7222,6 +7278,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         extraTexCache.forEach(t => { if (t) t.dispose(); });
         extraTexCache.clear();
         extraMatCache.forEach(m => { if (m) m.dispose(); });
+        if (matsCasas) { Object.values(matsCasas).forEach(m => { if (m === matsCasas.cCristal) { m.map && m.map.dispose(); m.emissiveMap && m.emissiveMap.dispose(); } m.dispose(); }); matsCasas = null; }
         extraMatCache.clear();
         fortWallFactory.dispose();
         [matBronze, matWarmWindow, matForgeEmber, matRoseGlass, matClockFace].forEach(m => { if (m) m.dispose(); });

@@ -147,7 +147,7 @@ export function planificarPueblo(o) {
   const altura = o.altura || (() => 0), vetado = o.vetado || (() => false);
   const rw = lim(Number(o.roadWidth) || 7, 4, 10), densidad = o.houseDensity === 0 ? 0 : 0.4 + 0.6 * lim(o.houseDensity == null ? 80 : o.houseDensity, 0, 100) / 100;
   const curva = lim(o.curve == null ? 4 : o.curve, 0, 10) / 5;
-  const A = { arteria: rw * 0.78, ronda: rw * 0.62, calle: rw * 0.54, callejon: 2.6 };
+  const A = { arteria: rw * 0.78, ronda: rw * 0.56, calle: rw * 0.48, callejon: 2.6 };
   const rej = new Rejilla(mitad);
 
   // Pendiente general, para las calles en ladera
@@ -339,7 +339,7 @@ export function planificarPueblo(o) {
   const hue = t => EDIFICIOS[t];
   const ponerEdificio = (type, x, z, rot, extra) => {
     const e = Object.assign({ id: 'esp_' + type, type, nombre: hue(type).nombre, x, z, rot, hx: hue(type).hx, hz: hue(type).hz }, extra || {});
-    edificios.push(e); rej.pintar(x, z, e.hx + 0.3, e.hz + 0.3, rot, SUELO.EDIFICIO, true);
+    edificios.push(e); rej.pintar(x, z, e.hx + 0.5, e.hz + 0.5, rot, SUELO.EDIFICIO, true);
     return e;
   };
   // Alrededor de la plaza, mirando a ella
@@ -408,65 +408,11 @@ export function planificarPueblo(o) {
     enCalle('establo', f => (RI - 14 - Math.hypot(f.x, f.z)) * 0.8 - lejosDeTodo(f) * 0.3);
   }
 
-  const casasMax = Math.round([0, 0, 26, 50, 84, 118][size]);
-  const ANCHOS = [6.2, 6.8, 7.4, 8.0, 8.8];
-  const ponerCasa = (id, x, z, rot, w, d, extra) => {
-    const c = Object.assign({ id, x, z, rot, w, d }, extra);
-    casas.push(c); rej.pintar(x, z, w / 2 - 0.05, d / 2, rot, SUELO.EDIFICIO); return c;
-  };
-  // la plaza se cierra con casas unidas
-  for (let k = 0; k < 60 && densidad > 0; k++) {
-    const a = aIglesia + k * TAU / 60, w = ANCHOS[k % 3], d = 7.4, r = RADIO_PLAZA + 1.2 + d / 2 + 0.6, x = Math.cos(a) * r, z = Math.sin(a) * r, rot = Math.atan2(-x, -z);
-    if (cabe(x, z, w / 2, d / 2, rot, RI, 2.6)) ponerCasa('pl' + k, x, z, rot, w, d, { adosada: true, zona: 'plaza', calle: 'plaza' });
-  }
-  const orden = { arteria: 0, ronda: 1, calle: 2, callejon: 3 };
-  calles.slice().sort((a, b) => orden[a.clase] - orden[b.clase]).forEach(c => [-1, 1].forEach(lado => {
-    const r = azar(seed ^ textoSemilla(c.id + lado)), L = (c._L || (c._L = largos(c.pts)))[c.pts.length - 1];
-    let s = r.range(1, 3), fila = 0, tope = r.int(3, 6), n = 0;
-    while (s < L - 3) {
-      if (casas.length >= casasMax) return;
-      const p = enLargo(c.pts, c._L, s), dist = Math.hypot(p.x, p.z) / R;
-      // centro: hileras de casas unidas pegadas a la calle; afueras: casas sueltas con su jardín
-      const unida = dist < (forma === 'aldea' ? 0.42 : size >= 4 ? 0.74 : 0.6) && c.clase !== 'callejon';
-      const w = ANCHOS[Math.min(4, r.int(0, 3) + (unida ? 0 : 1))], d = unida ? 7.4 : 7.6, ret = unida ? 0.75 : r.range(2.2, 4.2), hueco = r.next();
-      if (hueco > densidad + (unida ? 0.12 : 0)) { s += unida ? 5 : 7; fila = 0; continue; }
-      const f = frente(c, lado, s + w / 2, d / 2, ret), margen = unida ? 0 : 1.6;
-      if (!cabe(f.x, f.z, w / 2 - 0.12 + margen, d / 2, f.rot, RI, unida ? 2.5 : 2.2)) { s += 0.7; fila = 0; continue; }
-      const id = c.id + (lado > 0 ? 'd' : 'i') + (n++);
-      const casa = ponerCasa(id, f.x, f.z, f.rot, w, d, { adosada: unida, zona: dist < 0.6 ? 'centro' : 'afueras', calle: c.id, retiro: ret, borde: f.borde });
-      if (casa && ret > 1.6) {
-        const a = { x: f.x - f.nx * d / 2, z: f.z - f.nz * d / 2 };
-        accesos.push({ id: 'acceso-' + id, pts: [a, { x: f.borde.x + f.nx * -0.4, z: f.borde.z + f.nz * -0.4 }], width: 1.5 });
-        rej.pintar((a.x + f.borde.x) / 2, (a.z + f.borde.z) / 2, 0.9, ret / 2 + 0.3, f.rot, SUELO.CALLE);
-      }
-      s += w + (unida ? 0 : r.range(3, 6.5));
-      if (unida && ++fila >= tope) { s += r.range(2.4, 4); fila = 0; tope = r.int(3, 6); }
-    }
-  }));
-  // oficios: unas cuantas casas del centro con letrero
-  const paraOficio = rng.mezcla(casas.filter(c => c.zona !== 'afueras')), nOf = Math.min(OFICIOS.length, 2 + size);
-  let io = 0;
-  paraOficio.forEach(c => { if (io < nOf && !casas.some(q => q.oficio && Math.hypot(q.x - c.x, q.z - c.z) < 13)) c.oficio = OFICIOS[io++]; });
-
-  // --- 6. Detrás de las casas: huertos, corrales, frutales y patios ---
   const calido = !!o.calido, jardines = o.hasGardens !== false;
   const ponerZona = (tipo, x, z, hx, hz, rot, extra, suelo) => {
     const zo = Object.assign({ id: tipo + '-' + zonas.length, tipo, x, z, hx, hz, rot }, extra || {});
     zonas.push(zo); rej.pintar(x, z, hx, hz, rot, suelo || SUELO.CESPED); return zo;
   };
-  if (jardines) casas.forEach(c => {
-    const r = azar(seed ^ textoSemilla('patio' + c.id)); if (c.zona === 'plaza' && !r.si(0.6)) return;
-    const s = Math.sin(c.rot), k = Math.cos(c.rot);
-    for (const f of [10, 7.6, 5.4]) {
-      const hx = c.w / 2 - (c.adosada ? 0.15 : -0.8), hz = f / 2, dd = c.d / 2 + 0.7 + hz, x = c.x - s * dd, z = c.z - k * dd;
-      if (!cabe(x, z, hx, hz, c.rot, RI, 2.4)) continue;
-      const tipo = r.pick(f < 6 ? ['patio', 'patio', 'huerto'] : c.adosada ? ['huerto', 'huerto', 'patio', 'tendedero', 'gallinero'] : ['huerto', 'huerto', 'frutales', 'gallinero', 'tendedero', 'lena']);
-      ponerZona(tipo, x, z, hx, hz, c.rot, { casa: c.id, cerca: r.pick(['valla', 'seto', 'muro', 'valla']) }, tipo === 'huerto' ? SUELO.LABOR : SUELO.CESPED);
-      return;
-    }
-  });
-
-  // --- 7. Lo que ocupa más sitio ---
   // Busca hueco para un rectángulo cerca de un punto o en un anillo, alineado con el centro del pueblo
   const buscar = (hx, hz, rMin, rMax, opts = {}) => {
     let mejor = null;
@@ -485,12 +431,76 @@ export function planificarPueblo(o) {
     for (const [hx, hz] of tallas) { const b = buscar(hx, hz, rMin, rMax, opts); if (b) return ponerZona(tipo, b.x, b.z, hx, hz, b.rot, extra, suelo); }
     return null;
   };
+  // el parque se reserva antes que las casas: con el pueblo apretado, después no habría dónde
+  if (jardines && size >= 3) colocar('parque', [[11, 9], [9, 7], [7, 6]], 30, RI - 10, { des: 0.16 });
+
+  const casasMax = Math.round([0, 0, 34, 78, 130, 180][size]);
+  const ANCHOS = [6.2, 6.8, 7.4, 8.0, 8.8];
+  const ponerCasa = (id, x, z, rot, w, d, extra) => {
+    const c = Object.assign({ id, x, z, rot, w, d }, extra);
+    const e = c.adosada ? 0 : 0.45; // la que va suelta aparta a las hileras
+    casas.push(c); rej.pintar(x, z, w / 2 - 0.05 + e, d / 2 + e, rot, SUELO.EDIFICIO); return c;
+  };
+  // la plaza se cierra con casas unidas
+  for (let k = 0; k < 60 && densidad > 0; k++) {
+    const a = aIglesia + k * TAU / 60, w = ANCHOS[k % 3], d = 7.4, r = RADIO_PLAZA + 1.2 + d / 2 + 0.6, x = Math.cos(a) * r, z = Math.sin(a) * r, rot = Math.atan2(-x, -z);
+    if (cabe(x, z, w / 2, d / 2, rot, RI, 2.6)) ponerCasa('pl' + k, x, z, rot, w, d, { adosada: true, zona: 'plaza', calle: 'plaza' });
+  }
+  const orden = { arteria: 0, ronda: 1, calle: 2, callejon: 3 };
+  calles.slice().sort((a, b) => orden[a.clase] - orden[b.clase]).forEach(c => [-1, 1].forEach(lado => {
+    const r = azar(seed ^ textoSemilla(c.id + lado)), L = (c._L || (c._L = largos(c.pts)))[c.pts.length - 1];
+    let s = r.range(1, 3), fila = 0, tope = r.int(3, 6), n = 0;
+    while (s < L - 3) {
+      if (casas.length >= casasMax) return;
+      const p = enLargo(c.pts, c._L, s), dist = Math.hypot(p.x, p.z) / R;
+      // centro: hileras de casas unidas pegadas a la calle; afueras: casas sueltas con su jardín
+      const unida = dist < (forma === 'aldea' ? 0.5 : size >= 4 ? 0.74 : 0.6) && c.clase !== 'callejon';
+      const w = ANCHOS[Math.min(4, r.int(0, 3) + (unida ? 0 : 1))], d = unida ? 7.4 : 7.6, ret = unida ? 0.6 : r.range(2.2, 3.8), hueco = r.next();
+      if (hueco > densidad + (unida ? 0.12 : 0)) { s += unida ? 5 : 7; fila = 0; continue; }
+      const f = frente(c, lado, s + w / 2, d / 2, ret), margen = unida ? 0 : 1.6;
+      if (!cabe(f.x, f.z, w / 2 - 0.12 + margen, d / 2, f.rot, RI, unida ? 2.5 : 2.2)) { s += 0.7; fila = 0; continue; }
+      const id = c.id + (lado > 0 ? 'd' : 'i') + (n++);
+      const casa = ponerCasa(id, f.x, f.z, f.rot, w, d, { adosada: unida, zona: dist < 0.6 ? 'centro' : 'afueras', calle: c.id, retiro: ret, borde: f.borde });
+      if (casa && ret > 1.6) {
+        const a = { x: f.x - f.nx * d / 2, z: f.z - f.nz * d / 2 };
+        accesos.push({ id: 'acceso-' + id, pts: [a, { x: f.borde.x + f.nx * -0.4, z: f.borde.z + f.nz * -0.4 }], width: 1.5 });
+        rej.pintar((a.x + f.borde.x) / 2, (a.z + f.borde.z) / 2, 0.9, ret / 2 + 0.3, f.rot, SUELO.CALLE);
+      }
+      s += w + (unida ? 0 : r.range(2.6, 5.4));
+      if (unida && ++fila >= tope) { s += r.range(2.4, 4); fila = 0; tope = r.int(3, 6); }
+    }
+  }));
+  // en las hileras, qué costados quedan a la vista (los demás son medianeras)
+  casas.forEach(c => {
+    if (!c.adosada) return;
+    const co = Math.cos(c.rot), si = Math.sin(c.rot);
+    const da = lado => { const x = c.x + lado * (c.w / 2 + 1) * co, z = c.z - lado * (c.w / 2 + 1) * si; return casas.some(q => { if (q === c) return false; const dx = x - q.x, dz = z - q.z, k = Math.cos(q.rot), s = Math.sin(q.rot); return Math.abs(dx * k - dz * s) < q.w / 2 && Math.abs(dx * s + dz * k) < q.d / 2; }); };
+    c.libre = { i: !da(-1), d: !da(1) };
+  });
+  // oficios: unas cuantas casas del centro con letrero
+  const paraOficio = rng.mezcla(casas.filter(c => c.zona !== 'afueras')), nOf = Math.min(OFICIOS.length, 2 + size);
+  let io = 0;
+  paraOficio.forEach(c => { if (io < nOf && !casas.some(q => q.oficio && Math.hypot(q.x - c.x, q.z - c.z) < 13)) c.oficio = OFICIOS[io++]; });
+
+  // --- 6. Detrás de las casas: huertos, corrales, frutales y patios ---
+  if (jardines) casas.forEach(c => {
+    const r = azar(seed ^ textoSemilla('patio' + c.id)); if (c.zona === 'plaza' && !r.si(0.6)) return;
+    const s = Math.sin(c.rot), k = Math.cos(c.rot);
+    for (const f of [10, 7.6, 5.4]) {
+      const hx = c.w / 2 - (c.adosada ? 0.15 : -0.8), hz = f / 2, dd = c.d / 2 + 0.7 + hz, x = c.x - s * dd, z = c.z - k * dd;
+      if (!cabe(x, z, hx, hz, c.rot, RI, 2.4)) continue;
+      const tipo = r.pick(f < 6 ? ['patio', 'patio', 'huerto'] : c.adosada ? ['huerto', 'huerto', 'patio', 'tendedero', 'gallinero'] : ['huerto', 'huerto', 'frutales', 'gallinero', 'tendedero', 'lena']);
+      ponerZona(tipo, x, z, hx, hz, c.rot, { casa: c.id, cerca: r.pick(['valla', 'seto', 'muro', 'valla']) }, tipo === 'huerto' ? SUELO.LABOR : SUELO.CESPED);
+      return;
+    }
+  });
+
+  // --- 7. Lo que ocupa más sitio ---
   const iglesia = edificios.find(e => e.type === 'temple');
   // Fuera de la muralla se empieza detrás de ella; sin muralla, donde acaban las casas
   const F0 = o.hasWalls ? R + 14 : R + 4, F1 = Math.min(mitad - 8, R + (o.hasWalls ? 42 : 30));
   if (jardines) {
     if (size >= 3 && iglesia) colocar('cementerio', [[8, 6.5], [6.5, 5]], 24, RI - 6, { cerca: iglesia }) || colocar('cementerio', [[8, 6.5]], F0, F1, { fuera: true });
-    if (size >= 3) colocar('parque', [[11, 9], [9, 7], [7, 6]], 26, RI - 6, { des: 0.16 });
     for (let i = 0; i < size; i++) colocar(rng.pick(['huerto', 'frutales', 'corral']), [[7, 6], [5.5, 4.5]], 26, RI - 4, { girar: true }, null, { cerca: rng.pick(['valla', 'muro']) });
     // el campo que rodea al pueblo
     const campo = [['corral', [[9, 7], [7, 6]]], [calido ? 'vinedo' : 'trigal', [[13, 9], [9, 7]]], ['frutales', [[11, 9], [8, 7]]], ['huerto', [[10, 7], [7, 6]]], ['colmenas', [[4, 3]]], ['trigal', [[14, 9], [10, 7]]],
