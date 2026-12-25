@@ -29,6 +29,7 @@ import { RepartoLejano } from './reparto-lejano.js';
 import { ColaTexturas } from './subir-texturas.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
+import { uniformesFondo, ponerFondo } from './orilla.js';
 import { unirRio, espumaRapidos } from './uniones-agua.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
 import { CieloFoto } from './cielo-foto.js';
@@ -3964,9 +3965,10 @@ export class Escena3D {
       }
       matMar = this._matMarHielo;
     } else {
-      if (!this._matMar) this._matMar = this.crearMaterialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8f86', hondura: 3 });
+      if (!this._matMar) this._matMar = this.crearMaterialAgua({ colorHondo: '#' + hondo.getHexString(), colorSomero: '#4f8f86', hondura: 3, playa: this._fondoMar || (this._fondoMar = uniformesFondo()) });
       else this._matMar.userData.u.uHondo.value.copy(hondo);
       matMar = this._matMar;
+      ponerFondo(this._fondoMar, esc); this._nivelFondoMar = a.nivel; this._fondoMarSucio = false;
     }
     this.agua = new THREE.Mesh(geo, matMar);
     this.agua.position.y = a.nivel; this.agua.receiveShadow = true; this.agua.name = 'agua'; this.agua.renderOrder = 2;
@@ -4109,30 +4111,14 @@ export class Escena3D {
   }
   _recursosRio() {
     if (!this._geoRocaRio) {
-      const geo = new THREE.IcosahedronGeometry(1, 2);
-      const pos = geo.attributes.position;
-      const col = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) {
-        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        const f1 = Math.sin(x * 3.1 + y * 2.4) * Math.cos(z * 2.9 - y * 1.7);
-        const f2 = Math.sin(x * 6.4 - z * 5.2) * 0.45;
-        const r = 0.88 + f1 * 0.14 + f2 * 0.06;
-        x *= r; y *= r * 0.74; z *= r;
-        pos.setXYZ(i, x, y, z);
-        // Base húmeda oscura junto al agua y musgo verdoso en la coronación
-        const hNorm = THREE.MathUtils.clamp((y + 0.65) / 1.3, 0, 1);
-        const esMusgo = hNorm > 0.62 ? (hNorm - 0.62) / 0.38 : 0;
-        const osc = 0.72 + hNorm * 0.28;
-        col[i * 3]     = THREE.MathUtils.lerp(0.24 * osc, 0.22, esMusgo * 0.58);
-        col[i * 3 + 1] = THREE.MathUtils.lerp(0.25 * osc, 0.34, esMusgo * 0.65);
-        col[i * 3 + 2] = THREE.MathUtils.lerp(0.24 * osc, 0.18, esMusgo * 0.55);
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      geo.computeVertexNormals();
+      // Canto esculpido (js/esculturas/), centrado y con el tamaño de siempre: 1 de radio y 0,74 de medio alto
+      const geo = geoRocaForma('canto', 1).clone();
+      geo.computeBoundingBox();
+      const b = geo.boundingBox, c = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3());
+      geo.translate(-c.x, -c.y, -c.z).scale(2 / t.x, 1.48 / t.y, 2 / t.z);
+      geo.userData = {};
       this._geoRocaRio = geo;
-      this._matRocaRio = new THREE.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.52, metalness: 0.05
-      });
+      this._matRocaRio = materialRoca('granito', 1.6, new THREE.Color('#a9aaa2')); // mojada: algo más oscura
     }
     if (!this._matEstelaRio) {
       this._matEstelaRio = new THREE.ShaderMaterial({
@@ -4193,13 +4179,13 @@ export class Escena3D {
             float remolinos = bolsaRem * (0.45 + 0.55 * espiral);
 
             // Ruido animado que rompe la espuma en hilos orgánicos
-            float n1 = noise2(vec2(u * 5.2, v * 7.0 - t * 2.1));
-            float n2 = noise2(vec2(u * 10.5 + n1 * 1.4, v * 12.0 - t * 3.1));
-            float espuma = (arcoFrente * 1.15 + estelaV * (0.55 + 0.65 * n1) + remolinos * (0.52 + 0.65 * n2));
-            espuma *= smoothstep(0.20, 0.72, n1 * 0.55 + n2 * 0.45 + arcoFrente * 0.48);
+            float n1 = noise2(vec2(u * 6.5, v * 3.2 - t * 1.6));
+            float n2 = noise2(vec2(u * 14.0 + n1 * 1.4, v * 6.5 - t * 2.6));
+            float espuma = (arcoFrente * 0.95 + estelaV * (0.5 + 0.6 * n1) + remolinos * 0.42 * n2);
+            espuma *= smoothstep(0.34, 0.74, n1 * 0.55 + n2 * 0.45 + arcoFrente * 0.48);
 
             float fadeBorde = smoothstep(1.0, 0.72, au) * smoothstep(1.0, 0.76, v) * smoothstep(-0.28, -0.14, v);
-            float alpha = clamp(espuma * fadeBorde * (0.55 + vFuerza * 0.38), 0.0, 0.88);
+            float alpha = clamp(espuma * fadeBorde * (0.5 + vFuerza * 0.3), 0.0, 0.78);
             if (alpha < 0.015) discard;
             vec3 col = mix(vec3(0.76, 0.91, 0.94), vec3(0.96, 0.99, 1.0), clamp(arcoFrente * 0.8 + n2 * 0.65, 0.0, 1.0));
             gl_FragColor = vec4(col, alpha);
@@ -4424,7 +4410,7 @@ export class Escena3D {
       else if (this._matRioHielo.userData && this._matRioHielo.userData.u && this._matRioHielo.userData.u.uEscarcha) this._matRioHielo.userData.u.uEscarcha.value = escG;
       matRio = this._matRioHielo;
     } else {
-      if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#4d6f5c', colorHondo: '#0c2f36', hondura: 0.7, union: true });
+      if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#5a7a62', colorHondo: '#1b4746', hondura: 1.0, union: true });
       matRio = this._matRio;
     }
     const mAgua = new THREE.Mesh(g, matRio);
@@ -5498,6 +5484,11 @@ export class Escena3D {
         if (this._tFondoMar > 0.4) { this._tFondoMar = 0; this._fondoMarSucio = false; this.marOceanico.actualizarFondo(this.esc); }
       }
       this.marOceanico.actualizar(dt, camara || this._ultimaCamara);
+    }
+    // El mar clásico, igual: su mapa de hondura (olas de la orilla) sigue al relieve y al nivel
+    if (this.agua && this._matMar && this.agua.material === this._matMar && (this._fondoMarSucio || this._nivelFondoMar !== this.esc.terreno.agua.nivel)) {
+      this._tFondoMar = (this._tFondoMar || 0) + dt;
+      if (this._tFondoMar > 0.4) { this._tFondoMar = 0; this._fondoMarSucio = false; this._nivelFondoMar = this.esc.terreno.agua.nivel; ponerFondo(this._fondoMar, this.esc); }
     }
     if (this.lagosWatery) this.lagosWatery.actualizar(dt, camara || this._ultimaCamara);
     if (this.audio && camara && this.esc && this.esc.elementos) {
