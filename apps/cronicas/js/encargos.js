@@ -2,6 +2,7 @@
 // Cada encargo pasa por disponible → activo → cobrado; está «listo» cuando, activo, llega a su total.
 // Forman parte de la historia (historia.js): `trasSello` es el Sello que tiene que brillar antes de que lo pidan, y
 // `premio`, lo que entregan al cobrarlo para despertar el siguiente.
+import { conGremio } from './gremios.js';
 
 // Sacos de grano robados por los saqueadores (encargo de Curro): sitios llanos y despejados fuera de los caminos
 export const SACOS = [[64, 4], [-52, -30], [-70, 190], [90, 200]];
@@ -30,13 +31,14 @@ export const VECINOS = {
   rosario: {
     nombre: 'Rosario, la molinera', icono: '🪁', x: 46, z: 170, saludo: 'He visto brillar el bosque desde el molino. ¡Eso no pasaba desde que era niña!',
     aun: 'Con el bosque a oscuras no me atrevo ni a abrir la puerta. Curro, el alcalde, anda buscando ayuda en la plaza: habla con él primero.',
+    aunGremio: '¿Con esa ropa vas a ir a por los lobos? Van de tres en tres. Dice Curro que se ha encendido la puerta de piedra: que te vistan los gremios, y vuelve, que te espero.',
     historia: [
       'Mi cometa subía tan alto que veía el lago Esmeralda entero. Desde que se abrió la grieta, el viento la tira contra el suelo.',
       'Dicen que en el Desfiladero de las Agujas el viento está preso en cuatro antorchas. Quien las encienda deprisa, lo libera.',
       'Los cristales de la cascada cantaban al amanecer. Si los escuchas con paciencia, te enseñan su canción.'
     ],
     encargo: {
-      titulo: 'El camino del molino', suceso: 'lobo', total: 6, ecos: 100, icono: '🐺', trasSello: 'bosque',
+      titulo: 'El camino del molino', suceso: 'lobo', total: 6, ecos: 100, icono: '🐺', trasSello: 'bosque', trasGremio: true,
       pedir: '¿Buscas la canción de la cascada? Mi abuela me la enseñó, pero no puedo dejar el molino: los lobos bajan de tres en tres y te rodean. Límpiame el camino. Con seis menos, escarmientan.',
       falta: 'Las manadas 🐺 salen en la brújula. No dejes que te rodeen: salta uno cada vez.', hecho: '¡Ya no se les oye! Mañana mismo echo a andar la piedra del molino. Esto es para ti… aunque aún me falta alguien en casa.',
       despues: 'Hoy ha vuelto a volar la cometa.',
@@ -78,10 +80,10 @@ export function encargoDe(partida, vecino) {
   return suyos.find(k => !hecho(k) && (!ENCARGOS[k].tras || hecho(ENCARGOS[k].tras))) || suyos.filter(hecho).pop();
 }
 
-// ¿Lo piden ya? Tiene que brillar el Sello anterior y estar cobrado el encargo que va delante
+// ¿Lo piden ya? Tiene que brillar el Sello anterior, llevar la armadura de un gremio (`trasGremio`) y estar cobrado el encargo que va delante
 export function encargoAbierto(partida, k) {
   const d = ENCARGOS[k];
-  return (!d.trasSello || !!partida.sellos[d.trasSello]) && (!d.tras || partida.encargos[d.tras].estado === 'cobrado');
+  return (!d.trasSello || !!partida.sellos[d.trasSello]) && (!d.trasGremio || conGremio(partida)) && (!d.tras || partida.encargos[d.tras].estado === 'cobrado');
 }
 export const corto = v => VECINOS[v].nombre.split(',')[0].replace('El ', 'el ');
 

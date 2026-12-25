@@ -236,3 +236,13 @@ export function encuadre(cuadro, q) {
   const s = Math.sin(q.yaw), c = Math.cos(q.yaw), pto = ([d, l, h]) => [q.x + s * d + c * l, q.z + c * d - s * l, h], [de, a, mira] = CUADROS[cuadro];
   return { de: pto(de), a: pto(a), mira: pto(mira) };
 }
+// Lo mismo, girando la cámara alrededor si caería dentro de un árbol. arboles: [{ x, z }]; LIBRE: metros que deja hasta el tronco
+export const LIBRE = 4.5;
+const GIROS = { lejos: [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6], otro: [0, 0.35, -0.35, 0.7, -0.7] };
+export function encuadreLibre(cuadro, q, arboles) {
+  const cerca = arboles.filter(t => Math.hypot(t.x - q.x, t.z - q.z) < 18);
+  const hueco = p => Math.min(LIBRE, ...cerca.flatMap(t => [p.de, p.a].map(v => Math.hypot(t.x - v[0], t.z - v[1]))));
+  let mejor = null, m = -1;
+  for (const g of GIROS[cuadro] || GIROS.otro) { const p = encuadre(cuadro, { ...q, yaw: q.yaw + g }), h = hueco(p); if (h > m + 0.01) { mejor = p; m = h; } if (h >= LIBRE) break; }
+  return mejor;
+}

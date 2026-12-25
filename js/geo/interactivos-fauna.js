@@ -581,15 +581,22 @@ export function crearPortalMagicoReal(el, ctx) {
     radioInteraccion: Math.max(3.6, ancho * 0.98)
   };
   g.userData.activarPulso = () => { pulso = 1.0; };
+  // Apagarlo (solo queda la piedra) o encenderlo: el remolino se abre desde el centro. yaEsta: sin transición
+  let vida = 1, encendido = true;
+  g.userData.encender = (si = true, yaEsta = false) => { if (si && !encendido && !yaEsta) pulso = 1; encendido = si; if (yaEsta) vida = si ? 1 : 0; };
 
   g.userData.animar = (t, dt) => {
     const step = clamp(dt || 0.016, 0.001, 0.08);
+    if (vida !== (encendido ? 1 : 0)) vida = clamp(vida + (encendido ? step : -step) / 1.8, 0, 1);
+    mallaVortice.visible = ptsMotas.visible = vida > 0;
+    mallaVortice.scale.set(rxVano * 1.02 * (vida || 1), altoVortice * 0.52 * (vida || 1), 1);
+    matMotas.opacity = 0.88 * vida;
     if (pulso > 0) pulso = Math.max(0, pulso - step * 1.15);
     uTiempo.value = t;
     uPulso.value = pulso;
-    matRuna.emissiveIntensity = 1.9 + 0.55 * Math.sin(t * 2.6) + pulso * 3.4;
+    matRuna.emissiveIntensity = (1.9 + 0.55 * Math.sin(t * 2.6) + pulso * 3.4) * (0.04 + 0.96 * vida);
     if (luzP) {
-      const baseI = 15 + 3.5 * Math.sin(t * 2.8) + pulso * 24;
+      const baseI = (15 + 3.5 * Math.sin(t * 2.8) + pulso * 24) * vida;
       luzP.userData.intensidadBase = baseI;
       if (luzP.visible) luzP.intensity = baseI;
     }

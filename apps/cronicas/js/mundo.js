@@ -7,6 +7,7 @@ import {
   encenderAntorcha, actualizarAgujas, N_ANTORCHAS
 } from './estado.js';
 import { selloAbierto, DORMIDO } from './historia.js';
+import { puertaAbierta } from './gremios.js';
 import { PEBETEROS } from './jefes.js';
 
 export const REGIONES = [
@@ -425,6 +426,18 @@ export class MundoAventura {
     return abiertos;
   }
 
+  // La puerta de piedra (gremios.js): sin remolino y tras una cortina hasta el primer Sello. `espera`: segundos, para que se vea caer en su escena
+  sincronizarPuerta(partida, espera = 0) {
+    const q = this.poi('puerta_gremios'), abierta = puertaAbierta(partida); if (!q) return;
+    if (!abierta && !this.veloPuerta) this.veloPuerta = { b: this.vfx.barreraCilindro(new THREE.Vector3(q.x, q.y - 1.5, q.z), 3.8, 9, '#8fdcff'), x: q.x, z: q.z, r: 3.8 };
+    else if (abierta && this.veloPuerta) { this.vfx.disolverBarrera(this.veloPuerta.b, espera); this.veloPuerta = null; }
+    if (abierta === this._puertaViva) return;
+    let portal = null; this.scene.traverse(o => { if (o.userData.elId === q.el.id) o.traverse(h => { if (h.userData.encender) portal = h.userData.encender; }); });
+    if (!portal) return;
+    this._puertaViva = abierta; this._enciende = espera > 0 ? { t: espera + 0.6, portal } : null;
+    if (!(espera > 0)) portal(abierta, true);
+  }
+
   // cima: también la cúpula de la cumbre (historia.js, cimaAbierta)
   abrirUmbral(cima = true, espera = 0) {
     if (this.barreraArco) { this.vfx.disolverBarrera(this.barreraArco); this.barreraArco = null; }
@@ -448,7 +461,7 @@ export class MundoAventura {
         empuje = this.tocaCima = true;
       }
     }
-    for (const v of Object.values(this.velos)) {
+    for (const v of this.veloPuerta ? [...Object.values(this.velos), this.veloPuerta] : Object.values(this.velos)) {
       const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz), R = v.r + 0.5;
       if (d < R) { const k = R / (d || 1); pos.x = v.x + (d ? dx * k : R); pos.z = v.z + dz * k; empuje = true; }
     }
@@ -524,6 +537,7 @@ export class MundoAventura {
     else if (!partida.sellos.cascada && !partida.resonancia.resuelto) prueba(d2(this.pedestal.position.x, this.pedestal.position.z), 3.2, { tipo: 'pedestal', texto: '<span class="av-tecla">E</span> Tocar el pedestal de resonancia' });
     if (duerme('bastion')) this.braseros.forEach((b, i) => prueba(d2(b.x, b.z), i === 2 ? 7.5 : 3.2, candado('bastion')));
     else if (!partida.sellos.bastion) this.braseros.forEach((b, i) => { if (!partida.braseros.encendidos[i]) prueba(d2(b.x, b.z), 3.2, { tipo: 'brasero', i, texto: '<span class="av-tecla">E</span> Encender el brasero del Juramento' }); });
+    if (this.veloPuerta) prueba(d2(this.veloPuerta.x, this.veloPuerta.z), 6.2, candado('puerta'));
     return mejor;
   }
 
@@ -617,13 +631,14 @@ export class MundoAventura {
     for (const c of this.cofres) { c.abierto = partida.cofres.includes(c.id); c.tAbrir = c.abierto ? 1 : 0; c.tapaPiv.rotation.x = c.abierto ? -1.9 : 0; }
     for (const b of this.pebeteros) b.t = 0;
     this.secuenciaDemo = null; this._hazGastado = 0; this.duelo = null; this.callar();
-    this.sincronizarVelos(partida);
+    this.sincronizarVelos(partida); this.sincronizarPuerta(partida);
     if (!this.barreraArco && !Object.values(partida.sellos).every(Boolean)) { if (this.barreraCima) this.vfx.disolverBarrera(this.barreraCima); this._crearBarreras(); }
     if (partida.sellos.bosque) partida.totems.resuelto = true;
   }
 
   actualizar(dt, partida) {
     this.t += dt;
+    if (this._enciende && (this._enciende.t -= dt) <= 0) { this._enciende.portal(true); this._enciende = null; }
     this._actualizarTotems(partida, dt);
     this._actualizarResonancia(partida, dt);
     this._actualizarBraseros(partida, dt);

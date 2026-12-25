@@ -9,11 +9,11 @@
 import { GENTE_VALLE } from './valle.js';
 
 export const MAPAS = {
-  reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar al Valle de los Gremios' }] },
+  reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' }] },
   gremios: {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
-    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Volver a la Ciudadela' }],
+    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Volver al reino, a la Ciudadela' }],
     hogueras: [['hoguera_cruce', 'Hoguera del Cruce'], ['hoguera_mina', 'Hoguera de la Bocamina'], ['hoguera_crater', 'Hoguera del Cráter'], ['hoguera_bosque', 'Hoguera del Bosque'], ['hoguera_salon', 'Hoguera del Salón']],
     zonas: [
       { id: 'g_mina', nombre: 'La Bocamina', sub: 'Abajo todavía pican', x: -76, z: -104, r: 40, aire: 'bastion' },

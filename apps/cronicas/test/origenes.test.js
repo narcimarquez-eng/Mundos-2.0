@@ -61,3 +61,10 @@ test('una partida de antes conserva su héroe y lo que corresponde a sus Sellos'
   const d = deserializarPartida(serializarPartida(DIRECTOS.cripta.partida())); assert.strictEqual(adoptar(d, 'sombra'), 'sombra'); assert.strictEqual(unidos(d).length, 4); assert.strictEqual(aprendidas(d), 3);
   assert.strictEqual(deserializarPartida(serializarPartida({ ...crearPartida('sombra'), prologo: { paso: 99 } })).prologo, null);
 });
+
+test('en las escenas de los héroes, la cámara no se mete en un árbol', async () => {
+  const { encuadre, encuadreLibre, LIBRE } = await js('origenes.js'), q = { x: 10, z: 20, yaw: 0.9 };
+  for (const c of ['cara', 'perfil', 'lejos', 'espalda']) assert.deepStrictEqual(encuadreLibre(c, q, [{ x: 200, z: 0 }]), encuadre(c, q));
+  const [x, z] = encuadre('lejos', q).de, p = encuadreLibre('lejos', q, [{ x, z }]);
+  for (const v of [p.de, p.a]) assert.ok(Math.hypot(v[0] - x, v[1] - z) >= LIBRE); assert.deepStrictEqual(p.mira, encuadre('lejos', q).mira);
+});

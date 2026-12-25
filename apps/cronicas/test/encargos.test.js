@@ -5,6 +5,7 @@ const cargar = f => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).hr
 test('un encargo solo avanza activo, se cobra una vez y paga sus ecos', async () => {
   const Q = await cargar('encargos.js'), S = await cargar('estado.js'), p = S.crearPartida(); p.sellos.bosque = true;
   assert.strictEqual(Q.avanzarEncargo(p, 'lobo'), null);
+  assert.ok(!Q.aceptarEncargo(p, 'rosario'), 'antes, la armadura de un gremio'); p.gremios.ligera.hechos = 1;
   assert.ok(Q.aceptarEncargo(p, 'rosario') && !Q.aceptarEncargo(p, 'rosario'));
   for (let i = 1; i <= 6; i++) { assert.strictEqual(Q.cobrarEncargo(p, 'rosario'), 0); assert.strictEqual(Q.avanzarEncargo(p, 'lobo').listo, i === 6); }
   assert.strictEqual(Q.avanzarEncargo(p, 'lobo'), null);

@@ -116,7 +116,7 @@ export function diarioCripta(p) {
   return { icono: '⚰️', texto: c.jefe ? `${NOMBRE}: Orvan descansa${p.reliquias.includes('caliz') ? '' : '. Su cámara del tesoro sigue cerrada'}` : `${NOMBRE}, abierta en el Bastión tras caer Gromak: lámparas encendidas ${c.lamparas.length}/${LAMPARAS.length}`, hecho: c.jefe && p.reliquias.includes('caliz') };
 }
 
-// --- El Ermitaño y la Cripta (capítulo IV de historia.js) -------------------
+// --- El Ermitaño y la Cripta (capítulo V de historia.js) -------------------
 // 'cerrado' | 'pedir' (te manda bajar) | 'buscar' | 'volver' (Orvan ya descansa) | 'hecho'
 export function estadoCripta(p) {
   const c = p.cripta;
@@ -133,6 +133,6 @@ export const DICHOS_CRIPTA = {
   pedir: 'Con Gromak ha caído el velo de la cripta. Ahí abajo están los Doce… y Orvan. Juró velarlos hasta que llegara el relevo, y el relevo éramos nosotros. No fuimos. Sigue en pie, muerto y de guardia. Enciende las lámparas de Aldara, Teón y Nadir, y dile que ya puede descansar. A la cumbre no se sube sin la luz que él guarda.',
   buscar: 'La puerta está en el Bastión, junto a las ruinas. La armadura de Orvan es hielo: ninguna espada le hace nada si no arde. Préndela en los fuegos de la nave, y cuando alce la suya, apártate.',
   volver: 'No hace falta que me lo cuentes: anoche, por primera vez, no oí sus pasos. Yo tendría que haber bajado hace un siglo. La tumba sin nombre era la suya, y lo grabaré con mis propias manos.',
-  gremios: 'Ya solo queda uno de guardia, y está en la cumbre, debajo de una cúpula que no es nuestra. La tejieron los gremios del otro valle: ellos armaron a los Doce, y a él. Con una armadura corriente no le harás ni un rasguño. Cruza la puerta que hay fuera de la Ciudadela y vuelve con la marca de un gremio.',
+  gremios: 'Ya solo queda uno de guardia, y está en la cumbre, debajo de una cúpula que no es nuestra. La tejieron los gremios. Ellos armaron a los Doce, y también a él: por eso callan. Vuelve a su valle, acaba con lo que enterraron y tráete la marca de uno: es lo único que esa cúpula reconoce.',
   hecho: 'Ya solo queda uno de guardia, y está en la cumbre. Lleva la vela de Orvan: si caes, te levantará una vez.'
 };

@@ -15,7 +15,7 @@ import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, cargarModelo, liberarModelos, ModeloAnimado } from './modelos.js';
 import { HabilidadesHeroe } from './habilidades-escena.js';
 import { habilidadesDe } from './habilidades.js';
-import { ORIGENES, NOMBRE, VOZ_HEROE, COMO_SE_APRENDE, unidos, pistaDe, aprendidas, domina, adoptar, cerrarPrologo, despejado, puedenReunirse, encuadre } from './origenes.js';
+import { ORIGENES, NOMBRE, VOZ_HEROE, COMO_SE_APRENDE, unidos, pistaDe, aprendidas, domina, adoptar, cerrarPrologo, despejado, puedenReunirse, encuadreLibre } from './origenes.js';
 import { Prologo } from './prologo.js';
 import { Companeros } from './companeros.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
@@ -31,7 +31,7 @@ import { COMIDAS, DURA_COMIDA, FRASCOS_MAX, COSTE_RUMOR, RUNAS, NIVEL_RUNA_MAX, 
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
 import { CAPITULOS, rotulo, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto, cimaAbierta, DORMIDO } from './historia.js';
 import { ESCENAS, PLAZA, MAESTROS_FINAL, escenaFinal, duracion } from './escenas.js';
-import { GREMIOS, SECRETOS, ayudas, secretos } from './gremios.js';
+import { GREMIOS, SECRETOS, ayudas, secretos, estadoPuerta, dichoPuerta, cruzada, puertaAbierta, conGremio } from './gremios.js';
 import { GENTE_VALLE } from './valle.js';
 import { DICHOS, TOTAL_HOGUERAS, APAGADAS, estadoDoce, aceptarDoce, acabarDoce, apagadas, diarioDoce } from './doce.js';
 import { Apagadas } from './apagadas.js';
@@ -290,12 +290,18 @@ export class ModoAventura {
   // Puertas entre mapas (regiones.js)
   _puerta(p) {
     if (this.jugador.montado) return null;
-    for (const q of MAPAS[(this.partida && this.partida.lugar) || 'reino'].puertas) { const s = this.mundo.poi(q.poi); if (s && Math.hypot(s.x - p.x, s.z - p.z) < 3.6) return { tipo: 'puerta', a: q.a, x: s.x, z: s.z, texto: '<span class="av-tecla">E</span> ' + q.texto }; }
+    for (const q of MAPAS[(this.partida && this.partida.lugar) || 'reino'].puertas) { const s = this.mundo.poi(q.poi); if (s && !this.mundo.veloPuerta && Math.hypot(s.x - p.x, s.z - p.z) < 3.6) return { tipo: 'puerta', a: q.a, x: s.x, z: s.z, texto: '<span class="av-tecla">E</span> ' + q.texto }; }
     return null;
   }
   // Se guarda con el otro mapa puesto y se vuelve a cargar la página: allí espera un botón para entrar
-  _cruzar({ a, x, z }) {
+  _cruzar({ a, x, z }, sabe) {
     if (this.fase) { this.hud.aviso('Ahora no', 1); return; }
+    if (a === 'gremios' && !sabe && !cruzada(this.partida)) { // la primera vez, que se sepa adónde va
+      this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
+      this.hud.panel('La puerta de piedra', '<p class="av-dicho">Al otro lado está el Valle de los Gremios, donde se armó a los Doce Guardianes.</p><div class="av-encargo"><b>⛩ Lo que vas a buscar</b><br>Tu primera armadura. Alístate en tu gremio, cumple su primer contrato y vuelve al reino por esta misma puerta</div>', [
+        { texto: 'Cruzar', accion: () => { this.reanudar(); this._cruzar({ a, x, z }, true); } }, { texto: 'Aún no', secundario: true, accion: () => this.reanudar() }], 'av-vitrina');
+      return;
+    }
     cerrarPrologo(this.partida);
     const p = this.partida, ju = this.jugador, dx = ju.pos.x - x, dz = ju.pos.z - z, l = Math.hypot(dx, dz) || 1;
     if (!cambiarMundo(p, a, { x: x + dx / l * 9, z: z + dz / l * 9 })) return; // al volver, a unos pasos de la puerta
@@ -707,6 +713,7 @@ export class ModoAventura {
     for (const o of this.pastoreo.perdidas) otros.push({ id: 'oveja-' + o.i, tipo: 'saco', icono: '🐑', x: o.x, z: o.z, nombre: 'Oveja perdida', hecho: false });
     if (this.poni && !ju.montado) otros.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni', hecho: false });
     const cr = this.cripta.marca(); if (cr) otros.push({ ...cr, tipo: 'saco' });
+    const pg = puertaAbierta(p) && this.mundo.poi('puerta_gremios'); if (pg) otros.push({ id: 'puerta', tipo: 'saco', icono: '⛩', x: pg.x, z: pg.z, nombre: 'Puerta de piedra, al Valle de los Gremios', hecho: false });
     const dg = this._destino();
     if (dg) otros.push({ id: 'destino', tipo: 'destino', icono: dg.icono, x: dg.x, z: dg.z, nombre: objetivo(p, this.fase).texto, hecho: false });
     // donde está el destino no se dibuja nada más debajo
@@ -791,6 +798,7 @@ export class ModoAventura {
         const titulo = () => { if (!a) return; this.hud.region(rotulo(a.cap), a.cap.nombre); this.hud.destelloObjetivo(); this.audio.cristal(0); };
         this._capVisto = cap; this._tCapitulo = 4.6; // deja leer antes el aviso del Sello
         if (cimaAbierta(p)) this.mundo.abrirUmbral(true, 1.8); // que se vea caer
+        this.mundo.sincronizarPuerta(p, this._escenaCap ? 6.6 : 0); // en el segundo plano de su escena
         // al llegar a un capítulo, su escena; al retomar una partida, solo el título
         if (a && this._escenaCap) { this._escena(cap < 0 ? ORIGENES[p.heroe].inicioEscena : ESCENAS[cap], titulo); return; }
         this._escenaCap = true; titulo();
@@ -807,7 +815,8 @@ export class ModoAventura {
   // Escena de varios planos con texto (escenas.js). El juego sigue vivo detrás, pero nadie puede hacerte daño.
   _escena(planos, alFin) {
     // los planos con `en` se encuadran donde esté ese héroe, lo lleves tú o no
-    planos = planos.map(p => { if (!p.en) return p; const J = this.jugador, c = p.en === this.personaje ? null : this.compas.lista.find(q => q.id === p.en); return { ...p, ...encuadre(p.cuadro, c || { x: J.pos.x, z: J.pos.z, yaw: J.yaw }) }; });
+    const veg = this.escena.vegetacion, arboles = veg && planos.some(p => p.en) ? [...veg.registros.values()].flat() : [];
+    planos = planos.map(p => { if (!p.en) return p; const J = this.jugador, c = p.en === this.personaje ? null : this.compas.lista.find(q => q.id === p.en); return { ...p, ...encuadreLibre(p.cuadro, c || { x: J.pos.x, z: J.pos.z, yaw: J.yaw }, arboles) }; });
     const v = ([x, z, h]) => new THREE.Vector3(x, this.E.alturaEn(this.esc, x, z) + h, z);
     this._desmontar(); this.estado = 'cine'; this.fijado = null; this.j.iframes = 99; this.hud.cine(true); this.hud.prompt(null); this.audio.cristal(1); this.guia.apagar(); this.vecinos.enEscena = true;
     this.camAv.iniciarEscena(planos.map(p => ({ de: v(p.de), a: v(p.a || p.de), mira: v(p.mira), miraA: v(p.miraA || p.mira), dur: duracion(p.texto) })), i => {
@@ -1743,9 +1752,9 @@ export class ModoAventura {
     this.mundo.abrirUmbral(cimaAbierta(this.partida));
     if (!this.jefe && !this.partida.jefeDerrotado) this._crearJefe();
     this.audio.carga();
-    const a = pasoActual(this.partida), n = a ? a.n : 3, cap = CAPITULOS[n];
+    const a = pasoActual(this.partida), ini = CAPITULOS.findIndex(c => c.cripta), n = a ? a.n : ini, cap = CAPITULOS[n];
     this._capVisto = n; this._escenaCap = true; // la apertura del Arco es ya la escena del capítulo que empieza
-    this._escena(n === 3 ? ESCENAS[3] : [ESCENAS[3][0], ...ESCENAS[n].slice(1)], () => { this.hud.region('Capítulo ' + cap.num, cap.nombre); this.hud.destelloObjetivo(); this.guardar(); });
+    this._escena(n === ini ? ESCENAS[ini] : [ESCENAS[ini][0], ...ESCENAS[n].slice(1)], () => { this.hud.region('Capítulo ' + cap.num, cap.nombre); this.hud.destelloObjetivo(); this.guardar(); });
   }
 
   _finCine() {
@@ -1989,7 +1998,12 @@ export class ModoAventura {
     } else {
       const doce = id === 'ermitano' && est === 'cobrado' ? estadoDoce(p) : 'cerrado', ec = id === 'ermitano' && !encargoListo(p, q) ? estadoCripta(p) : 'cerrado';
       const cripta = ec === 'pedir' || ec === 'volver' || (est === 'cobrado' && doce === 'cerrado' && (ec === 'buscar' || ec === 'hecho'));
-      if (cripta) {
+      const ep = id === 'curro' && !encargoListo(p, q) ? estadoPuerta(p) : 'cerrado', pt = est === 'cobrado' || ep === 'pedir' ? ep : 'cerrado';
+      if (pt !== 'cerrado') { // con el bosque brillando, Curro habla de la puerta de piedra
+        txt = txt || dichoPuerta(p);
+        if (pt === 'pedir') { pie = '<div class="av-encargo"><b>⛩ La puerta de piedra</b><br>Cruza al Valle de los Gremios y gánate una armadura</div>'; botones.push({ texto: 'Cruzaré', accion: () => { p.puertaPedida = true; this.audio.sello(); this.guardar(); this._hablar(id); } }); }
+        if (pt === 'buscar') botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(() => this.reanudar()) });
+      } else if (cripta) {
         txt = txt || DICHOS_CRIPTA[ec === 'hecho' && !cimaAbierta(p) ? 'gremios' : ec];
         if (ec === 'pedir') { pie = '<div class="av-encargo"><b>⚰️ El último velador</b><br>Baja a la Cripta de los Doce y da descanso a Orvan</div>'; botones.push({ texto: 'Bajaré', accion: () => { aceptarCripta(p); this.audio.sello(); this.guardar(); this._hablar(id); } }); }
         if (ec === 'buscar') botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(() => this.reanudar()) });
@@ -2002,7 +2016,7 @@ export class ModoAventura {
       } else if (encargoListo(p, q)) {
         txt = txt || d.hecho;
         botones.push({ texto: `Recibir ${d.ecos} ❖${paga}`, accion: () => { const n = cobrarEncargo(p, q); if (!n) return; this._ganarEcos(n); this.audio.sello(); this.guardar(); this._hablar(id, null, d.despues); } });
-      } else if (est === 'disponible' && !encargoAbierto(p, q)) txt = txt || (p.jefeDerrotado ? d.final : v.aun);
+      } else if (est === 'disponible' && !encargoAbierto(p, q)) txt = txt || (p.jefeDerrotado ? d.final : d.trasGremio && p.sellos.bosque && !conGremio(p) ? v.aunGremio : v.aun);
       else if (est === 'disponible') {
         txt = `${txt || (d.tras ? ENCARGOS[d.tras].despues : v.saludo)} ${d.pedir}`; // si acaba de cobrar otro, lo enlaza
         pie = `<div class="av-encargo"><b>${d.icono} ${d.titulo}</b><br>${d.hacer}${d.total > 1 ? ` (${d.total})` : ''} · Recompensa: <b>${d.ecos} ❖${paga}</b></div>`;
@@ -2220,7 +2234,7 @@ export class ModoAventura {
       if (l) add('lobos', '🐺', l.pos.x, l.pos.z);
     }
     if (this.partida.encargos.ermitano.estado === 'activo' && !encargoListo(this.partida, 'ermitano')) add('cubil', '🐉', 178, 188);
-    const pt = this.mundo.poi('puerta_gremios'); if (pt && cerca(pt.x, pt.z, 120)) add('puerta', '⛩', pt.x, pt.z, true);
+    const pt = puertaAbierta(this.partida) && this.mundo.poi('puerta_gremios'); if (pt && cerca(pt.x, pt.z, 120)) add('puerta', '⛩', pt.x, pt.z, true);
   }
 }
 

@@ -374,6 +374,8 @@ export function crearPartida(heroe) {
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
     ...armadurasNuevas(), // grado de cada gremio, materiales y lo que viste cada héroe (armaduras.js)
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
+    puertaPedida: false, // Curro ya ha contado adónde lleva la puerta de piedra
+    llegada: false,      // ya se ha visto dónde está el Valle de los Gremios
     porVer: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
     lugar: 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
     cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
@@ -415,6 +417,7 @@ export function deserializarPartida(texto) {
     Object.assign(p, sanearOrigen(o));
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
     sanearLugar(p, o);
+    p.puertaPedida = !!o.puertaPedida; p.llegada = !!o.llegada;
     p.porVer = Number.isInteger(o.porVer) ? o.porVer : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;

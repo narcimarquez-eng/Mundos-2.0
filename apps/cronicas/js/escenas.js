@@ -3,6 +3,7 @@
 // Cada plano: { de, a, mira, miraA, quien, texto }. Los puntos son [x, z, metros sobre el suelo]; `a` y `miraA` son
 // adonde llegan la cámara y la mirada (sin ellos, se quedan). `quien` es un vecino de encargos.js; sin él, la voz que narra.
 import { ORIGENES } from './origenes.js';
+import { GENTE_VALLE } from './valle.js';
 
 export const ESCENAS = {
   // I · El pan del valle (partida nueva; el héroe está en el camino del sur, ante la puerta)
@@ -11,32 +12,38 @@ export const ESCENAS = {
     { de: [-112, -106, 20], a: [-124, -118, 13], mira: [-160, -150, 6], texto: 'Uno de ellos rompió su juramento, y lo que había al otro lado empezó a bajar al valle.' },
     { de: [15, 238, 10], a: [5, 226, 2.6], mira: [0, 190, 7], miraA: [0, 200, 3], texto: 'A la Ciudadela ya no llegan caravanas. Hoy, por fin, ha llegado alguien.' }
   ],
-  // II · La canción del agua
+  // II · La puerta de piedra (se enciende en el segundo plano)
   1: [
     { de: [-146, 62, 26], a: [-156, 50, 18], mira: [-182, 18, 12], texto: 'El bosque respira otra vez, y su luz llega hasta la cumbre.' },
+    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'También ha llegado a una puerta de piedra, junto a la muralla, que llevaba años apagada.' },
+    { de: [-1.5, 184, 2.6], a: [-4.2, 179.6, 1.75], mira: [-6, 176, 1.5], quien: 'curro', texto: '«¡La puerta de los gremios! Por ahí venían los que armaron a los Doce. Ven, que te lo cuento».' }
+  ],
+  // III · La canción del agua (se ve al volver del valle)
+  2: [
+    { de: [1, 210.5, 3], a: [-5, 215, 5.5], mira: [15, 206, 3], miraA: [8, 200, 3.5], texto: 'Hacía siglos que nadie volvía por esa puerta con la armadura de un gremio.' },
     { de: [118, 2, 16], a: [134, -14, 9], mira: [179, -63, 12], texto: 'La cascada sigue muda: sus cristales han olvidado la canción.' },
     { de: [39.5, 178, 2.8], a: [43.9, 172.3, 1.75], mira: [47, 169, 2.4], miraA: [46.3, 169.7, 1.5], quien: 'rosario', texto: '«Mi abuela me la enseñó. Si hay alguien ahí fuera que quiera oírla… que venga al molino».' }
   ],
-  // III · El fuego del juramento
-  2: [
+  // IV · El fuego del juramento
+  3: [
     { de: [-86, -76, 5], a: [-94, -80, 2.2], mira: [-124, -112, 5], miraA: [-120, -107, 3.5], texto: 'Queda un Sello, el que Vharek juró guardar. Sus braseros se apagaron con su palabra.' },
     { de: [198, 209, 8], a: [187, 198, 2.8], mira: [178, 188, 2.2], texto: 'Solo prenden con fuego de dragón. Y dragones, en todo el reino, queda una.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Yo también fui Guardián. Ven a mi hoguera: hay un nombre que tengo que contarte».' }
   ],
-  // IV · El último velador (empieza con las barreras del Arco deshaciéndose)
-  3: [
+  // V · El último velador (empieza con las barreras del Arco deshaciéndose)
+  4: [
     { de: [30, -10, 20], a: [20, -28, 13], mira: [0, -86, 14], texto: 'Los tres Sellos brillan. El Arco de los Titanes vuelve a abrirse.' },
     { de: [-157, -153, 6], a: [-162.5, -163, 2.8], mira: [-170, -175, 2], texto: 'Con Gromak ha caído otro velo: el de la cripta donde duermen los Doce. Y no todos duermen.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Antes de subir, ven a verme. Ahí abajo hay alguien esperando un relevo que nunca llegó».' }
   ],
-  // V · Los tres gremios
-  4: [
-    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Orvan descansa al fin. De toda la guardia, solo queda uno en su puesto, y una cúpula lo encierra.' },
-    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Esa cúpula, su coraza, su mirada… No son obra nuestra. Las hicieron los gremios del otro valle».' },
-    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'Al otro lado de la puerta de piedra está su valle. Quien quiera subir a la cumbre tendrá que pasar por él.' }
-  ],
-  // VI · El Umbral Roto (la cúpula se deshace en el primer plano)
+  // VI · Lo que callan los gremios
   5: [
+    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Orvan descansa al fin. De toda la guardia, solo queda uno en su puesto, y una cúpula lo encierra.' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Esa cúpula, su coraza, su mirada… Las hicieron los gremios. Pregúntales por qué no lo cuentan».' },
+    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'Al otro lado de la puerta de piedra guardan ese secreto. Sin él, nadie subirá a la cumbre.' }
+  ],
+  // VII · El Umbral Roto (la cúpula se deshace en el primer plano)
+  6: [
     { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Un gremio ha recordado lo que hizo. Y la cúpula de la cumbre reconoce su marca.' },
     { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado del Arco aguarda el Guardián Colosal. Cerraba el paso, hasta que la grieta lo volvió loco.' },
     { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Le pedimos que no durmiera nunca. Darle descanso es un favor, y solo puedes hacérselo tú».' }
@@ -95,14 +102,25 @@ export const COMPAS_FINAL = { sitios: [{ x: 7.7, z: 147.1 }, { x: 8.8, z: 146.2 
 // El final con los maestros que hayan venido (clases), antes del último plano
 export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), ...(compas ? [COMPAS_FINAL.plano] : []), ...clases.map(c => MAESTROS_FINAL[c].plano), ESCENAS.final[ESCENAS.final.length - 1]];
 
-// La primera vez que se entra en otro mapa (regiones.js)
+// La primera vez que se entra en otro mapa (regiones.js). En el Valle, después llama quien dirige el gremio del héroe
 export const LLEGADAS = {
   gremios: [
-    { de: [34, 96, 26], a: [18, 80, 14], mira: [0, 48, 4], texto: 'De este cruce salieron un día las armas de los Doce Guardianes. Y las de alguien mucho más grande.' },
+    { de: [34, 96, 26], a: [18, 80, 14], mira: [0, 48, 4], texto: 'Al otro lado no está el reino: es el valle donde se armó a los Doce Guardianes.' },
     { de: [-196, -140, 30], a: [-208, -152, 20], mira: [-245, -190, 6], texto: 'El Yunque forjó las corazas. El Halcón enseñó a mirar. El Velo tejió los Sellos.' },
-    { de: [76, -314, 12], a: [67, -324, 6], mira: [55, -340, 3], texto: 'Luego lo enterraron todo y callaron. La grieta también ha llegado hasta aquí, y lo está despertando.' }
+    { de: [76, -314, 12], a: [67, -324, 6], mira: [55, -340, 3], texto: 'La grieta ha despertado aquí lo que enterraron.' }
   ]
 };
+
+const LLAMADA = {
+  pesada: '«¿Un Sello, encendido? Ven a Peñahierro: con esa ropa no llegas al segundo».',
+  ligera: '«Has encendido un Sello. Ven a Hondarama: te enseñaré a llegar al segundo».',
+  mago: '«Un Sello vuelve a brillar. Ven a Torrevela: el segundo pide otra ropa».'
+};
+export function escenaLlegada(mapa, clase) {
+  const l = LLEGADAS[mapa], h = LLAMADA[clase] && GENTE_VALLE.find(q => q.aldea === clase && q.oficio === 'maestro'); if (!h || mapa !== 'gremios') return l;
+  const dx = h.mira[0] - h.x, dz = h.mira[1] - h.z, n = Math.hypot(dx, dz), en = (d, s, alto) => [h.x + (dx * d - dz * s) / n, h.z + (dz * d + dx * s) / n, alto];
+  return [...l, { de: en(6, 1.6, 2.4), a: en(3.1, 0.9, 1.75), mira: [h.x, h.z, 1.5], quien: h.id, texto: LLAMADA[clase] }];
+}
 
 // Dónde se coloca cada uno para el final: entre la fuente y la hoguera de la aldea, dentro de la muralla. El héroe mira al sur
 export const PLAZA = { heroe: { x: 10, z: 147, yaw: 0 }, curro: { x: 7.3, z: 149.1 }, rosario: { x: 12.7, z: 149.3 }, ermitano: { x: 13.1, z: 146.1 } };
