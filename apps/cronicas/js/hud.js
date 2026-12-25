@@ -102,8 +102,10 @@ export class HUD {
   destruir() { this.raiz.remove(); document.body.classList.remove('av-en-cine'); }
 
   // ---- Título ----
-  mostrarTitulo(botones) {
-    const m = this.$.menu; m.innerHTML = '';
+  // lugar: el mapa al que se llega, en vez del lema
+  mostrarTitulo(botones, lugar) {
+    const m = this.$.menu, sub = this.$.titulo.querySelector('.av-sub'); m.innerHTML = '';
+    this._lema = this._lema || sub.textContent; sub.textContent = lugar || this._lema;
     for (const b of botones) {
       const x = el('button', 'av-btn' + (b.secundario ? ' av-sec' : ''), b.texto);
       x.addEventListener('click', ev => { ev.stopPropagation(); b.accion(); });

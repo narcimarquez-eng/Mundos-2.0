@@ -1,0 +1,87 @@
+// Gremios, armaduras por grado, bestiario y viaje entre mapas (lógica pura): node --test
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const RAIZ = path.join(__dirname, '..'), js = f => import(pathToFileURL(path.join(RAIZ, 'js', f)).href), existe = url => fs.existsSync(new URL(url));
+
+test('armaduras: el grado se gana por orden, protege a toda la clase y el conjunto solo cambia aspecto y arma', async () => {
+  const A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida();
+  assert.strictEqual(A.gradoDe(p, 'pesada'), null); assert.match(A.faltaForja(p, 'pesada', 3, 3), /Alístate/);
+  const antes = S.crearEstadoJugador(p, 'caballero');
+  A.alistar(p, 'pesada'); assert.strictEqual(A.gradoDe(p, 'pesada'), 'D'); assert.ok(!A.alistar(p, 'pesada'));
+  assert.ok(!A.vestir(p, 'caballero', 'fenix'), 'grado A sin tenerlo'); assert.ok(!A.vestir(p, 'caballero', 'lobo'), 'de otro gremio');
+  assert.ok(A.vestir(p, 'caballero', 'centinela')); assert.strictEqual(A.modeloDe(p, 'caballero'), 'conjunto_centinela'); assert.strictEqual(A.modeloDe(p, 'arquera'), 'arquera');
+  for (const [g, hechos, jefes] of [['C', 1, 0], ['B', 2, 0], ['A', 3, 1], ['SR', 3, 3]]) {
+    const f = A.FORJA[g]; p.ecos = f.ecos; p.materiales.hierro = f.piezas;
+    assert.ok(A.faltaForja(p, 'pesada', hechos - 1, jefes) || g === 'SR'); assert.strictEqual(A.forjar(p, 'pesada', hechos, jefes), g); assert.strictEqual(p.ecos + p.materiales.hierro, 0);
+  }
+  assert.strictEqual(A.siguienteGrado(p, 'pesada'), null);
+  const j = S.crearEstadoJugador(p, 'caballero'); assert.ok(j.armadura < antes.armadura && j.vidaMax > antes.vidaMax);
+  A.vestir(p, 'caballero', 'fenix'); assert.ok(S.crearEstadoJugador(p, 'caballero').ritmo < 1, 'el mandoble es lento');
+  const q = S.deserializarPartida(S.serializarPartida(p, null, null)); assert.deepStrictEqual([q.armaduras, q.viste, q.materiales], [p.armaduras, p.viste, p.materiales]);
+  q.armaduras.pesada = 1; assert.strictEqual(S.deserializarPartida(S.serializarPartida(q, null, null)).viste.caballero, undefined, 'no se conserva lo que ya no se puede llevar');
+});
+
+test('armaduras: cada conjunto tiene su modelo, su foto y su arma, y cada clase, algo de todos los grados', async () => {
+  const A = await js('armaduras.js'), P = await js('personajes.js'), M = A.modelosConjuntos();
+  for (const [id, c] of Object.entries(A.CONJUNTOS)) { assert.ok(A.ARMAS[c.arma], id); assert.ok(existe(A.fotoConjunto(id)), 'foto ' + id); if (c.de) assert.ok(P.PERSONAJES[c.de]); else assert.ok(existe(M['conjunto_' + id].url), 'modelo ' + id); }
+  for (const c of Object.keys(A.CLASES)) for (const g of A.GRADOS) assert.ok(Object.values(A.CONJUNTOS).some(k => k.clase === c && k.grado === g), c + ' ' + g);
+  for (const h of Object.keys(P.PERSONAJES)) assert.ok(A.CLASES[A.claseDe(h)].heroes.includes(h), h + ' sin gremio');
+});
+
+test('gremios: tres contratos por aldea, y con los tres señores vencidos se abre el SR', async () => {
+  const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida();
+  assert.match(G.pasoValle(p, 'arquera').texto, /Leandra/); assert.match(G.pasoValle(p, 'elfo').texto, /Isaura/);
+  for (const c of Object.keys(G.GREMIOS)) {
+    assert.strictEqual(G.hablarMaestro(p, c).que, 'alista');
+    for (let i = 0; i < 3; i++) {
+      const k = G.contratoDe(p, c); if (i) assert.strictEqual(G.hablarMaestro(p, c).que, 'contrato');
+      assert.strictEqual(G.hablarMaestro(p, c).que, 'espera'); assert.deepStrictEqual(G.avanzarContratos(p, 'nadie'), []);
+      for (let n = 0; n < k.pide.n; n++) assert.strictEqual(G.avanzarContratos(p, k.pide.tipo)[0].listo, n === k.pide.n - 1);
+      assert.ok(G.cumplido(p, c)); assert.strictEqual(G.avanzarContratos(p, k.pide.tipo).length, 0);
+      const e = p.ecos; assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); assert.strictEqual(p.ecos, e + k.ecos);
+    }
+    assert.strictEqual(G.hablarMaestro(p, c).que, 'fin');
+  }
+  assert.strictEqual(G.jefesVencidos(p), 3); assert.strictEqual(G.pasoValle(p, 'elfo'), null);
+  p.armaduras.mago = 4; Object.assign(p, { ecos: 9999 }); p.materiales.eter = 99; assert.strictEqual(A.forjar(p, 'mago', 3, 3), 'SR');
+  assert.deepStrictEqual(S.deserializarPartida(S.serializarPartida(p, null, null)).gremios, p.gremios);
+});
+
+test('mapas: cada uno guarda lo suyo, y las partidas de antes están en el reino', async () => {
+  const R = await js('regiones.js'), S = await js('estado.js'), p = S.crearPartida();
+  Object.assign(p, { hogueras: ['hoguera_aldea'], ultimaHoguera: 'hoguera_aldea', regiones: ['valle'], marca: { x: 1, z: 2 } });
+  assert.ok(R.cambiarMundo(p, 'gremios', { x: 5, z: 6 })); assert.ok(!R.cambiarMundo(p, 'gremios') && !R.cambiarMundo(p, 'nada'));
+  assert.deepStrictEqual([p.lugar, p.pos, p.hogueras, p.marca, p.regiones], ['gremios', null, [], null, []]);
+  p.hogueras.push('hoguera_cruce');
+  const q = S.deserializarPartida(S.serializarPartida(p, null, { x: 9, z: 9 })); assert.strictEqual(q.lugar, 'gremios');
+  R.cambiarMundo(q, 'reino', { x: 0, z: 70 });
+  assert.deepStrictEqual([q.lugar, q.pos, q.hogueras, q.ultimaHoguera, q.marca, q.regiones], ['reino', { x: 5, z: 6 }, ['hoguera_aldea'], 'hoguera_aldea', { x: 1, z: 2 }, ['valle']]);
+  assert.deepStrictEqual(q.sitios.gremios.hogueras, ['hoguera_cruce']);
+  const v = JSON.parse(S.serializarPartida(S.crearPartida(), null, null)); delete v.lugar; delete v.sitios; delete v.gremios; delete v.armaduras; delete v.materiales; delete v.viste;
+  const w = S.deserializarPartida(JSON.stringify(v)); assert.strictEqual(w.lugar, 'reino'); assert.strictEqual(w.gremios.pesada.hechos, 0); assert.strictEqual(w.materiales.hierro, 0);
+});
+
+test('mapas: lo que nombran los datos existe en su Blueprint, en el bestiario y en disco', async () => {
+  const { MAPAS, zonaDe } = await js('regiones.js'), { BESTIAS } = await js('bestiario.js'), { GREMIOS } = await js('gremios.js'), { MATERIALES, CONJUNTOS } = await js('armaduras.js'), K = await import(pathToFileURL(path.join(RAIZ, '..', '..', 'js', 'enemigos-kit-datos.js')).href);
+  const bp = f => new Set(JSON.parse(fs.readFileSync(path.join(RAIZ, 'js', f), 'utf8')).pois.map(q => q.id));
+  const reino = bp('../mundo/cronicas-umbral-roto.blueprint.json'); for (const q of MAPAS.reino.puertas) assert.ok(reino.has(q.poi), q.poi);
+  for (const [id, b] of Object.entries(BESTIAS)) { assert.ok(K.KIT[id], id); assert.ok(fs.existsSync(path.join(RAIZ, '..', '..', 'assets', 'models', 'enemigos', id + '.glb')), id); assert.ok(b.vida > 0 && b.dano > 0 && b.ecos > 0 && MATERIALES[b.suelta[0]], id); }
+  for (const [id, M] of Object.entries(MAPAS)) {
+    if (id === 'reino') continue;
+    const hay = bp(M.blueprint);
+    for (const q of [...M.hogueras.map(h => h[0]), ...M.puertas.map(q => q.poi)]) assert.ok(hay.has(q), id + ' ' + q);
+    for (const q of M.puertas) assert.ok(MAPAS[q.a]);
+    for (const [t, x, z] of M.bestias) { assert.ok(BESTIAS[t], t); assert.ok(!(zonaDe(id, x, z) || {}).gremio, t + ' dentro de una aldea'); }
+    for (const c of M.cofres) assert.ok(MATERIALES[c.material] && c.n > 0, c.id);
+    for (const h of M.gente) { assert.ok(h.x != null || h.sitios.length, h.id); assert.ok(h.modelo || CONJUNTOS[h.viste], h.id); }
+  }
+  // cada contrato se puede cumplir: su enemigo ronda su sitio, y hay bastantes de una vez
+  for (const [c, G] of Object.entries(GREMIOS)) {
+    const M = MAPAS.gremios; assert.ok(M.gente.some(h => h.id === G.maestro.id && h.aldea === c && h.oficio === 'maestro')); assert.ok(M.gente.some(h => h.id === G.armero.id && h.oficio === 'armero'));
+    for (const k of G.contratos) { const [x, z] = M.sitios[k.sitio], l = M.bestias.filter(b => b[0] === k.pide.tipo && Math.hypot(b[1] - x, b[2] - z) < 125); assert.ok(l.reduce((n, b) => n + b[3], 0) >= k.pide.n, k.nombre); }
+  }
+});

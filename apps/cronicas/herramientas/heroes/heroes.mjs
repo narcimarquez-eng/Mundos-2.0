@@ -18,3 +18,18 @@ export const HEROES = {
   // El jefe de la Cripta: un Guardián muerto, con la piel gris azulada y el dorado de la armadura apagado en plata
   velador: { persona: 'p_riven', conjunto: 'c_C_pesada', piel: '#8ea3b4', ropa: [15, 62, 205, 0.8], clips: { idle: 'Idle', walk: 'Walk', run: 'run', hit: 'Hit', victory: 'ruge', sword_heavy_cleave: 'tajo', earthshaker_combo: 'sismo', overhead_cleave: 'salto', normal_heavy: 'barrido', ultimate_beam: 'soplo' } }
 };
+
+// Conjuntos por grado (js/armaduras.js): cada uno con la cara del héroe del estudio que lleva esa arma. El arma decide los golpes.
+const ARMA = {
+  espada: { persona: 'p_darian', clips: { ...base, normal_slash: 'golpe1', normal_heavy: 'golpe2', overhead_cleave: 'golpe3', ultimate_beam: 'ElementalShot' } },
+  mandoble: { persona: 'p_darian', clips: HEROES.caballero_dragon.clips },
+  arco: { persona: 'p_aelis', clips: HEROES.arquera_alba.clips },
+  hojas: { persona: 'p_zuri', clips: HEROES.sombra_carmesi.clips },
+  baston: { persona: 'p_lyra', baston: HEROES.maga_vitral.baston, clips: HEROES.maga_vitral.clips }
+};
+for (const [clave, foto, arma] of [
+  ['centinela', 'c_D_pesada', 'espada'], ['legionario', 'c_C_pesada_2', 'espada'], ['leon', 'c_B_pesada', 'espada'], ['fenix', 'c_A_pesada_2', 'mandoble'], ['abisal', 'c_SR_pesada_2', 'mandoble'],
+  ['lobo', 'c_D_ligera', 'arco'], ['vibora', 'c_C_ligera_2', 'arco'], ['halcon', 'c_B_ligera', 'arco'],
+  ['corsario', 'c_D_ligera_2', 'hojas'], ['escorpion', 'c_C_ligera', 'hojas'], ['kitsune', 'c_B_ligera_2', 'hojas'], ['jade', 'c_A_ligera_2', 'hojas'], ['vacio', 'c_SR_ligera_2', 'hojas'],
+  ['herbolario', 'c_D_mago', 'baston'], ['escriba', 'c_C_mago', 'baston'], ['cerezo', 'c_B_mago_2', 'baston'], ['escarcha', 'c_A_mago', 'baston'], ['eclipse', 'c_SR_mago', 'baston'], ['serafin', 'c_SR_mago_2', 'baston']
+]) HEROES['conjunto_' + clave] = { conjunto: foto, ...ARMA[arma] };

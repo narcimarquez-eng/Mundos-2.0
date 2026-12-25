@@ -15,6 +15,7 @@
 //    (allí solo llega la Lanza) y cae en picado, tras lo que queda expuesta. Si te alejas, vuelve a su cubil y se cura.
 //  · Fieras corrompidas (js/fieras.js): jabalí, Oso del Umbral y Ciervo Espectral.
 //  · Raigón y Ondina, los jefes de los Sellos del Bosque y de la Cascada (js/jefes.js y js/jefes-ia.js).
+//  · Enemigos del bestiario (bestiario.js, bestias-ia.js): los del kit del motor, con sus habilidades.
 //  · Bestia Acorazada (cuerpo a cuerpo rápido): misma lógica que el centinela, con carga corta y mordisco.
 // Los enemigos comunes usan modelos animados de Salón 3D (modelos.js) cuando están cargados; si no, su versión
 // procedural de este archivo.
@@ -23,6 +24,9 @@ import { ModeloAnimado } from './modelos.js';
 import { FIERAS, iaFiera, golpeFiera } from './fieras.js';
 import { TIPOS_JEFES, RECORTE_JEFES, prepararJefes, actualizarEfectos, limpiarEfectos, iaJefe, filtroJefe, morirJefe } from './jefes-ia.js';
 import { JEFES } from './jefes.js';
+import { tiposBestias } from './bestiario.js';
+import { iaBestia, golpeBestia, cortar as cortarBestia, RECORTE_BESTIA, efectosBestias } from './bestias-ia.js';
+export { efectosBestias };
 
 const mats = {};
 function mat(clave, fn) { return mats[clave] || (mats[clave] = fn()); }
@@ -178,6 +182,7 @@ const TIPOS = {
   dragon: { vida: 1400, radio: 2.1, vel: 3, velPersigue: 4.4, aggro: 21, rango: 15, crear: crearCentinela },
   ...Object.fromEntries(Object.entries(FIERAS).map(([k, f]) => [k, Object.assign({ fiera: true, crear: crearCentinela }, f)])),
   ...TIPOS_JEFES,
+  ...Object.fromEntries(Object.entries(tiposBestias()).map(([k, b]) => [k, Object.assign({ crear: crearCentinela }, b)])),
   guardian: { vida: 1500, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
@@ -310,13 +315,14 @@ export class GestorEnemigos {
   // opts.campeon: clave de CAMPEONES
   crear(tipo, x, z, opts) {
     opts = Object.assign({}, opts);
-    const clave = opts.modelo || MODELO_POR_TIPO[tipo];
+    const clave = opts.modelo || MODELO_POR_TIPO[tipo] || tipo;
     if (clave && this.modelos[clave]) opts.datosModelo = this.modelos[clave];
     const e = new Enemigo(tipo, x, z, opts);
     e.vida = e.vidaMax = Math.round(e.vidaMax * this.multVida);
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
-    e.modelo.userData.recorte = e.def.sello ? RECORTE_JEFES : RECORTE[tipo] || RECORTE.normal;
+    e.modelo.userData.recorte = e.def.sello ? RECORTE_JEFES : e.def.bestia ? RECORTE_BESTIA(e) : RECORTE[tipo] || RECORTE.normal;
+    if (e.def.jefe) { e.capitan = tipo; e.nombre = e.modelo.userData.nombre || tipo; e.color = e.def.jefe.color; }
     e.manada = opts.manada;
     this.grupo.add(e.modelo);
     this.lista.push(e);
@@ -333,10 +339,10 @@ export class GestorEnemigos {
 
   _crearBarra(e) {
     const g = new THREE.Group();
-    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
+    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello || e.def.jefe ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
     if (!ancho) { this._barras.set(e, null); return; }
     const fondo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.12), new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: 0.75, depthTest: false, toneMapped: false }));
-    const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));
+    const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' || e.def.ia === 'lejos' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));
     barra.position.x = -ancho / 2; barra.position.z = 0.001;
     fondo.renderOrder = 30; barra.renderOrder = 31;
     g.add(fondo, barra);
@@ -364,7 +370,7 @@ export class GestorEnemigos {
 
   _quitarModelo(e) {
     this.grupo.remove(e.modelo);
-    this._cancelarTelegrafo(e);
+    cortarBestia(this, e);
     const b = this._barras.get(e);
     if (b) { this.grupo.remove(b.g); b.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
     this._barras.delete(e);
@@ -374,6 +380,7 @@ export class GestorEnemigos {
 
   destruir() {
     this.quitarTodos();
+    if (this.habilidades) this.habilidades.destruir();
     if (this._geoRoca) { this._geoRoca.dispose(); this._matRoca.dispose(); }
     this.scene.remove(this.grupo);
     for (const k of Object.keys(mats)) { mats[k].dispose(); delete mats[k]; }
@@ -410,7 +417,7 @@ export class GestorEnemigos {
     if (!leve) this._acusar(e, dano, fuente, desde, alto);
     if (e.vida <= 0) {
       e.vida = 0; e.muerto = true; e.tMuerto = 0;
-      this._cancelarTelegrafo(e);
+      cortarBestia(this, e);
       this.vfx.emitir(e.pos.x, e.pos.y + alto * 0.5, e.pos.z, { n: e.tipo === 'guardian' ? 220 : 50, color: e.tipo === 'acolito' ? '#7fe0ff' : '#ffb24a', vel: e.tipo === 'guardian' ? 14 : 6, vida: 1.4, tam: 0.35, gravedad: 4, dispersion: alto * 0.4 });
       if (this.al.muerte) this.al.muerte(e);
     } else if (e.tipo === 'guardian' && e.fase === 1 && e.vida <= e.vidaMax * 0.5) {
@@ -435,15 +442,16 @@ export class GestorEnemigos {
     }
     if (e.tipo === 'lobo' && !e.saltando) { this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0; }
     if (e.def.fiera) golpeFiera(this, e, dano, fuente);
+    if (e.def.bestia) golpeBestia(this, e, dano, fuente);
     if (e.tipo === 'dragon' && e.estado === 'dormido') e.tDormido = 99; // una lanzada la despierta
     // empuje
-    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && !e.def.sello && e.estado !== 'embiste') {
+    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && !e.def.sello && !e.def.pesado && e.estado !== 'embiste') {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
-    if (e.estado === 'patrulla' || e.estado === 'caza') { e.estado = 'persigue'; e.tEstado = 0; }
+    if ((e.estado === 'patrulla' && !e.def.jefe) || e.estado === 'caza') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
-    if (an && e.vida > 0 && e.tipo !== 'dragon' && !e.def.sello && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
+    if (an && e.vida > 0 && e.tipo !== 'dragon' && !e.def.bestia && !e.def.sello && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
@@ -469,7 +477,7 @@ export class GestorEnemigos {
 
   // Efectos de las runas de Bruno (comercio.js). quemar: `total` de daño repartido en `dur` segundos; enfriar: `k` más lento
   quemar(e, total, dur) { if (e.muerto || e.invulnerable) return; const q = e.quema || (e.quema = { queda: 0, tic: 0.5, t: 0 }); q.queda += total; q.t = dur; }
-  enfriar(e, k, dur) { if (e.muerto || e.invulnerable) return; e.frio = { k: e.tipo === 'guardian' || e.tipo === 'dragon' ? k / 2 : k, t: dur }; } // a los grandes, la mitad
+  enfriar(e, k, dur) { if (e.muerto || e.invulnerable) return; e.frio = { k: e.tipo === 'guardian' || e.tipo === 'dragon' || e.def.jefe ? k / 2 : k, t: dur }; } // a los grandes, la mitad
   // Devuelve cuánto le corre el tiempo a este enemigo (1 = normal)
   _efectos(e, dt) {
     const q = e.quema, f = e.frio, y = e.pos.y + e.modelo.userData.altura * 0.5;
@@ -710,6 +718,7 @@ export class GestorEnemigos {
       else if (e.tipo === 'lobo') this._iaLobo(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'dragon') this._iaDragon(e, dt, jugador, dist, dx, dz);
       else if (e.def.fiera) iaFiera(this, e, dt, jugador, dist, dx, dz);
+      else if (e.def.bestia) iaBestia(this, e, dt, jugador, dist, dx, dz);
       else this._iaGuardian(e, dt, jugador, dist, dx, dz);
       this._barra(e, cam, dist);
       if (e.campeon && dist < 60 && Math.random() < dt * 14) this.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.5, e.pos.z, { color: e.color, vel: 0.5, subida: 1.3, vida: 1, tam: 0.2, dispersion: 1.1 });
@@ -720,6 +729,7 @@ export class GestorEnemigos {
     this._actualizarBolas(dt, jugador);
     this._actualizarOndas(jugador);
     actualizarEfectos(this, dt, jugador);
+    if (this.habilidades) this.habilidades.actualizar(dt);
     // separación sencilla entre enemigos
     for (let i = 0; i < this.lista.length; i++) for (let j = i + 1; j < this.lista.length; j++) {
       const a = this.lista[i], b = this.lista[j];
@@ -816,7 +826,7 @@ export class GestorEnemigos {
     if (e._px != null && dt > 0) { const v = Math.hypot(e.pos.x - e._px, e.pos.z - e._pz) / dt; e._vel = (e._vel || 0) + (Math.min(v, 12) - (e._vel || 0)) * Math.min(1, dt * 8); }
     e._px = e.pos.x; e._pz = e.pos.z;
     if (lejos) return; // fuera de la vista: sin coste de esqueleto
-    if (e.tipo === 'dragon' || e.def.fiera || e.def.sello) { an.actualizar(dt); return; } // sus clips los elige su IA
+    if (e.tipo === 'dragon' || e.def.fiera || e.def.sello || e.def.bestia) { an.actualizar(dt); return; } // sus clips los elige su IA
     if (e._animBloqueo > 0) e._animBloqueo -= dt;
     const def = an.def;
     const nuevo = e._animEstado !== e.estado;

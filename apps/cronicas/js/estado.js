@@ -1,6 +1,9 @@
 // Crónicas del Umbral Roto — lógica pura del juego (sin Three.js ni DOM): estadísticas del jugador, combate,
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
+import { armadurasNuevas, sanearArmaduras, estiloVestido } from './armaduras.js';
+import { gremiosNuevos, sanearGremios } from './gremios.js';
+import { sanearLugar } from './regiones.js';
 import { crearEncargos, sanearEncargos } from './encargos.js';
 import { favoresNuevos, sanearFavores } from './favores.js';
 import { criptaNueva, sanearCripta } from './cripta.js';
@@ -90,7 +93,7 @@ export function ganarEcos(partida, motivo) {
 // heroe: clave de ESTILOS; sin ella, valores base
 export function crearEstadoJugador(guardado, heroe) {
   const g = guardado || {};
-  const est = ESTILOS[heroe] || {}, plato = comidaDe(g) || {}; // lo que ha comido en el puesto de Samir
+  const est = estiloVestido(ESTILOS[heroe] || {}, g, heroe), plato = comidaDe(g) || {}; // lo que ha comido en el puesto de Samir
   const rel = g.reliquias || [];
   const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
   const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
@@ -360,6 +363,9 @@ export function crearPartida() {
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
+    ...armadurasNuevas(), // grado de cada gremio, materiales y lo que viste cada héroe (armaduras.js)
+    gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
+    lugar: 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
     cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
     notas: [],
     tiempoJuego: 0
@@ -396,6 +402,8 @@ export function deserializarPartida(texto) {
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.cripta = sanearCripta(o.cripta);
+    Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
+    sanearLugar(p, o);
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero

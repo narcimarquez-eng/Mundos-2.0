@@ -42,6 +42,8 @@ renombras ids del Blueprint, actualiza también ese módulo.
 **Directo a la Cripta de los Doce:** `apps/cronicas/?cripta` empieza abajo, con los tres Sellos, las reliquias de sus jefes y las mejoras
 a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
+**Directo al Valle de los Gremios:** `apps/cronicas/?gremios`, también con su propia partida.
+
 ## Controles
 
 | Tecla | Acción |
@@ -254,6 +256,36 @@ través de los muros). `aventura.js` usa dentro un fotograma aparte (`_actualiza
 El plano va hecho en `mundo/cripta.plano.json`, no como semilla: así la Cripta no cambia aunque cambie el generador, y las partidas
 guardadas siguen valiendo. Salió de la versión 1 del generador, que ya no se puede repetir. `herramientas/cripta/plano.mjs --nueva`
 hace otro con las opciones del POI `cripta_doce`, pero mueve las salas de sitio: solo si se quiere una Cripta distinta.
+
+## El Valle de los Gremios (`js/regiones.js`, `js/expedicion.js`)
+
+Segundo mapa del juego (896 m), al que se cruza por la puerta que hay fuera de la Ciudadela. Tiene tres aldeas, una para cada manera
+de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer:
+
+| Aldea | Gremio y héroes | Maestro | Material | Señor |
+|---|---|---|---|---|
+| Peñahierro | Yunque: Caballero Rúnico, Soldado, León y Dragón | Brunilda | Hierro negro | Magmor, que hace llover rocas |
+| Hondarama | Halcón: Arquera y Sombra | Leandra | Cuero curtido | Asterón, que embiste y se aturde contra las piedras |
+| Torrevela | Velo: Mago Elfo y Tejedora | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
+
+- **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D; los demás los forja el
+  armero con ecos y material, y cada uno pide un contrato más. El SR pide además los tres señores vencidos. Lo que mejora cada grado
+  depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.
+- **Viajar recarga la página**: dos mundos a la vez no caben en la memoria de una tableta. `partida.lugar` dice en qué mapa estás y
+  `partida.sitios` guarda lo de los demás (posición, hogueras, marca y zonas vistas).
+
+### Ampliarlo
+
+| Para añadir… | Se hace |
+|---|---|
+| un enemigo | `node tools/enemigos/traer.mjs <kit-web> <id>`, su ficha en `BESTIAS` (`js/bestiario.js`) y su sitio en `bestias` del mapa. Cómo se mueve y golpea ya está en `js/bestias-ia.js` |
+| un conjunto | se exporta con `herramientas/heroes/`, va a `modelos/conjuntos/<id>.glb` con su foto `.webp` y se apunta en `CONJUNTOS` |
+| un contrato | una entrada más en `contratos` de `js/gremios.js` (`GREMIOS`) |
+| un vecino | una entrada en `GENTE_VALLE` (`js/valle.js`) |
+| otro mapa | su Blueprint en `mundo/`, una entrada en `MAPAS` (`js/regiones.js`) y una puerta que lleve a él. Lo abre `ModoRegion` (`js/expedicion.js`), que hereda del reino el combate, el HUD, las hogueras y el guardado |
+
+`test/gremios.test.js` comprueba que todo lo que nombran esos datos existe y que cada contrato se puede cumplir. Los modelos de los
+enemigos salen del kit de Enemigos-juveniles- y los de los conjuntos, de Armaduras-glb.
 
 ## Las doce hogueras (`js/doce.js`, `js/apagadas.js`)
 

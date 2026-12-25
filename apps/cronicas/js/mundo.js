@@ -77,15 +77,20 @@ export class MundoAventura {
       cristal: m('#aef3ff', { emissive: new THREE.Color('#2fc6ff'), emissiveIntensity: 1.6, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.92 }),
       enlace: m('#c9f6ff', { emissive: new THREE.Color('#40d8ff'), emissiveIntensity: 3, toneMapped: false })
     };
+    this.velos = {}; // cortina rúnica de cada prueba que aún duerme
+    this.enlaces = [];
+    this._montar();
+  }
+
+  // Lo que hay en este mapa (los demás: js/expedicion.js)
+  _montar() {
     this._localizar();
     this._crearTotems();
     this._crearResonancia();
     this._crearBraseros();
     this._crearAgujas();
-    this._crearCofres();
+    this._crearCofres(this._cofresDelReino());
     this._crearBarreras();
-    this.velos = {}; // cortina rúnica de cada prueba que aún duerme
-    this.enlaces = [];
   }
 
   alturaEn(x, z) { return this.E.alturaEn(this.esc, x, z); }
@@ -364,14 +369,17 @@ export class MundoAventura {
   // ---------------------------------------------------------------------------
   // Cofres de reliquias
   // ---------------------------------------------------------------------------
-  _crearCofres() {
+  _cofresDelReino() {
     const q = this.poi('cofre_reliquia');
-    const lista = [
+    return [
       { id: 'cofre_cascada', x: q ? q.x + 2.2 : 208, z: q ? q.z + 1.5 : -46, reliquia: 'corazon' },
       { id: 'cofre_bosque', x: -216, z: -34, reliquia: 'filo' },
       { id: 'cofre_bastion', x: -152, z: -180, reliquia: 'aliento' },
       { id: 'cofre_agujas', x: COFRE_AGUJAS.x, z: COFRE_AGUJAS.z, reliquia: 'pluma', sellado: true }
     ];
+  }
+
+  _crearCofres(lista) {
     this.cofres = lista.map(c => {
       const y = this.alturaEn(c.x, c.z);
       const g = new THREE.Group(); g.position.set(c.x, y, c.z);
@@ -561,6 +569,7 @@ export class MundoAventura {
     this.vfx.emitir(c.x, c.y + 1, c.z, { n: 70, color: '#ffd36a', vel: 5, subida: 3, vida: 1.3, tam: 0.3, gravedad: 3 });
     this.audio && this.audio.sello();
     if (j) ganarEsencia(j, 'cofre');
+    if (c.material && this.al.botin) this.al.botin(c);
     if (c.reliquia && !partida.reliquias.includes(c.reliquia)) {
       partida.reliquias.push(c.reliquia);
       this.al.reliquia && this.al.reliquia(c.reliquia);

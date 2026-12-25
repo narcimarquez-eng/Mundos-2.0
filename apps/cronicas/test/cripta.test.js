@@ -70,8 +70,9 @@ test('nadie atraviesa un muro ni cae al piso de abajo desde un pasillo que pasa 
 
 test('el enlace directo (?cripta) empieza en la Cripta con una partida válida y guardada aparte', async () => {
   const D = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'directo.js')).href), S = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'estado.js')).href), H = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'historia.js')).href);
-  assert.ok(D.esDirecto('?cripta') && D.esDirecto('?cripta=1') && !D.esDirecto('') && !D.esDirecto('?otra=1'));
-  assert.strictEqual(D.claveGuardado(false), S.CLAVE_GUARDADO); assert.notStrictEqual(D.claveGuardado(true), S.CLAVE_GUARDADO);
+  assert.deepStrictEqual(['?cripta', '?cripta=1', '?gremios', '', '?otra=1'].map(D.directoDe), ['cripta', 'cripta', 'gremios', null, null]);
+  assert.strictEqual(D.claveGuardado(null), S.CLAVE_GUARDADO); assert.strictEqual(D.claveGuardado('cripta'), S.CLAVE_GUARDADO + '.cripta'); assert.notStrictEqual(D.claveGuardado('gremios'), S.CLAVE_GUARDADO);
+  const g = S.deserializarPartida(S.serializarPartida(D.partidaGremios(), null, null)); assert.strictEqual(g.lugar, 'gremios');
   const p = S.deserializarPartida(S.serializarPartida(D.partidaCripta(), null, { x: 1, z: 2 }));
   assert.match(H.objetivo(p).texto, /Baja a la Cripta/); assert.ok(p.reliquias.length === 3 && p.reliquias.every(Boolean));
   Object.assign(p.cripta, { visitada: true, jefe: true }); assert.match(H.objetivo(p).texto, /Cuéntale al Ermitaño/);

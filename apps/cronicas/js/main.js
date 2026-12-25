@@ -4,7 +4,9 @@ import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
 import { leerPreferencia, resolverCalidad, NIVELES } from './calidad.js';
 import { esTactil } from './tactil.js';
-import { esDirecto } from './directo.js';
+import { ModoRegion } from './expedicion.js';
+import { directoDe, claveGuardado, DIRECTOS } from './directo.js';
+import { deserializarPartida } from './estado.js';
 
 const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
 const aviso = document.getElementById('arranque');
@@ -15,14 +17,18 @@ async function iniciar() {
   const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
   const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base });
   mundo.dibujar = false; // hasta el título, tras la pantalla de carga, no hay nada que ver
-  const juego = new ModoAventura({
+  // en qué mapa está la partida (regiones.js): el reino o uno de los demás
+  const directo = directoDe(location.search), partida = deserializarPartida(localStorage.getItem(claveGuardado(directo))) || (directo && DIRECTOS[directo].partida());
+  const lugar = (partida && partida.lugar) || 'reino';
+  const juego = new (lugar === 'reino' ? ModoAventura : ModoRegion)({
+    lugar,
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,
     abrir: null,                       // la app no reabre escenarios del editor
     redimensionar: mundo.redimensionar,
     urlEditor: URL_EDITOR,             // enlace opcional «Editor de mundos» en el título
     tiempos,
-    directo: esDirecto(location.search), // ?cripta: directo a la Cripta de los Doce, con su propia partida (js/directo.js)
+    directo,                           // ?cripta o ?gremios: directo a ese sitio, con su propia partida (js/directo.js)
     preparar: () => mundo.preparar(),
     dibujar: v => { mundo.dibujar = v; },
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)

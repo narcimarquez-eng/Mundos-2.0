@@ -1,11 +1,20 @@
-// Enlace directo a la Cripta de los Doce: apps/cronicas/?cripta
-// El juego es el mismo, pero empieza en la puerta con una partida ya avanzada (los tres Sellos y las mejoras que se llevan a esa
-// altura). Se guarda aparte: la partida de verdad del jugador ni se lee ni se toca.
+// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce) y ?gremios (al Valle de los Gremios).
+// El juego es el mismo, pero empieza allí con una partida ya avanzada. Se guarda aparte: la partida de verdad del jugador ni se
+// lee ni se toca.
 import { CLAVE_GUARDADO, SELLOS, MEJORAS, crearPartida } from './estado.js';
 import { JEFES } from './jefes.js';
 
-export const esDirecto = consulta => new URLSearchParams(consulta).has('cripta');
-export const claveGuardado = directo => (directo ? CLAVE_GUARDADO + '.cripta' : CLAVE_GUARDADO);
+export const DIRECTOS = { cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios } };
+export const directoDe = consulta => { const q = new URLSearchParams(consulta); return Object.keys(DIRECTOS).find(k => q.has(k)) || null; };
+export const claveGuardado = directo => (directo ? CLAVE_GUARDADO + '.' + directo : CLAVE_GUARDADO);
+
+// Recién llegado al valle, con lo que se lleva tras el primer Sello
+export function partidaGremios() {
+  const p = crearPartida();
+  p.lugar = 'gremios';
+  for (const k of Object.keys(MEJORAS)) p.mejoras[k] = 1;
+  return p;
+}
 
 export function partidaCripta() {
   const p = crearPartida();

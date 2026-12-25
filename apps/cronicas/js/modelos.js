@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { modelosBestias } from './bestiario.js';
+import { modelosConjuntos } from './armaduras.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const base = new URL('../modelos/', import.meta.url).href;
@@ -70,7 +72,9 @@ export const MODELOS = {
   sombra: { url: base + 'sombra_carmesi.glb', altura: 1.72, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#ff2a3a', nombre: 'Sombra Carmesí',
     animacion: { golpes: [{ clip: 'golpe1', impacto: 0.24, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.58, adelanto: 0.13 }, { clip: 'golpe3', impacto: 1.53, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
   vitral: { url: base + 'maga_vitral.glb', altura: 1.74, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#7a5cff', nombre: 'Tejedora de Vitral',
-    animacion: { golpes: [{ clip: 'golpe1', impacto: 0.26, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } }
+    animacion: { golpes: [{ clip: 'golpe1', impacto: 0.26, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
+  ...modelosBestias(),   // enemigos del kit (bestiario.js): cada región carga los suyos
+  ...modelosConjuntos()  // armaduras de los gremios (armaduras.js): se cargan al ponérselas
 };
 
 const cache = new Map();
@@ -78,9 +82,11 @@ let loader = null;
 
 // Carga en paralelo los modelos pedidos (por defecto, los enemigos y el personaje jugable indicado; los demás
 // personajes se cargan al elegirlos). Devuelve { clave: { scene, clips, escala, def } } con todos los cargados.
-export async function cargarModelos(alProgreso, personaje = 'caballero') {
+// base: false → solo `personaje` (una clave o varias).
+export async function cargarModelos(alProgreso, personaje = 'caballero', base = true) {
+  const pedidos = [].concat(personaje);
   if (!loader) loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const claves = Object.keys(MODELOS).filter(k => (!MODELOS[k].jugable && !MODELOS[k].aparte) || k === personaje);
+  const claves = Object.keys(MODELOS).filter(k => (base && !MODELOS[k].jugable && !MODELOS[k].aparte) || pedidos.includes(k));
   let hechos = 0;
   await Promise.all(claves.map(async k => {
     if (cache.has(k)) { hechos++; return; }
@@ -119,7 +125,7 @@ export async function cargarModelos(alProgreso, personaje = 'caballero') {
 // Carga (o devuelve de la caché) un solo modelo; null si no existe o falla.
 export async function cargarModelo(clave) {
   if (!MODELOS[clave]) return null;
-  if (!cache.has(clave)) await cargarModelos(null, clave);
+  if (!cache.has(clave)) await cargarModelos(null, clave, false);
   return cache.get(clave) || null;
 }
 

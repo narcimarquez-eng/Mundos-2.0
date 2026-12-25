@@ -1,0 +1,76 @@
+// Los tres gremios del Valle: quién los dirige y sus contratos. Lógica pura, probada en test/gremios.test.js.
+// En la partida: gremios = { pesada: { hechos: 0–3, activo: bool, n } }. Los contratos se cumplen por orden.
+// Contrato nuevo: una entrada más en `contratos`. pide: { tipo, n }: cuántos de ese enemigo del bestiario.
+import { CLASES, alistar, ganarMaterial, claseDe } from './armaduras.js';
+
+export const GREMIOS = {
+  pesada: { aldea: 'penahierro', nombre: 'Peñahierro', maestro: { id: 'brunilda', nombre: 'Brunilda, maestra del Yunque', corto: 'Brunilda' }, armero: { id: 'tello', nombre: 'Tello, el armero', corto: 'Tello' },
+    saluda: 'Aquí el hierro se gana. La mina se cerró con gente dentro, y algunos han vuelto a subir. Mal.',
+    alista: 'Ponte esto: es de grado D, pero aguanta. Lo que venga después lo forjamos con lo que saques de la mina.',
+    contratos: [
+      { nombre: 'Los que siguen picando', pide: { tipo: 'gruben', n: 4 }, sitio: 'mina', ecos: 120, piezas: 5, texto: 'Hay mineros sepultados picando junto a la bocamina. Dales descanso a cuatro.', fin: 'Ya no se oyen los picos. Gracias. Tello puede darte algo mejor que esa chapa.' },
+      { nombre: 'El caballero sin guerra', pide: { tipo: 'aldric', n: 1 }, sitio: 'paso', ecos: 200, piezas: 7, texto: 'Aldric guardaba el paso de la montaña y no sabe que ha muerto. Tiene que caer él: a los demás no los deja pasar.', fin: 'Aldric fue maestro de este gremio. Ahora descansa como tal.' },
+      { nombre: 'El corazón de la montaña', pide: { tipo: 'magmor', n: 1 }, sitio: 'crater', ecos: 350, piezas: 12, texto: 'Lo que hundió la mina se llama Magmor, y duerme en el cráter. Cuando ruja, busca los círculos del suelo y sal de ellos.', fin: 'La montaña respira tranquila por primera vez en años. Llevas el grado A bien ganado.' }
+    ] },
+  ligera: { aldea: 'hondarama', nombre: 'Hondarama', maestro: { id: 'leandra', nombre: 'Leandra, ojo del Halcón', corto: 'Leandra' }, armero: { id: 'nuno', nombre: 'Nuño, el curtidor', corto: 'Nuño' },
+    saluda: 'Has hecho ruido desde el cruce. Da igual: el bosque ya sabe que estás aquí. Y no es el que era.',
+    alista: 'Cuero de grado D. No para los golpes: te enseña a no estar donde caen. Tráeme más y Nuño lo mejora.',
+    contratos: [
+      { nombre: 'Colmillos en la espesura', pide: { tipo: 'velkara', n: 4 }, sitio: 'espesura', ecos: 120, piezas: 5, texto: 'Las velkaras cazan en pareja y se tiran encima. Vigila el círculo rojo: ahí es donde caen. Con cuatro bastará.', fin: 'Limpio y rápido. Pasa por casa de Nuño, que tiene cuero nuevo.' },
+      { nombre: 'El que aúlla de pie', pide: { tipo: 'hrodulf', n: 1 }, sitio: 'claro', ecos: 200, piezas: 7, texto: 'Hrodulf era de los nuestros antes de la mordedura. Ronda el claro de las piedras. No le des la espalda.', fin: 'Era mi hermano. Mejor tú que yo. Gracias.' },
+      { nombre: 'El laberinto que anda', pide: { tipo: 'asteron', n: 1 }, sitio: 'laberinto', ecos: 350, piezas: 12, texto: 'Asterón se ha hecho su plaza en mitad del bosque. Embiste recto y no sabe parar: que lo pare una piedra, y entonces pega.', fin: 'Todos los caminos vuelven a llevar a alguna parte. El grado A es tuyo.' }
+    ] },
+  mago: { aldea: 'torrevela', nombre: 'Torrevela', maestro: { id: 'isaura', nombre: 'Isaura, guarda del Velo', corto: 'Isaura' }, armero: { id: 'fermin', nombre: 'Fermín, el tejedor', corto: 'Fermín' },
+    saluda: 'El lago refleja un cielo que no es el nuestro. Llevamos meses sin dormir. Siéntate si quieres; yo ya no puedo.',
+    alista: 'Una túnica de grado D. El hilo lleva éter: notarás que la Lanza pesa menos. Fermín teje mejores si le traes con qué.',
+    contratos: [
+      { nombre: 'Escarcha en agosto', pide: { tipo: 'nivareth', n: 3 }, sitio: 'orilla', ecos: 120, piezas: 5, texto: 'Las nivareth hielan la orilla. Guardan las distancias, así que acércate tú; y si te apuntan al suelo, sal de ahí. Tres.', fin: 'El agua vuelve a sonar. Fermín ya tiene hilo en el telar.' },
+      { nombre: 'Quien enseñó a los muertos', pide: { tipo: 'morgath', n: 1 }, sitio: 'cementerio', ecos: 200, piezas: 7, texto: 'Morgath daba clase aquí. Ahora da clase en el cementerio viejo. Sus orbes se devuelven con un buen tajo.', fin: 'He borrado su nombre de la puerta. Me ha costado más de lo que creía.' },
+      { nombre: 'El rey que no se fue', pide: { tipo: 'osric', n: 1 }, sitio: 'salon', ecos: 350, piezas: 12, texto: 'Osric reina en las ruinas del salón. Mientras le quede un súbdito en pie, no hay nada que le toque: empieza por ellos.', fin: 'Esta noche dormiremos. El grado A, y mi respeto.' }
+    ] }
+};
+
+const dato = (p, c) => (p.gremios && p.gremios[c]) || { hechos: 0, activo: false, n: 0 };
+export const hechos = (p, c) => dato(p, c).hechos;
+export const jefesVencidos = p => Object.keys(GREMIOS).filter(c => hechos(p, c) >= 3).length;
+export const contratoDe = (p, c) => GREMIOS[c].contratos[hechos(p, c)] || null;
+export const cumplido = (p, c) => { const k = contratoDe(p, c), d = dato(p, c); return !!(k && d.activo && d.n >= k.pide.n); };
+
+// Hablar con quien dirige el gremio: qué pasa y qué dice. Devuelve { que: 'alista'|'contrato'|'espera'|'cobra'|'fin', texto, premio? }
+export function hablarMaestro(p, c) {
+  const G = GREMIOS[c], d = p.gremios[c];
+  if (alistar(p, c)) { const k = contratoDe(p, c); d.activo = true; d.n = 0; return { que: 'alista', texto: `${G.saluda} ${G.alista}`, contrato: k }; }
+  const k = contratoDe(p, c);
+  if (!k) return { que: 'fin', texto: jefesVencidos(p) >= 3 ? 'Los tres señores han caído. Si quieres el grado SR, el armero te espera.' : 'Aquí ya no queda nada que mandarte. En los otros gremios sí: del SR se habla cuando caigan los tres.' };
+  if (!d.activo) { d.activo = true; d.n = 0; return { que: 'contrato', texto: k.texto, contrato: k }; }
+  if (d.n < k.pide.n) return { que: 'espera', texto: k.texto, contrato: k };
+  d.hechos++; d.activo = false; d.n = 0; p.ecos += k.ecos; ganarMaterial(p, CLASES[c].material, k.piezas);
+  return { que: 'cobra', texto: k.fin, premio: k, siguiente: contratoDe(p, c) };
+}
+// Ha caído un enemigo. Devuelve los contratos que avanzan: [{ clase, contrato, n, listo }]
+export function avanzarContratos(p, tipo) {
+  const l = [];
+  for (const c of Object.keys(GREMIOS)) {
+    const k = contratoDe(p, c), d = dato(p, c);
+    if (!k || !d.activo || k.pide.tipo !== tipo || d.n >= k.pide.n) continue;
+    d.n++; l.push({ clase: c, contrato: k, n: d.n, listo: d.n >= k.pide.n });
+  }
+  return l;
+}
+// Lo que hay que hacer ahora en el valle (para la guía): el gremio del héroe manda; luego, los demás
+export function pasoValle(p, heroe) {
+  const mia = claseDe(heroe), orden = [mia, ...Object.keys(GREMIOS).filter(c => c !== mia)];
+  const c = orden.find(q => dato(p, q).activo) || orden.find(q => contratoDe(p, q)) || null;
+  if (!c) return null;
+  const G = GREMIOS[c], k = contratoDe(p, c), d = dato(p, c);
+  if (!d.activo) return { clase: c, va: 'maestro', texto: hechos(p, c) ? `Habla con ${G.maestro.corto} en ${G.nombre}: tiene otro contrato` : `Alístate en el ${CLASES[c].nombre}: habla con ${G.maestro.corto} en ${G.nombre}` };
+  if (d.n >= k.pide.n) return { clase: c, va: 'maestro', texto: `«${k.nombre}» está hecho: vuelve con ${G.maestro.corto}` };
+  return { clase: c, va: k.sitio, texto: `«${k.nombre}»${k.pide.n > 1 ? `: ${d.n} de ${k.pide.n}` : ''}` };
+}
+
+export const gremiosNuevos = () => Object.fromEntries(Object.keys(GREMIOS).map(c => [c, { hechos: 0, activo: false, n: 0 }]));
+export function sanearGremios(o) {
+  const g = gremiosNuevos();
+  for (const c of Object.keys(g)) { const q = o && o[c]; if (!q) continue; g[c].hechos = Math.max(0, Math.min(3, Math.floor(Number(q.hechos) || 0))); g[c].activo = !!q.activo && g[c].hechos < 3; g[c].n = Math.max(0, Math.floor(Number(q.n) || 0)); }
+  return g;
+}

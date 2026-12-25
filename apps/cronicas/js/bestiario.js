@@ -1,0 +1,57 @@
+// Bestiario: los enemigos del kit del motor (js/enemigos-kit.js) que salen en Crónicas y cómo pelean. Solo datos.
+// Uno nuevo: se trae con tools/enemigos/traer.mjs, se le da una entrada aquí y un sitio en su región (regiones.js).
+//   mide: metros en el juego (sin él, los del kit). ia: 'cuerpo' (persigue y golpea) o 'lejos' (guarda distancia y lanza orbes)
+//   carga: s que avisa antes de golpear. radio y arco: lo que barre su golpe. salto: s entre salto y salto sobre el jugador
+//   especial: su habilidad. cada: cada cuántos ataques. forma: 'circulo' (a su alrededor), 'cono' o 'linea' (delante) o
+//   'alli' (donde esté el jugador). alcance: radio o largo en metros. manada: cuántos salen juntos
+//   suelta: [material de armaduras.js, cuántos]. ecos: lo que da al caer
+//   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos)
+import { KIT, urlEnemigo } from '../../../js/enemigos-kit.js';
+
+export const BESTIAS = {
+  // Peñahierro: lo que salió de la mina
+  gruben: { ia: 'cuerpo', vida: 110, dano: 17, vel: 1.4, velPersigue: 4.2, aggro: 18, rango: 3, radio: 3.6, carga: 0.95, mide: 2.15, ecos: 20, suelta: ['hierro', 1],
+    especial: { cada: 4, forma: 'linea', alcance: 7, ancho: 2.6, dano: 24 } },
+  cerbax: { ia: 'cuerpo', vida: 62, dano: 12, vel: 2.2, velPersigue: 7, aggro: 22, rango: 2.8, radio: 3, carga: 0.62, mide: 1.45, cuadrupedo: true, salto: 5, ecos: 14, suelta: ['hierro', 1], manada: 2,
+    especial: { cada: 5, forma: 'cono', alcance: 6.5, dano: 16 } },
+  aldric: { ia: 'cuerpo', vida: 170, dano: 21, vel: 1.4, velPersigue: 4, aggro: 20, rango: 3.3, radio: 3.9, carga: 1, mide: 2.3, ecos: 32, suelta: ['hierro', 3], pesado: true,
+    especial: { cada: 3, forma: 'circulo', alcance: 5.4, dano: 26 } },
+  magmor: { ia: 'cuerpo', vida: 900, dano: 24, vel: 1.4, velPersigue: 3.5, aggro: 26, rango: 5, radio: 5.8, carga: 1.1, mide: 4.2, ecos: 160, suelta: ['hierro', 8], pesado: true,
+    especial: { cada: 3, forma: 'circulo', alcance: 8.4, dano: 30 }, jefe: { truco: 'lluvia', color: '#ff7a2a', region: 'La montaña no quiere que la caven' } },
+  // Hondarama: lo que ronda el bosque
+  velkara: { ia: 'cuerpo', vida: 70, dano: 13, vel: 2, velPersigue: 5.6, aggro: 17, rango: 2.8, radio: 3.2, carga: 0.7, mide: 1.35, cuadrupedo: true, salto: 4.5, ecos: 15, suelta: ['cuero', 1], manada: 2,
+    especial: { cada: 4, forma: 'circulo', alcance: 4, dano: 17 } },
+  sporul: { ia: 'lejos', vida: 90, dano: 13, vel: 1.2, velPersigue: 2.8, aggro: 22, rango: 14, radio: 3.4, carga: 0.9, mide: 2.3, ecos: 20, suelta: ['cuero', 1],
+    especial: { cada: 3, forma: 'alli', alcance: 3.4, dano: 19 } },
+  hrodulf: { ia: 'cuerpo', vida: 180, dano: 19, vel: 2, velPersigue: 6.6, aggro: 24, rango: 3.2, radio: 3.7, carga: 0.7, mide: 2.4, salto: 5.5, ecos: 34, suelta: ['cuero', 3],
+    especial: { cada: 4, forma: 'cono', alcance: 7, dano: 22 } },
+  asteron: { ia: 'cuerpo', vida: 950, dano: 25, vel: 1.6, velPersigue: 4.4, aggro: 26, rango: 4.8, radio: 5.6, carga: 1, mide: 4, ecos: 160, suelta: ['cuero', 8], pesado: true,
+    especial: { cada: 4, forma: 'linea', alcance: 11, ancho: 4, dano: 30 }, jefe: { truco: 'carga', color: '#ffb04a', region: 'Todos los caminos del bosque acaban en él' } },
+  // Torrevela: lo que despertó en el lago
+  sorrel: { ia: 'cuerpo', vida: 80, dano: 15, vel: 1.6, velPersigue: 5.2, aggro: 18, rango: 2.8, radio: 3.3, carga: 0.8, mide: 2, ecos: 16, suelta: ['eter', 1], manada: 2,
+    especial: { cada: 5, forma: 'alli', alcance: 3, dano: 17 } },
+  nivareth: { ia: 'lejos', vida: 85, dano: 14, vel: 1.8, velPersigue: 3.6, aggro: 25, rango: 16, radio: 3.4, carga: 0.85, mide: 2.25, ecos: 22, suelta: ['eter', 1],
+    especial: { cada: 3, forma: 'alli', alcance: 3.6, dano: 20 } },
+  morgath: { ia: 'lejos', vida: 160, dano: 16, vel: 1.5, velPersigue: 3.4, aggro: 25, rango: 16, radio: 3.4, carga: 0.8, mide: 2, orbes: 2, ecos: 34, suelta: ['eter', 3],
+    especial: { cada: 3, forma: 'alli', alcance: 4, dano: 23 } },
+  osric: { ia: 'lejos', vida: 850, dano: 18, vel: 1.4, velPersigue: 3.2, aggro: 28, rango: 18, radio: 5, carga: 0.9, mide: 3.6, orbes: 3, ecos: 160, suelta: ['eter', 8], pesado: true,
+    especial: { cada: 3, forma: 'alli', alcance: 5.2, dano: 28 }, jefe: { truco: 'invoca', color: '#c79aff', region: 'Reina sobre los que no pueden desobedecer' } }
+};
+
+// Nombre corto para carteles y encargos
+export const nombreBestia = id => (KIT[id] ? KIT[id].nombre : id);
+
+// Entradas para MODELOS (modelos.js), con la clave del enemigo
+export function modelosBestias() {
+  return Object.fromEntries(Object.entries(BESTIAS).map(([id, b]) => [id, {
+    url: urlEnemigo(id), altura: b.mide || KIT[id].alto, mide: KIT[id].alto, ataque: 'Attack', golpe: b.cuadrupedo ? 0.53 : 0.36,
+    cuadrupedo: b.cuadrupedo, nombre: KIT[id].nombre, aparte: true, kit: true
+  }]));
+}
+// Entradas para TIPOS (enemigos.js): ahí `radio` es lo que ocupa el cuerpo y `radioTajo` lo que barre su golpe
+export function tiposBestias() {
+  return Object.fromEntries(Object.entries(BESTIAS).map(([id, b]) => {
+    const k = (b.mide || KIT[id].alto) / KIT[id].alto;
+    return [id, { ...b, bestia: true, radioTajo: b.radio, radio: Math.min(2.2, Math.max(0.6, KIT[id].ancho * k * 0.42)) }];
+  }));
+}

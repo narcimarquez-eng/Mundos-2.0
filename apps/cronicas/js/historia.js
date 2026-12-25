@@ -8,6 +8,7 @@ import { diarioFavores } from './favores.js';
 import { diarioCripta, puertaAlta, LAMPARAS } from './cripta.js';
 import { JEFES, pruebaHecha } from './jefes.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
+import { GREMIOS, hechos } from './gremios.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
 const sellos = p => ['bosque', 'cascada', 'bastion'].filter(s => p.sellos[s]).length;
@@ -128,12 +129,13 @@ export function diario(p) {
 
 // Lo que queda fuera de la historia: [{ icono, texto, hecho }]
 export function opcionales(p, totalCampeones = 0) {
-  const cripta = !diario(p).some((c, i) => CAPITULOS[i].cripta && c.estado === 'actual') && diarioCripta(p), n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length;
+  const cripta = !diario(p).some((c, i) => CAPITULOS[i].cripta && c.estado === 'actual') && diarioCripta(p), n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length, contratos = Object.keys(GREMIOS).reduce((s, c) => s + hechos(p, c), 0);
   return [
     ...diarioFavores(p),
     ...(cripta ? [cripta] : []),
     ...(n >= 1 ? [{ icono: '🏺', texto: `Frascos del puesto de Samir, en la plaza: +1 vial cada uno (${p.frascos}/${FRASCOS_MAX})`, hecho: p.frascos >= FRASCOS_MAX }] : []),
     ...(n >= 2 ? [{ icono: '⚒️', texto: `Runas grabadas por Bruno, el herrero, con los trofeos de los campeones (${runas}/${Object.keys(RUNAS).length})`, hecho: runas >= Object.keys(RUNAS).length }] : []),
+    { icono: '⛩', texto: `Valle de los Gremios, por la puerta que hay fuera de la Ciudadela: armaduras por grado y contratos (${contratos}/9)`, hecho: contratos >= 9 },
     { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },
     { icono: '◈', texto: `Cofres con reliquias (${p.cofres.length}/4)`, hecho: p.cofres.length >= 4 },
     { icono: '☠', texto: `Campeones derrotados (${p.campeones.length}/${totalCampeones})`, hecho: p.campeones.length >= totalCampeones }
