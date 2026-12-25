@@ -87,6 +87,7 @@ export function geoFormacionAcantilado(estilo) {
 }
 
 const TEX = {}, MATS = {};
+const reflejo = relieve => relieve < 1 ? 0.78 : 1; // la piedra labrada tiene caras grandes: con todo el reflejo del cielo azulea
 let pbrRocasActivo = true;
 const ATMO_ROCA = {
   uNeblinaCalida: { value: 0.65 },
@@ -104,7 +105,7 @@ export function setPBRRocas(activo) {
     const ns = pbrRocasActivo ? 1.56 * m.userData.relieve : 0.0;
     if (m.normalScale) m.normalScale.set(ns, ns);
     m.roughness = pbrRocasActivo ? 0.90 : 0.72;
-    m.envMapIntensity = pbrRocasActivo ? 1.55 : 0.75;
+    m.envMapIntensity = (pbrRocasActivo ? 1.55 : 0.75) * reflejo(m.userData.relieve);
   }
 }
 function textura(nombre, normal) {
@@ -131,7 +132,7 @@ export function materialRoca(piedra, metrosPorFoto, tinte, relieve = 1) {
   const m = new THREE.MeshStandardMaterial({
     map: textura(piedra), normalMap: textura(piedra, true), normalScale: new THREE.Vector2(ns, ns),
     vertexColors: true, roughness: pbrRocasActivo ? 0.90 : 0.72, metalness: 0,
-    envMapIntensity: pbrRocasActivo ? 1.55 : 0.75
+    envMapIntensity: (pbrRocasActivo ? 1.55 : 0.75) * reflejo(relieve)
   });
   if (tinte) m.color.copy(tinte);
   const esc = { value: 1 / (metrosPorFoto || 2.2) }, gan = { value: GANANCIA[piedra] || 1.25 }, nieve = { value: piedra === 'nevada' ? 1.0 : 0.0 };
