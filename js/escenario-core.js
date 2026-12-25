@@ -2098,7 +2098,7 @@
   }
 
   // Alturas suavizadas a lo largo del camino (la rasante): media móvil de la altura del terreno
-  function rasante(esc, muestras, ventana, cerrado) {
+  function rasante(esc, muestras, ventana, cerrado, sinMar) {
     const n = muestras.length;
     const base = muestras.map(m => alturaEn(esc, m.x, m.z));
     const w = ventana || 6, out = new Float32Array(n);
@@ -2111,7 +2111,7 @@
       }
       out[k] = s / c;
     }
-    if (esc.terreno.agua && esc.terreno.agua.activa) for (let k = 0; k < n; k++) out[k] = Math.max(out[k], esc.terreno.agua.nivel + 0.4);
+    if (!sinMar && esc.terreno.agua && esc.terreno.agua.activa) for (let k = 0; k < n; k++) out[k] = Math.max(out[k], esc.terreno.agua.nivel + 0.4);
     return out;
   }
 
@@ -2185,13 +2185,14 @@
     t.alturas.set(nuevas);
     return reg;
   }
-  // Altura del agua a lo largo de un riachuelo (por muestra): fondo suavizado, que nunca sube, + 60 % de la hondura
+  // Altura del agua a lo largo de un riachuelo (por muestra): fondo suavizado, que nunca sube, + 60 % de la hondura.
+  // Junto al mar baja hasta su nivel (y no más): la rasante de un camino se queda 40 cm por encima, la de un río no
   function nivelesRio(esc, camino, muestras) {
     const mu = muestras || muestrearCamino(camino, 1.5);
-    const ras = rasante(esc, mu, 4, false);
+    const ras = rasante(esc, mu, 4, false, true), ag = esc.terreno.agua, mar = ag && ag.activa ? ag.nivel : -Infinity;
     for (let k = 1; k < ras.length; k++) ras[k] = Math.min(ras[k], ras[k - 1]);
     const prof = profundidadRio(camino);
-    return ras.map(v => v + prof * 0.6);
+    return ras.map(v => Math.max(v + prof * 0.6, mar));
   }
   function materialCamino(c, d) { const tipo = d == null ? c.tipo : superficieEn(c, d); const t = TIPOS_CAMINO.find(x => x[0] === tipo); return t ? t[2] : 3; }
   function distanciaACamino(camino, x, z, muestras) {

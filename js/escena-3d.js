@@ -29,6 +29,7 @@ import { RepartoLejano } from './reparto-lejano.js';
 import { ColaTexturas } from './subir-texturas.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
 import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
+import { unirRio, espumaRapidos } from './uniones-agua.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
 import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
@@ -60,7 +61,7 @@ import { unaPasada } from './una-pasada.js';
 import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
 import {
-  crearCascadaReal, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
+  crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
   crearFumarolaLavaReal, crearRuinaReal, crearFaunaReal,
   crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearMolinoReal
@@ -769,6 +770,11 @@ registrarDibujo('lago', (el, ctx) => {
   ponerHondura(geo, ctx.esc, nivel, (x, z) => ({ x: el.x + x, z: el.z + z }));
   const hp = geo.attributes.aProf; // el anillo de fuera, siempre fuera del agua: así no flota sobre terreno más bajo
   for (let i = 0; i < pos.count; i++) if (Math.hypot(pos.getX(i), pos.getZ(i)) > p.radio * 1.3) hp.setX(i, Math.min(-0.35, hp.getX(i)));
+  if (!p.lava && !p.congelada && ctx.escena) for (const s of ctx.escena._piesCascadas()) { // una cascada que cae en el lago deja espuma alrededor
+    if (Math.hypot(s.x - el.x, s.z - el.z) > p.radio * 1.3) continue;
+    const ra = geo.attributes.aRapido, R = Math.max(2.5, s.ancho * 0.75);
+    for (let i = 0; i < pos.count; i++) ra.setX(i, Math.max(ra.getX(i), 1.1 * Math.exp(-((Math.hypot(el.x + pos.getX(i) - s.x, el.z + pos.getZ(i) - s.z) / R) ** 2))));
+  }
   const hondo = new THREE.Color(p.color || '#2f6f8f').multiplyScalar(0.45);
   const escLago = p.escarcha != null && Number.isFinite(Number(p.escarcha)) ? Math.max(0, Math.min(1, Number(p.escarcha))) : 1;
   const matLago = p.lava
@@ -3922,6 +3928,7 @@ export class Escena3D {
   construirAgua() {
     const esc = this.esc, a = esc.terreno.agua;
     if (hayMontes(esc) || this.montes) this._montesSucios = true;
+    this._riosAlDia();
     if (this.agua) { this.gTerreno.remove(this.agua); if (!this.agua.userData.marOceanico) this.agua.geometry.dispose(); this.agua = null; }
     if (!a.activa) return;
     const B = E.BIOMAS[esc.terreno.bioma] || E.BIOMAS.templado;
@@ -4058,11 +4065,14 @@ export class Escena3D {
     });
     return this._muestrasCaminos;
   }
-  construirCaminos() {
-    this._muestrasCaminos = null;
-    this.pradera.invalidar();
+  _rehacerRios() {
+    this._ponerMallasCaminos(new Set(this.esc.caminos.filter(c => E.esRio(c)).map(c => c.id)));
+    if (this.lagosWatery && this.lagosWatery._lamina) this.lagosWatery._mostrarRios(); // el tramo de rápidos realistas sigue oculto
+  }
+  _ponerMallasCaminos(cuales) {
     const compartidos = new Set([this._geoRocaRio, this._matRocaRio, this._matEstelaRio, this._matRio, this._matCamino, this._geoLosaBorde, this._matLosaBorde]);
     for (const o of this.gCaminos.children.slice()) {
+      if (cuales && !cuales.has(o.userData.caminoId)) continue;
       this.gCaminos.remove(o);
       o.traverse(n => {
         if (n.geometry && !compartidos.has(n.geometry)) n.geometry.dispose();
@@ -4072,7 +4082,12 @@ export class Escena3D {
         }
       });
     }
-    for (const c of this.esc.caminos) this.gCaminos.add(this._mallaCamino(c));
+    for (const c of this.esc.caminos) if (!cuales || cuales.has(c.id)) this.gCaminos.add(this._mallaCamino(c));
+  }
+  construirCaminos() {
+    this._muestrasCaminos = null;
+    this.pradera.invalidar();
+    this._ponerMallasCaminos();
     this.construirBarreras();
     if (this.mezcla && this.esc && !this._construyendoEscena) {
       const r = this.esc.terreno.res;
@@ -4206,6 +4221,88 @@ export class Escena3D {
       this._texGotaRio.colorSpace = THREE.SRGBColorSpace;
     }
   }
+  // Pies de las cascadas del mapa, en el mundo: de ellos nacen los ríos (y la espuma que arrastran)
+  _piesCascadas() {
+    return this.esc.elementos.filter(e => e.tipo === 'cascada').map(e => pieCascada(e, { esc: this.esc, baseY: this._baseY(e) })).filter(Boolean);
+  }
+  // Rehace solo los ríos (al mover un lago o una cascada, o al cambiar el mar): sus uniones dependen de ellos
+  _riosAlDia() {
+    if (this._construyendoEscena || this._tRios || !this.esc || !this.esc.caminos.some(c => E.esRio(c))) return;
+    this._tRios = setTimeout(() => { this._tRios = null; if (this.esc) this._rehacerRios(); }, 0);
+  }
+  _cintaRio(g, c, R, rocasRio, cruz) {
+    // Construir cinta de agua con atributos aProf, aOrilla y aRapido (pendiente + física de choque con rocas)
+    const { mu, niv, tang } = R, esc = this.esc, W = cruz.length, une = !!R.borra, col = new THREE.Color();
+    const rapidos = espumaRapidos(mu, niv);
+    const pos = [], uv = [], idx = [], prof = [], ori = [], rap = [], tinte = [], union = [];
+    for (let k = 0; k < mu.length; k++) {
+      const { dx, dz } = tang[k];
+      const rapPend = rapidos[k];
+      const anchoK = c.ancho * (une ? R.abre[k] : 1);
+      if (une && R.color[k]) col.set(R.color[k].color).multiplyScalar(R.color[k].k);
+      for (const u of cruz) {
+        const x = mu[k].x - dz * u * anchoK;
+        const z = mu[k].z + dx * u * anchoK;
+        const fuera = une && R.cubre(k, x, z), hReal = niv[k] - E.alturaEn(esc, x, z); // fuera: ya en el agua que lo recibe, sin orilla
+        const h = Math.abs(u) >= 0.8 && !fuera ? Math.min(-0.35, hReal) : hReal;
+        if (une) {
+          const lado = THREE.MathUtils.smoothstep(Math.abs(u), R.afluente ? 0.1 : 0.35, R.afluente ? 0.8 : 1.02) * Math.min(1, R.dentro[k] * (R.afluente ? 20 : 8));
+          union.push(Math.max(R.borra[k], fuera || R.afluente ? lado : 0), R.mezcla[k]);
+          tinte.push(col.r, col.g, col.b);
+        }
+        pos.push(x, niv[k], z);
+        uv.push((u + 0.5) * c.ancho / 5, mu[k].d / 5);
+        prof.push(h);
+
+        // Distancia a orilla (bordes del cauce y rocas emergentes)
+        let o = fuera ? 2 : h <= 0 ? 0 : Math.min(2.0, Math.max(0.05, (0.75 - Math.abs(u)) * c.ancho));
+        let rVal = rapPend * (0.55 + 0.45 * (1 - Math.abs(u)));
+
+        if (une) rVal = Math.max(rVal, R.espuma[k] * 1.2 * (1 - 0.6 * Math.abs(u)));
+
+        for (let ri = 0; ri < rocasRio.length; ri++) {
+          const rk = rocasRio[ri];
+          const ox = x - rk.x, oz = z - rk.z;
+          const d2 = ox * ox + oz * oz;
+          const maxR = rk.r * 5.2;
+          if (d2 > maxR * maxR) continue;
+          const d = Math.sqrt(d2);
+          o = Math.min(o, Math.max(0.02, d - rk.r * 0.92));
+
+          // Coordenadas locales alineadas con la corriente: along < 0 (agua arriba), along > 0 (estela agua abajo)
+          const along = ox * rk.dx + oz * rk.dz;
+          const lat = Math.abs(-ox * rk.dz + oz * rk.dx);
+          // Choque frontal (bow wave)
+          if (along >= -rk.r * 1.9 && along <= rk.r * 0.45 && lat < rk.r * 1.45) {
+            const fFrontal = Math.exp(-Math.pow((along + rk.r * 0.72) / (rk.r * 0.65), 2)) * (1 - lat / (rk.r * 1.45));
+            rVal = Math.max(rVal, fFrontal * 1.15 * rk.fuerza);
+          }
+          // Estela en V y remolino detrás de la piedra
+          if (along >= -rk.r * 0.15 && along <= rk.r * 4.8) {
+            const tA = Math.max(0, along) / (rk.r * 4.8);
+            const brazo = rk.r * (0.72 + tA * 1.35);
+            const fV = Math.exp(-Math.pow((lat - brazo) / (rk.r * (0.48 + tA * 0.4)), 2)) * (1 - tA * 0.88);
+            const fRem = (lat < rk.r * 1.15 ? (1 - lat / (rk.r * 1.15)) : 0) * Math.sin(Math.min(1, tA * 1.25) * Math.PI);
+            rVal = Math.max(rVal, (fV * 0.95 + fRem * 0.85) * rk.fuerza);
+          }
+        }
+        ori.push(o);
+        rap.push(Math.min(1.35, rVal));
+      }
+      if (k > 0) for (let q = 0; q < W - 1; q++) { const a0 = (k - 1) * W + q, a1 = a0 + 1, b0 = k * W + q, b1 = b0 + 1; idx.push(a0, a1, b0, a1, b1, b0); }
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('aProf', new THREE.Float32BufferAttribute(prof, 1));
+    g.setAttribute('aOrilla', new THREE.Float32BufferAttribute(ori, 1));
+    g.setAttribute('aRapido', new THREE.Float32BufferAttribute(rap, 1));
+    if (une) {
+      g.setAttribute('aTinte', new THREE.Float32BufferAttribute(tinte, 3));
+      g.setAttribute('aUnion', new THREE.Float32BufferAttribute(union, 2));
+      g.userData.afluente = R.afluente;
+    }
+    g.setIndex(idx); g.computeVertexNormals();
+  }
   _mallaRio(c) {
     const esc = this.esc, mu = E.muestrearCamino(c, 1.35), g = new THREE.BufferGeometry();
     const grp = new THREE.Group();
@@ -4306,60 +4403,16 @@ export class Escena3D {
         sigDist = mu[k].d + pasoPiedras * (sl > 0.04 ? 0.65 : 1.0) * (0.75 + rnd() * 0.55);
       }
 
-      // Construir cinta de agua con atributos aProf, aOrilla y aRapido (pendiente + física de choque con rocas)
-      const pos = [], uv = [], idx = [], prof = [], ori = [], rap = [];
-      for (let k = 0; k < mu.length; k++) {
-        const { dx, dz } = tang[k];
-        const rapPend = THREE.MathUtils.smoothstep(pend[k], 0.028, 0.16);
-        for (const u of cruz) {
-          const x = mu[k].x - dz * u * c.ancho;
-          const z = mu[k].z + dx * u * c.ancho;
-          const h = Math.abs(u) >= 0.8 ? Math.min(-0.35, niv[k] - E.alturaEn(esc, x, z)) : niv[k] - E.alturaEn(esc, x, z);
-          pos.push(x, niv[k], z);
-          uv.push((u + 0.5) * c.ancho / 5, mu[k].d / 5);
-          prof.push(h);
-
-          // Distancia a orilla (bordes del cauce y rocas emergentes)
-          let o = h <= 0 ? 0 : Math.min(2.0, Math.max(0.05, (0.75 - Math.abs(u)) * c.ancho));
-          let rVal = rapPend * (0.55 + 0.45 * (1 - Math.abs(u)));
-
-          for (let ri = 0; ri < rocasRio.length; ri++) {
-            const rk = rocasRio[ri];
-            const ox = x - rk.x, oz = z - rk.z;
-            const d2 = ox * ox + oz * oz;
-            const maxR = rk.r * 5.2;
-            if (d2 > maxR * maxR) continue;
-            const d = Math.sqrt(d2);
-            o = Math.min(o, Math.max(0.02, d - rk.r * 0.92));
-
-            // Coordenadas locales alineadas con la corriente: along < 0 (agua arriba), along > 0 (estela agua abajo)
-            const along = ox * rk.dx + oz * rk.dz;
-            const lat = Math.abs(-ox * rk.dz + oz * rk.dx);
-            // Choque frontal (bow wave)
-            if (along >= -rk.r * 1.9 && along <= rk.r * 0.45 && lat < rk.r * 1.45) {
-              const fFrontal = Math.exp(-Math.pow((along + rk.r * 0.72) / (rk.r * 0.65), 2)) * (1 - lat / (rk.r * 1.45));
-              rVal = Math.max(rVal, fFrontal * 1.15 * rk.fuerza);
-            }
-            // Estela en V y remolino detrás de la piedra
-            if (along >= -rk.r * 0.15 && along <= rk.r * 4.8) {
-              const tA = Math.max(0, along) / (rk.r * 4.8);
-              const brazo = rk.r * (0.72 + tA * 1.35);
-              const fV = Math.exp(-Math.pow((lat - brazo) / (rk.r * (0.48 + tA * 0.4)), 2)) * (1 - tA * 0.88);
-              const fRem = (lat < rk.r * 1.15 ? (1 - lat / (rk.r * 1.15)) : 0) * Math.sin(Math.min(1, tA * 1.25) * Math.PI);
-              rVal = Math.max(rVal, (fV * 0.95 + fRem * 0.85) * rk.fuerza);
-            }
-          }
-          ori.push(o);
-          rap.push(Math.min(1.35, rVal));
-        }
-        if (k > 0) for (let q = 0; q < W - 1; q++) { const a0 = (k - 1) * W + q, a1 = a0 + 1, b0 = k * W + q, b1 = b0 + 1; idx.push(a0, a1, b0, a1, b1, b0); }
+      // Uniones: desembocaduras, afluentes y pies de cascada (js/uniones-agua.js). Con hielo, la cinta de siempre
+      const U = esc.terreno.agua && esc.terreno.agua.congelada ? null : unirRio(E, esc, c, mu, niv, this._piesCascadas());
+      if (U) for (let i = rocasRio.length - 1; i >= 0; i--) { // sin rocas donde el río ya se funde, y con el agua a su nivel nuevo
+        const rk = rocasRio[i];
+        let k = 0, d2 = Infinity;
+        for (let q = 0; q < U.mu.length; q++) { const d = (U.mu[q].x - rk.x) ** 2 + (U.mu[q].z - rk.z) ** 2; if (d < d2) { d2 = d; k = q; } }
+        if (U.borra[k] > 0.12 || d2 > c.ancho * c.ancho) rocasRio.splice(i, 1);
+        else rk.yAgua = Math.max(rk.yAgua, U.niv[k]);
       }
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      g.setAttribute('aProf', new THREE.Float32BufferAttribute(prof, 1));
-      g.setAttribute('aOrilla', new THREE.Float32BufferAttribute(ori, 1));
-      g.setAttribute('aRapido', new THREE.Float32BufferAttribute(rap, 1));
-      g.setIndex(idx); g.computeVertexNormals();
+      this._cintaRio(g, c, U || { mu, niv, tang }, rocasRio, cruz);
     }
     // río abajo: las ondas avanzan en el sentido del camino (v crece con la distancia); si el agua global está congelada, usa hielo glaciar
     const rioCongelado = !!(esc.terreno.agua && esc.terreno.agua.congelada);
@@ -4371,11 +4424,12 @@ export class Escena3D {
       else if (this._matRioHielo.userData && this._matRioHielo.userData.u && this._matRioHielo.userData.u.uEscarcha) this._matRioHielo.userData.u.uEscarcha.value = escG;
       matRio = this._matRioHielo;
     } else {
-      if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#4d6f5c', colorHondo: '#0c2f36', hondura: 0.7 });
+      if (!this._matRio) this._matRio = this.crearMaterialAgua({ flujo: [0.08, -1], colorSomero: '#4d6f5c', colorHondo: '#0c2f36', hondura: 0.7, union: true });
       matRio = this._matRio;
     }
     const mAgua = new THREE.Mesh(g, matRio);
-    mAgua.receiveShadow = true; mAgua.userData.caminoId = c.id; mAgua.renderOrder = 2;
+    mAgua.receiveShadow = true; mAgua.userData.caminoId = c.id;
+    mAgua.renderOrder = g.userData.afluente ? 2.2 : 2.1; // encima del mar y del lago en que se funde; el afluente, encima del grande
     mAgua.userData.aguaRio = true; // los rápidos realistas (js/lago-wateryjs.js) ocultan aquí su tramo
     grp.userData.rocasRio = rocasRio;
     grp.add(mAgua);
@@ -5021,7 +5075,7 @@ export class Escena3D {
     if (el.tipo === 'puente' && this.esc) setTimeout(() => this.construirCaminos(), 0); // el camino sube al tablero
     const fn = DIBUJOS[el.tipo];
     const g = new THREE.Group();
-    g.userData.elId = el.id;
+    g.userData.elId = el.id; g.userData.elTipo = el.tipo;
     if (fn) { try { g.add(fn(el, this._ctx(el))); if (TIPOS_UNIBLES.has(el.tipo) && this.o.unirPiezas !== false) unirPiezas(g); } catch (e) { console.error('Error dibujando', el, e); g.add(marcadorFalta('Error: ' + el.tipo)); } }
     else g.add(marcadorFalta('Tipo sin dibujo: ' + el.tipo));
     unaPasada(g);
@@ -5052,6 +5106,7 @@ export class Escena3D {
     g.scale.setScalar(area ? 1 : (el.escala || 1));
     g.traverse(o => { if (o.userData.alColocar) o.userData.alColocar(); });
     if (el.tipo === 'cueva') this._sincronizarCuevasTerreno();
+    if (el.tipo === 'cascada' || el.tipo === 'lago') this._riosAlDia();
     if (el.tipo === 'cascada' && this.esc && !this._construyendoEscena) {
       this.actualizarTerreno();
     }
@@ -5301,6 +5356,7 @@ export class Escena3D {
     const g = this.objetos.get(id);
     if (!g) return;
     this.gElementos.remove(g);
+    if (g.userData.elTipo === 'lago' || g.userData.elTipo === 'cascada') this._riosAlDia();
     g.traverse(o => { if (o.userData.alQuitar) o.userData.alQuitar(); });
     if (g.userData.aro) { this.gAreas.remove(g.userData.aro); g.userData.aro.geometry.dispose(); }
     this.mezcladores = this.mezcladores.filter(m => { let dentroG = false; m.raiz.traverseAncestors(a => { if (a === g) dentroG = true; }); return !dentroG; });
