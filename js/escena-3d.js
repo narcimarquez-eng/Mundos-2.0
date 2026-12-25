@@ -28,7 +28,8 @@ import { sombraSencilla } from './pieza-sencilla.js';
 import { RepartoLejano } from './reparto-lejano.js';
 import { ColaTexturas } from './subir-texturas.js';
 import { crearCasaPueblo3D } from './casas-pueblo-3d.js';
-import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
+import { repartirDetalle } from './detalle-acantilado.js';
+import { geoRocaForma, geoBoulderAcantilado, geoFormacionAcantilado, geoLienzo, geoCascote, materialRoca, piedrasDe, tinteRoca, formaAzar, setPBRRocas, setAtmosferaRocas } from './rocas.js';
 import { uniformesFondo, ponerFondo } from './orilla.js';
 import { unirRio, espumaRapidos } from './uniones-agua.js';
 import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, EntornoAgua } from './agua.js';
@@ -2027,6 +2028,9 @@ function colocarBarreras(esc, c, piezas) {
 // ---------------------------------------------------------------------------
 // La escena
 // ---------------------------------------------------------------------------
+// Elementos junto a los que sí puede haber lienzos de roca y piedras caídas (la cascada, la cueva y el agua se tratan aparte)
+const SIN_ESTORBO = new Set(['arbol', 'bosque', 'roca', 'rocas', 'riscos', 'agua', 'lago', 'cascada', 'cueva', 'puente', 'animales', 'fauna', 'camara', 'luz', 'trigger', 'viento', 'zona', 'zona_deslizar', 'inicio']);
+
 export class Escena3D {
   // opts: { scene, renderer, editor, calidad: 'baja'|'media'|'alta', cargarModeloLocal(id) → Promise<ArrayBuffer>, alCambiar() }
   constructor(opts) {
@@ -2744,6 +2748,7 @@ export class Escena3D {
       }
     }
     if (this.bloquesAcantilado) this.bloquesAcantilado.visible = sig.geometria;
+    if (this.detalleAcantilado) this.detalleAcantilado.visible = sig.geometria;
     this.gElementos.traverse(o => { if (o.userData && o.userData.esContactoAO) o.visible = sig.geometria; });
     if (this.esc && antes.geometria !== sig.geometria && !opts.sinReconstruir) {
       this.reconstruirElementos();
@@ -2827,6 +2832,7 @@ export class Escena3D {
       this.scene.fog = null;
       if (this.atmosferaVol) this.atmosferaVol.visible = false;
       if (this.bloquesAcantilado) this.bloquesAcantilado.visible = false;
+      if (this.detalleAcantilado) this.detalleAcantilado.visible = false;
       if (this.cieloDinamico) this.cieloDinamico.uniforms.uRealismo.value = 0;
       this.hemi.intensity = 0;
       this.luzRebote.intensity = 0;
@@ -2854,6 +2860,7 @@ export class Escena3D {
       this.scene.fog = s.fog;
       if (this.atmosferaVol) this.atmosferaVol.visible = s.atmVis;
       if (this.bloquesAcantilado) this.bloquesAcantilado.visible = s.bloquesVis;
+      if (this.detalleAcantilado) this.detalleAcantilado.visible = s.bloquesVis;
       if (this.cieloDinamico) this.cieloDinamico.uniforms.uRealismo.value = s.cieloReal;
       this.hemi.intensity = s.hemiInt;
       this.luzRebote.intensity = s.rebInt;
@@ -3313,7 +3320,7 @@ export class Escena3D {
       const radMundo = Math.max(Math.abs(zInicio) + 10, Math.abs(zPie) + 12, ancho * 1.5 + 10) * escS;
       lista.push({
         ex: el.x || 0, ez: el.z || 0, baseY, escS, cs, sn,
-        ancho, alto, salto, zInicio, zPie, radMundo
+        ancho, alto, salto, zInicio, zPie, radMundo, seca: !!p.lava || p.estiloAgua === 'lava'
       });
     }
     return lista;
@@ -3346,12 +3353,29 @@ export class Escena3D {
     }
     return pts;
   }
+  // Las paredes junto a las cascadas de agua, mojadas (js/suelos.js, uMojada): las cuatro más anchas
+  _mojarParedes(cauces) {
+    const u = this.terreno && this.terreno.material && this.terreno.material.userData.u;
+    if (!u || !u.uMojada) return;
+    const c4 = cauces.filter(c => !c.seca).sort((a, b) => b.ancho * b.escS - a.ancho * a.escS);
+    u.uMojada.value.forEach((v, i) => {
+      const c = c4[i];
+      if (!c) return v.set(0, 0, 0, -1e5);
+      const lz = (c.zInicio + c.zPie) / 2 * c.escS;
+      v.set(c.ex + lz * c.sn, c.ez + lz * c.cs, (c.ancho * 0.72 + 2.2) * c.escS, c.baseY + c.alto * c.escS);
+    });
+  }
   _construirBloquesAcantilado() {
     if (this.bloquesAcantilado) {
       this.gTerreno.remove(this.bloquesAcantilado);
       const oldMat = this.bloquesAcantilado.material;
       if (oldMat && oldMat.userData && oldMat.userData.uFormacion) oldMat.dispose();
       this.bloquesAcantilado = null;
+    }
+    if (this.detalleAcantilado) {
+      this.gTerreno.remove(this.detalleAcantilado);
+      for (const m of this.detalleAcantilado.children) { m.dispose(); if (m.material.userData.uFormacion) m.material.dispose(); }
+      this.detalleAcantilado = null;
     }
     const esc = this.esc;
     if (!esc || !esc.terreno || !esc.terreno.alturas) return;
@@ -3391,6 +3415,7 @@ export class Escena3D {
       }
     }
     const caucesCascada = this._caucesCascadas();
+    this._mojarParedes(caucesCascada);
     for (const el of elem) {
       const p = el.props || {};
       const by = E.alturaEn(esc, el.x, el.z);
@@ -3483,6 +3508,7 @@ export class Escena3D {
     const candCascada = [];
     const candBase = [];
     const candCornisa = [];
+    const candPared = []; // cualquier punto de pared: para los lienzos y las piedras caídas
 
     // (a) Laterales y escalones de cascadas: contrafuertes rocosos enmarcando el cauce sin invadir el chorro de agua
     for (let ci = 0; ci < caucesCascada.length; ci++) {
@@ -3543,6 +3569,10 @@ export class Escena3D {
         if (hLen < 0.45) continue;
         // Vector horizontal cuesta abajo (saliendo del acantilado hacia el valle)
         const hnx = -dhdx / hLen, hnz = -dhdz / hLen;
+        if (s >= 1.15) {
+          const xP = m0 + i * paso, zP = m0 + j * paso;
+          candPared.push({ x: xP, z: zP, nx: hnx, nz: hnz, score: (0.75 + 0.5 * hash01(i, j, sem + 613)) / (1 + ((xP - fx) ** 2 + (zP - fz) ** 2) / 7744) });
+        }
 
         // Sondeo cuesta abajo (para detectar base del acantilado) y cuesta arriba (para detectar cornisa)
         const dI1 = Math.max(2, Math.min(r - 3, Math.round(i + hnx * offsetCerca)));
@@ -3617,13 +3647,28 @@ export class Escena3D {
     seleccionar(candCascada, cuotaCasc, 7.2 * espEsc);
     seleccionar(candBase, cuotaBase, (11.5 - dens * 2.8) * espEsc);
     seleccionar(candCornisa, cuotaCornisa, (16.5 - dens * 3.5) * espEsc);
-    if (!elegidos.length) return;
+
+    // Lienzos de pared y piedras caídas (js/detalle-acantilado.js), lejos de lo que haya construido
+    const estorbos = elem.filter(el => !SIN_ESTORBO.has(el.tipo)).map(el => {
+      const p = el.props || {};
+      return { x: el.x, z: el.z, r: Math.max(2.5, (Math.max(p.radio || 0, (p.ancho || 0) * 0.6, (p.largo || 0) * 0.6, p.lado || 0) || 3) * (el.escala || 1)) };
+    });
+    const ligero = this.o.calidad === 'baja' ? 0.4 : 1;
+    candPared.sort((a, b) => b.score - a.score);
+    const detalle = repartirDetalle(candPared, {
+      alturaEn: (x, z) => E.alturaEn(esc, x, z), azar: hash01, escala: espEsc, nivelAgua,
+      maxLienzos: Math.round((24 + dens * 130) * ligero), maxPiedras: Math.round((60 + dens * 420) * ligero),
+      bloqueado: (x, y, z, margen) => Math.abs(x) > t.tam / 2 - 3 || Math.abs(z) > t.tam / 2 - 3
+        || estorbos.some(o => (x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + margen) ** 2) || bloqueadoBase(x, y, z, true)
+    });
+    if (!elegidos.length && !detalle.lienzos.length && !detalle.piedras.length) return;
 
     // Determinar capa de roca dominante de la pared para igualar al 100% el material del acantilado
     const conteoPiedra = {};
     let piedraDom = 'granito', maxP = 0;
-    for (let k = 0; k < elegidos.length; k++) {
-      const pi = E.piedraPared(esc, elegidos[k].x, elegidos[k].z) || 'granito';
+    const muestraPiedra = elegidos.length ? elegidos : detalle.lienzos.concat(detalle.piedras).slice(0, 40);
+    for (let k = 0; k < muestraPiedra.length; k++) {
+      const pi = E.piedraPared(esc, muestraPiedra[k].x, muestraPiedra[k].z) || 'granito';
       conteoPiedra[pi] = (conteoPiedra[pi] || 0) + 1;
       if (conteoPiedra[pi] > maxP) { maxP = conteoPiedra[pi]; piedraDom = pi; }
     }
@@ -3651,6 +3696,22 @@ export class Escena3D {
     const huecos = this._puntosInteriorCuevas(), mInv = new THREE.Matrix4(), pLocal = new THREE.Vector3();
     if (huecos.length) mesh.geometry.computeBoundingBox();
     let puestos = 0;
+    // Tono de la pared en ese punto, para que la pieza no se note añadida
+    const colorPared = (i, j, r4, r5) => {
+      if (this._matAcantiladoCC0) return col.setScalar(0.94 + r4 * 0.1);
+      let cr = tinteP[0], cg = tinteP[1], cb = tinteP[2];
+      if (usaShaderTerreno && colTerreno) {
+        const idxV = Math.max(0, Math.min(r * r - 1, j * r + i));
+        const vr = colTerreno.getX(idxV), vg = colTerreno.getY(idxV), vb = colTerreno.getZ(idxV);
+        if (vr + vg + vb > 0.2) {
+          cr = vr * 0.72 + tinteP[0] * 0.28;
+          cg = vg * 0.72 + tinteP[1] * 0.28;
+          cb = vb * 0.72 + tinteP[2] * 0.28;
+        }
+      }
+      const varLum = 0.96 + r4 * 0.08, varCal = (r5 - 0.5) * 0.03, entre = THREE.MathUtils.clamp;
+      return col.setRGB(entre((cr + varCal) * varLum, 0.45, 1.15), entre((cg + varCal * 0.4) * varLum, 0.45, 1.15), entre((cb - varCal * 0.4) * varLum, 0.45, 1.15));
+    };
 
     for (let k = 0; k < elegidos.length; k++) {
       const c = elegidos[k];
@@ -3713,28 +3774,7 @@ export class Escena3D {
       const n = puestos++;
       mesh.setMatrixAt(n, mtx);
 
-      if (this._matAcantiladoCC0) {
-        const lum = 0.94 + r4 * 0.1;
-        col.setRGB(lum, lum, lum);
-      } else {
-        let cr = tinteP[0], cg = tinteP[1], cb = tinteP[2];
-        if (usaShaderTerreno && colTerreno) {
-          const idxV = Math.max(0, Math.min(r * r - 1, c.j * r + c.i));
-          const vr = colTerreno.getX(idxV), vg = colTerreno.getY(idxV), vb = colTerreno.getZ(idxV);
-          if (vr + vg + vb > 0.2) {
-            cr = vr * 0.72 + tinteP[0] * 0.28;
-            cg = vg * 0.72 + tinteP[1] * 0.28;
-            cb = vb * 0.72 + tinteP[2] * 0.28;
-          }
-        }
-        const varLum = 0.96 + r4 * 0.08;
-        const varCal = (r5 - 0.5) * 0.03;
-        col.setRGB(
-          THREE.MathUtils.clamp((cr + varCal) * varLum, 0.45, 1.15),
-          THREE.MathUtils.clamp((cg + varCal * 0.4) * varLum, 0.45, 1.15),
-          THREE.MathUtils.clamp((cb - varCal * 0.4) * varLum, 0.45, 1.15)
-        );
-      }
+      colorPared(c.i, c.j, r4, r5);
       mesh.setColorAt(n, col);
     }
     mesh.count = puestos;
@@ -3748,6 +3788,40 @@ export class Escena3D {
     mesh.visible = !!this.fotorrealismo.geometria;
     this.bloquesAcantilado = mesh;
     this.gTerreno.add(mesh);
+
+    // Lienzos y piedras: mismo material, dos formas de cada
+    const grupo = this.detalleAcantilado = new THREE.Group();
+    grupo.name = 'detalle-acantilado';
+    grupo.visible = mesh.visible;
+    const poner = (geo, lista, colocar) => {
+      if (!lista.length) return;
+      const m = new THREE.InstancedMesh(geo, mat, lista.length);
+      let n = 0;
+      for (const d of lista) {
+        colocar(d);
+        mtx.compose(pos, quat, scl);
+        if (huecos.length && huecos.some(q => q.distanceTo(pos) < Math.max(scl.x, scl.y) + 1.5)) continue;
+        m.setMatrixAt(n, mtx);
+        m.setColorAt(n++, colorPared(Math.round((d.x - m0) / paso), Math.round((d.z - m0) / paso), d.tono, 1 - d.tono));
+      }
+      m.count = n;
+      m.castShadow = m.receiveShadow = true;
+      m.computeBoundingSphere();
+      grupo.add(m);
+    };
+    for (const v of [0, 1]) {
+      poner(geoLienzo(v), detalle.lienzos.filter(d => d.variante === v), d => {
+        pos.set(d.x, d.y, d.z);
+        quat.setFromEuler(eul.set(-d.caida, d.yaw, 0, 'YXZ'));
+        scl.set(d.ancho / 2, d.alto / 2, d.fondo);
+      });
+      poner(geoCascote(v), detalle.piedras.filter(d => d.forma === v), d => {
+        pos.set(d.x, d.y - d.r * 0.12, d.z);
+        quat.setFromEuler(eul.set((d.tono - 0.5) * 0.7, d.yaw, (0.5 - d.tono) * 0.5, 'YXZ'));
+        scl.set(d.r, d.r * (0.6 + d.tono * 0.3), d.r * 0.9);
+      });
+    }
+    this.gTerreno.add(grupo);
   }
 
   // Actualiza alturas y colores (en una región de la rejilla o entero)

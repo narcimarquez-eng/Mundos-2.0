@@ -431,7 +431,57 @@ function crearMaterialCascada(opts) {
         float uCurvo = vUv.x - impDesv * 0.14;
         float agit = impEsp * 0.55;
 
-        // Scroll UV multicapa de espuma blanca semitransparente + rotura en filamentos irregulares
+        // Agua: hilos en metros que caen acelerando. Unos carriles van llenos y otros casi secos, y dejan ver la roca mojada
+        if (uLava < 0.5) {
+          float x = uCurvo * uAncho + uFaseTramo * 7.0, y = caida * uAlto, t = uTiempo * uVelEstilo;
+          float huella = max(fwidth(x), 1e-4);
+          float cae = sqrt(y + 1.5) * 1.9 - t * (2.3 + 0.4 * uInterna); // al acelerar se estira
+          float ondula = (noise2(vec2(x * 0.35, y * 0.22 - t * 0.5)) - 0.5) * (0.35 + 0.5 * caida);
+          float xo = x + ondula;
+          float carril = noise2(vec2(xo * 0.62, y * 0.05 - t * 0.05)) * 0.62 + noise2(vec2(xo * 1.7 + 5.1, y * 0.09 - t * 0.16)) * 0.38;
+          float h1 = noise2(vec2(xo * 2.6, cae)), h2 = noise2(vec2(xo * 6.1 + 3.7, cae * 1.6 + 2.0)), h3 = noise2(vec2(xo * 14.0 - 8.1, cae * 2.9));
+          float v1 = 1.0 - smoothstep(0.12, 0.40, huella), v2 = 1.0 - smoothstep(0.05, 0.17, huella), v3 = 1.0 - smoothstep(0.02, 0.075, huella);
+          h1 = mix(0.5, h1, v1); h2 = mix(0.5, h2, v2); h3 = mix(0.5, h3, v3); // lo que no cabe en un píxel, se apaga
+          float hilos = h1 * 0.44 + h2 * 0.33 + h3 * 0.23;
+          // Rachas: el agua cae a golpes, no como una tela
+          float racha = noise2(vec2(xo * 1.1, cae * 0.75)) * 0.55 + noise2(vec2(xo * 2.3 + 9.0, cae * 1.5)) * 0.45;
+
+          float nace = 1.0 - smoothstep(0.0, 0.10, caida);
+          float pie = smoothstep(0.80, 1.0, caida) * (0.45 + 0.55 * uBruma);
+          float choque = impEsp * (0.55 + 0.6 * racha);
+          float caudal = carril * 0.80 + racha * 0.62 + nace * 0.14 + pie * 0.30 + choque * 0.42 + (uFactorEspuma - 1.0) * 0.16 - 0.10 * caida;
+          float cuerpo = smoothstep(0.38, 0.82, caudal + (hilos - 0.5) * 0.95);
+
+          // Los lados se deshilachan en hebras, a distinta altura cada una
+          float lado = min(vUv.x, 1.0 - vUv.x) * uAncho, fleco = min(1.5, uAncho * 0.2);
+          float corte = (0.12 + 0.88 * noise2(vec2(y * 0.42 + (vUv.x > 0.5 ? 31.0 : 0.0) + uFaseTramo, t * 0.12))) * fleco * (uDispersion > 0.5 ? 0.6 : 1.0);
+          float borde = smoothstep(corte * 0.25, corte + 0.35, lado + (hilos - 0.5) * 1.5 * fleco * 0.6);
+          borde *= smoothstep(0.0, 0.12, lado);
+          float arriba = smoothstep(0.0, 0.02 + 0.05 * h1, caida);
+          float abajo = uDispersion > 0.5 ? smoothstep(0.0, 0.55, vUv.y + (hilos - 0.5) * 0.5) : smoothstep(-0.01, 0.05, vUv.y);
+
+          // Lámina fina y oscura donde hay poca; blanca y con relieve donde va llena de aire
+          float luz = clamp(0.34 + (hilos - 0.5) * 1.35 + racha * 0.55 + choque * 0.35 + pie * 0.30, 0.0, 1.0);
+          vec3 blanca = mix(mix(uColorClaro, vec3(0.60, 0.69, 0.75), 0.55), uColorEspuma * 0.97, luz);
+          vec3 fina = mix(uColor * 0.9, uColorClaro, 0.35 + 0.4 * hilos);
+          vec3 col = mix(fina, blanca, smoothstep(0.10, 0.62, cuerpo + choque * 0.3));
+          if (uUsarTexAgua > 0.5) {
+            vec2 uvT = vec2(x * 0.3, vUv.y * uAlto * 0.18 + t * 0.45);
+            col *= 0.72 + 0.56 * dot(texture2D(uTexAgua, uvT).rgb, vec3(0.299, 0.587, 0.114));
+          }
+          vec3 ojo = normalize(cameraPosition - vPosW);
+          float fres = pow(1.0 - abs(dot(normalize(vNormalW), ojo)), 3.0);
+          col = min(col + vec3(0.07, 0.09, 0.11) * fres, vec3(0.98));
+
+          float calado = 1.0 - smoothstep(0.25, 0.9, impAbre * (0.7 + 0.5 * h1)) * 0.75;
+          float alfa = clamp(mix(0.10, 1.02, cuerpo) * uBaseAlpha * 1.28, 0.0, 0.97) * borde * arriba * abajo * calado;
+          if (uDispersion > 0.5) alfa *= smoothstep(0.30 + 0.35 * caida, 0.75, hilos * 0.6 + racha * 0.6);
+          if (alfa < 0.02) discard;
+          gl_FragColor = vec4(col * uLuzDia, alfa);
+          return;
+        }
+
+        // Lava: filamentos incandescentes
         vec2 q1 = vec2(uCurvo * sx * 1.35 + uFaseTramo * 2.7, vUv.y * sy * 0.78 + uTiempo * vel);
         vec2 q2 = vec2(uCurvo * sx * 3.1 + 7.4 + impDesv * 1.2 + uFaseTramo, vUv.y * sy * 1.55 + uTiempo * vel * 1.46);
         vec2 q3 = vec2(uCurvo * sx * 6.2 - 3.1 - uFaseTramo * 1.9, vUv.y * sy * 2.55 + uTiempo * vel * 2.05);
@@ -479,58 +529,16 @@ function crearMaterialCascada(opts) {
           bordeL *= mix(1.0, flecos, clamp(caida * 1.15, 0.0, 1.0));
         }
 
-        if (uLava > 0.5) {
-          float incand = smoothstep(0.28, 0.82, estrias + 0.18 * (1.0 - caida) + impEsp * 0.36);
-          vec3 oscuro = vec3(0.16, 0.05, 0.03);
-          vec3 rojo = max(uColor, vec3(0.85, 0.20, 0.03));
-          vec3 oro = vec3(1.0, 0.82, 0.28);
-          vec3 col = mix(oscuro, rojo, smoothstep(0.15, 0.55, incand));
-          col = mix(col, oro, smoothstep(0.55, 0.90, incand));
-          if (uUsarTexAgua > 0.5) col = mix(col, texMuestra * vec3(1.35, 0.65, 0.25), 0.35);
-          float alfa = bordeL * bordeT * caladoRoca * (0.76 + 0.22 * incand) * mix(uDispersion > 0.5 ? 0.12 : 0.65, 1.0, bordeB);
-          if (alfa < 0.03) discard;
-          gl_FragColor = vec4(col, alfa);
-          return;
-        }
-
-        // Espuma blanca abundante desde el nacimiento superior + velos fibrosos cayendo + choque contra roca + base
-        float nacEsp = smoothstep(0.72, 0.95, vUv.y);
-        float cresta = smoothstep(0.66, 0.94, vUv.y) * (0.86 + 0.24 * n2 + 0.16 * n3);
-        float impactoPie = (1.0 - smoothstep(0.0, 0.34, vUv.y)) * (0.68 + 0.32 * n2) * (0.60 + 0.40 * uBruma);
-        float espumaRoca = impEsp * (0.68 + 0.40 * nChoque);
-        float collarRoca = smoothstep(0.12, 0.65, impAbre) * (0.55 + 0.45 * n3);
-        float velosEsp = smoothstep(0.28, 0.74, estrias) * (0.64 + 0.36 * caida);
-        float encajeFino = smoothstep(0.42, 0.82, n2 * 0.55 + n3 * 0.45) * 0.40;
-        float espuma = clamp((velosEsp + encajeFino + cresta * 1.18 + nacEsp * 0.48 + impactoPie * 0.90 + espumaRoca * 0.92 + collarRoca * 0.58) * uFactorEspuma, 0.0, 1.0);
-
-        // Cuerpo de agua natural pizarra-azulado en sombra, sin brillo cian artificial
-        vec3 aguaProf = uColor * 0.78;
-        vec3 aguaAire = mix(uColor * 1.10, uColorClaro * 0.95, 0.58);
-        vec3 agua = mix(aguaProf, aguaAire, smoothstep(0.18, 0.76, n1 * 0.58 + caida * 0.36 + impEsp * 0.22));
-        if (uUsarTexAgua > 0.01) {
-          float lumTx = dot(texMuestra, vec3(0.299, 0.587, 0.114));
-          vec3 txNat = mix(vec3(lumTx) * vec3(0.92, 0.97, 1.0), texMuestra, 0.38);
-          agua = mix(agua, agua * (0.76 + txNat * 0.58), clamp(uUsarTexAgua, 0.0, 0.58));
-        }
-
-        // Espuma blanca plateada con relieve suave (nítida y luminosa desde la misma boca superior sin quemar bajo Bloom)
-        vec3 espumaSombra = vec3(0.68, 0.76, 0.82);
-        vec3 espumaLuz = uColorEspuma * 0.97;
-        vec3 colEspuma = mix(espumaSombra, espumaLuz, clamp(0.46 + estrias * 0.48 + cresta * 0.36 + impactoPie * 0.20, 0.0, 1.0));
-        vec3 col = mix(agua, colEspuma, smoothstep(0.08, 0.82, espuma));
-
-        // Reflexión Fresnel discreta del cielo sobre el agua cayendo
-        vec3 viewDir = normalize(cameraPosition - vPosW);
-        float fres = pow(1.0 - abs(dot(normalize(vNormalW), viewDir)), 2.2);
-        col += vec3(0.12, 0.15, 0.18) * fres * (0.42 + impEsp * 0.18);
-        col = min(col, vec3(0.98));
-
-        // Alfa denso y espumoso desde el borde superior (sin transparentar el fondo marrón plano) con bordes orgánicos suaves
-        float densidadFlujo = mix(0.48, 1.0, clamp(cortina * 0.58 + espuma * 0.76, 0.0, 1.0));
-        densidadFlujo = mix(densidadFlujo, 1.0, nacEsp * 0.84);
-        float alfa = bordeL * bordeT * caladoRoca * densidadFlujo * (uDispersion > 0.5 ? bordeB : (0.36 + 0.64 * bordeB)) * clamp(uBaseAlpha * (0.80 + 0.56 * espuma + nacEsp * 0.26), 0.0, 0.97);
-        if (alfa < 0.025) discard;
-        gl_FragColor = vec4(col * uLuzDia, alfa);
+        float incand = smoothstep(0.28, 0.82, estrias + 0.18 * (1.0 - caida) + impEsp * 0.36);
+        vec3 oscuro = vec3(0.16, 0.05, 0.03);
+        vec3 rojo = max(uColor, vec3(0.85, 0.20, 0.03));
+        vec3 oro = vec3(1.0, 0.82, 0.28);
+        vec3 col = mix(oscuro, rojo, smoothstep(0.15, 0.55, incand));
+        col = mix(col, oro, smoothstep(0.55, 0.90, incand));
+        if (uUsarTexAgua > 0.5) col = mix(col, texMuestra * vec3(1.35, 0.65, 0.25), 0.35);
+        float alfa = bordeL * bordeT * caladoRoca * (0.76 + 0.22 * incand) * mix(uDispersion > 0.5 ? 0.12 : 0.65, 1.0, bordeB);
+        if (alfa < 0.03) discard;
+        gl_FragColor = vec4(col, alfa);
       }
     `
   });
@@ -738,8 +746,8 @@ export function crearCascadaReal(el, ctx) {
   const bruma = p.bruma == null ? 0.85 : clamp(p.bruma, 0, 1);
   const conRocas = p.rocas !== false;
   const conPoza = p.poza !== false;
-  // Cascada realista (WateryJS, js/lago-wateryjs.js): un solo salto libre; el velo y la poza de aquí se ocultan
-  // mientras WateryJS dibuja el chorro (las rocas, la bruma y las gotas se quedan)
+  // Cascada realista (WateryJS, js/lago-wateryjs.js): un solo salto; la poza de aquí se oculta
+  // mientras WateryJS dibuja la suya
   const realista = !!p.realista && !lava;
   const aguaPolyHaven = p.aguaPolyHaven || '';
   const semilla = p.semilla || 1;
@@ -807,8 +815,8 @@ export function crearCascadaReal(el, ctx) {
   {
     let accY = 0;
     let accZ = 0;
-    let accW = mesetas.length >= 2 ? 0.70 : (mesetas.length === 1 ? 0.74 : 0.84);
-    const ensanchePorMeseta = mesetas.length >= 2 ? 0.38 : 0.54;
+    let accW = mesetas.length >= 2 ? 0.80 : (mesetas.length === 1 ? 0.82 : 0.86);
+    const ensanchePorMeseta = mesetas.length >= 2 ? 0.20 : 0.30;
     for (let i = 0; i <= N_TAB; i++) {
       const t = i / N_TAB;
       let wY = 1.0;
@@ -860,8 +868,11 @@ export function crearCascadaReal(el, ctx) {
   const colCentro = obtenerColumna(0);
   const colIzq = obtenerColumna(-ancho * 0.32);
   const colDer = obtenerColumna(ancho * 0.32);
-  const perfilVelo = (lx, tx, ty, desfaseZ) => {
+  // Cada columna rompe a su altura: el borde de un escalón natural no es una línea recta
+  const quiebre = lx => (Math.sin(lx * 0.95 + semilla) * 0.5 + Math.sin(lx * 2.3 + semilla * 1.7) * 0.32 + Math.sin(lx * 5.1 + semilla * 2.9) * 0.18) * 0.062;
+  const perfilVelo = (lx, tx, ty0, desfaseZ) => {
     const col = obtenerColumna(lx);
+    const ty = mesetas.length ? clamp(ty0 + quiebre(lx) * Math.sin(clamp(ty0, 0, 1) * Math.PI), 0, 1) : ty0;
     const yFrac = sampleTab(yFracTab, ty);
     const yPieSuave = colCentro.yPie * 0.72 + col.yPie * 0.28;
     const y = alto + (yPieSuave - 0.35 - alto) * yFrac;
@@ -1422,7 +1433,7 @@ export function crearCascadaReal(el, ctx) {
     const matPoza = crearMaterialPozaEspuma(p.color, estiloAgua, ctx.tiempoAgua, aguaPolyHaven);
     const poza = new THREE.Mesh(new THREE.PlaneGeometry(rPoza * 2.1, rPoza * 1.85).rotateX(-Math.PI / 2), matPoza);
     poza.position.set(0, yPoza, zPozaFinal + 0.45);
-    poza.renderOrder = 3; poza.userData.aguaCascada = true;
+    poza.renderOrder = 3; poza.userData.aguaCascada = poza.userData.pozaCascada = true;
     g.add(poza);
   } else if (conPoza && lava) {
     const rPoza = Math.max(ancho * 0.78, 2.4);
@@ -1660,9 +1671,9 @@ export function crearCascadaReal(el, ctx) {
   if (realista) {
     // Datos del salto en coordenadas locales (y sobre la base del elemento) para el chorro de WateryJS
     g.userData.wateryCascada = { ancho, alto, zLabio: zInicioCentro, zPie: zPieCentro, yPie: yPieCentro, zPoza: zPozaFinal, yPoza, semilla, color: p.color };
-    // Lo que no es agua sólida sigue: si ya hay chorro realista para esta cascada, el velo clásico nace oculto
+    // La poza la pone WateryJS: si ya está activa para esta cascada, la clásica nace oculta
     const lw = ctx && ctx.escena && ctx.escena.lagosWatery;
-    if (lw && lw.cascadaActiva === el.id) g.traverse(o => { if (o.userData.aguaCascada) o.visible = false; });
+    if (lw && lw.cascadaActiva === el.id) g.traverse(o => { if (o.userData.pozaCascada) o.visible = false; });
   }
   g.userData.sinEscala = true;
   return g;
