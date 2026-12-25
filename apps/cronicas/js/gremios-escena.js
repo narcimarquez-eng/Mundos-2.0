@@ -56,7 +56,7 @@ export function panelMaestro(G, h) {
     if (claseDe(G.personaje) === c && !vestido(p, G.personaje)) { vestir(p, G.personaje, id); G._vestirHeroe(); }
     recalcularJugador(G.j, p, G.personaje);
     pie += `<div class="av-encargo">${sello('D')} <b>${CLASES[c].nombre}</b><br>${textoBonos(c, 'D')}<br><small>Cámbiate cuando quieras en la pausa, en «Armadura». ${M.armero.corto} forja los grados siguientes.</small></div>`;
-  } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${nivelGrado(p, c) < 5 ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; }
+  } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${nivelGrado(p, c) < 5 ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; if (r.secreto) pie += `<div class="av-encargo"><b>${r.secreto.icono} ${r.secreto.nombre}</b><br>${r.secreto.efecto}. Y la marca del gremio abre la cúpula de la cumbre.</div>`; }
   if (r.contrato) pie += `<div class="av-encargo"><b>📜 ${k.nombre}</b>${k.pide.n > 1 ? ` · ${p.gremios[c].n}/${k.pide.n}` : ''}${r.que === 'alista' ? `<br>${k.texto}` : ''}<br>Recompensa: <b>${premio(k)}</b></div>`;
   const botones = [];
   if (r.que === 'cobra') botones.push({ texto: r.siguiente ? '¿Qué más hay?' : '¿Y ahora?', accion: () => panelMaestro(G, h) });

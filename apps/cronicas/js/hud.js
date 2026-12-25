@@ -64,7 +64,7 @@ export class HUD {
       <div class="av-titulo av-oculto">
         <div class="av-orn"></div>
         <h1>Crónicas del<br>Umbral Roto</h1>
-        <div class="av-sub">Cinco capítulos · Tres sellos · Un Guardián</div>
+        <div class="av-sub">Seis capítulos · Tres sellos · Un Guardián</div>
         <div class="av-orn"></div>
         <div class="av-menu"></div>
         <div class="av-cargando"></div>

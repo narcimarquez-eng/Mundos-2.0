@@ -1,4 +1,4 @@
-// La historia, paso a paso: cinco capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos y el
+// La historia, paso a paso: seis capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos y el
 // Guardián. Lógica pura (sin Three.js ni DOM), probada en test/historia.test.js.
 // Nada de esto se guarda: el capítulo y el paso se deducen de la partida, así que las partidas antiguas siguen valiendo
 // (un capítulo cuyo Sello ya brilla cuenta como hecho, y sus encargos quedan como opcionales).
@@ -8,9 +8,10 @@ import { diarioFavores } from './favores.js';
 import { diarioCripta, puertaAlta, LAMPARAS } from './cripta.js';
 import { JEFES, pruebaHecha } from './jefes.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
-import { GREMIOS, hechos } from './gremios.js';
+import { GREMIOS, SECRETOS, hechos, jefesVencidos, secretos } from './gremios.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
+const deGremio = p => Object.values(p.armaduras || {}).some(n => n > 0) || Object.keys(GREMIOS).some(c => hechos(p, c) > 0); // ya se ha alistado en alguno
 const sellos = p => ['bosque', 'cascada', 'bastion'].filter(s => p.sellos[s]).length;
 
 // Los tres pasos de un encargo: que te lo pidan, hacerlo y volver a contarlo.
@@ -57,7 +58,7 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'IV', nombre: 'El último velador', encargos: [], cripta: true,
+    num: 'IV', nombre: 'El último velador', encargos: [], cripta: true, aparte: true, // aparte: si la historia acabó sin él, espera en el diario
     intro: 'Los tres Sellos brillan. Con Gromak ha caído también el velo de la Cripta de los Doce, y el Ermitaño sabe quién sigue de guardia ahí abajo.',
     pasos: [ // el Arco ya está abierto: quien suba antes a la cumbre no se queda atascado, y esto lo espera en el diario
       { texto: () => 'Habla con el Ermitaño: sabe qué hay bajo el Bastión', destino: { tipo: 'vecino', id: 'ermitano' }, hecho: p => p.cripta.pedida || p.cripta.visitada || p.cripta.jefe || !!p.jefeDerrotado },
@@ -68,8 +69,17 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'V', nombre: 'El Umbral Roto', encargos: [],
-    intro: 'Los Doce descansan y el Arco de los Titanes está abierto. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
+    num: 'V', nombre: 'Los tres gremios', encargos: [], aparte: true,
+    intro: 'Orvan descansa. Al último Guardián lo cierra una cúpula, y esa cúpula, su coraza y su mirada salieron del valle de los gremios, al otro lado de la puerta de piedra. La grieta también ha despertado allí lo que tenían enterrado.',
+    pasos: [ // en el valle, la guía detalla el gremio del héroe (js/gremios.js, pasoValle)
+      { texto: () => 'Cruza la puerta de los Gremios, fuera de la Ciudadela', destino: { tipo: 'puerta', id: 'gremios' }, hecho: p => p.lugar === 'gremios' || !!(p.sitios && p.sitios.gremios) || deGremio(p) },
+      { texto: () => 'Alístate en un gremio del valle', destino: { tipo: 'puerta', id: 'gremios' }, hecho: deGremio },
+      { texto: p => `Cumple los tres contratos de un gremio y vence a su señor (${Math.max(...Object.keys(GREMIOS).map(c => hechos(p, c)))}/3)`, destino: { tipo: 'puerta', id: 'gremios' }, hecho: p => jefesVencidos(p) >= 1 }
+    ]
+  },
+  {
+    num: 'VI', nombre: 'El Umbral Roto', encargos: [],
+    intro: 'Con la marca de un gremio, la cúpula de la cumbre se abre. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
     pasos: [
       { texto: () => 'Cruza el Arco de los Titanes y sube a la cumbre', destino: { tipo: 'cumbre' }, hecho: p => sellos(p) === 3 && p.regiones.includes('cumbre') },
       { texto: () => 'Derrota al Guardián Colosal del Umbral', destino: { tipo: 'jefe' }, hecho: p => !!p.jefeDerrotado }
@@ -81,8 +91,12 @@ export const CAPITULOS = [
 export const DORMIDO = {
   bosque: 'Los tótems duermen. Curro, el alcalde, guarda la runa que los despierta',
   cascada: 'El pedestal está mudo. Rosario, la molinera, conoce su canción',
-  bastion: 'El brasero no prende con fuego corriente. El Ermitaño sabe cuál le hace falta'
+  bastion: 'El brasero no prende con fuego corriente. El Ermitaño sabe cuál le hace falta',
+  cumbre: 'La cúpula solo se abre con la marca de un gremio. Ve al valle, por la puerta de piedra'
 };
+
+// ¿Deja pasar la cúpula de la cumbre? Con los tres Sellos y la marca de un gremio
+export const cimaAbierta = p => !!p.jefeDerrotado || (sellos(p) === 3 && jefesVencidos(p) >= 1);
 
 const capHecho = (p, c) => (c.sello ? !!p.sellos[c.sello] : c.pasos.every(x => x.hecho(p)));
 
@@ -120,7 +134,7 @@ export function objetivo(p, fase) {
 export function diario(p) {
   const a = pasoActual(p);
   return CAPITULOS.map((c, i) => {
-    const estado = capHecho(p, c) ? 'hecho' : (a ? i === a.n : c.cripta) ? 'actual' : 'oculto'; // sin historia pendiente, la Cripta que se dejó atrás
+    const estado = capHecho(p, c) ? 'hecho' : (a ? i === a.n : c.aparte) ? 'actual' : 'oculto'; // sin historia pendiente, lo que se dejó atrás
     if (estado === 'oculto') return { num: c.num, nombre: '¿?', estado, intro: '', pasos: [] };
     const tope = estado === 'actual' ? c.pasos.findIndex(x => !x.hecho(p)) : c.pasos.length;
     return { num: c.num, nombre: c.nombre, estado, intro: c.intro, pasos: c.pasos.slice(0, tope + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tope })) };
@@ -135,7 +149,7 @@ export function opcionales(p, totalCampeones = 0) {
     ...(cripta ? [cripta] : []),
     ...(n >= 1 ? [{ icono: '🏺', texto: `Frascos del puesto de Samir, en la plaza: +1 vial cada uno (${p.frascos}/${FRASCOS_MAX})`, hecho: p.frascos >= FRASCOS_MAX }] : []),
     ...(n >= 2 ? [{ icono: '⚒️', texto: `Runas grabadas por Bruno, el herrero, con los trofeos de los campeones (${runas}/${Object.keys(RUNAS).length})`, hecho: runas >= Object.keys(RUNAS).length }] : []),
-    { icono: '⛩', texto: `Valle de los Gremios, por la puerta que hay fuera de la Ciudadela: armaduras por grado y contratos (${contratos}/9)`, hecho: contratos >= 9 },
+    { icono: '⛩', texto: `Valle de los Gremios, por la puerta que hay fuera de la Ciudadela: armaduras por grado, contratos (${contratos}/9)${p.jefeDerrotado ? '' : ` y secretos del Guardián Colosal (${secretos(p).length}/${Object.keys(SECRETOS).length})`}`, hecho: contratos >= 9 },
     { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },
     { icono: '◈', texto: `Cofres con reliquias (${p.cofres.length}/4)`, hecho: p.cofres.length >= 4 },
     { icono: '☠', texto: `Campeones derrotados (${p.campeones.length}/${totalCampeones})`, hecho: p.campeones.length >= totalCampeones }

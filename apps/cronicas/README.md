@@ -174,7 +174,8 @@ etiquetas `apple-mobile-web-app-*`.
 ### Escenas (`js/escenas.js`)
 
 Cada capítulo empieza con una escena de tres planos con texto (menos de 24 s), y al vencer al Guardián la historia acaba en la
-plaza, al amanecer, con los tres vecinos. Un toque, clic, Espacio o E pasa al plano siguiente; «Saltar escena», Enter o Esc la
+plaza, al amanecer, con los tres vecinos y los maestros de los gremios que hayan dado su marca (`MAESTROS_FINAL`). La primera vez que se
+entra en otro mapa hay otra (`LLEGADAS`). Un toque, clic, Espacio o E pasa al plano siguiente; «Saltar escena», Enter o Esc la
 terminan. Al retomar una partida no se repiten: sale solo el título del capítulo.
 
 Para cambiarlas basta con editar los datos de `ESCENAS`: puntos `[x, z, metros sobre el suelo]` de la cámara (`de` → `a`) y de la
@@ -192,7 +193,7 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 
 ## La historia (`js/historia.js`, `js/guia.js`)
 
-Los encargos de los vecinos y la misión principal son una sola historia, en cinco capítulos que van en orden:
+Los encargos de los vecinos y la misión principal son una sola historia, en seis capítulos que van en orden:
 
 | Capítulo | Pasos |
 |---|---|
@@ -200,7 +201,8 @@ Los encargos de los vecinos y la misión principal son una sola historia, en cin
 | II · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → los cristales → **Ondina** → Sello de la Cascada |
 | III · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
 | IV · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
-| V · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+| V · Los tres gremios | La puerta de los Gremios → alistarse → los tres contratos de un gremio del valle, con su señor → **la marca del gremio**, que abre la cúpula de la cumbre |
+| VI · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
 
 - La prueba de cada Sello duerme tras una cortina de runas hasta que el vecino entrega lo que la despierta (`selloAbierto`,
   `premio` en `encargos.js`). Al tocarla antes, dice a quién hay que ver. El resto del mapa se puede explorar sin orden.
@@ -208,8 +210,12 @@ Los encargos de los vecinos y la misión principal son una sola historia, en cin
   una flecha); en el mundo, con una columna de luz dorada, y en el mapa, con una marca que late.
 - El capítulo y el paso **no se guardan**: se deducen de la partida (`pasoActual`). En una partida anterior, un Sello que ya
   brilla da por hecho su capítulo, y los encargos que quedaran son opcionales.
-- El Arco se abre con el tercer Sello, así que se puede subir a la cumbre sin pasar por la Cripta: la guía lleva a ella, pero nadie se
-  queda atascado. Si se vence al Guardián sin bajar, el capítulo IV sigue abierto en el diario.
+- El Arco se abre con el tercer Sello, pero la cúpula de la cumbre solo deja pasar con los tres Sellos y la marca de un gremio
+  (`cimaAbierta`): vale cualquiera de los tres, y también si se ganó antes de llegar al capítulo V. La Cripta no es obligatoria: quien
+  venza al Guardián sin bajar la encuentra abierta en el diario (`aparte`). Una partida ya terminada sigue terminada.
+- Cada gremio cuyo señor se vence cuenta un secreto del Guardián Colosal que ayuda en el combate final (`SECRETOS` y `ayudas`, en
+  `js/gremios.js`): el Yunque, +20 % de daño; el Halcón, avisos un 25 % más largos; el Velo, dos Cristales de Enlace en vez de tres.
+- El capítulo V acaba en el otro mapa: `partida.porVer` recuerda que la escena del VI está por ver, y se ve al volver al reino.
 - Para añadir un paso: una entrada `{ texto, destino, hecho }` en `CAPITULOS` y, si el `destino` es de un tipo nuevo, su sitio
   en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
 - Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
@@ -260,7 +266,8 @@ hace otro con las opciones del POI `cripta_doce`, pero mueve las salas de sitio:
 ## El Valle de los Gremios (`js/regiones.js`, `js/expedicion.js`)
 
 Segundo mapa del juego (896 m), al que se cruza por la puerta que hay fuera de la Ciudadela. Tiene tres aldeas, una para cada manera
-de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer:
+de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer. En la historia es el capítulo V: los gremios
+armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha despertado lo que enterraron. Se puede visitar desde el principio:
 
 | Aldea | Gremio y héroes | Maestro | Material | Señor |
 |---|---|---|---|---|
@@ -437,7 +444,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
-| `historia.js` | Los cinco capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `historia.js` | Los seis capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |
 | `apagadas.js` | Lo que se ve y se toca de esas seis: losas, leña, piedras, fuegos fatuos, oleadas y columnas de luz |

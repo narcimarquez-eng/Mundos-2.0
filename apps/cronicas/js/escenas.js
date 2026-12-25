@@ -27,11 +27,17 @@ export const ESCENAS = {
     { de: [-157, -153, 6], a: [-162.5, -163, 2.8], mira: [-170, -175, 2], texto: 'Con Gromak ha caído otro velo: el de la cripta donde duermen los Doce. Y no todos duermen.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Antes de subir, ven a verme. Ahí abajo hay alguien esperando un relevo que nunca llegó».' }
   ],
-  // V · El Umbral Roto
+  // V · Los tres gremios
   4: [
-    { de: [8, -52, 10], a: [4, -62, 6], mira: [0, -86, 14], texto: 'Orvan descansa al fin. De toda la guardia del Umbral, solo queda uno en su puesto.' },
+    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Orvan descansa al fin. De toda la guardia, solo queda uno en su puesto, y una cúpula lo encierra.' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Esa cúpula, su coraza, su mirada… No son obra nuestra. Las hicieron los gremios del otro valle».' },
+    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'Al otro lado de la puerta de piedra está su valle. Quien quiera subir a la cumbre tendrá que pasar por él.' }
+  ],
+  // VI · El Umbral Roto (la cúpula se deshace en el primer plano)
+  5: [
+    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Un gremio ha recordado lo que hizo. Y la cúpula de la cumbre reconoce su marca.' },
     { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado del Arco aguarda el Guardián Colosal. Cerraba el paso, hasta que la grieta lo volvió loco.' },
-    { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Lo hicimos nosotros. Darle descanso es un favor, y solo puedes hacérselo tú».' }
+    { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Le pedimos que no durmiera nunca. Darle descanso es un favor, y solo puedes hacérselo tú».' }
   ],
   // Los jefes de los Sellos, al resolver su prueba (jefes.js). `jefe`: el plano se encuadra donde esté
   raigon: [
@@ -64,6 +70,24 @@ export const ESCENAS = {
     { de: [8.6, 154.2, 2.1], a: [10.5, 152.7, 1.75], mira: [12.4, 149.2, 1.45], quien: 'rosario', texto: '«Escucha… Es la cascada. Vuelve a cantar, como cuando yo era niña».' },
     { de: [17, 150.6, 2], a: [15.9, 149, 1.75], mira: [12.6, 146.2, 1.45], quien: 'ermitano', texto: '«Esta noche nadie hace guardia. Hacía siglos que no podíamos decirlo».' },
     { de: [10, 154.5, 2.4], a: [14, 156, 7.5], mira: [10, 147, 1.5], miraA: [6.5, 140, 2.6], texto: 'Así se cerró el Umbral Roto. Y así empezó a contarse, en esta misma plaza, su crónica.' }
+  ]
+};
+
+// Quienes dirigen los gremios que han dado su marca también bajan a la plaza: dónde se ponen y el plano de cada uno
+export const MAESTROS_FINAL = {
+  pesada: { x: 6.2, z: 146, yaw: 0.5, plano: { de: [9.4, 149.9, 2], a: [8.3, 148.4, 1.7], mira: [6.2, 146, 1.5], quien: 'brunilda', texto: '«Esa coraza salió de mi fragua. Nunca me alegré tanto de ver rota una pieza nuestra».' } },
+  ligera: { x: 9.2, z: 144.4, yaw: 0.1, plano: { de: [7.4, 148.9, 2], a: [8, 147.6, 1.7], mira: [9.2, 144.4, 1.5], quien: 'leandra', texto: '«Le enseñamos a no cerrar nunca los ojos. Gracias por enseñarle a descansar».' } },
+  mago: { x: 15.4, z: 147.6, yaw: -0.2, plano: { de: [14.6, 152.2, 2], a: [15, 150.8, 1.7], mira: [15.4, 147.6, 1.5], quien: 'isaura', texto: '«Tejimos un escudo para que nadie entrara. Nadie pensó en quien se quedaba dentro».' } }
+};
+// El final con los maestros que hayan venido (clases), antes del último plano
+export const escenaFinal = clases => [...ESCENAS.final.slice(0, -1), ...clases.map(c => MAESTROS_FINAL[c].plano), ESCENAS.final[ESCENAS.final.length - 1]];
+
+// La primera vez que se entra en otro mapa (regiones.js)
+export const LLEGADAS = {
+  gremios: [
+    { de: [34, 96, 26], a: [18, 80, 14], mira: [0, 48, 4], texto: 'De este cruce salieron un día las armas de los Doce Guardianes. Y las de alguien mucho más grande.' },
+    { de: [-196, -140, 30], a: [-208, -152, 20], mira: [-245, -190, 6], texto: 'El Yunque forjó las corazas. El Halcón enseñó a mirar. El Velo tejió los Sellos.' },
+    { de: [76, -314, 12], a: [67, -324, 6], mira: [55, -340, 3], texto: 'Luego lo enterraron todo y callaron. La grieta también ha llegado hasta aquí, y lo está despertando.' }
   ]
 };
 

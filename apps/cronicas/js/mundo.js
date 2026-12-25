@@ -425,9 +425,10 @@ export class MundoAventura {
     return abiertos;
   }
 
-  abrirUmbral() {
+  // cima: también la cúpula de la cumbre (historia.js, cimaAbierta)
+  abrirUmbral(cima = true, espera = 0) {
     if (this.barreraArco) { this.vfx.disolverBarrera(this.barreraArco); this.barreraArco = null; }
-    if (this.barreraCima) { this.vfx.disolverBarrera(this.barreraCima); this.barreraCima = null; }
+    if (cima && this.barreraCima) { this.vfx.disolverBarrera(this.barreraCima, espera); this.barreraCima = null; }
   }
 
   cerrarArena(v) {
@@ -444,7 +445,7 @@ export class MundoAventura {
         const k = 66.5 / (d || 1);
         pos.x = this.portal.x + dx * k; pos.z = -195 + dz * k;
         vel.x = dx / (d || 1) * 6; vel.z = dz / (d || 1) * 6;
-        empuje = true;
+        empuje = this.tocaCima = true;
       }
     }
     for (const v of Object.values(this.velos)) {
@@ -462,10 +463,10 @@ export class MundoAventura {
   }
 
   // Cristales de Enlace (fase 2 del jefe)
-  crearEnlaces(jefe) {
+  crearEnlaces(jefe, n = 3) {
     this.quitarEnlaces();
-    for (let i = 0; i < 3; i++) {
-      const a = i / 3 * Math.PI * 2 + 0.5;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + 0.5;
       const x = this.arena.x + Math.cos(a) * (this.arena.r - 5), z = this.arena.z + Math.sin(a) * (this.arena.r - 5);
       const y = this.alturaEn(x, z);
       const g = new THREE.Group(); g.position.set(x, y, z);
@@ -617,7 +618,7 @@ export class MundoAventura {
     for (const b of this.pebeteros) b.t = 0;
     this.secuenciaDemo = null; this._hazGastado = 0; this.duelo = null; this.callar();
     this.sincronizarVelos(partida);
-    if (!this.barreraArco && !Object.values(partida.sellos).every(Boolean)) this._crearBarreras();
+    if (!this.barreraArco && !Object.values(partida.sellos).every(Boolean)) { if (this.barreraCima) this.vfx.disolverBarrera(this.barreraCima); this._crearBarreras(); }
     if (partida.sellos.bosque) partida.totems.resuelto = true;
   }
 

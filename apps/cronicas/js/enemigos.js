@@ -297,6 +297,7 @@ export class GestorEnemigos {
     this.bolas = []; // bolas de fuego de la dragona y rocas del Guardián
     this.ondas = []; // ondas sísmicas del Guardián que aún viajan
     this.multVida = 1; // dificultad
+    this.ayuda = { dano: 1, aviso: 1 }; // lo que enseñan los gremios sobre el Guardián Colosal (gremios.js)
     this.foco = null; // hacia dónde mira la cámara en una escena, aunque el jugador esté lejos
     this.grupo = new THREE.Group(); this.grupo.name = 'aventura-enemigos';
     this.mundo = null; // MundoAventura: lo que los jefes de los Sellos usan de su prueba
@@ -411,6 +412,7 @@ export class GestorEnemigos {
       return false;
     }
     if (e.def.sello && !(dano = filtroJefe(this, e, dano))) return false;
+    if (e.tipo === 'guardian') dano *= this.ayuda.dano;
     e.vida -= dano;
     if (this.al.golpe) this.al.golpe(e, dano, !!critico, fuente);
     const alto = e.modelo.userData.altura;
@@ -1308,7 +1310,7 @@ export class GestorEnemigos {
 
   _iniciarAtaqueJefe(e, tipo, jugador, rapido) {
     e.estado = 'prepara'; e.tEstado = 0;
-    const dur = (tipo === 'barrido' ? 1.25 : tipo === 'sismo' ? 1.4 : 1.1) * rapido;
+    const dur = (tipo === 'barrido' ? 1.25 : tipo === 'sismo' ? 1.4 : 1.1) * rapido * this.ayuda.aviso;
     if (tipo === 'lluvia') { e.ataqueActual = { tipo, dur: 1.1 }; if (this.audio) this.audio.rugido(); return; }
     e.ataqueActual = { tipo, dur };
     if (tipo === 'barrido') e.telegrafo = this.vfx.telegrafo(e.pos.x, e.pos.z, { radio: 8.5, arco: Math.PI * 1.1, yaw: e.yaw, dur, color: '#ff9a2e' });

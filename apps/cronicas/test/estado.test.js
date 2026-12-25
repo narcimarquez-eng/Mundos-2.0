@@ -83,7 +83,7 @@ test('aventura: braseros, objetivos y guardado ida y vuelta', async () => {
   partida.sellos.bastion = true; partida.sellos.bosque = true; partida.sellos.cascada = true;
   assert.strictEqual(S.sellosActivos(partida), 3);
   const { objetivo } = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'historia.js')).href);
-  assert.match(objetivo(partida).texto, /Ermitaño/); Object.assign(partida.cripta, { visitada: true, jefe: true, contada: true });
+  assert.match(objetivo(partida).texto, /Ermitaño/); Object.assign(partida.cripta, { visitada: true, jefe: true, contada: true }); assert.match(objetivo(partida).texto, /puerta de los Gremios/); partida.armaduras.mago = 1; partida.gremios.mago.hechos = 3;
   assert.match(objetivo(partida).texto, /Arco de los Titanes/);
   assert.match(objetivo(partida, 'jefe2').texto, /Cristales de Enlace/);
   const j = S.crearEstadoJugador(); j.viales = 1; j.esencia = 42.4;

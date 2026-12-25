@@ -365,6 +365,7 @@ export function crearPartida() {
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
     ...armadurasNuevas(), // grado de cada gremio, materiales y lo que viste cada héroe (armaduras.js)
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
+    porVer: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
     lugar: 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
     cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
     notas: [],
@@ -404,6 +405,7 @@ export function deserializarPartida(texto) {
     p.cripta = sanearCripta(o.cripta);
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
     sanearLugar(p, o);
+    p.porVer = Number.isInteger(o.porVer) ? o.porVer : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero

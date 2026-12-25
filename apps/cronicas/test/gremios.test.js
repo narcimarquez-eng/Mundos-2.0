@@ -51,6 +51,14 @@ test('gremios: tres contratos por aldea, y con los tres señores vencidos se abr
   assert.deepStrictEqual(S.deserializarPartida(S.serializarPartida(p, null, null)).gremios, p.gremios);
 });
 
+test('gremios: cada señor vencido da su secreto, y cada secreto ayuda contra el Guardián Colosal', async () => {
+  const G = await js('gremios.js'), S = await js('estado.js'), p = S.crearPartida(), hechos = c => { p.gremios[c] = { hechos: 2, activo: true, n: 1 }; p.armaduras[c] = 1; return G.hablarMaestro(p, c); };
+  assert.deepStrictEqual(G.ayudas(p), { dano: 1, aviso: 1, enlaces: 3 });
+  assert.ok(hechos('pesada').secreto); assert.ok(G.ayudas(p).dano > 1 && G.ayudas(p).enlaces === 3); assert.ok(hechos('ligera').secreto); assert.ok(G.ayudas(p).aviso > 1);
+  p.jefeDerrotado = true; assert.strictEqual(hechos('mago').secreto, null, 'con el Guardián vencido ya no hace falta'); assert.strictEqual(G.ayudas(p).enlaces, 2); assert.strictEqual(G.secretos(p).length, 3);
+  assert.strictEqual(S.deserializarPartida(S.serializarPartida({ ...p, porVer: 5 })).porVer, 5); assert.strictEqual(S.deserializarPartida(S.serializarPartida({ ...p, porVer: 'x' })).porVer, null);
+});
+
 test('mapas: cada uno guarda lo suyo, y las partidas de antes están en el reino', async () => {
   const R = await js('regiones.js'), S = await js('estado.js'), p = S.crearPartida();
   Object.assign(p, { hogueras: ['hoguera_aldea'], ultimaHoguera: 'hoguera_aldea', regiones: ['valle'], marca: { x: 1, z: 2 } });
