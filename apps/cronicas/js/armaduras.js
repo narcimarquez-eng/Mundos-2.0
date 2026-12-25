@@ -145,10 +145,12 @@ const ANIMACION = {
   espada: { golpes: g(0.26, 0.45, 0.82), lanzar: LANZAR }, mandoble: { golpes: g(1.06, 0.45, 0.82, 0.2), lanzar: LANZAR }, hojas: { golpes: g(0.24, 0.58, 1.53), lanzar: LANZAR }, baston: { golpes: g(0.26, 0.45, 0.82), lanzar: LANZAR },
   arco: { golpes: [{ clip: 'tiro', impacto: 2.35, adelanto: 0.12, velocidad: 4 }], lanzar: { clip: 'tiro', desde: 2.1, velocidad: 1.6 } }
 };
+// Los clips de los conjuntos dan pasos más cortos que los de los héroes: con esto los pies no patinan (jugador.js)
+const MARCHA = { andar: 1.2, topeAndar: 2.4, correr: 5.6, topeCorrer: 1.9, corre: 2.9 };
 export function modelosConjuntos() {
   const base = new URL('../modelos/conjuntos/', import.meta.url).href;
   return Object.fromEntries(Object.entries(CONJUNTOS).filter(([, c]) => !c.de).map(([id, c]) => ['conjunto_' + id, {
-    url: base + id + '.glb', altura: c.clase === 'pesada' ? 1.86 : 1.76, mide: 2.05, centrarCadera: true, aparte: true, capa: false, aura: c.aura, nombre: c.nombre, arma: c.arma, animacion: ANIMACION[c.arma]
+    url: base + id + '.glb', altura: c.clase === 'pesada' ? 1.86 : 1.76, mide: 2.05, centrarCadera: true, aparte: true, capa: false, aura: c.aura, nombre: c.nombre, arma: c.arma, animacion: { ...ANIMACION[c.arma], marcha: MARCHA }
   }]));
 }
 export const fotoConjunto = id => new URL(`../modelos/conjuntos/${id}.webp`, import.meta.url).href;
