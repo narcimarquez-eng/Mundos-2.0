@@ -53,6 +53,7 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 | Espacio | Saltar |
 | Alt / Ctrl | Esquiva con invulnerabilidad (i-frames de 0,36 s). Se recomienda Alt: algunos navegadores reservan Ctrl+W |
 | Clic izquierdo | Combo de espada rúnica de 3 golpes (el 3.º es una estocada fuerte). Un tajo bien medido devuelve los orbes de los acólitos |
+| 1 · 2 · 3 | Habilidades del arma que llevas |
 | Clic derecho | Lanza Arcana: daño a distancia, interrumpe los casteos y activa puzles (tótems, cristales, braseros) |
 | Tab / clic central | Fijar objetivo |
 | Q | Sobrecarga Rúnica (con la esencia llena): onda expansiva y daño ×1,85 durante 9 s |
@@ -69,24 +70,39 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 ### Personaje (`js/personajes.js`)
 
-En el título y en la pausa, «Personaje» permite elegir el héroe: **Caballero Rúnico**, **Soldado de la Guardia**, **Mago Elfo** o
-**Guerrero León** (armadura negra y dorada con la espada larga del Soldado), **Caballero Dragón**, **Arquera del Alba**,
-**Sombra Carmesí** o **Tejedora de Vitral**.
-El cambio es inmediato y se guarda en el navegador. Cada uno tiene su estilo (`ESTILOS` en `js/estado.js`):
+En el título y en la pausa, «Personaje» permite elegir entre los cuatro héroes que se ponen las armaduras de los gremios. El cambio es
+inmediato y se guarda en el navegador. Cada uno tiene su cara, sus armas (`ARMAS_DE` en `js/armaduras.js`) y su estilo (`ESTILOS` en
+`js/estado.js`), y solo se pone conjuntos hechos para sus armas:
 
-| Héroe | Estilo |
-|---|---|
-| Caballero Rúnico | Recibe un 15 % menos de daño |
-| Soldado de la Guardia | +25 de aliento, tajos un 20 % más baratos y contraataque ×2 (los demás, ×1,6) |
-| Mago Elfo | Lanza Arcana +50 % de daño y −30 % de coste; −15 de vida y −15 % de espada |
-| Guerrero León | Espada +20 % y +15 de vida; Lanza Arcana −20 % |
-| Caballero Dragón | Mandoble: espada +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
-| Arquera del Alba | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
-| Sombra Carmesí | Dos dagas: un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
-| Tejedora de Vitral | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y espada −15 % |
+| Héroe | Gremio | Arma | Estilo |
+|---|---|---|---|
+| Darian, Caballero Dragón | Yunque | Mandoble (y espada, con las armaduras de grado D, C y B) | Espada +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
+| Aelis, Arquera del Alba | Halcón | Arco | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
+| Zuri, Sombra Carmesí | Halcón | Hojas gemelas | Un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
+| Lyra, Tejedora de Vitral | Velo | Bastón | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y golpes −15 % |
+
+El Caballero Rúnico, el Soldado, el Guerrero León y el Mago Elfo ya no se eligen: `RELEVO` pasa sus partidas a Darian (los tres primeros) y a Lyra,
+con el grado, las mejoras y, si pueden llevarla, la armadura que tenían puesta.
 
 Las mejoras, los ecos y las reliquias son de la partida, no del héroe. Al abrirlo en el título aparece una vitrina con el héroe en reposo. Solo se descarga
 el modelo elegido; los demás se descargan cuando los eliges.
+
+### Habilidades (`js/habilidades.js`)
+
+Tres por arma, con las animaciones, los nombres y los colores del estudio de Armaduras-glb. Dependen del arma que se lleva puesta. Se lanzan con
+**1**, **2** y **3** o con los tres botones de color en táctil. Cada una gasta aliento y tarda en volver; su daño sube con el grado del gremio
+y con las mejoras de la hoguera (Filo rúnico, o Saber arcano con el bastón).
+
+| Arma | 1 (6–9 s) | 2 (10–13 s) | 3 (23–25 s) |
+|---|---|---|---|
+| Espada | Corte Relámpago: un tajo que vuela y atraviesa | Asalto Relámpago: tres golpes a la carrera | Espada Celestial: cae sobre el enemigo y quienes le rodean |
+| Mandoble | Tajo Titánico: dos barridos que queman | Onda de Titanio: media luna ancha que atraviesa | Hendidura Colosal: parte el suelo a su alrededor |
+| Arco | Flecha Glacial: estalla en hielo y ralentiza | Descarga de Meteoros: cinco flechas de fuego | Lluvia Prisma: flechas sobre toda una zona |
+| Hojas | Paso de Sombra: aparece a su espalda | Zigzag Relámpago: salta de un enemigo a otro | Ráfaga Sombría: seis cortes a su alrededor |
+| Bastón | Cañón Solar: rayo que atraviesa y gira | Lluvia de Meteoros: cinco, y queman | Supernova Astral: estalla alrededor |
+
+Van a quien esté fijado o, si no, al que esté más cerca y de frente. Un golpe no las corta; la esquiva, sí. Los números están en `HABILIDADES`,
+lo que hace cada `tipo` en `js/habilidades-escena.js` y las animaciones en `modelos/habilidades/<arma>.glb` (35–65 KB, solo huesos).
 
 ### Calidad gráfica (`js/calidad.js`)
 
@@ -271,9 +287,9 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 
 | Aldea | Gremio y héroes | Maestro | Material | Señor |
 |---|---|---|---|---|
-| Peñahierro | Yunque: Caballero Rúnico, Soldado, León y Dragón | Brunilda | Hierro negro | Magmor, que hace llover rocas |
-| Hondarama | Halcón: Arquera y Sombra | Leandra | Cuero curtido | Asterón, que embiste y se aturde contra las piedras |
-| Torrevela | Velo: Mago Elfo y Tejedora | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
+| Peñahierro | Yunque: Darian | Brunilda | Hierro negro | Magmor, que hace llover rocas |
+| Hondarama | Halcón: Aelis y Zuri | Leandra | Cuero curtido | Asterón, que embiste y se aturde contra las piedras |
+| Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
 - **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D; los demás los forja el
   armero con ecos y material, y cada uno pide un contrato más. El SR pide además los tres señores vencidos. Lo que mejora cada grado
@@ -286,7 +302,7 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Para añadir… | Se hace |
 |---|---|
 | un enemigo | `node tools/enemigos/traer.mjs <kit-web> <id>`, su ficha en `BESTIAS` (`js/bestiario.js`) y su sitio en `bestias` del mapa. Cómo se mueve y golpea ya está en `js/bestias-ia.js` |
-| un conjunto | se exporta con `herramientas/heroes/`, va a `modelos/conjuntos/<id>.glb` con su foto `.webp` y se apunta en `CONJUNTOS` |
+| un conjunto | se exporta con `herramientas/heroes/` y la cara del héroe que lleva esa arma, va a `modelos/conjuntos/<id>.glb` con su foto `.webp` y se apunta en `CONJUNTOS` |
 | un contrato | una entrada más en `contratos` de `js/gremios.js` (`GREMIOS`) |
 | un vecino | una entrada en `GENTE_VALLE` (`js/valle.js`) |
 | otro mapa | su Blueprint en `mundo/`, una entrada en `MAPAS` (`js/regiones.js`) y una puerta que lleve a él. Lo abre `ModoRegion` (`js/expedicion.js`), que hereda del reino el combate, el HUD, las hogueras y el guardado |
@@ -437,9 +453,10 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `comercio.js` | Lógica pura del puesto de Samir y la herrería de Bruno: precios, comidas, rumores, runas y su guardado |
 | `audio.js` | Web Audio procedural: música (`js/musica-generativa.js`), viento, pads, tajos, impactos, cristales, rugidos, fanfarria |
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
-| `jugador.js` | Héroe animado (Caballero Rúnico `modelos/caballero.glb`, Soldado de la Guardia `modelos/soldado.glb`, Mago Elfo `modelos/elfo_mago.glb`, Guerrero León `modelos/guerrero_leon.glb` o los cuatro de `herramientas/heroes/`, un clip por acción del combate: `CLIPS_CABALLERO` y lo que cambie `animacion` en `MODELOS`) con capa procedural en el caballero; si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
+| `jugador.js` | Héroe animado (los cuatro de `herramientas/heroes/` y sus armaduras, un clip por acción del combate: `CLIPS_HEROE` y lo que cambie `animacion` en `MODELOS`); si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
 | `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
+| `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
@@ -507,11 +524,12 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/jabali.glb`, `oso.glb`, `ciervoEspectral.glb` | Fieras corrompidas | Jabalí, oso pardo y ciervo rojo de [animaJS](https://github.com/maxliebscher/animaJS) (MIT, © 2026 maxliebscher; `modelos/LICENCIA-animaJS.txt`), mutados y horneados con [`tools/animales/`](../../tools/animales/hornear.mjs): 8.000 triángulos, 0,3 MB cada uno |
 | `modelos/{curro,rosario,ermitano}.glb` | Vecinos | Del estudio de Armaduras-glb (caras de MakeHuman, CC0; pelo y ropa del propio proyecto): una malla con ocho huesos y dos materiales, 40 000–46 000 triángulos, 0,7–0,8 MB cada uno. Ver [`herramientas/aldeanos/`](herramientas/aldeanos/README.md) |
 | `../../assets/models/habitantes/{guardia,herrero,panadera,mercader,mozo,tejedora,carretero,hortelana}.glb` | Gente de la Ciudadela | Del mismo estudio: con piernas, 17 000–23 000 triángulos y otra malla de 2 400 para verlos de lejos, 0,3–0,4 MB cada uno. Se descargan con el juego ya en marcha |
-| `modelos/soldado.glb` | **Jugador** (alternativo): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
-| `modelos/elfo_mago.glb` | **Jugador** (alternativo): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
-| `modelos/guerrero_leon.glb` | **Jugador** (alternativo): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |
-| `modelos/{caballero_dragon,arquera_alba,sombra_carmesi,maga_vitral}.glb` | **Jugador** (alternativos) | Del estudio de Armaduras-glb: 230 000–420 000 triángulos en 40 piezas → 45 000–48 000 en una malla con esqueleto y dos materiales, 0,9–1 MB cada uno. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
-| `modelos/caballero.glb` | **Jugador**: Caballero Rúnico | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
+| `modelos/soldado.glb` | Sin usar (era jugable): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
+| `modelos/elfo_mago.glb` | Sin usar (era jugable): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
+| `modelos/guerrero_leon.glb` | Sin usar (era jugable): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |
+| `modelos/{caballero_dragon,arquera_alba,sombra_carmesi,maga_vitral}.glb` | **Jugador** | Del estudio de Armaduras-glb: 230 000–420 000 triángulos en 40 piezas → 45 000–48 000 en una malla con esqueleto y dos materiales, 0,9–1 MB cada uno. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
+| `modelos/habilidades/*.glb` | Animaciones de las habilidades | Del mismo estudio, solo esqueleto y clips; las comparten todos los conjuntos de cada arma |
+| `modelos/caballero.glb` | Sin usar en el juego (era jugable); `componer.mjs` toma de él la animación de muerte | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
 
 Los cinco modelos base (enemigos y Caballero Rúnico) están comprimidos con [`herramientas/comprimir-modelo.mjs`](herramientas/comprimir-modelo.mjs):
 de 5,0 a 1,6 MB, con la misma geometría, huesos y clips.

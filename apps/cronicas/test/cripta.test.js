@@ -51,7 +51,7 @@ test('se guarda y se carga; las partidas de antes y los datos rotos empiezan de 
 });
 
 test('las reliquias de la Cripta: un vial más, y levantarse una vez hasta descansar', async () => {
-  const S = await js('estado.js'), a = S.crearEstadoJugador({}, 'soldado'), b = S.crearEstadoJugador({ reliquias: ['caliz', 'vela'] }, 'soldado');
+  const S = await js('estado.js'), a = S.crearEstadoJugador({}), b = S.crearEstadoJugador({ reliquias: ['caliz', 'vela'] });
   assert.strictEqual(b.vialesMax, a.vialesMax + 1);
   S.recibirDano(a, 9999); assert.ok(a.muerto);
   S.recibirDano(b, 9999); assert.ok(!b.muerto && b.velaUsada); assert.strictEqual(b.vida, Math.round(b.vidaMax / 2)); assert.ok(b.iframes > 1);

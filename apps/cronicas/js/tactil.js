@@ -2,7 +2,7 @@
 // - Mitad izquierda: joystick analógico flotante (aparece donde se apoya el pulgar); empujado al borde, corre.
 // - Mitad derecha: arrastrar gira la cámara.
 // - Botones de acción abajo a la derecha: espada (mantener = combo), esquiva, salto, lanza, fijar, Sobrecarga,
-//   vial e interactuar.
+//   vial, interactuar y las tres habilidades del arma.
 // Se activa sola en pantallas táctiles (puntero «coarse»), al primer toque o con ?tactil=1 en la URL.
 // Sin Three.js: devuelve el vector de movimiento y emite acciones con los mismos nombres que el teclado.
 
@@ -15,13 +15,16 @@ const BOTONES = [
   { acc: 'sobrecarga', ico: '✴', txt: 'Sobrecarga', clase: 'av-t-sobrecarga' },
   { acc: 'vial', ico: '⚗', txt: 'Vial', clase: 'av-t-vial' },
   { acc: 'usar', ico: '✋', txt: 'Usar', clase: 'av-t-usar' },
+  { acc: 'hab1', ico: '1', txt: 'Primera habilidad', clase: 'av-t-hab av-t-hab1' },
+  { acc: 'hab2', ico: '2', txt: 'Segunda habilidad', clase: 'av-t-hab av-t-hab2' },
+  { acc: 'hab3', ico: '3', txt: 'Tercera habilidad', clase: 'av-t-hab av-t-hab3' },
   { acc: 'montar', ico: '🐴', txt: 'Poni', clase: 'av-t-montar' }
 ];
 
 export const CONTROLES_TACTILES = [
   ['Joystick (izquierda)', 'Moverse · al borde, correr'], ['Arrastrar (derecha)', 'Girar la cámara'],
   ['⚔', 'Espada rúnica (mantén pulsado para el combo)'], ['💨', 'Esquiva; justo a tiempo, contraataque'], ['⤒', 'Saltar'],
-  ['✦', 'Lanza Arcana (activa puzles)'], ['◎', 'Fijar objetivo'], ['✴', 'Sobrecarga Rúnica (esencia llena)'],
+  ['✦', 'Lanza Arcana (activa puzles)'], ['Los tres de color', 'Habilidades de tu arma; el número es lo que tardan en volver'], ['◎', 'Fijar objetivo'], ['✴', 'Sobrecarga Rúnica (esencia llena)'],
   ['⚗', 'Vial de Éter'], ['✋', 'Interactuar · hablar · hogueras · cofres'], ['🐴', 'Llamar al poni · montar y desmontar'], ['🗺', 'Mapa del reino'], ['⛶', 'Pantalla completa'], ['☰ Menú', 'Pausa · volver al título']
 ];
 
@@ -61,6 +64,12 @@ function el(tag, clase, html) {
   if (clase) e.className = clase;
   if (html != null) e.innerHTML = html;
   return e;
+}
+
+// Botón de habilidad: lo que le queda de recarga se ve como un sector oscuro con los segundos (también en hud.js)
+export function marcarRecarga(b, k, s, sin, lista) {
+  b.style.setProperty('--k', k); b.dataset.s = s; b.classList.toggle('av-recarga', k > 0); b.classList.toggle('av-sin', !!sin);
+  if (lista) { b.classList.remove('av-lista'); void b.offsetWidth; b.classList.add('av-lista'); }
 }
 
 export class ControlesTactiles {
@@ -118,6 +127,14 @@ export class ControlesTactiles {
   // Resalta el botón de interactuar cuando hay algo cerca
   setUsable(v) { this.botones.usar.classList.toggle('av-t-listo', !!v); }
   setSobrecargaLista(v) { this.botones.sobrecarga.classList.toggle('av-t-listo', !!v); }
+
+  // Las tres del arma que se lleva (habilidades.js) y el icono de su ataque normal
+  setHabilidades(l, icono) {
+    l.forEach((h, i) => { const b = this.botones['hab' + (i + 1)]; b.querySelector('span').textContent = h.icono; b.style.setProperty('--c', h.color); b.title = h.nombre; b.setAttribute('aria-label', h.nombre); });
+    this.botones.golpe.querySelector('span').textContent = icono;
+  }
+  // k: parte de la recarga que queda; s: segundos; sin: no hay aliento; lista: acaba de quedar lista
+  setRecarga(i, k, s, sin, lista) { marcarRecarga(this.botones['hab' + (i + 1)], k, s, sin, lista); }
 
   soltar() {
     this._joy = null; this._mira = null; this._mantener.clear();

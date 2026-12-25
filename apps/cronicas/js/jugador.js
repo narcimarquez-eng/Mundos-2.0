@@ -7,9 +7,9 @@ import { PONI, posturaJinete } from './montura.js';
 
 const GRAV = 22, BLANCO = new THREE.Color('#ffffff');
 
-// Clips del caballero animado (caballero.glb) para cada acción. impacto: segundo del clip en que la espada golpea
+// Clips de los héroes para cada acción (cada uno cambia los suyos en MODELOS, modelos.js). impacto: segundo del clip en que la espada golpea
 // (medido sobre el clip); el golpe se reproduce desde impacto − adelanto para que coincida con la ventana de daño.
-const CLIPS_CABALLERO = {
+const CLIPS_HEROE = {
   golpes: [
     { clip: 'normal_slash', impacto: 0.24, adelanto: 0.13 },
     { clip: 'normal_heavy', impacto: 0.43, adelanto: 0.13 },
@@ -89,7 +89,7 @@ export function crearCaballeroAnimado(datos) {
     aura.push(o.material);
   });
   // no enumerable: Object3D.clone() copia userData con JSON y aquí hay referencias circulares (esqueleto, mezclador)
-  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, clips: { ...CLIPS_CABALLERO, ...datos.def.animacion }, runas, original, aura, colorAura: datos.def.aura || '#ff7a1e' }, enumerable: false });
+  Object.defineProperty(raiz.userData, 'animado', { value: { anim, capa, tela, clips: { ...CLIPS_HEROE, ...datos.def.animacion }, runas, original, aura, colorAura: datos.def.aura || '#ff7a1e' }, enumerable: false });
   return raiz;
 }
 
@@ -222,6 +222,7 @@ export class Jugador {
     this.caido = false;       // animación de muerte
     this.celebrando = 0;      // s de animación de victoria
     this._tSobrecarga = 0;
+    this.habilidad = null; // { h, n, t, dur, yaw, impulso: { x, z } | null }: la que está haciendo (habilidades-escena.js)
     this._ataqueAnim = null;
     this._aturdidoPrev = 0;
     this._golpeAnim = 0;
@@ -231,7 +232,7 @@ export class Jugador {
     const y = this.sdk ? this.sdk.alturaSueloBajo(x, 9999, z, 0.45, 999).altura : this.E.alturaEn(this.esc, x, z);
     this.pos.set(x, Number.isFinite(y) ? y : this.E.alturaEn(this.esc, x, z), z);
     this.vel.set(0, 0, 0);
-    this.caido = false; this.celebrando = 0;
+    this.caido = false; this.celebrando = 0; this.habilidad = null;
     if (yaw != null) this.yaw = yaw;
     this.modelo.position.copy(this.pos);
     this.modelo.rotation.y = this.yaw;
@@ -244,11 +245,11 @@ export class Jugador {
     const E = this.E;
     let mx = input.mx, mz = input.mz, mag = input.mag;
     if (this.aturdido > 0) { this.aturdido -= dt; mag = 0; }
-    const atacando = !!this.ataque;
+    const hab = this.habilidad, atacando = !!this.ataque || !!hab;
     // a caballo no se gasta aliento: corre el poni
     const mont = this.montado, correr = input.correr && (mont || estado.estamina > 1) && mag > 0.1 && !atacando && this.bebiendo <= 0;
     let velMax = (mont ? (correr ? PONI.galope : PONI.paso) : correr ? 10.2 : 5.8) * mag;
-    if (atacando) velMax *= this.ataque.paso === 2 ? 0.15 : 0.3;
+    if (atacando) velMax *= hab ? 0.12 : this.ataque.paso === 2 ? 0.15 : 0.3;
     if (this.bebiendo > 0) { velMax *= 0.4; this.bebiendo -= dt; }
     if (this.lanzando > 0) { velMax *= 0.45; this.lanzando -= dt; }
 
@@ -257,6 +258,7 @@ export class Jugador {
       const k = this.dash > 0.08 ? 1 : 0.5;
       this.vel.x = this.dashDir.x * 24 * k;
       this.vel.z = this.dashDir.z * 24 * k;
+    } else if (hab && hab.impulso) { this.vel.x = hab.impulso.x; this.vel.z = hab.impulso.z;
     } else {
       const acel = this.enSuelo ? (mont ? 3.2 : 16) : 5;
       const kv = 1 - Math.exp(-acel * dt);
@@ -265,7 +267,7 @@ export class Jugador {
     }
 
     // Estocada: pequeño avance
-    if (atacando && this.ataque.paso === 2 && this.ataque.t > 0.1 && this.ataque.t < 0.25) {
+    if (this.ataque && this.ataque.paso === 2 && this.ataque.t > 0.1 && this.ataque.t < 0.25) {
       const f = this.adelante(); this.vel.x += f.x * 30 * dt; this.vel.z += f.z * 30 * dt;
     }
 
@@ -339,12 +341,12 @@ export class Jugador {
     if (this.dashDir.lengthSq() < 0.01) this.adelante(this.dashDir).multiplyScalar(-1);
     this.dashDir.normalize();
     this.dash = 0.24;
-    this.ataque = null; this.colaCombo = false;
+    this.ataque = null; this.colaCombo = false; this.habilidad = null;
   }
 
   // Combo de 3 golpes: devuelve true si empieza un golpe nuevo
   iniciarGolpe() {
-    if (this.dash > 0 || this.bebiendo > 0) return false;
+    if (this.dash > 0 || this.bebiendo > 0 || this.habilidad) return false;
     if (this.ataque) {
       if (this.ataque.paso < 2 && this.ataque.t > this.ataque.dur * 0.35) { this.colaCombo = true; }
       return false;
@@ -406,7 +408,7 @@ export class Jugador {
   }
 
   // Animaciones de una sola vez que pide el juego
-  morir() { this.caido = true; this.ataque = null; }
+  morir() { this.caido = true; this.ataque = null; this.habilidad = null; }
   celebrar(dur) { this.celebrando = dur || 3; }
 
   setSobrecarga(v) {
@@ -501,6 +503,10 @@ export class Jugador {
     if (!a) this._ataqueAnim = null;
     if (this.caido) anim.reproducir('Death', { unaVez: true, fundido: 0.12 });
     else if (this.celebrando > 0) anim.reproducir('victory', { fundido: 0.3 });
+    else if (this.habilidad) {
+      const q = this.habilidad, nueva = this._habAnim !== q; this._habAnim = q;
+      anim.reproducir('h' + q.n, { unaVez: true, reiniciar: nueva, fundido: 0.1, velocidad: q.h.vel, desde: q.h.desde });
+    }
     else if (a) {
       if (this._ataqueAnim !== a) {
         this._ataqueAnim = a;

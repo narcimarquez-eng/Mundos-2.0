@@ -9,22 +9,22 @@ import { opcionales } from '../js/historia.js';
 const rica = (ecos = 5000) => Object.assign(crearPartida(), { ecos });
 
 test('Samir: los frascos suman viales, cuestan más cada vez y se acaban', () => {
-  const p = rica(costeFrasco(0) - 1), base = crearEstadoJugador(p, 'soldado').vialesMax;
+  const p = rica(costeFrasco(0) - 1), base = crearEstadoJugador(p).vialesMax;
   assert.equal(comprarFrasco(p), false); assert.equal(p.ecos, costeFrasco(0) - 1);
   p.ecos = 5000;
   for (let i = 0; i < FRASCOS_MAX; i++) { const antes = p.ecos; assert.ok(comprarFrasco(p)); assert.equal(antes - p.ecos, costeFrasco(i)); }
   assert.equal(comprarFrasco(p), false);
-  assert.equal(crearEstadoJugador(p, 'soldado').vialesMax, base + FRASCOS_MAX);
+  assert.equal(crearEstadoJugador(p).vialesMax, base + FRASCOS_MAX);
 });
 
 test('Samir: la comida sube lo suyo, no se acumula y se pasa', () => {
-  const p = rica(), j = crearEstadoJugador(p, 'soldado'), b = { vida: j.vidaMax, al: j.estaminaMax, d: danoGolpe(j, 0) };
-  assert.ok(comprarComida(p, 'estofado')); recalcularJugador(j, p, 'soldado');
+  const p = rica(), j = crearEstadoJugador(p), b = { vida: j.vidaMax, al: j.estaminaMax, d: danoGolpe(j, 0) };
+  assert.ok(comprarComida(p, 'estofado')); recalcularJugador(j, p);
   assert.equal(j.vidaMax, b.vida + COMIDAS.estofado.vida); assert.equal(j.vida, j.vidaMax);
-  assert.ok(comprarComida(p, 'guindillas')); recalcularJugador(j, p, 'soldado');
+  assert.ok(comprarComida(p, 'guindillas')); recalcularJugador(j, p);
   assert.equal(j.vidaMax, b.vida); assert.ok(danoGolpe(j, 0) > b.d);
   assert.equal(digerir(p, DURA_COMIDA - 1), false); assert.equal(digerir(p, 2), true); assert.equal(digerir(p, 1), false);
-  recalcularJugador(j, p, 'soldado');
+  recalcularJugador(j, p);
   assert.equal(danoGolpe(j, 0), b.d); assert.equal(j.vida, b.vida);
   assert.equal(comprarComida(p, 'nada'), false);
 });

@@ -13,6 +13,8 @@ import { AudioAventura } from './audio.js';
 import { VFX } from './vfx.js';
 import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, cargarModelo, liberarModelos, ModeloAnimado } from './modelos.js';
+import { HabilidadesHeroe } from './habilidades-escena.js';
+import { habilidadesDe } from './habilidades.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
 import { GestorEnemigos, CAMPEONES, crearFlecha } from './enemigos.js';
 import { HUD } from './hud.js';
@@ -35,7 +37,7 @@ import { Favores } from './favores-escena.js';
 import { Cripta } from './cripta-escena.js';
 import { claveGuardado, DIRECTOS } from './directo.js';
 import { MAPAS, cambiarMundo } from './regiones.js';
-import { CLASES, claseDe, gradoDe, modeloDe } from './armaduras.js';
+import { CLASES, claseDe, gradoDe, modeloDe, armaDe } from './armaduras.js';
 import { panelArmeria } from './gremios-escena.js';
 import { estadoCripta, aceptarCripta, contarCripta, DICHOS_CRIPTA, PAGA } from './cripta.js';
 import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
@@ -242,14 +244,15 @@ export class ModoAventura {
     } });
     navLista.then(n => { if (this.enemigos) this.enemigos.nav = n; if (this.gente) this.gente.nav = n; });
     this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
-    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this._vestido] || modelos[this.personaje] || modelos.caballero });
+    this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this._vestido] || modelos[this.personaje] });
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
+    this.tecnicas = new HabilidadesHeroe(this);
     this.cripta = new Cripta(this);
     // uno de cada criatura, solo mientras se preparan los materiales: así no hay tirón al empezar
     const muestra = new THREE.Group();
     for (const d of Object.values(modelos)) { const o = d.scene.clone(); o.position.set(0, -500, 0); muestra.add(o); }
-    this._muestras(muestra);
+    this._muestras(muestra); this.tecnicas.muestras(muestra);
     this.scene.add(muestra);
     await preparar(); // ahora, los personajes
     this.scene.remove(muestra); this._trasMuestras();
@@ -458,7 +461,7 @@ export class ModoAventura {
     for (const [obj, ev, fn, opt] of this._listeners) obj.removeEventListener(ev, fn, opt);
     this._listeners.length = 0;
     for (const l of this.lanzas) this._quitarLanza(l);
-    this.lanzas.length = 0;
+    this.lanzas.length = 0; if (this.tecnicas) this.tecnicas.limpiar();
     if (this.cripta) this.cripta.destruir();
     if (this.enemigos) this.enemigos.destruir();
     if (this.nav) this.nav.destruir();
@@ -581,7 +584,7 @@ export class ModoAventura {
     if (this.estado === 'juego') this.estado = 'pausa';
     if (enTitulo) this._verHeroe(true);
     const P = PERSONAJES[this.personaje], filas = Object.entries(PERSONAJES).map(([k, p]) => `<li data-op="${k}"${k === this.personaje ? ' class="av-sel"' : ''}><b>${p.nombre}</b></li>`).join('');
-    const html = `<ul class="av-calidad av-heroes">${filas}</ul><div class="av-ficha"><b>${P.nombre}</b><p>${P.desc}</p><p class="av-estilo">${ESTILOS[this.personaje].texto}</p><p class="av-estilo">${CLASES[claseDe(this.personaje)].nombre}${this._gradoTexto()}</p></div><p style="text-align:center;font-size:13px;opacity:.85">Al cambiar conservas mejoras, ecos y reliquias.</p>`;
+    const html = `<ul class="av-calidad av-heroes">${filas}</ul><div class="av-ficha"><b>${P.nombre}</b><p>${P.desc}</p><p class="av-estilo">${ESTILOS[this.personaje].texto}</p><ul class="av-hab-lista">${habilidadesDe(armaDe(this.partida || this.guardado, this.personaje)).map(h => `<li><i style="--c:${h.color}">${h.icono}</i><span><b>${h.nombre}</b> ${h.texto}</span></li>`).join('')}</ul><p class="av-estilo">${CLASES[claseDe(this.personaje)].nombre}${this._gradoTexto()}</p></div><p style="text-align:center;font-size:13px;opacity:.85">Al cambiar conservas mejoras, ecos y reliquias.</p>`;
     const elegir = async k => {
       if (k === this.personaje || this._cambiandoPersonaje) return;
       this._cambiandoPersonaje = true;
@@ -834,7 +837,7 @@ export class ModoAventura {
       if (e.repeat) { this.teclas.add(e.code); return; }
       this.teclas.add(e.code);
       if (this.estado !== 'juego') return;
-      const acc = { Space: 'saltar', AltLeft: 'esquiva', AltRight: 'esquiva', ControlLeft: 'esquiva', ControlRight: 'esquiva', Tab: 'fijar', KeyQ: 'sobrecarga', KeyR: 'vial', KeyE: 'usar', KeyV: 'vista', KeyH: 'montar' }[e.code];
+      const acc = { Space: 'saltar', AltLeft: 'esquiva', AltRight: 'esquiva', ControlLeft: 'esquiva', ControlRight: 'esquiva', Tab: 'fijar', KeyQ: 'sobrecarga', KeyR: 'vial', KeyE: 'usar', KeyV: 'vista', KeyH: 'montar', Digit1: 'hab1', Digit2: 'hab2', Digit3: 'hab3' }[e.code];
       if (acc) this.cola.push(acc);
     });
     this._on(window, 'keyup', e => { this.teclas.delete(e.code); if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault(); });
@@ -909,7 +912,8 @@ export class ModoAventura {
     if (largo > 0) { mx /= largo; mz /= largo; }
     const correr = this.teclas.has('ShiftLeft') || this.teclas.has('ShiftRight') || !!(this.tactil && this.tactil.correr);
     let yawForzado = null;
-    if (this.fijado && this.jugador.ataque) yawForzado = Math.atan2(this.fijado.pos.x - this.jugador.pos.x, this.fijado.pos.z - this.jugador.pos.z);
+    if (this.jugador.habilidad) yawForzado = this.jugador.habilidad.yaw;
+    else if (this.fijado && this.jugador.ataque) yawForzado = Math.atan2(this.fijado.pos.x - this.jugador.pos.x, this.fijado.pos.z - this.jugador.pos.z);
     else if (this.jugador.ataque || this.jugador.lanzando > 0) yawForzado = this.camAv.yaw;
     const saltar = this._saltoPendiente; this._saltoPendiente = false;
     const r = this.jugador.actualizar(dtJ, { mx, mz, mag, correr, saltar, yawForzado }, this.j);
@@ -968,8 +972,9 @@ export class ModoAventura {
     if (this.tGuardado > 25 && this.estado === 'juego' && !this.fase) this.guardar();
   }
 
-  // Aliento, comida y Sobrecarga
+  // Aliento, comida, Sobrecarga y recarga de las habilidades
   _estadoHeroe(dt, dtJ, r) {
+    this.tecnicas.mandos();
     actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
     if (digerir(this.partida, dtJ)) { recalcularJugador(this.j, this.partida, this.personaje); this.hud.aviso('Se te ha pasado el efecto de la comida', 2.4); }
     if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);
@@ -1050,7 +1055,7 @@ export class ModoAventura {
       if (ju.montado && !['saltar', 'fijar', 'vista'].includes(a)) this._desmontar(); // para pelear, beber o tocar algo, pie a tierra
       if (a === 'saltar') this._saltoPendiente = true;
       else if (a === 'golpe') {
-        if (ju.bebiendo > 0 || ju.aturdido > 0) continue;
+        if (ju.bebiendo > 0 || ju.aturdido > 0 || ju.habilidad) continue;
         if (ju.ataque) { ju.iniciarGolpe(); continue; }
         if (!gastarEstamina(j, costeGolpe(j, 0))) { this.hud.aviso('Sin aliento…', 0.8); continue; }
         ju.iniciarGolpe();
@@ -1070,6 +1075,7 @@ export class ModoAventura {
         this.vfx.fantasma(ju.modelo);
         this.audio.esquiva();
       } else if (a === 'lanza') this._lanzar();
+      else if (a === 'hab1' || a === 'hab2' || a === 'hab3') this.tecnicas.pulsar(+a[3] - 1);
       else if (a === 'fijar') this._alternarFijado();
       else if (a === 'sobrecarga') this._sobrecarga();
       else if (a === 'vial') {
@@ -1090,7 +1096,7 @@ export class ModoAventura {
   // ---------------------------------------------------------------------------
   _actualizarAtaque(dt) {
     const ju = this.jugador;
-    ju.ritmo = this.j.ritmo;
+    ju.ritmo = this.j.ritmo; this.tecnicas.actualizar(dt);
     const r = ju.actualizarAtaque(dt);
     if (!r) return;
     if (r.nuevoPaso != null) {
@@ -1179,7 +1185,7 @@ export class ModoAventura {
 
   _lanzar() {
     const ju = this.jugador;
-    if (ju.lanzando > 0 || ju.bebiendo > 0 || ju.dash > 0) return;
+    if (ju.lanzando > 0 || ju.bebiendo > 0 || ju.dash > 0 || ju.habilidad) return;
     if (!gastarEstamina(this.j, costeLanza(this.j))) { this.hud.aviso('Sin aliento…', 0.8); return; }
     ju.lanzando = 0.35;
     const origen = new THREE.Vector3(ju.pos.x, ju.pos.y + 1.55, ju.pos.z);
@@ -1269,6 +1275,7 @@ export class ModoAventura {
           if (e.muerto || l.dados.has(e)) continue;
           const alto = e.modelo.userData.altura;
           if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) < e.radio + 0.55 && p.y > e.pos.y - 0.3 && p.y < e.pos.y + alto + 0.3) {
+            if (l.estalla) { l.estalla(p); fin = true; break; }
             const f = l.flecha, ok = this.enemigos.golpear(e, Math.round(l.dano * this.cripta.mult(e)), f ? 'espada' : 'lanza', this.jugador.pos, f && f.contra);
             if (ok) { ganarEsencia(this.j, 'golpe'); if (f) { this._runa(f, e, l.dano); this.camAv.sacudir(f.paso === 2 ? 0.2 : 0.08); } }
             fin = !this._rebotar(l, e); break;
@@ -1286,8 +1293,9 @@ export class ModoAventura {
           if (this.escena && this.escena.lagosWatery) this.escena.lagosWatery.salpicar(p.x, p.z, 2.2, 0.6);
           fin = true; break;
         }
-        if (p.y < this.E.alturaEn(this.esc, p.x, p.z)) { this.vfx.chispas(p, l.flecha ? '#ffd27a' : '#9fe8ff', 10); fin = true; }
+        if (p.y < this.E.alturaEn(this.esc, p.x, p.z)) { this.vfx.chispas(p, l.flecha ? '#ffd27a' : '#9fe8ff', 10); if (l.estalla) l.estalla(p); fin = true; }
       }
+      if (l.color) this.vfx.emitir(l.m.position.x, l.m.position.y, l.m.position.z, { n: 2, color: l.color, vel: 0.4, vida: 0.4, tam: 0.26, dispersion: 0.4 });
       if (!l.flecha && Math.random() < 0.8) this.vfx.emitir(l.m.position.x, l.m.position.y, l.m.position.z, { color: this.j.rebotes ? ['#ff8a5a', '#8affb0', '#8fe8ff', '#ffe08a', '#c79aff'][Math.floor(Math.random() * 5)] : '#8fe8ff', vel: 0.3, vida: 0.35, tam: 0.22 });
       if (fin) { this.vfx.destello(l.m.position, l.flecha ? '#ffcf7a' : '#9fe8ff', l.flecha ? 0.9 : 1.8); this._quitarLanza(l); this.lanzas.splice(i, 1); }
     }
@@ -1337,7 +1345,7 @@ export class ModoAventura {
       if (k > 6) this.jugador.vel.y = 4;
     }
     if (this.jugador.montado) { this._desmontar(); this.hud.aviso('¡El poni se encabrita!', 1.4); this.audio.relincho(); }
-    if (!['orbe', 'flecha', 'mordisco', 'fuego'].includes(tipo)) { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; }
+    if (!['orbe', 'flecha', 'mordisco', 'fuego'].includes(tipo) && !this.jugador.habilidad) { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; } // una habilidad no se corta
     this.j.iframes = Math.max(this.j.iframes, 0.25);
     if (this.j.muerto) this._muerte();
   }
@@ -1954,7 +1962,7 @@ export class ModoAventura {
     if (ju.montado) { this._desmontar(); return; }
     if (this.fase || ju.aturdido > 0 || ju.dash > 0) { this.hud.aviso('Ahora no', 1); return; }
     if (this.poni.distancia(ju.pos) < PONI.cerca) {
-      ju.ataque = null; ju.montado = true; ju.pos.x = this.poni.pos.x; ju.pos.z = this.poni.pos.z; ju.yaw = this.poni.yaw; ju.vel.set(0, 0, 0);
+      ju.ataque = null; ju.habilidad = null; ju.montado = true; ju.pos.x = this.poni.pos.x; ju.pos.z = this.poni.pos.z; ju.yaw = this.poni.yaw; ju.vel.set(0, 0, 0);
       this.audio.relincho();
       if (!this._sabeMontar) { this._sabeMontar = true; this.hud.aviso(this.tactil && this.tactil.activo ? 'Joystick al borde: galope · 🐴: desmontar' : 'Shift: galope · H: desmontar', 3); }
     } else { this.audio.silbido(); this.poni.llamar(ju.pos, this.camAv.yaw); this.hud.aviso('Silbas al poni…', 1.4); }

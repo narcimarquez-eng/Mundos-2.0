@@ -33,3 +33,20 @@ for (const [clave, foto, arma] of [
   ['corsario', 'c_D_ligera_2', 'hojas'], ['escorpion', 'c_C_ligera', 'hojas'], ['kitsune', 'c_B_ligera_2', 'hojas'], ['jade', 'c_A_ligera_2', 'hojas'], ['vacio', 'c_SR_ligera_2', 'hojas'],
   ['herbolario', 'c_D_mago', 'baston'], ['escriba', 'c_C_mago', 'baston'], ['cerezo', 'c_B_mago_2', 'baston'], ['escarcha', 'c_A_mago', 'baston'], ['eclipse', 'c_SR_mago', 'baston'], ['serafin', 'c_SR_mago_2', 'baston']
 ]) HEROES['conjunto_' + clave] = { conjunto: foto, ...ARMA[arma] };
+// El conjunto SR de arco: la armadura del Vacío con el arco y el carcaj de la Arquera
+HEROES.conjunto_estelar = { conjunto: 'c_SR_ligera_2', de: { arco: 'c_A_ligera' }, ...ARMA.arco };
+
+// Habilidades de cada arma (js/habilidades.js), con los nombres de sus animaciones en el estudio: h1, h2 y h3 (habilidades.mjs)
+export const HABILIDADES = {
+  espada: ['sword_crescent_draw', 'sword_blitz_rush', 'sword_sky_breaker'],
+  mandoble: ['greataxe_titan_arc', 'sword_crescent_draw', 'colossus_cleave'],
+  arco: ['bow_frost_shot', 'bow_barrage', 'bow_prism_rain'],
+  hojas: ['dagger_shadow_dash', 'dagger_zigzag_blitz', 'phantom_flurry'],
+  baston: ['ultimate_beam', 'meteor_barrage', 'ultimate_nova']
+};
+// Lo que el estudio ya no saca con los conjuntos (cada uno trae solo lo suyo): se toma del héroe que lleva esa arma
+const lanza = { ultimate_beam: 'ElementalShot' }, tempestad = { arcane_tempest: 'arcane_tempest' };
+export const COMUNES = {
+  espada: { overhead_cleave: 'golpe3', ...lanza, ...tempestad }, mandoble: { sword_heavy_cleave: 'golpe1', overhead_cleave: 'golpe3', ...lanza, ...tempestad },
+  arco: tempestad, hojas: { sword_double_cross: 'golpe3', ...lanza, ...tempestad }, baston: { overhead_cleave: 'golpe3' }
+};

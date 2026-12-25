@@ -3,6 +3,8 @@
 // (partida.viste): cualquier conjunto del gremio del héroe hasta su grado, o su ropa de siempre. El conjunto trae su arma, y con
 // ella su manera de pelear (ARMAS).
 // Conjunto nuevo: se exporta con herramientas/heroes/, va a modelos/conjuntos/<id>.glb y se añade a CONJUNTOS.
+import { RELEVO } from './personajes.js';
+
 export const GRADOS = ['D', 'C', 'B', 'A', 'SR'];
 export const COLOR_GRADO = { D: '#b9b2a3', C: '#7ed08a', B: '#6cb4ff', A: '#c79aff', SR: '#ffcf5a' };
 
@@ -14,11 +16,11 @@ export const MATERIALES = {
 
 // bonos: uno por grado. armadura: parte del daño que quita; el resto se suma (vida, aliento) o multiplica (1 + x)
 export const CLASES = {
-  pesada: { nombre: 'Gremio del Yunque', arma: 'Armadura pesada', material: 'hierro', heroes: ['caballero', 'soldado', 'leon', 'draconico'],
+  pesada: { nombre: 'Gremio del Yunque', arma: 'Armadura pesada', material: 'hierro', heroes: ['draconico'],
     bonos: { armadura: [0.04, 0.08, 0.12, 0.16, 0.22], vida: [5, 10, 20, 30, 45] } },
   ligera: { nombre: 'Gremio del Halcón', arma: 'Armadura ligera', material: 'cuero', heroes: ['arquera', 'sombra'],
     bonos: { espada: [0.04, 0.08, 0.13, 0.19, 0.26], aliento: [8, 14, 20, 28, 40], armadura: [0.02, 0.04, 0.06, 0.09, 0.12] } },
-  mago: { nombre: 'Gremio del Velo', arma: 'Túnicas', material: 'eter', heroes: ['elfo', 'vitral'],
+  mago: { nombre: 'Gremio del Velo', arma: 'Túnicas', material: 'eter', heroes: ['vitral'],
     bonos: { lanza: [0.06, 0.12, 0.2, 0.29, 0.4], costeLanza: [0.04, 0.08, 0.12, 0.16, 0.22], vida: [5, 10, 15, 22, 30] } }
 };
 export const claseDe = heroe => Object.keys(CLASES).find(c => CLASES[c].heroes.includes(heroe)) || 'pesada';
@@ -31,6 +33,8 @@ export const ARMAS = {
   hojas: { nombre: 'hojas gemelas', texto: 'Hojas gemelas: un 40 % más rápidas y ×1,8 por la espalda; cada tajo, −28 %', perfil: { espada: 0.72, costeGolpe: 0.7, ritmo: 1.4, alcance: -0.3, espalda: 1.8 } },
   baston: { nombre: 'bastón', texto: 'Bastón: golpes flojos (−15 %); lo tuyo es la Lanza Arcana', perfil: { espada: 0.85 } }
 };
+// Las que sabe manejar cada héroe: solo se pone conjuntos con una de ellas, y así conserva siempre su cara y sus habilidades
+export const ARMAS_DE = { draconico: ['espada', 'mandoble'], arquera: ['arco'], sombra: ['hojas'], vitral: ['baston'] };
 const DE_ARMA = { espada: 1, costeGolpe: 1, ritmo: 1, alcance: 0, remate: 0, espalda: 1, flechas: false };
 
 // de: el conjunto es la ropa de un héroe (no gasta archivo)
@@ -50,6 +54,7 @@ export const CONJUNTOS = {
   alba: { clase: 'ligera', grado: 'A', arma: 'arco', nombre: 'Alba Dorada', aura: '#ffd45a', de: 'arquera' },
   jade: { clase: 'ligera', grado: 'A', arma: 'hojas', nombre: 'Tigre de Jade', aura: '#4affb0' },
   vacio: { clase: 'ligera', grado: 'SR', arma: 'hojas', nombre: 'Filo del Vacío', aura: '#a46aff' },
+  estelar: { clase: 'ligera', grado: 'SR', arma: 'arco', nombre: 'Arco del Vacío', aura: '#a46aff' },
   carmesi: { clase: 'ligera', grado: 'SR', arma: 'hojas', nombre: 'Sombra Carmesí', aura: '#ff2a3a', de: 'sombra' },
   herbolario: { clase: 'mago', grado: 'D', arma: 'baston', nombre: 'Herbolario', aura: '#a0d880' },
   escriba: { clase: 'mago', grado: 'C', arma: 'baston', nombre: 'Escriba Rúnico', aura: '#8fb8ff' },
@@ -82,7 +87,12 @@ export function bonos(p, heroe) {
 
 // Conjunto que lleva puesto un héroe, si aún puede: { id, ...CONJUNTOS[id] } o null (su ropa de siempre)
 export function vestido(p, heroe) { const id = p.viste && p.viste[heroe]; return id && puedeVestir(p, heroe, id) ? { id, ...CONJUNTOS[id] } : null; }
-export const puedeVestir = (p, heroe, id) => { const c = CONJUNTOS[id]; return !!c && c.clase === claseDe(heroe) && GRADOS.indexOf(c.grado) < nivelGrado(p, c.clase); };
+export const puedeVestir = (p, heroe, id) => { const c = CONJUNTOS[id]; return conjuntoPara(heroe, id) && GRADOS.indexOf(c.grado) < nivelGrado(p, c.clase); };
+// ¿Es de su gremio y con un arma suya?
+export const conjuntoPara = (heroe, id) => { const c = CONJUNTOS[id]; return !!c && c.clase === claseDe(heroe) && (ARMAS_DE[heroe] || []).includes(c.arma); };
+export const conjuntosDe = heroe => Object.keys(CONJUNTOS).filter(id => conjuntoPara(heroe, id)).sort((a, b) => GRADOS.indexOf(CONJUNTOS[a].grado) - GRADOS.indexOf(CONJUNTOS[b].grado));
+// El arma que lleva en la mano: la del conjunto o la de su ropa de siempre
+export function armaDe(p, heroe) { const v = p && vestido(p, heroe), suya = heroe && Object.values(CONJUNTOS).find(c => c.de === heroe); return v ? v.arma : suya ? suya.arma : 'espada'; }
 export function vestir(p, heroe, id) {
   if (id && !puedeVestir(p, heroe, id)) return false;
   p.viste = { ...p.viste }; if (id) p.viste[heroe] = id; else delete p.viste[heroe];
@@ -138,7 +148,7 @@ const ANIMACION = {
 export function modelosConjuntos() {
   const base = new URL('../modelos/conjuntos/', import.meta.url).href;
   return Object.fromEntries(Object.entries(CONJUNTOS).filter(([, c]) => !c.de).map(([id, c]) => ['conjunto_' + id, {
-    url: base + id + '.glb', altura: c.clase === 'pesada' ? 1.86 : 1.76, mide: 2.05, centrarCadera: true, aparte: true, capa: false, aura: c.aura, nombre: c.nombre, animacion: ANIMACION[c.arma]
+    url: base + id + '.glb', altura: c.clase === 'pesada' ? 1.86 : 1.76, mide: 2.05, centrarCadera: true, aparte: true, capa: false, aura: c.aura, nombre: c.nombre, arma: c.arma, animacion: ANIMACION[c.arma]
   }]));
 }
 export const fotoConjunto = id => new URL(`../modelos/conjuntos/${id}.webp`, import.meta.url).href;
@@ -149,6 +159,7 @@ export function sanearArmaduras(o) {
   const p = armadurasNuevas();
   for (const c of Object.keys(CLASES)) p.armaduras[c] = nivelGrado(o, c);
   for (const m of Object.keys(MATERIALES)) p.materiales[m] = ent(o.materiales && o.materiales[m], 9999);
-  for (const [h, id] of Object.entries((o.viste && typeof o.viste === 'object' && o.viste) || {})) if (Object.values(CLASES).some(c => c.heroes.includes(h)) && puedeVestir(p, h, id)) p.viste[h] = id;
+  const puesto = Object.entries((o.viste && typeof o.viste === 'object' && o.viste) || {}).sort((a, b) => (RELEVO[a[0]] ? 1 : 0) - (RELEVO[b[0]] ? 1 : 0)); // lo suyo manda sobre lo heredado
+  for (const [k, id] of puesto) { const h = RELEVO[k] || k; if (!p.viste[h] && puedeVestir(p, h, id)) p.viste[h] = id; }
   return p;
 }

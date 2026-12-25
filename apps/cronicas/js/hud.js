@@ -1,4 +1,5 @@
 // HUD del Modo Aventura (DOM superpuesto, estilos en css/aventura.css). Sin Three.js: recibe datos ya calculados.
+import { marcarRecarga } from './tactil.js';
 
 const CARDINALES = [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SO', 225], ['O', 270], ['NO', 315]];
 
@@ -11,7 +12,7 @@ function el(tag, clase, html) {
 
 export const CONTROLES = [
   ['W A S D', 'Moverse'], ['Shift', 'Correr'], ['Espacio', 'Saltar'], ['Alt / Ctrl', 'Esquiva; justo a tiempo, contraataque'],
-  ['Clic izq.', 'Combo de espada rúnica (3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'],
+  ['Clic izq.', 'Ataque normal (combo de 3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'], ['1 · 2 · 3', 'Habilidades de tu arma'],
   ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
   ['E', 'Interactuar · hablar · hogueras · cofres'], ['H', 'Llamar al poni · montar y desmontar'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
   ['N', 'Mapa del reino'], ['J', 'Diario: la historia y el paso actual'], ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
@@ -44,6 +45,7 @@ export class HUD {
           <span class="av-hora" title="Hora del reino"></span>
           <span class="av-sc"><span class="av-ico">✴️</span><span class="av-tecla">Q</span></span></div>
       </div>
+      <div class="av-habs av-oculto">${[1, 2, 3].map(n => `<div class="av-hab"><span></span><kbd>${n}</kbd></div>`).join('')}</div>
       <div class="av-sellos av-oculto">
         <div class="av-sello" data-s="bosque" title="Sello del Bosque">🌿</div>
         <div class="av-sello" data-s="cascada" title="Sello de la Cascada">💧</div>
@@ -78,7 +80,7 @@ export class HUD {
       reticula: q('.av-reticula'), fijo: q('.av-fijo'), region: q('.av-region'),
       aviso: q('.av-aviso'), prompt: q('.av-prompt'), jefe: q('.av-jefe'),
       estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), comida: q('.av-comida'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'), hora: q('.av-hora'),
-      sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'), escena: q('.av-escena'), voz: q('.av-voz'),
+      habs: q('.av-habs'), sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'), escena: q('.av-escena'), voz: q('.av-voz'),
       panel: q('.av-panel'), caja: q('.av-caja'), fps: q('.av-fps'), mute: q('.av-b-mute')
     };
     // Cinta de la brújula: cardinales y marcas cada 15°
@@ -121,7 +123,7 @@ export class HUD {
   cargando(txt) { this.$.cargandoTxt.textContent = txt || ''; this.$.menu.style.visibility = txt ? 'hidden' : ''; }
 
   setJuegoVisible(v) {
-    for (const k of ['brujula', 'objetivo', 'reticula', 'estado', 'sellos']) this.$[k].classList.toggle('av-oculto', !v);
+    for (const k of ['brujula', 'objetivo', 'reticula', 'estado', 'sellos', 'habs']) this.$[k].classList.toggle('av-oculto', !v);
     this.raiz.querySelector('.av-b-mapa').classList.toggle('av-oculto', !v);
   }
 
@@ -149,6 +151,10 @@ export class HUD {
       if (this.$.cont.textContent !== tc) this.$.cont.textContent = tc;
     }
   }
+
+  // Habilidades del arma, para teclado (en táctil son botones: tactil.js)
+  habilidades(l) { l.forEach((h, i) => { const e = this.$.habs.children[i]; e.firstElementChild.textContent = h.icono; e.style.setProperty('--c', h.color); e.title = h.nombre; }); }
+  recarga(i, k, s, sin, lista) { marcarRecarga(this.$.habs.children[i], k, s, sin, lista); }
 
   // Comida que hace efecto y minutos que le quedan; null la quita
   comida(icono, s) { const e = this.$.comida, t = icono ? `${icono} ${Math.ceil(s / 60)}'` : ''; if (e.textContent !== t) { e.textContent = t; e.classList.toggle('av-oculto', !t); } }

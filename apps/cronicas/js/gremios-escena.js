@@ -1,9 +1,10 @@
 // Paneles de los gremios: la armería (qué se viste y qué se forja) y la charla con quien los dirige.
 // Las reglas están en armaduras.js y gremios.js. G: el juego (ModoAventura o ModoRegion).
 import { recalcularJugador } from './estado.js';
-import { CLASES, CONJUNTOS, GRADOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
+import { CLASES, CONJUNTOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, conjuntosDe, armaDe, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
 import { GREMIOS, hechos, jefesVencidos, hablarMaestro } from './gremios.js';
 import { PERSONAJES } from './personajes.js';
+import { habilidadesDe } from './habilidades.js';
 
 const sello = g => `<span class="av-grado" style="--g:${COLOR_GRADO[g]}">${g}</span>`;
 export const textoMateriales = p => Object.entries(MATERIALES).map(([k, m]) => `${m.icono} ${p.materiales[k]}`).join(' · ');
@@ -22,9 +23,9 @@ export function panelArmeria(G, volver, armero) {
     const v = vestido(p, heroe), carta = (id, foto, titulo, sub, puesta, no) => `<button data-v="${id}" class="av-conj${puesta ? ' av-puesta' : ''}"${no ? ' disabled' : ''}><img src="${foto}" alt="" loading="lazy"><b>${titulo}</b><small>${sub}</small></button>`;
     const suyo = Object.keys(CONJUNTOS).find(k => CONJUNTOS[k].de === heroe);
     html += `<div class="av-ropero"><button data-v="" class="av-conj${v ? '' : ' av-puesta'}">${suyo ? `<img src="${fotoConjunto(suyo)}" alt="" loading="lazy">` : '<span class="av-conj-yo">⚜</span>'}<b>Tu ropa</b><small>${PERSONAJES[heroe].nombre}</small></button>`
-      + Object.entries(CONJUNTOS).filter(([, k]) => k.clase === c && k.de !== heroe).sort((a, b) => GRADOS.indexOf(a[1].grado) - GRADOS.indexOf(b[1].grado))
+      + conjuntosDe(heroe).map(id => [id, CONJUNTOS[id]]).filter(([, k]) => k.de !== heroe)
         .map(([id, k]) => carta(id, fotoConjunto(id), `${sello(k.grado)} ${k.nombre}`, ARMAS[k.arma].texto.split(':')[0], v && v.id === id, !puedeVestir(p, heroe, id))).join('') + '</div>';
-    html += `<p class="av-nota"><small>${v ? ARMAS[v.arma].texto + '. ' : ''}El grado protege igual lleves lo que lleves; el conjunto cambia el aspecto y el arma.</small></p>`;
+    html += `<p class="av-nota"><small>${v ? ARMAS[v.arma].texto + '. ' : ''}Habilidades: ${habilidadesDe(armaDe(p, heroe)).map(h => `${h.icono} ${h.nombre}`).join(' · ')}.<br>El grado protege igual lleves lo que lleves; el conjunto cambia el aspecto y el arma.</small></p>`;
   } else if (g) html += `<p class="av-nota"><small>Es para ${CLASES[c].heroes.map(h => PERSONAJES[h].nombre.split(',')[0]).join(', ')}. En la pausa puedes cambiar de personaje.</small></p>`;
   G.hud.panel(armero ? armero.nombre : 'Armadura', html, [{ texto: armero ? 'Adiós' : 'Volver', secundario: !!armero, accion: () => { G.guardar(); volver(); } }], 'av-tienda');
   const caja = G.hud.$.caja, otra = dicho => { const y = caja.scrollTop; panelArmeria(G, volver, armero && { ...armero, dicho: dicho || armero.dicho }); caja.scrollTop = y; };
@@ -52,7 +53,7 @@ export function panelMaestro(G, h) {
   const m = MATERIALES[CLASES[c].material], premio = q => `${q.ecos} ❖ y ${q.piezas} ${m.icono}`;
   let pie = '';
   if (r.que === 'alista') {
-    G.audio.sello(); const id = Object.keys(CONJUNTOS).find(q => CONJUNTOS[q].clase === c && CONJUNTOS[q].grado === 'D');
+    G.audio.sello(); const id = conjuntosDe(G.personaje)[0];
     if (claseDe(G.personaje) === c && !vestido(p, G.personaje)) { vestir(p, G.personaje, id); G._vestirHeroe(); }
     recalcularJugador(G.j, p, G.personaje);
     pie += `<div class="av-encargo">${sello('D')} <b>${CLASES[c].nombre}</b><br>${textoBonos(c, 'D')}<br><small>Cámbiate cuando quieras en la pausa, en «Armadura». ${M.armero.corto} forja los grados siguientes.</small></div>`;
