@@ -1,11 +1,32 @@
 // Arquitectura histórica y monumentos PBR: ruinas antiguas, monolitos/estatuas/fuentes y molinos/norias
 import * as THREE from 'three';
 import { crearMaterialPolyHaven } from '../fotorrealismo.js';
+import { MONUMENTOS } from '../esculturas/monumentos-datos.js';
+import { leerEscultura } from '../esculturas/leer.js';
+import { materialRoca } from '../rocas.js';
 import { E, _texturasMusgoReal, _geosVegetacionRuina, clamp, prepararGeoDetalle, prepararGeoBaseMusgo, crearRnd, texturaGotaSalpicadura, texturaSalpicaduraSuave } from './comun.js';
 
 // ============================================================================
 // 12. RUINAS SEMIDERRUIDAS PBR CON MUSGO E HIEDRA (Plan 2.3)
 // ============================================================================
+// Piezas esculpidas con Blender (tools/blender/monumentos.py), en unidades de `tam`. `escala`: metros que cubre la foto
+const TALLAS = {};
+function talla(clave, escala) {
+  if (TALLAS[clave]) return TALLAS[clave];
+  const { geo, sombra } = leerEscultura(MONUMENTOS[clave]), col = new Float32Array(sombra.length * 3);
+  for (let i = 0; i < sombra.length; i++) { const c = 0.34 + 0.78 * sombra[i]; col[i * 3] = c; col[i * 3 + 1] = c * 0.99; col[i * 3 + 2] = c * 0.97; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); // grietas, pliegues y huecos, más oscuros
+  prepararGeoDetalle(geo, escala || 2);
+  geo.userData.compartida = true;
+  return (TALLAS[clave] = geo);
+}
+// Lo tallado en un solo bloque no puede llevar la foto de un muro de mampostería: con esas, roca maciza
+const MAMPOSTERIA = new Set(['stone_wall', 'rock_wall_04']);
+function matTalla(piedraId, piedra, metros, tinte, relieve) {
+  return MAMPOSTERIA.has(piedraId) ? materialRoca(piedra, metros, new THREE.Color(tinte), relieve)
+    : crearMaterialPolyHaven(piedraId, { vertexColors: true, roughness: 0.9, normalScale: 1.2, fallbackCategoria: 'roca' });
+}
+
 export function crearRuinaReal(el, ctx) {
   const p = el.props || {};
   const estilo = p.estilo || 'arco_roto';
@@ -461,62 +482,28 @@ export function crearMonolitoReal(el, ctx) {
   const colRuna = new THREE.Color(p.colorRunas || '#4ae6ff');
   const musgo = clamp(p.musgo == null ? 0.75 : p.musgo, 0, 1.5);
 
-  const matPiedra = crearMaterialPolyHaven(piedraId, { roughness: 0.90, normalScale: 1.35, fallbackCategoria: 'roca' });
-  const matPiedraOsc = crearMaterialPolyHaven(piedraId, { roughness: 0.94, normalScale: 1.4, color: new THREE.Color('#aaa7a0'), fallbackCategoria: 'roca' });
   const matRuna = new THREE.MeshStandardMaterial({
     color: colRuna, emissive: colRuna, emissiveIntensity: 2.0, roughness: 0.22, metalness: 0.15
   });
-  const texMusgoM = _texturasMusgoReal();
-  const matMusgo = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    map: texMusgoM.parche,
-    normalMap: texMusgoM.parcheN,
-    normalScale: new THREE.Vector2(1.55, 1.55),
-    alphaTest: 0.32,
-    side: THREE.DoubleSide,
-    roughness: 0.92,
-    metalness: 0.0
-  });
-
+  const poner = (clave, mat, donde, escala) => {
+    const m = new THREE.Mesh(talla(clave), mat);
+    m.scale.setScalar(escala || tam);
+    m.castShadow = mat !== matRuna; m.receiveShadow = mat !== matRuna;
+    (donde || g).add(m);
+    return m;
+  };
   let luzM = null;
   let cristalTop = null;
   let ptsAgua = null;
   let aguaMeta = null;
   let ondasFuente = [];
-  let anillosM = [];
 
   if (estilo === 'obelisco_runico') {
-    // Pedestal octogonal + obelisco monolítico tallado + bandas rúnicas + cristal flotante
-    const fald = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(2.1 * tam, 2.3 * tam, 1.3, 8), 2.0), matPiedraOsc);
-    fald.position.y = -0.65;
-    g.add(fald);
-    const base1 = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.95 * tam, 2.15 * tam, 0.45 * tam, 8), 2.0), matPiedraOsc);
-    base1.position.y = 0.22 * tam; base1.castShadow = true; base1.receiveShadow = true; g.add(base1);
-    const base2 = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.35 * tam, 1.6 * tam, 0.55 * tam, 8), 1.8), matPiedra);
-    base2.position.y = 0.72 * tam; base2.castShadow = true; base2.receiveShadow = true; g.add(base2);
-
+    // Gradas octogonales + obelisco de una pieza con runas grabadas en sus cuatro caras + cristal flotante
     const hOb = 5.4 * tam;
-    const fuste = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(0.48 * tam, 0.92 * tam, hOb, 4), 2.0), matPiedra);
-    fuste.position.y = 0.98 * tam + hOb * 0.5;
-    fuste.rotation.y = Math.PI * 0.25;
-    fuste.castShadow = true; fuste.receiveShadow = true;
-    g.add(fuste);
-
-    const piramide = new THREE.Mesh(prepararGeoDetalle(new THREE.ConeGeometry(0.48 * tam, 0.95 * tam, 4), 1.4), matPiedraOsc);
-    piramide.position.y = 0.98 * tam + hOb + 0.47 * tam;
-    piramide.rotation.y = Math.PI * 0.25;
-    piramide.castShadow = true;
-    g.add(piramide);
-
-    // Anillos de runas talladas incrustadas en el obelisco
-    for (let i = 0; i < 4; i++) {
-      const f = (i + 0.6) / 4.2;
-      const rAn = (0.92 * (1 - f) + 0.48 * f) * tam * 0.76;
-      const band = new THREE.Mesh(new THREE.BoxGeometry(rAn * 2.02, 0.14 * tam, rAn * 2.02), matRuna);
-      band.position.y = 1.0 * tam + f * hOb;
-      g.add(band);
-      anillosM.push(band);
-    }
+    poner('obelisco_base', matTalla(piedraId, 'gris', 1.7, '#d6c19c', 0.4));
+    poner('obelisco', matTalla(piedraId, 'gris', 1.7, '#d6c19c', 0.4));
+    poner('obelisco_runas', matRuna);
 
     // Cristal flotante rotatorio en la cúspide
     cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.46 * tam, 0), matRuna);
@@ -532,89 +519,32 @@ export function crearMonolitoReal(el, ctx) {
       g.add(luzM);
     }
   } else if (estilo === 'estatua_guardian') {
-    // Estatua monumental de caballero guardián de piedra con espada apoyada en el suelo
-    const matEst = crearMaterialPolyHaven(piedraId, { roughness: 0.88, normalScale: 1.2, color: new THREE.Color('#c2bfb8'), fallbackCategoria: 'roca' });
-    const addPart = (geo, x, y, z, rx, ry, rz, mat) => {
-      prepararGeoDetalle(geo, 1.8);
-      const m = new THREE.Mesh(geo, mat || matEst);
-      m.position.set(x * tam, y * tam, z * tam);
-      if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
-      m.castShadow = true; m.receiveShadow = true;
-      g.add(m);
-      return m;
-    };
-    // Plinto escalonado con faldón
-    addPart(new THREE.BoxGeometry(2.8 * tam, 1.4, 2.8 * tam), 0, -0.7 / tam, 0, 0, 0, 0, matPiedraOsc);
-    addPart(new THREE.BoxGeometry(2.6 * tam, 0.55 * tam, 2.6 * tam), 0, 0.27, 0, 0, 0, 0, matPiedraOsc);
-    addPart(new THREE.BoxGeometry(2.0 * tam, 0.75 * tam, 2.0 * tam), 0, 0.90, 0, 0, 0, 0, matPiedra);
-    const y0 = 1.28;
-    // Piernas acorazadas
-    addPart(new THREE.CylinderGeometry(0.28 * tam, 0.34 * tam, 1.65 * tam, 8), -0.38, y0 + 0.82, 0.04);
-    addPart(new THREE.CylinderGeometry(0.28 * tam, 0.34 * tam, 1.65 * tam, 8), 0.38, y0 + 0.82, 0.04);
-    // Túnica y coraza
-    addPart(new THREE.CylinderGeometry(0.72 * tam, 0.54 * tam, 1.55 * tam, 8), 0, y0 + 2.30, 0);
-    // Capa de piedra fluida por la espalda
-    addPart(new THREE.BoxGeometry(1.45 * tam, 2.85 * tam, 0.26 * tam), 0, y0 + 1.60, -0.52, 0.08, 0, 0, matPiedraOsc);
-    // Hombreras monumentales
-    addPart(new THREE.SphereGeometry(0.46 * tam, 10, 8), -0.90, y0 + 2.95, 0.04);
-    addPart(new THREE.SphereGeometry(0.46 * tam, 10, 8), 0.90, y0 + 2.95, 0.04);
-    // Brazos cruzados hacia el frente sosteniendo la empuñadura de la gran espada
-    addPart(new THREE.CylinderGeometry(0.21 * tam, 0.24 * tam, 1.35 * tam, 8), -0.58, y0 + 2.30, 0.45, 0.65, 0, -0.52);
-    addPart(new THREE.CylinderGeometry(0.21 * tam, 0.24 * tam, 1.35 * tam, 8), 0.58, y0 + 2.30, 0.45, 0.65, 0, 0.52);
-    // Yelmo con capucha
-    addPart(new THREE.CylinderGeometry(0.34 * tam, 0.42 * tam, 0.78 * tam, 8), 0, y0 + 3.48, 0.05);
-    addPart(new THREE.ConeGeometry(0.48 * tam, 0.55 * tam, 8), 0, y0 + 3.98, 0.02);
-    // Visor luminoso místico
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42 * tam, 0.09 * tam, 0.14 * tam), matRuna);
-    visor.position.set(0, (y0 + 3.50) * tam, 0.36 * tam);
-    g.add(visor);
-    // Gran espada vertical apoyada sobre el pedestal
-    const matEspada = new THREE.MeshStandardMaterial({ color: '#8f969e', metalness: 0.62, roughness: 0.42 });
-    addPart(new THREE.BoxGeometry(0.22 * tam, 2.35 * tam, 0.07 * tam), 0, y0 + 1.18, 0.74, 0, 0, 0, matEspada);
-    addPart(new THREE.BoxGeometry(0.95 * tam, 0.14 * tam, 0.16 * tam), 0, y0 + 2.32, 0.74, 0, 0, 0, matEspada);
-    addPart(new THREE.CylinderGeometry(0.06 * tam, 0.06 * tam, 0.52 * tam, 8), 0, y0 + 2.62, 0.74, 0, 0, 0, matPiedraOsc);
-    cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * tam, 0), matRuna);
-    cristalTop.position.set(0, (y0 + 2.92) * tam, 0.74 * tam);
+    // Caballero de piedra con capa, velando sobre su mandoble hincado en el pedestal
+    poner('pedestal', matTalla(piedraId, 'gris', 1.7, '#c8b38f', 0.4));
+    poner('guardian', matTalla(piedraId, 'gris', 1.3, '#d8c5a2', 0.28));
+    poner('guardian_mirada', matRuna);
+    cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.1 * tam, 0), matRuna);
+    cristalTop.position.set(0, 4.36 * tam, 0.94 * tam);
     cristalTop.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(cristalTop);
-    if (musgo > 0.1) {
-      const geoM = _geosVegetacionRuina().musgo;
-      for (let k = 0; k < 8; k++) {
-        const m = new THREE.Mesh(geoM, matMusgo);
-        m.position.set((rnd() - 0.5) * 1.8 * tam, (0.55 + rnd() * 2.9) * tam, (rnd() - 0.5) * 1.2 * tam);
-        m.rotation.set((rnd() - 0.5) * 0.35, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.35);
-        const sM = (0.45 + rnd() * 0.45) * tam;
-        m.scale.set(sM * 1.15, sM * 0.72, sM);
-        m.receiveShadow = true;
-        g.add(m);
-      }
-    }
   } else if (estilo === 'menhir_circulo') {
     // Círculo druídico de 6 menhires inclinados + mesa de altar rúnica en el centro
     const radC = 4.6 * tam;
+    const matMenhir = matTalla(piedraId, 'granito', 2.8, '#d2bf9d', 0.7);
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
-      const hM = (3.4 + rnd() * 2.2) * tam;
-      const geoM = prepararGeoDetalle(new THREE.CylinderGeometry((0.36 + rnd() * 0.2) * tam, (0.72 + rnd() * 0.25) * tam, hM + 1.2, 6), 2.0);
-      const men = new THREE.Mesh(geoM, i % 2 === 0 ? matPiedra : matPiedraOsc);
-      men.position.set(Math.cos(a) * radC, hM * 0.5 - 0.55, Math.sin(a) * radC);
-      men.rotation.set((rnd() - 0.5) * 0.18, rnd() * Math.PI, (rnd() - 0.5) * 0.18);
-      men.castShadow = true; men.receiveShadow = true;
+      const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.22, k = (i + (p.semilla | 0)) % 3;
+      const men = new THREE.Group(), e = 0.86 + rnd() * 0.24;
+      for (const [clave, mat] of [['menhir' + k, matMenhir], ['menhir' + k + '_runas', matRuna]]) poner(clave, mat, men, 1);
+      men.position.set(Math.cos(a) * radC, 0, Math.sin(a) * radC);
+      men.rotation.set((rnd() - 0.5) * 0.14, -Math.PI / 2 - a + (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.14, 'YXZ'); // las runas miran al altar
+      men.scale.set(tam * e * (rnd() < 0.5 && k !== 1 ? 1.12 : 0.95), tam * e, tam * e);
       g.add(men);
-      // Glifo luminoso interior mirando al altar
-      const glifo = new THREE.Mesh(new THREE.BoxGeometry(0.22 * tam, 0.65 * tam, 0.08 * tam), matRuna);
-      glifo.position.set(Math.cos(a) * (radC - 0.58 * tam), hM * 0.46, Math.sin(a) * (radC - 0.58 * tam));
-      glifo.lookAt(0, hM * 0.46, 0);
-      g.add(glifo);
     }
     // Altar central
-    const altBase = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.35 * tam, 1.65 * tam, 1.4, 8), 1.6), matPiedraOsc);
-    altBase.position.y = 0.05; altBase.castShadow = true; altBase.receiveShadow = true; g.add(altBase);
-    const altLosa = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.55 * tam, 1.45 * tam, 0.34 * tam, 8), 1.6), matPiedra);
-    altLosa.position.y = 0.88 * tam; altLosa.castShadow = true; altLosa.receiveShadow = true; g.add(altLosa);
-    const sello = new THREE.Mesh(new THREE.RingGeometry(0.55 * tam, 0.92 * tam, 24), matRuna);
+    poner('altar', matTalla(piedraId, 'gris', 1.7, '#d6c19c', 0.4));
+    const sello = new THREE.Mesh(new THREE.RingGeometry(0.66 * tam, 0.82 * tam, 40), matRuna);
     sello.rotation.x = -Math.PI * 0.5;
-    sello.position.y = 1.07 * tam;
+    sello.position.y = 1.055 * tam;
     g.add(sello);
     if (p.luz !== false) {
       luzM = new THREE.PointLight(colRuna, 13, 18 * tam, 1.4);
