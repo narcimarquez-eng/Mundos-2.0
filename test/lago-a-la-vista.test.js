@@ -34,3 +34,12 @@ test('solo se compone el agua si está en cuadro', async () => {
   mirar(200, 0); assert.strictEqual(w.dibujar({}, cam, destino), false); assert.strictEqual(veces, 1);
   assert.strictEqual(w.dibujar({}, cam, null), true); // sin efectos, como siempre
 });
+
+test('la poza de una cascada solo es agua aparte si no toca un río, un lago o el mar', async () => {
+  const { pozaUnida } = await import('../js/lago-wateryjs.js');
+  const rio = (x, z) => (z > 4 && Math.abs(x) < 3 ? 2 : -Infinity); // nace a 4 m del centro
+  assert.strictEqual(pozaUnida(rio, 0, 0, 4, 2.3), true);
+  assert.strictEqual(pozaUnida(rio, 0, -20, 4, 2.3), false);        // lejos del río
+  assert.strictEqual(pozaUnida(() => 0, 0, 0, 4, 12), false);        // el mar, 12 m más abajo
+  assert.strictEqual(pozaUnida(() => -Infinity, 0, 0, 4, 2), false);
+});
