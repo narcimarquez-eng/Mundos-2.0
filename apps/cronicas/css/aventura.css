@@ -333,3 +333,14 @@ body.av-tactil .av-habs { display: none; }
 .av-hab-lista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
 .av-hab-lista li { display: flex; gap: 9px; align-items: center; font-size: 13px !important; line-height: 1.3 !important; }
 .av-hab-lista i { flex: 0 0 30px; height: 30px; border-radius: 50%; border: 1px solid var(--c); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 16px; background: rgba(0,0,0,0.4); }
+
+/* Los cuatro héroes: elegir al empezar, quién falta por unirse y la habilidad recién aprendida */
+.av-cuatro { grid-template-columns: repeat(4, 1fr); }
+.av-cuatro li { flex-direction: column; }
+.av-cuatro li.av-falta { opacity: 0.62; cursor: default; } .av-cuatro li.av-falta span { font-size: 11px; line-height: 1.2; }
+.av-ficha .av-historia { color: #f1dcb0; font-style: italic; }
+.av-hab-lista li.av-cerrada { opacity: 0.55; }
+#av-tactil .av-t-hab.av-oculto { display: none; }
+.av-nueva { animation: av-nueva 1.1s ease-in-out infinite; }
+@keyframes av-nueva { 0%, 100% { box-shadow: 0 0 4px 1px var(--c, #ffd27a); } 50% { box-shadow: 0 0 24px 9px var(--c, #ffd27a); } }
+@media (prefers-reduced-motion: reduce) { .av-nueva { animation: none; box-shadow: 0 0 16px 5px var(--c, #ffd27a); } }

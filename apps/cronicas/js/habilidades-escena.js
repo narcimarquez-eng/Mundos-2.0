@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { habilidadesDe, faltaHabilidad, usarHabilidad, duracion, momento, ICONO_ARMA } from './habilidades.js';
 import { danoHabilidad, ganarEsencia, porLaEspalda } from './estado.js';
 import { crearFlecha } from './enemigos.js';
+import { aprendidas, COMO_SE_APRENDE } from './origenes.js';
 
 const giro = a => Math.atan2(Math.sin(a), Math.cos(a));
 // El mismo color más hondo: los efectos suman luz y, con el del icono, sobre la hierba salen blancos o amarillos
@@ -17,6 +18,7 @@ export class HabilidadesHeroe {
   // i: 0, 1 o 2. Empieza la habilidad si se puede
   pulsar(i) {
     const G = this.G, ju = G.jugador, j = G.j, falta = faltaHabilidad(j, i);
+    if (i >= aprendidas(G.partida)) { G.hud.aviso(COMO_SE_APRENDE[i], 2.2); return false; }
     if (ju.habilidad) { if (ju.habilidad.dur - ju.habilidad.t < 0.4) this.espera = i; return false; } // casi acaba: sale a continuación
     if (ju.dash > 0 || ju.bebiendo > 0 || ju.aturdido > 0 || ju.caido) return false;
     if (falta) { if (falta === 'aliento') G.hud.aviso('Sin aliento…', 0.8); else if (falta === 'recarga') G.hud.aviso(`${habilidadesDe(j.arma)[i].nombre}: ${Math.ceil(j.recargas[i])} s`, 0.8); return false; }
@@ -25,6 +27,7 @@ export class HabilidadesHeroe {
     ju.habilidad = { h, n: i + 1, t: 0, dur: duracion(h), dado: 0, objetivo, yaw: objetivo ? this._hacia(objetivo) : G.camAv.yaw, impulso: null, tocados: new Set() };
     if (h.tipo === 'golpe' || h.tipo === 'lluvia') { const c = ju.habilidad.centro = this._centro(ju.habilidad); G.vfx.telegrafo(c.x, c.z, { propio: true, radio: h.radio, dur: momento(h, 0) + 0.1, color: hondo(h.color) }); }
     if (['zigzag', 'sombra', 'asalto'].includes(h.tipo) || (h.tipo === 'tajo' && objetivo)) this._rumbo(ju.habilidad); // el tajo también da un paso hasta tenerlo al alcance
+    if (G._practica === i) G._practica = null;
     G.hud.aviso(`${h.icono} ${h.nombre}`, 0.9);
     if (h.tipo === 'haz' || h.tipo === 'nova') G.audio.carga(); else if (h.tipo === 'flechas' || G.j.arma === 'arco') G.audio.tensar(); else G.audio.esquiva();
     G.vfx.emitir(ju.pos.x, ju.pos.y + 1.1, ju.pos.z, { n: 26, color: hondo(h.color), vel: 1.6, subida: 1.8, vida: 0.7, tam: 0.22, dispersion: 0.9 });
@@ -206,9 +209,11 @@ export class HabilidadesHeroe {
   _apagarRayo() { if (!this.rayo) return; for (const q of this.rayo) { this.G.vfx.grupo.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); } this.rayo = null; }
 
   // ---- Botones ----
+  olvidar() { this._visto = null; }
   mandos() {
     const G = this.G, j = G.j; if (!j) return;
-    if (this._visto !== j.arma) { this._visto = j.arma; const l = habilidadesDe(j.arma); G.hud.habilidades(l); if (G.tactil) G.tactil.setHabilidades(l, ICONO_ARMA[j.arma]); this._txt = []; }
+    const n = aprendidas(G.partida), nueva = G._practica == null ? -1 : G._practica, c0 = `${j.arma}|${n}|${nueva}`;
+    if (this._visto !== c0) { this._visto = c0; const l = habilidadesDe(j.arma); G.hud.habilidades(l, n, nueva); if (G.tactil) G.tactil.setHabilidades(l, ICONO_ARMA[j.arma], n, nueva); this._txt = []; }
     habilidadesDe(j.arma).forEach((h, i) => {
       const r = j.recargas[i], k = Math.ceil(r / h.recarga * 40) / 40, s = r > 0 ? String(Math.ceil(r)) : '', c = `${k}|${s}|${j.estamina < h.aliento * 0.5}`;
       if (this._txt[i] === c) return; const lista = this._txt[i] && this._txt[i][0] !== '0' && k === 0; this._txt[i] = c;

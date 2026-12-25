@@ -36,7 +36,7 @@ renombras ids del Blueprint, actualiza también ese módulo.
 
 1. `npm run dev` y abre `http://localhost:3000/apps/cronicas/` (en GitHub Pages: `https://<usuario>.github.io/Mundos-2.0/apps/cronicas/`).
 2. El reino se genera y aparece la pantalla de título sobre una panorámica en vivo.
-3. **Comenzar la travesía** (o **Continuar** si hay una partida guardada). El primer clic sobre la vista captura el ratón.
+3. **Comenzar la travesía**, eliges de quién es la historia y la dificultad (o **Continuar** si hay una partida guardada). El primer clic sobre la vista captura el ratón.
 4. Pausa: botón **☰ Menú** (arriba a la derecha) o **Esc**. **Guardar y volver al título** recarga la app; la partida queda guardada en el navegador.
 
 **Directo a la Cripta de los Doce:** `apps/cronicas/?cripta` empieza abajo, con los tres Sellos, las reliquias de sus jefes y las mejoras
@@ -70,8 +70,8 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 ### Personaje (`js/personajes.js`)
 
-En el título y en la pausa, «Personaje» permite elegir entre los cuatro héroes que se ponen las armaduras de los gremios. El cambio es
-inmediato y se guarda en el navegador. Cada uno tiene su cara, sus armas (`ARMAS_DE` en `js/armaduras.js`) y su estilo (`ESTILOS` en
+Al empezar una partida se elige entre los cuatro héroes que se ponen las armaduras de los gremios; los otros tres se unen durante la historia
+(ver [Las cuatro historias](#las-cuatro-historias-jsorigenesjs-jsprologojs-jscompanerosjs)). En la pausa, «Personaje» cambia entre los que ya van contigo, fuera de una pelea. Cada uno tiene su cara, sus armas (`ARMAS_DE` en `js/armaduras.js`) y su estilo (`ESTILOS` en
 `js/estado.js`), y solo se pone conjuntos hechos para sus armas:
 
 | Héroe | Gremio | Arma | Estilo |
@@ -84,12 +84,12 @@ inmediato y se guarda en el navegador. Cada uno tiene su cara, sus armas (`ARMAS
 El Caballero Rúnico, el Soldado, el Guerrero León y el Mago Elfo ya no se eligen: `RELEVO` pasa sus partidas a Darian (los tres primeros) y a Lyra,
 con el grado, las mejoras y, si pueden llevarla, la armadura que tenían puesta.
 
-Las mejoras, los ecos y las reliquias son de la partida, no del héroe. Al abrirlo en el título aparece una vitrina con el héroe en reposo. Solo se descarga
+Las mejoras, los ecos y las reliquias son de la partida, no del héroe. Al elegir quién empieza, el héroe se ve delante de la cámara. Solo se descarga
 el modelo elegido; los demás se descargan cuando los eliges.
 
 ### Habilidades (`js/habilidades.js`)
 
-Tres por arma, con las animaciones, los nombres y los colores del estudio de Armaduras-glb. Dependen del arma que se lleva puesta. Se lanzan con
+Tres por arma, que se aprenden de una en una (`aprendidas` en `js/origenes.js`), con las animaciones, los nombres y los colores del estudio de Armaduras-glb. Dependen del arma que se lleva puesta. Se lanzan con
 **1**, **2** y **3** o con los tres botones de color en táctil. Cada una gasta aliento y tarda en volver; su daño sube con el grado del gremio
 y con las mejoras de la hoguera (Filo rúnico, o Saber arcano con el bastón).
 
@@ -206,6 +206,34 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 | Historia | ×0,55 | ×0,75 | ×1 |
 | Aventura | ×1 | ×1 | ×1 |
 | Leyenda | ×1,4 | ×1,3 | ×1,25 |
+
+## Las cuatro historias (`js/origenes.js`, `js/prologo.js`, `js/companeros.js`)
+
+Cada héroe empieza en un sitio del reino, a una hora distinta y con su propio prólogo jugable (dos o tres minutos):
+
+| Héroe | Prólogo | Dónde empieza | Qué hace |
+|---|---|---|---|
+| Darian | La última guardia | Linde del Sur, entre las tumbas de la familia de Vharek | Leer las estelas y echar a los saqueadores |
+| Aelis | El bosque callado | Al oeste del Bosque de los Monolitos | Seguir un rastro y detener a los cazadores |
+| Zuri | El último encargo | Un campamento orco, al oeste de la Ciudadela | Salir de una emboscada por la espalda y registrar los bultos |
+| Lyra | El color que falta | Vega de Levante | Recoger tres colores y defenderlos de los acólitos |
+
+Los cuatro encuentran una **esquirla** del Sello Mayor y la siguen hasta la Ciudadela. Ahí empieza el capítulo I, que es el mismo para todos.
+
+- **Los demás se unen con cada Sello:** Aelis en el bosque, Lyra en el lago y Zuri en el Bastión. Donde tocaría el héroe elegido aparece Darian
+  (`encuentroEn`), así que con los tres Sellos siempre están los cuatro. Esperan junto a la hoguera de la plaza, comentan cómo va la historia y
+  se les puede dar el relevo. No pelean a tu lado.
+- **Se juntan en la hoguera del Ermitaño** al ir a verlo en el capítulo IV (escena `cuatro`). Desde entonces las habilidades vuelven un 15 % antes.
+- **Las habilidades** las despierta la esquirla: la primera en el prólogo, la segunda con el primer Sello y la tercera con el tercero. Los botones
+  de las que faltan no salen, y el de la recién aprendida brilla hasta que se usa. El primer contrato de un gremio da a sus héroes un 20 % más de
+  daño con ellas.
+- **Las partidas de antes** no tienen prólogo: conservan el héroe que llevaban y tienen a quienes corresponde a sus Sellos (`adoptar`, `sanearOrigen`).
+  `?cripta` y `?gremios` lo traen todo abierto (`libre`).
+
+Para cambiar un prólogo basta con sus datos en `ORIGENES`: `pasos` (`marcas`, `pelea`, `esquirla`, `llegar`), lo que lo rodea (`decorado`) y sus
+escenas. Los planos con `en` se encuadran solos donde esté ese héroe (`encuadre`). Mientras dura, las fieras del reino no salen a menos de 45 m de sus sitios
+(`despejado`). Quien se va antes de acabarlo (habla con un vecino o cruza una
+puerta) sigue con la historia sin quedarse atascado.
 
 ## La historia (`js/historia.js`, `js/guia.js`)
 
@@ -455,7 +483,10 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `vfx.js` | Partículas en pool, estelas, telegrafiados, ondas, pilares de los sellos, barreras rúnicas, haces |
 | `jugador.js` | Héroe animado (los cuatro de `herramientas/heroes/` y sus armaduras, un clip por acción del combate: `CLIPS_HEROE` y lo que cambie `animacion` en `MODELOS`); si el modelo falta, caballero procedural. Física con `MundoSDK.resolverCapsula` (colisiones reales) y cámara de hombro con cinemáticas |
 | `enemigos.js` | IA y combate: Centinelas Caídos y Saqueadores (cuerpo a cuerpo), Chamanes (orbes a distancia), Arqueros (flechas rectas que se esquivan, se cortan con la espada o paran las rocas; ajustes en `TIRO`), Bestias Acorazadas (salto rápido) y el Guardián Colosal, con ataques telegrafiados |
-| `personajes.js` | Personajes jugables del menú **Personaje** (título y pausa) y elección guardada en `localStorage`. El estilo de combate está en `ESTILOS` (`estado.js`) |
+| `origenes.js` | Las cuatro historias: prólogos, encuentros, quién se ha unido, qué habilidades se han aprendido y partidas de antes (datos y reglas) |
+| `prologo.js` | El prólogo en marcha: marcas, peleas y decorado |
+| `companeros.js` | Los otros héroes en el reino: encuentros, la plaza y la reunión de los cuatro |
+| `personajes.js` | Los cuatro héroes jugables y el último que se llevó (`localStorage`). El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |

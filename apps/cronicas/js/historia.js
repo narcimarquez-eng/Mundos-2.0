@@ -8,6 +8,9 @@ import { diarioFavores } from './favores.js';
 import { diarioCripta, puertaAlta, LAMPARAS } from './cripta.js';
 import { JEFES, pruebaHecha } from './jefes.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
+import { habilidadesDe } from './habilidades.js';
+import { armaDe } from './armaduras.js';
+import { capituloPrologo, ORIGENES } from './origenes.js';
 import { GREMIOS, SECRETOS, hechos, jefesVencidos, secretos } from './gremios.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
@@ -106,9 +109,13 @@ export function selloAbierto(p, s) {
   return CAPITULOS.find(c => c.sello === s).encargos.every(k => cobrado(p, k));
 }
 
-// Dónde va la historia: { cap, n (índice del capítulo), paso }, o null si ya ha terminado
+const prologo = p => capituloPrologo(p, habilidadesDe(armaDe(p, p.heroe))[0].nombre);
+export const rotulo = cap => (cap.prologo ? cap.num : 'Capítulo ' + cap.num);
+
+// Dónde va la historia: { cap, n (índice del capítulo; -1 en el prólogo del héroe), paso }, o null si ya ha terminado
 export function pasoActual(p) {
   if (p.jefeDerrotado) return null;
+  if (p.prologo) { const cap = prologo(p); return { cap, n: -1, paso: cap.pasos.find(x => !x.hecho(p)) }; }
   const n = CAPITULOS.findIndex(c => !capHecho(p, c)), cap = CAPITULOS[n];
   return { cap, n, paso: cap.pasos.find(x => !x.hecho(p)) };
 }
@@ -132,18 +139,19 @@ export function objetivo(p, fase) {
 // Páginas del diario: [{ num, nombre, estado: 'hecho' | 'actual' | 'oculto', intro, pasos: [{ texto, hecho, actual }] }]
 // De lo que está por venir solo se ve que existe; del capítulo en curso, hasta el paso actual.
 export function diario(p) {
-  const a = pasoActual(p);
-  return CAPITULOS.map((c, i) => {
+  const a = pasoActual(p), pr = ORIGENES[p.heroe] && !p.libre && prologo(p), tp = p.prologo ? p.prologo.paso : 99;
+  const antes = pr ? [{ num: pr.num, nombre: pr.nombre, prologo: true, estado: p.prologo ? 'actual' : 'hecho', intro: pr.intro, pasos: pr.pasos.slice(0, tp + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tp })) }] : [];
+  return antes.concat(CAPITULOS.map((c, i) => {
     const estado = capHecho(p, c) ? 'hecho' : (a ? i === a.n : c.aparte) ? 'actual' : 'oculto'; // sin historia pendiente, lo que se dejó atrás
     if (estado === 'oculto') return { num: c.num, nombre: '¿?', estado, intro: '', pasos: [] };
     const tope = estado === 'actual' ? c.pasos.findIndex(x => !x.hecho(p)) : c.pasos.length;
     return { num: c.num, nombre: c.nombre, estado, intro: c.intro, pasos: c.pasos.slice(0, tope + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tope })) };
-  });
+  }));
 }
 
 // Lo que queda fuera de la historia: [{ icono, texto, hecho }]
 export function opcionales(p, totalCampeones = 0) {
-  const cripta = !diario(p).some((c, i) => CAPITULOS[i].cripta && c.estado === 'actual') && diarioCripta(p), n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length, contratos = Object.keys(GREMIOS).reduce((s, c) => s + hechos(p, c), 0);
+  const cripta = !diario(p).some(c => c.num === 'IV' && c.estado === 'actual') && diarioCripta(p), n = sellos(p), runas = Object.keys(RUNAS).filter(k => nivelRuna(p, k)).length, contratos = Object.keys(GREMIOS).reduce((s, c) => s + hechos(p, c), 0);
   return [
     ...diarioFavores(p),
     ...(cripta ? [cripta] : []),

@@ -9,7 +9,7 @@ import { MODELOS, cargarModelos, ModeloAnimado } from './modelos.js';
 import { efectosBestias } from './enemigos.js';
 import { BESTIAS, nombreBestia } from './bestiario.js';
 import { GREMIOS, SECRETOS, hechos, jefesVencidos, cumplido, contratoDe, avanzarContratos, pasoValle } from './gremios.js';
-import { CAPITULOS, pasoActual, diario } from './historia.js';
+import { CAPITULOS, rotulo, pasoActual, diario } from './historia.js';
 import { LLEGADAS } from './escenas.js';
 import { CLASES, MATERIALES, claseDe, ganarMaterial, nivelGrado } from './armaduras.js';
 import { panelArmeria, panelMaestro, textoMateriales } from './gremios-escena.js';
@@ -22,7 +22,8 @@ const inerte = fijos => class { constructor() { return new Proxy({ ...fijos }, {
 const QUIETOS = {
   Apagadas: inerte({ reto: null, objetivosLanza: () => [], alMorir: () => false, puedeRelevo: () => false, impactoLanza: () => false, texto: () => '' }),
   Vecinos: inerte({ lista: [], reunidos: false, enEscena: false }), Pastoreo: inerte({ perdidas: [], alerta: null }),
-  Favores: inerte({ marcas: () => [], texto: () => '' }), Cripta: inerte({ dentro: false, fuego: 0, vencido: false, mult: () => 1 })
+  Favores: inerte({ marcas: () => [], texto: () => '' }), Cripta: inerte({ dentro: false, fuego: 0, vencido: false, mult: () => 1 }),
+  Prologo: inerte({}), Companeros: inerte({ lista: [], enMarcha: false, plaza: () => false })
 };
 const ICONO = { maestro: '📜', armero: '⚒️' }, RECORTE = { radio: 1.4, alto: 1.2, distancia: { movil: 70, equilibrado: 95, cinematografico: 130 } };
 
@@ -174,7 +175,7 @@ export class ModoRegion extends ModoAventura {
     if (this.estado === 'juego') {
       if (this._primera && LLEGADAS[this.ctx.lugar]) { this._primera = false; this._escena(LLEGADAS[this.ctx.lugar], () => this.hud.destelloObjetivo()); return; }
       // un capítulo que acaba aquí: el siguiente se cuenta al volver al reino (aventura.js, comenzar)
-      if (this._capVisto !== undefined && cap !== this._capVisto && a) { this.partida.porVer = cap; this.audio.sello(); this.hud.region('Capítulo ' + a.cap.num, a.cap.nombre); this.guardar(); }
+      if (this._capVisto !== undefined && cap !== this._capVisto && a) { this.partida.porVer = cap; this.audio.sello(); this.hud.region(rotulo(a.cap), a.cap.nombre); this.guardar(); }
       this._capVisto = cap;
     }
     if (this.estado === 'juego' && paso !== this._pasoVisto) { if (this._pasoVisto !== undefined) this.hud.destelloObjetivo(); this._pasoVisto = paso; this._tDestino = 0; }

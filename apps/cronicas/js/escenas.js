@@ -2,6 +2,8 @@
 // test/escenas.test.js. Las monta aventura.js (`_escena`) con la cámara de jugador.js (`iniciarEscena`).
 // Cada plano: { de, a, mira, miraA, quien, texto }. Los puntos son [x, z, metros sobre el suelo]; `a` y `miraA` son
 // adonde llegan la cámara y la mirada (sin ellos, se quedan). `quien` es un vecino de encargos.js; sin él, la voz que narra.
+import { ORIGENES } from './origenes.js';
+
 export const ESCENAS = {
   // I · El pan del valle (partida nueva; el héroe está en el camino del sur, ante la puerta)
   0: [
@@ -57,6 +59,12 @@ export const ESCENAS = {
     { jefe: true, lejos: true, texto: 'Doce tumbas y ningún nombre en la decimotercera. Alguien las ha velado todos estos siglos.' },
     { jefe: true, texto: 'Orvan juró guardar a los Doce. Nadie vino a relevarlo, y nadie se acordó de él.' }
   ],
+  // Los cuatro, por primera vez juntos en la hoguera del Ermitaño (companeros.js; los suyos salen de ORIGENES[…].junto)
+  cuatro: [
+    { de: [90, 134, 9], a: [96, 131, 5], mira: [105, 124, 1.2], texto: 'Cuatro caminos distintos, y los cuatro han acabado en la misma hoguera.' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Cuando se abrió la grieta, el Sello Mayor saltó en cuatro pedazos. Llevo siglos buscándolos».' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«No los encontrasteis: os encontraron ellos. Con uno solo no se cierra el Umbral. Con cuatro, sí».' }
+  ],
   // Las doce hogueras encendidas (de noche; doce.js)
   doce: [
     { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },
@@ -79,8 +87,13 @@ export const MAESTROS_FINAL = {
   ligera: { x: 9.2, z: 144.4, yaw: 0.1, plano: { de: [7.4, 148.9, 2], a: [8, 147.6, 1.7], mira: [9.2, 144.4, 1.5], quien: 'leandra', texto: '«Le enseñamos a no cerrar nunca los ojos. Gracias por enseñarle a descansar».' } },
   mago: { x: 15.4, z: 147.6, yaw: -0.2, plano: { de: [14.6, 152.2, 2], a: [15, 150.8, 1.7], mira: [15.4, 147.6, 1.5], quien: 'isaura', texto: '«Tejimos un escudo para que nadie entrara. Nadie pensó en quien se quedaba dentro».' } }
 };
+// Los cuatro en la hoguera del Ermitaño: dónde se pone cada uno (mirándose) y la escena entera, con lo que dice cada cual
+export const RONDA = { draconico: { x: 105, z: 123.4 }, arquera: { x: 99.6, z: 133.6 }, sombra: { x: 97, z: 128.4 }, vitral: { x: 98.2, z: 123.6 } };
+export const escenaCuatro = () => { const [a, b, c] = ESCENAS.cuatro; return [a, b, ...Object.keys(ORIGENES).map(k => ({ en: k, cuadro: 'cara', quien: k, texto: ORIGENES[k].junto })), c]; };
+// Los que te han acompañado, en la plaza del final
+export const COMPAS_FINAL = { sitios: [{ x: 7.7, z: 147.1 }, { x: 8.8, z: 146.2 }, { x: 11.4, z: 146.2 }], plano: { de: [10.2, 153.6, 2.5], a: [9.8, 151.6, 2.1], mira: [9.5, 146, 1.25], texto: 'Cuatro esquirlas, un solo Sello. Y cuatro nombres que el valle ya no olvidará.' } };
 // El final con los maestros que hayan venido (clases), antes del último plano
-export const escenaFinal = clases => [...ESCENAS.final.slice(0, -1), ...clases.map(c => MAESTROS_FINAL[c].plano), ESCENAS.final[ESCENAS.final.length - 1]];
+export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), ...(compas ? [COMPAS_FINAL.plano] : []), ...clases.map(c => MAESTROS_FINAL[c].plano), ESCENAS.final[ESCENAS.final.length - 1]];
 
 // La primera vez que se entra en otro mapa (regiones.js)
 export const LLEGADAS = {

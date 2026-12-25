@@ -66,7 +66,7 @@ export class HUD {
       <div class="av-titulo av-oculto">
         <div class="av-orn"></div>
         <h1>Crónicas del<br>Umbral Roto</h1>
-        <div class="av-sub">Seis capítulos · Tres sellos · Un Guardián</div>
+        <div class="av-sub">Cuatro héroes · Tres sellos · Un Guardián</div>
         <div class="av-orn"></div>
         <div class="av-menu"></div>
         <div class="av-cargando"></div>
@@ -153,7 +153,7 @@ export class HUD {
   }
 
   // Habilidades del arma, para teclado (en táctil son botones: tactil.js)
-  habilidades(l) { l.forEach((h, i) => { const e = this.$.habs.children[i]; e.firstElementChild.textContent = h.icono; e.style.setProperty('--c', h.color); e.title = h.nombre; }); }
+  habilidades(l, n = 3, nueva = -1) { l.forEach((h, i) => { const e = this.$.habs.children[i]; e.firstElementChild.textContent = h.icono; e.style.setProperty('--c', h.color); e.title = h.nombre; e.classList.toggle('av-oculto', i >= n); e.classList.toggle('av-nueva', i === nueva); }); }
   recarga(i, k, s, sin, lista) { marcarRecarga(this.$.habs.children[i], k, s, sin, lista); }
 
   // Comida que hace efecto y minutos que le quedan; null la quita

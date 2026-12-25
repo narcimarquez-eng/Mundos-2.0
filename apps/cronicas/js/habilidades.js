@@ -56,7 +56,7 @@ export function faltaHabilidad(j, i) {
 export function usarHabilidad(j, i) {
   if (faltaHabilidad(j, i)) return null;
   const h = habilidadesDe(j.arma)[i];
-  j.estamina = Math.max(0, j.estamina - h.aliento); j.tSinGastar = 0; j.recargas[i] = h.recarga;
+  j.estamina = Math.max(0, j.estamina - h.aliento); j.tSinGastar = 0; j.recargas[i] = h.recarga * (j.multRecarga || 1);
   return h;
 }
 export function recargar(j, dt) { for (let i = 0; i < 3; i++) if (j.recargas[i] > 0) j.recargas[i] = Math.max(0, j.recargas[i] - dt); }

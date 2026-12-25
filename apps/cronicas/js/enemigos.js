@@ -1089,6 +1089,10 @@ export class GestorEnemigos {
           const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7;
           e.objPatrulla = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; e.tEstado = 0;
         }
+        if (e.distraido) { // de espaldas y sin moverse: solo se entera si te ve de frente o te tiene encima
+          const g = Math.atan2(dx, dz) - e.yaw; e.modelo.rotation.y = e.yaw; if (dist < 1.1 || (dist < 9 && Math.cos(g) > 0.4)) { e.distraido = false; e.estado = 'persigue'; e.tEstado = 0; }
+          break;
+        }
         const d = this._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, def.vel);
         velMov = d > 0.3 ? def.vel : 0;
         if (dist < def.aggro) { e.estado = 'persigue'; e.tEstado = 0; }

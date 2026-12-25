@@ -11,7 +11,7 @@ export const claveGuardado = directo => (directo ? CLAVE_GUARDADO + '.' + direct
 // Recién llegado al valle, con lo que se lleva tras el primer Sello
 export function partidaGremios() {
   const p = crearPartida();
-  p.lugar = 'gremios';
+  p.lugar = 'gremios'; p.libre = true; // los cuatro héroes, con todo aprendido
   for (const k of Object.keys(MEJORAS)) p.mejoras[k] = 1;
   return p;
 }
@@ -24,6 +24,6 @@ export function partidaCripta() {
   p.perro = 'contigo';
   p.reliquias = SELLOS.map(s => JEFES[s].reliquia);
   for (const k of Object.keys(MEJORAS)) p.mejoras[k] = 2;
-  p.cripta.pedida = true;
+  p.cripta.pedida = p.libre = true;
   return p;
 }

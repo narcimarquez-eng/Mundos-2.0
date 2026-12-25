@@ -129,8 +129,9 @@ export class ControlesTactiles {
   setSobrecargaLista(v) { this.botones.sobrecarga.classList.toggle('av-t-listo', !!v); }
 
   // Las tres del arma que se lleva (habilidades.js) y el icono de su ataque normal
-  setHabilidades(l, icono) {
-    l.forEach((h, i) => { const b = this.botones['hab' + (i + 1)]; b.querySelector('span').textContent = h.icono; b.style.setProperty('--c', h.color); b.title = h.nombre; b.setAttribute('aria-label', h.nombre); });
+  // n: cuántas se han aprendido (las demás no salen); nueva: la que falta por probar
+  setHabilidades(l, icono, n = 3, nueva = -1) {
+    l.forEach((h, i) => { const b = this.botones['hab' + (i + 1)]; b.querySelector('span').textContent = h.icono; b.style.setProperty('--c', h.color); b.title = h.nombre; b.setAttribute('aria-label', h.nombre); b.classList.toggle('av-oculto', i >= n); b.classList.toggle('av-nueva', i === nueva); });
     this.botones.golpe.querySelector('span').textContent = icono;
   }
   // k: parte de la recarga que queda; s: segundos; sin: no hay aliento; lista: acaba de quedar lista

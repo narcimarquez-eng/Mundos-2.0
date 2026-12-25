@@ -8,6 +8,7 @@ import { sanearLugar } from './regiones.js';
 import { crearEncargos, sanearEncargos } from './encargos.js';
 import { favoresNuevos, sanearFavores } from './favores.js';
 import { criptaNueva, sanearCripta } from './cripta.js';
+import { origenNuevo, sanearOrigen, ORIGENES, multMaestria, multRecarga } from './origenes.js';
 import { comercioNuevo, sanearComercio, comidaDe } from './comercio.js';
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
@@ -105,7 +106,8 @@ export function crearEstadoJugador(guardado, heroe) {
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
     arma,
     // las habilidades suben con el grado y con las mejoras, pero no cargan con lo que cada arma quita a los tajos
-    multHabilidad: mago ? (1 + (suyo.lanza || 0)) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')) : (1 + (suyo.espada || 0)) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo')),
+    multHabilidad: multMaestria(g, heroe) * (mago ? (1 + (suyo.lanza || 0)) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')) : (1 + (suyo.espada || 0)) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo'))),
+    multRecarga: multRecarga(g), // con las cuatro esquirlas juntas, vuelven antes (origenes.js)
     recargas: [0, 0, 0],
     armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido
     costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
@@ -134,7 +136,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'multHabilidad', 'arma', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'multHabilidad', 'multRecarga', 'arma', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela']) j[k] = n[k];
   return j;
 }
 
@@ -342,9 +344,11 @@ export function actualizarAgujas(p, dt) {
 // ---------------------------------------------------------------------------
 // Partida completa y guardado
 // ---------------------------------------------------------------------------
-export function crearPartida() {
+// heroe: el elegido, con su prólogo por delante (origenes.js); sin él, una partida sin prólogo
+export function crearPartida(heroe) {
   return {
     version: 1,
+    ...origenNuevo(heroe),
     sellos: { bosque: false, cascada: false, bastion: false },
     totems: crearPuzleTotems(),
     resonancia: crearPuzleResonancia(Math.floor(Math.random() * 6)),
@@ -364,7 +368,7 @@ export function crearPartida() {
     encargos: crearEncargos(),
     favores: favoresNuevos(), // lo que piden los habitantes de la Ciudadela (favores.js)
     perro: null,         // Trufa: null (aún con Rosario), 'contigo' o 'molino'
-    hora: 14,            // hora del reino (0–24)
+    hora: ORIGENES[heroe] ? ORIGENES[heroe].hora : 14, // hora del reino (0–24)
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
@@ -408,6 +412,7 @@ export function deserializarPartida(texto) {
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.cripta = sanearCripta(o.cripta);
+    Object.assign(p, sanearOrigen(o));
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
     sanearLugar(p, o);
     p.porVer = Number.isInteger(o.porVer) ? o.porVer : null;
