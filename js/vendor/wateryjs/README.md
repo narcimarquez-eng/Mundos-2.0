@@ -8,7 +8,8 @@ Copia local parcial de [WateryJS](https://github.com/maxliebscher/WateryJS) (lic
 - No incluye `src/gpu.js` ni `src/surface-wgsl.js` (WebGPU: `water.js` solo los carga con `WebGPURenderer`), ni los
   módulos de mar abierto, barcas, orilla con olas, hielo, sonido, la demo o las herramientas.
 - WateryJS declara Three `>=0.185.1 <0.188`; el motor usa r187.
-- **Un cambio local**, que hay que repetir al actualizar: en `src/profile.js` (`gridVertex`) se añade
+- **Dos cambios locales**, que hay que repetir al actualizar:
+  `waMelt` (`src/pass.js`, y `cfg.sheet.melt` en `src/water.js`) funde los extremos de los rápidos con el río del motor; y en `src/profile.js` (`gridVertex`) se añade
   `normal=mat3(modelMatrix)*normal;` antes de calcular `sheetNormal`, para que la lámina pueda ir girada.
 - Aparte de eso, no editar estos archivos a mano: para actualizar, copiar de nuevo el cierre de imports de los tres
-  módulos (sin lo excluido) y aplicar el cambio local. Se usa desde `js/lago-wateryjs.js`.
+  módulos (sin lo excluido) y aplicar los cambios locales. Se usa desde `js/lago-wateryjs.js`.

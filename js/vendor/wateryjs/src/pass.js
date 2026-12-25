@@ -32,7 +32,7 @@ export const inputs={
   // sun, and up to three diagnostic inset panels (modes, size).
   waOccC0:'vec4',waOccU0:'vec4',waOccV0:'vec4',waOccC1:'vec4',waOccU1:'vec4',waOccV1:'vec4',
   waTransit:'vec4',waInspect:'vec4',waChart:'vec4',waWashBox:'vec4',waWashState:'vec4',
-  waFetch:'vec4',waTurnA:'vec4',waTurnB:'vec4'
+  waFetch:'vec4',waTurnA:'vec4',waTurnB:'vec4',waMelt0:'vec4',waMelt1:'vec4',waMeltSize:'vec4'
 }
 export const images={waRays:'colour',waBubbles:'map',waBank:'map',waAirProbe:'colour',waColour:'colour',waMirror:'colour',waHistory:'colour',waBed:'colour',waBedDepth:'depth',waSheet:'colour',waSheetDepth:'depth',waDepth:'depth',waField:'map',waEnv:'map',waNoise:'map',waAtlas:'array'}
 export function bandTimes(clock,slot,band,first){
@@ -601,6 +601,17 @@ ${immersion}
 ${shorePonds}
 vec2 waWashUV(vec2 tile){
   return vec2(tile.x,(clamp(tile.y,.0,1.)*waWashState.x+1.)/(2.*waWashState.x+4.));
+}
+// Mundos 3D: melts the two ends of a river sheet into the host's own water.
+// end: a point on the edge (xz) and the unit direction into the sheet (zw).
+// waMeltSize: length of the fade and half width of the sheet, in metres.
+float waMelt(vec2 p,vec4 end){
+  vec2 q=p-end.xy;
+  float along=dot(q,end.zw);
+  float across=abs(q.x*end.w-q.y*end.z);
+  if(across>waMeltSize.y||along<-3.)return 1.;
+  along+=.09*waMeltSize.x*(sin(across*1.7+q.x)+sin(q.y*2.3-q.x*1.1));
+  return smoothstep(.12,.92,along/waMeltSize.x);
 }
 vec3 waComposite(vec2 uv,float wetSide,float crossing,float mode){
   vec3 start=waEye.xyz;
@@ -1228,6 +1239,7 @@ vec3 waComposite(vec2 uv,float wetSide,float crossing,float mode){
   float rim=1.-smoothstep(.0,.053,max(.0,raw));
   float film=smoothstep(-.001,.008,raw);
   film*=curtainCover;
+  if(waMeltSize.x>.0)film*=waMelt(at.xz,waMelt0)*waMelt(at.xz,waMelt1);
   float skim=smoothstep(-.003,.003,raw)*(1.-smoothstep(.002,.009+.23*foamPixel,raw));
   vec3 blended=mix(opaque,lit*(1.-.205*rim),film);
   if(waBankBounds.z>.0)blended+=waSky.rgb*(.035+.041*field.a)*skim*(1.-shelf);

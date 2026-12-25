@@ -8,7 +8,7 @@
 //
 // Además, WateryJS tiene UNA lámina de agua libre, que se da a lo más cercano a la cámara de:
 //  · una cascada con «agua realista» (props.realista; WorldAPI waterfall.realistic): solo su poza, con refracción y
-//    reflejos; la caída, de un solo salto, la dibuja js/geo/agua.js como en cualquier otra cascada;
+//    reflejos, y solo si no toca otra agua (pozaUnida); la caída, de un solo salto, la dibuja js/geo/agua.js como en cualquier otra cascada;
 //  · un río con «rápidos realistas» (camino.realista; WorldAPI paths[].realistic): tramo de ~42 m con rápidos
 //    (createRapids) cuyo campo de corriente rodea las rocas del río y deja espuma detrás.
 import * as THREE from 'three';
@@ -19,6 +19,7 @@ const RADIO_AGUA = 1.25;      // el agua del lago llega hasta radio × 1,25 (igu
 const DIST_CASCADA = 260;     // m: cascada realista más cercana que se dibuja con WateryJS (solo una a la vez)
 const CERCA_CASCADA = 60;     // m: a menos distancia, la cascada tiene prioridad sobre los rápidos
 const DIST_RAPIDOS = 160;     // m: tramo de rápidos realista más cercano (comparte la única lámina con las cascadas)
+const FUNDIDO = 7;            // m en que los extremos de los rápidos se funden con el río clásico
 const LARGO_RAPIDOS = 42;     // m de río que cubre la lámina de rápidos
 const PASO_RAPIDOS = 12;      // m: el tramo se desplaza a saltos (no se rehace cada fotograma al caminar)
 const PENDIENTE_MAX = 0.14;   // pendiente máxima del tramo de rápidos
@@ -49,6 +50,16 @@ export function aguaTapada(b, p, alto) {
     if (!tapa(cx + Math.cos(a) * rx * f, cz + Math.sin(a) * rz * f)) return false;
   }
   return true;
+}
+
+// ¿Toca la poza (centro x, z, radio r, nivel y) otra agua: un río que nace en ella, un lago o el mar? Entonces esa agua
+// llega hasta la cascada: dos aguas distintas pegadas se verían de dos colores
+export function pozaUnida(aguaEn, x, z, r, y) {
+  for (const k of [0, 1, 1.6]) for (let a = 0; a < (k ? 12 : 1); a++) {
+    const g = a * Math.PI / 6;
+    if (Math.abs(aguaEn(x + Math.cos(g) * r * k, z + Math.sin(g) * r * k) - y) < 1.5) return true;
+  }
+  return false;
 }
 
 let _modulo = null, _rapidos = null;
@@ -153,13 +164,34 @@ export class LagosWatery {
     return obj;
   }
 
-  // La poza: un cuerpo de agua de WateryJS alrededor de donde cae el chorro
-  async _prepararCascada(el, obj, firma) {
-    const d = obj.userData.wateryCascada, r = Math.max(d.ancho * 0.92, 3.2), w = new THREE.Vector3();
+  // Centro, radio y nivel de la poza en el mundo
+  _circuloPoza(obj) {
+    const d = obj.userData.wateryCascada, r = Math.max(d.ancho * 0.92, 3.2);
     obj.updateWorldMatrix(true, false);
     const m = new THREE.Matrix4().extractRotation(obj.matrixWorld).setPosition(new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld));
-    w.set(0, 0, d.zPoza + 0.6).applyMatrix4(m);
-    const cuerpo = { id: 'cascada:' + el.id, minX: w.x - r, maxX: w.x + r, minZ: w.z - r, maxZ: w.z + r, shape: 'ellipse', offset: m.elements[13] + d.yPoza };
+    const c = new THREE.Vector3(0, 0, d.zPoza + 0.6).applyMatrix4(m);
+    return { x: c.x, z: c.z, r, y: m.elements[13] + d.yPoza };
+  }
+
+  // Cascadas realistas cuya poza no toca otra agua. Se repasa cada segundo, por si se mueve un río o un lago
+  _pozasSolas() {
+    const ahora = performance.now(), v = this._solas;
+    if (v && v.esc === this.e.esc && ahora - v.t < 1000) return v.lista;
+    const E = window.Escenario, esc = this.e.esc;
+    const lista = this._cascadas().filter(el => {
+      const obj = this._datosCascada(el);
+      if (!obj) return false;
+      const c = this._circuloPoza(obj);
+      return !pozaUnida((x, z) => E.aguaEn(esc, x, z), c.x, c.z, c.r, c.y);
+    });
+    this._solas = { esc, t: ahora, lista };
+    return lista;
+  }
+
+  // La poza: un cuerpo de agua de WateryJS alrededor de donde cae el chorro
+  async _prepararCascada(el, obj, firma) {
+    const c = this._circuloPoza(obj);
+    const cuerpo = { id: 'cascada:' + el.id, minX: c.x - c.r, maxX: c.x + c.r, minZ: c.z - c.r, maxZ: c.z + c.r, shape: 'ellipse', offset: c.y };
     return { tipo: 'cascada', id: el.id, firma, lamina: null, original: { dispose() {} }, cuerpo };
   }
 
@@ -196,7 +228,7 @@ export class LagosWatery {
   _elegirCascada(camara) {
     const cx = camara.position.x, cz = camara.position.z;
     let mejor = null, dm = DIST_CASCADA;
-    for (const el of this._cascadas()) {
+    for (const el of this._pozasSolas()) {
       const d = Math.hypot(el.x - cx, el.z - cz);
       if (d < dm) { dm = d; mejor = el; }
     }
@@ -389,8 +421,15 @@ export class LagosWatery {
       }
     });
     const lamina = createRapids({ field, bed, center, level: 0, width: ancho, columns: 128, rows: Math.max(120, Math.min(300, Math.round(Lz * 4.5))), minZ: 0, maxZ: Lz, skirt: 3 });
-    const cubre = (lx, lz) => lz > 0.4 && lz < Lz - 0.4 && Math.abs(lx - center(lz)) < ancho * 0.5 + 1;
-    return { tipo: 'rapidos', id: c.id, firma, d0, L, lamina: enMarco(lamina, m), original: lamina, cuerpo: null, inv, cubre, stats: lamina.stats };
+    // En los extremos las dos aguas se solapan FUNDIDO metros: la clásica sigue debajo y la de WateryJS aparece poco a poco
+    const fundido = Math.min(FUNDIDO, Lz * 0.3);
+    const cubre = (lx, lz) => lz > fundido && lz < Lz - fundido && Math.abs(lx - center(lz)) < ancho * 0.5 + 1;
+    const enLamina = enMarco(lamina, m), punta = (z, s) => {
+      w.set(center(z), 0, z).applyMatrix4(m);
+      return [w.x, w.z, s * dx / cuerda, s * dz / cuerda];
+    };
+    enLamina.melt = { length: fundido, width: ancho * 0.5 + 2, ends: [punta(0, 1), punta(Lz, -1)] };
+    return { tipo: 'rapidos', id: c.id, firma, d0, L, lamina: enLamina, original: lamina, cuerpo: null, inv, cubre, stats: lamina.stats };
   }
 
   _lagos() {
@@ -431,7 +470,7 @@ export class LagosWatery {
   actualizar(dt, camara) {
     const lagos = this._lagos();
     const hayRios = !!(this.e.esc && (this.e.esc.caminos || []).some(rioEsRealista));
-    if (!lagos.length && !this._cascadas().length && !hayRios) {
+    if (!lagos.length && !hayRios && !this._pozasSolas().length) {
       if (this.activos.length) { this.activos = []; this._firma = ''; }
       if (this._lamina) this._quitarLamina();
       return;
@@ -484,7 +523,9 @@ export class LagosWatery {
       sun: [sol.x, sol.y, sol.z], sunlight: [cs.r, cs.g, cs.b], intensity: fuerza,
       horizon: [hor.r * 1.15 + 0.05, hor.g * 1.15 + 0.05, hor.b * 1.15 + 0.05],
       zenith: [hor.r * 0.35, hor.g * 0.5, hor.b * 0.8 + 0.05],
-      wind: viento, rain: lluvia
+      wind: viento, rain: lluvia,
+      // sin un lago con color propio: en los rápidos, el tono del río clásico con el que se funden; si no, el de WateryJS
+      tint: !lago && this.rapidosActivos ? [0.007, 0.048, 0.056] : [0.018, 0.112, 0.087]
     };
     if (lago && lago.props.color) {
       // tono del agua: el color del lago, oscurecido (WateryJS lo usa como color de dispersión en profundidad)
