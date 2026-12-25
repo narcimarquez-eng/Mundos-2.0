@@ -1,11 +1,33 @@
 // Arquitectura histórica y monumentos PBR: ruinas antiguas, monolitos/estatuas/fuentes y molinos/norias
 import * as THREE from 'three';
 import { crearMaterialPolyHaven } from '../fotorrealismo.js';
+import { MONUMENTOS } from '../esculturas/monumentos-datos.js';
+import { leerEscultura } from '../esculturas/leer.js';
+import { materialRoca } from '../rocas.js';
+import { Silleria, materialPiedraTallada } from './silleria.js';
 import { E, _texturasMusgoReal, _geosVegetacionRuina, clamp, prepararGeoDetalle, prepararGeoBaseMusgo, crearRnd, texturaGotaSalpicadura, texturaSalpicaduraSuave } from './comun.js';
 
 // ============================================================================
 // 12. RUINAS SEMIDERRUIDAS PBR CON MUSGO E HIEDRA (Plan 2.3)
 // ============================================================================
+// Piezas esculpidas con Blender (tools/blender/monumentos.py), en unidades de `tam`. `escala`: metros que cubre la foto
+const TALLAS = {};
+function talla(clave, escala) {
+  if (TALLAS[clave]) return TALLAS[clave];
+  const { geo, sombra } = leerEscultura(MONUMENTOS[clave]), col = new Float32Array(sombra.length * 3);
+  for (let i = 0; i < sombra.length; i++) { const c = 0.34 + 0.78 * sombra[i]; col[i * 3] = c; col[i * 3 + 1] = c * 0.99; col[i * 3 + 2] = c * 0.97; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); // grietas, pliegues y huecos, más oscuros
+  prepararGeoDetalle(geo, escala || 2);
+  geo.userData.compartida = true;
+  return (TALLAS[clave] = geo);
+}
+// Lo tallado en un solo bloque no puede llevar la foto de un muro de mampostería: con esas, roca maciza
+const MAMPOSTERIA = new Set(['stone_wall', 'rock_wall_04', 'medieval_blocks_05', 'rustic_stone_wall_02']);
+function matTalla(piedraId, piedra, metros, tinte, relieve) {
+  return MAMPOSTERIA.has(piedraId) ? materialRoca(piedra, metros, new THREE.Color(tinte), relieve)
+    : crearMaterialPolyHaven(piedraId, { vertexColors: true, roughness: 0.9, normalScale: 1.2, fallbackCategoria: 'roca' });
+}
+
 export function crearRuinaReal(el, ctx) {
   const p = el.props || {};
   const estilo = p.estilo || 'arco_roto';
@@ -29,43 +51,29 @@ export function crearRuinaReal(el, ctx) {
   };
 
   const g = new THREE.Group();
-  const matPiedra = crearMaterialPolyHaven(idPiedra, {
-    vertexColors: true, roughness: 0.88, metalness: 0.04, normalScale: 1.38, fallbackCategoria: 'piedra'
-  });
-  const matPiedraOsc = crearMaterialPolyHaven('rock_wall_04', {
-    vertexColors: true, roughness: 0.92, metalness: 0.03, normalScale: 1.42, fallbackCategoria: 'roca'
-  });
-  matPiedraOsc.color.set('#b8b2a8');
+  const S = new Silleria(rnd);
+  const matSillar = materialPiedraTallada(idPiedra);
+  const matAlma = materialRoca('gris', 1.6, new THREE.Color('#857a69'), 0.4); // relleno de cal y canto, tras las piedras
 
-  const puntosMusgo = [];
   const puntosHiedra = [];
-  const bloquesEscombro = [];
 
-  // Helper para crear un bloque de mampostería PBR bien hundido en el terreno si llega al suelo
-  const bloquePiedra = (w, h, d, x, y, z, rx, ry, rz, mat, brillo) => {
-    const geo = new THREE.BoxGeometry(w, h, d);
-    prepararGeoDetalle(geo, 2.4, brillo == null ? 0.90 : brillo);
-    const m = new THREE.Mesh(geo, mat || matPiedra);
+  // Relleno del muro: tapa las rendijas entre sillares. No se ve entero en ningún sitio
+  const alma = (w, h, d, x, y, z, ry) => {
+    if (h <= 0.05) return;
+    const m = new THREE.Mesh(prepararGeoDetalle(new THREE.BoxGeometry(w, h, d), 2.4, 0.4), matAlma);
     m.position.set(x, y, z);
-    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
-    m.castShadow = true;
-    m.receiveShadow = true;
+    m.rotation.y = ry || 0;
+    m.castShadow = m.receiveShadow = true;
     g.add(m);
-    return m;
   };
-
-  const anadirBordeMusgo = (x, y, z, w, d, n) => {
-    for (let i = 0; i < n; i++) {
-      puntosMusgo.push({
-        x: x + (rnd() - 0.5) * w * 0.88,
-        y: y + 0.02,
-        z: z + (rnd() - 0.5) * d * 0.88,
-        sx: 0.55 + rnd() * 0.85,
-        sy: 0.45 + rnd() * 0.55,
-        sz: 0.55 + rnd() * 0.85,
-        ry: rnd() * Math.PI * 2
-      });
-    }
+  // Muro de sillares con su relleno. `cima`: altura (un número o una función de la distancia al centro)
+  const muro = (ancho, fondo, x, z, y0, cima, ang, opciones) => {
+    const f = typeof cima === 'function' ? cima : () => cima;
+    let bajo = Infinity;
+    for (let u = -0.5; u <= 0.5; u += 0.05) bajo = Math.min(bajo, f(u * ancho));
+    S.muro(Object.assign({ x, z, ang: ang || 0, ancho, fondo, y0, cima: f }, opciones));
+    const h = bajo - 0.75 - y0;
+    alma(ancho * 0.95, h, fondo * 0.84, x, y0 + h * 0.5, z, ang);
   };
 
   const anadirCortinaHiedra = (x, yTop, z, angY, largoMax, n) => {
@@ -84,6 +92,8 @@ export function crearRuinaReal(el, ctx) {
       });
     }
   };
+  // Sillares y dovelas caídos, medio hundidos
+  const caido = (x, z, s) => { if (conEscombros) S.sillar(s * (0.9 + rnd() * 0.5), s * (0.5 + rnd() * 0.3), s * (0.7 + rnd() * 0.4), x, hLocal(x, z) + s * 0.14, z, (rnd() - 0.5) * 0.5, rnd() * 6.28, (rnd() - 0.5) * 0.5, 0.92); };
 
   if (estilo === 'arco_roto') {
     const luzArco = ancho * 0.62;
@@ -95,57 +105,39 @@ export function crearRuinaReal(el, ctx) {
     for (const lado of [-1, 1]) {
       const px = lado * (luzArco * 0.5 + pilW * 0.5);
       const yS = hLocal(px, 0);
-      const yFondo = yS - 1.4;
-      const hPlinto = 1.2 + (yS - yFondo);
-      bloquePiedra(pilW * 1.24, hPlinto, pilD * 1.22, px, yFondo + hPlinto * 0.5, 0, 0, 0, 0, matPiedraOsc, 0.78);
+      muro(pilW * 1.24, pilD * 1.22, px, 0, yS - 1.0, yS + 1.15, 0, { mella: 0, hilada: 0.6, tono: 0.9 });
+      muro(pilW, pilD, px, 0, yS + 1.15, Math.max(yS + 3.1, hArranque), 0, { mella: 0 });
+      // Imposta donde arranca el arco
+      S.poner('cornisa', pilW * 1.26, 0.55, pilD * 1.22, px, Math.max(yS + 3.1, hArranque) + 0.2, 0);
+      S.cimas.push({ x: px + lado * pilW * 0.35, y: hArranque + 0.45, z: pilD * 0.2, w: pilW * 0.6, d: pilD * 0.6 });
+      anadirCortinaHiedra(px, hArranque + 0.1, pilD * 0.54, 0, hArranque * 0.72, 3);
+      anadirCortinaHiedra(px, hArranque + 0.1, -pilD * 0.54, Math.PI, hArranque * 0.68, 2);
 
-      const hCuerpo = Math.max(2.0, hArranque - (yS + 1.1));
-      bloquePiedra(pilW, hCuerpo, pilD, px, yS + 1.1 + hCuerpo * 0.5, 0, 0, 0, 0, matPiedra, 0.90);
-
-      // Imposta / cornisa sobresaliente donde arranca el arco
-      bloquePiedra(pilW * 1.20, 0.52, pilD * 1.18, px, hArranque + 0.16, 0, 0, 0, 0, matPiedraOsc, 0.85);
-      anadirBordeMusgo(px, hArranque + 0.42, 0, pilW * 1.1, pilD * 1.1, 4);
-      anadirBordeMusgo(px, yS + 1.2, 0, pilW * 1.25, pilD * 1.25, 3);
-      anadirCortinaHiedra(px, hArranque + 0.1, pilD * 0.52, 0, hArranque * 0.72, 3);
-      anadirCortinaHiedra(px, hArranque + 0.1, -pilD * 0.52, Math.PI, hArranque * 0.68, 2);
-
-      // Muro de contrafuerte roto que sobresale hacia el exterior
-      const hRem = alto * (lado < 0 ? 0.42 : 0.28);
+      // Arranque del muro que seguía hacia fuera, desmoronado en escalera
+      const hRem = alto * (lado < 0 ? 0.5 : 0.34), wRem = pilW * 0.95;
       const mx = px + lado * (pilW * 0.5 + pilW * 0.45);
       const yM = hLocal(mx, 0);
-      bloquePiedra(pilW * 0.95, hRem + 1.2, pilD * 0.72, mx, yM - 1.2 + (hRem + 1.2) * 0.5, 0, 0, 0, 0, matPiedra, 0.84);
-      anadirBordeMusgo(mx, yM + hRem, 0, pilW * 0.9, pilD * 0.7, 3);
+      muro(wRem, pilD * 0.72, mx, 0, yM - 1.0, u => yM + hRem * (0.72 - lado * u / wRem * 0.7), 0, { mella: 0.8 });
     }
 
-    // Dovelas de piedra del arco (rotas en la clave para una silueta dramática)
-    const rArco = luzArco * 0.5 + pilW * 0.24;
-    const yCentroArco = hArranque + 0.35;
-    const nDov = 15;
+    // Dovelas del arco, rotas junto a la clave. Cada una sigue la curva (media elipse cuando el arco es rebajado)
+    const rArco = luzArco * 0.5 + pilW * 0.24, bArco = Math.min(rArco, alto - hArranque);
+    const yCentroArco = hArranque + 0.45, altoD = clamp(pilW * 0.62, 0.85, 1.85);
+    const nDov = clamp(Math.round(Math.PI * rArco / 0.72), 15, 27) | 1;
+    const punto = (t, r) => { const a = Math.PI * (1 - t); return [Math.cos(a) * (rArco + r), Math.sin(a) * (bArco + r)]; };
     for (let i = 0; i < nDov; i++) {
-      // Omitir 3 dovelas desplazadas hacia la derecha para el derrumbe asimétrico
-      if (i >= 8 && i <= 10) continue;
-      const t0 = i / nDov, t1 = (i + 1) / nDov;
-      const ang = Math.PI - (t0 + t1) * 0.5 * Math.PI;
-      const dx = Math.cos(ang) * rArco;
-      const dy = Math.sin(ang) * Math.min(rArco, alto - hArranque);
-      const largoD = (Math.PI * rArco) / nDov * 1.06;
-      const altoD = clamp(pilW * 0.62, 0.85, 1.85);
-      const inclin = (i === 7 || i === 11) ? (i === 7 ? -0.14 : 0.16) : 0;
-      bloquePiedra(altoD, largoD, pilD * 0.94, dx, yCentroArco + dy, 0, 0, 0, ang + inclin, matPiedra, 0.88 - (i % 2) * 0.05);
-      if (i % 2 === 0 || i === 7 || i === 11) {
-        anadirBordeMusgo(dx, yCentroArco + dy + altoD * 0.48, 0, altoD * 0.8, pilD * 0.8, 2);
-      }
-      if (i === 6 || i === 11) {
-        anadirCortinaHiedra(dx, yCentroArco + dy, pilD * 0.48, 0, dy + hArranque * 0.5, 2);
-      }
+      const t = (i + 0.5) / nDov;
+      if (t > 0.53 && t < 0.73) continue; // el derrumbe, hacia la derecha
+      const [x0, y0] = punto(i / nDov, altoD / 2), [x1, y1] = punto((i + 1) / nDov, altoD / 2), [dx, dy] = punto(t, 0);
+      const suelta = t > 0.47 && t < 0.79 ? (t < 0.6 ? -0.07 : 0.09) : 0;
+      const giro = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, corte = (i % 2 ? 0.62 : 0.4);
+      for (const [d, z] of [[corte, (corte - 1) / 2], [1 - corte, corte / 2]]) S.poner('dovela', altoD * (0.96 + rnd() * 0.08), Math.hypot(x1 - x0, y1 - y0) * 1.01, pilD * 0.94 * d, dx, yCentroArco + dy, z * pilD * 0.94, 0, 0, giro + suelta);
+      if (dy > bArco * 0.7) S.cimas.push({ x: dx, y: yCentroArco + dy + altoD * 0.47, z: 0, w: altoD * 0.8, d: pilD * 0.8 });
+      if (Math.abs(t - 0.42) < 0.03) anadirCortinaHiedra(dx, yCentroArco + dy, pilD * 0.49, 0, dy + hArranque * 0.5, 2);
     }
 
-    // Escombros de las dovelas caídas debajo de la brecha
-    for (let k = 0; k < 12; k++) {
-      const ex = (rnd() - 0.35) * ancho * 0.75;
-      const ez = (rnd() - 0.5) * pilD * 2.6;
-      bloquesEscombro.push({ x: ex, z: ez, s: 0.45 + rnd() * 0.75 });
-    }
+    // Lo que cayó del arco, debajo de la brecha
+    for (let k = 0; k < 14; k++) caido((rnd() - 0.35) * ancho * 0.75, (rnd() - 0.5) * pilD * 2.6, 0.5 + rnd() * 0.75);
   } else if (estilo === 'torre_vigia') {
     // Torre vigía octogonal hueca, transitable a través de un vano frontal en +Z
     const R = clamp(ancho * 0.36, 2.4, 7.5);
@@ -153,60 +145,44 @@ export function crearRuinaReal(el, ctx) {
     const lados = 8;
     const anchoSeg = 2 * R * Math.tan(Math.PI / lados) + grosor * 0.35;
 
-    // Losa de suelo interior de piedra
-    const geoPiso = new THREE.CylinderGeometry(R * 1.04, R * 1.12, 1.4, lados);
-    prepararGeoDetalle(geoPiso, 2.4, 0.76);
-    const mPiso = new THREE.Mesh(geoPiso, matPiedraOsc);
+    // Suelo interior
+    const mPiso = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(R * 1.04, R * 1.12, 1.4, lados), 2.4, 0.76), materialPiedraTallada('rock_wall_04', 1.8, 0.7));
     mPiso.position.y = -0.58;
     mPiso.receiveShadow = true;
     g.add(mPiso);
 
-    // 8 paños de muro con alturas escalonadas en ruina (el paño 0 en +Z lleva puerta transitable)
+    // 8 paños de muro que se van desmoronando (el paño 0 en +Z lleva puerta transitable). Los altos conservan almenas
     const perfilH = [0.92, 0.98, 0.84, 0.56, 0.46, 0.62, 0.78, 0.94];
     for (let i = 0; i < lados; i++) {
       const ang = (i / lados) * Math.PI * 2; // i=0 -> +Z (sin=0, cos=1)
       const cx = Math.sin(ang) * R;
       const cz = Math.cos(ang) * R;
-      const yT = hLocal(cx, cz);
-      const hSeg = alto * perfilH[i];
-      const yBot = Math.min(-0.8, yT - 1.2);
+      const yBot = Math.min(-0.6, hLocal(cx, cz) - 1.0), hSeg = alto * perfilH[i];
+      const vecino = u => perfilH[(i + (u > 0 ? 1 : lados - 1)) % lados];
+      const cima = u => alto * (perfilH[i] + (vecino(u) - perfilH[i]) * Math.abs(u) / anchoSeg)
+        + (perfilH[i] >= 0.78 && Math.abs(Math.abs(u) - 0.26 * anchoSeg) < 0.17 * anchoSeg ? 0.95 : 0);
 
       if (i === 0) {
-        // Vano de entrada abierto (jambas + dintel superior para entrar andando)
+        // Vano de entrada abierto: jambas, dintel macizo y el muro que sigue por encima
         const hPuerta = Math.min(3.3, hSeg * 0.48);
         const wJamba = Math.max(0.65, anchoSeg * 0.24);
         const offJ = anchoSeg * 0.5 - wJamba * 0.5;
-        bloquePiedra(wJamba, hPuerta - yBot, grosor, -offJ, yBot + (hPuerta - yBot) * 0.5, R, 0, 0, 0, matPiedra, 0.88);
-        bloquePiedra(wJamba, hPuerta - yBot, grosor,  offJ, yBot + (hPuerta - yBot) * 0.5, R, 0, 0, 0, matPiedra, 0.88);
-        const hSobre = Math.max(1.2, hSeg - hPuerta);
-        bloquePiedra(anchoSeg, hSobre, grosor, 0, hPuerta + hSobre * 0.5, R, 0, 0, 0, matPiedra, 0.90);
-        // Dintel macizo
-        bloquePiedra(anchoSeg * 0.82, 0.48, grosor * 1.15, 0, hPuerta + 0.16, R, 0, 0, 0, matPiedraOsc, 0.82);
-        anadirCortinaHiedra(0, hSeg - 0.3, R + grosor * 0.54, 0, hSeg * 0.45, 2);
+        for (const l of [-1, 1]) muro(wJamba, grosor, l * offJ, R, yBot, hPuerta, 0, { mella: 0 });
+        S.sillar(anchoSeg * 0.92, 0.56, grosor * 1.1, 0, hPuerta + 0.28, R, 0, 0, 0, 0.94);
+        S.muro({ x: 0, z: R, ancho: anchoSeg, fondo: grosor, y0: hPuerta + 0.55, cima });
+        alma(anchoSeg * 0.92, hSeg - hPuerta - 1.4, grosor * 0.84, 0, hPuerta + 0.5 + (hSeg - hPuerta - 1.4) * 0.5, R);
+        anadirCortinaHiedra(0, hSeg - 0.9, R + grosor * 0.54, 0, hSeg * 0.3, 2);
       } else {
-        const hTot = hSeg - yBot;
-        bloquePiedra(anchoSeg, hTot, grosor, cx, yBot + hTot * 0.5, cz, 0, ang, 0, matPiedra, 0.86 + (i % 2) * 0.05);
-        // Almenas rotas en los paños altos
-        if (perfilH[i] >= 0.78) {
-          const nAlm = 2;
-          for (let a = 0; a < nAlm; a++) {
-            const uA = (a === 0 ? -0.26 : 0.26) * anchoSeg;
-            const ax = cx + Math.cos(ang) * uA;
-            const az = cz - Math.sin(ang) * uA;
-            bloquePiedra(anchoSeg * 0.32, 0.95, grosor * 0.92, ax, hSeg + 0.45, az, 0, ang, 0, matPiedraOsc, 0.84);
-          }
-        }
-        // Musgo en las coronaciones rotas y hiedra por los flancos exteriores
-        anadirBordeMusgo(cx, hSeg, cz, anchoSeg * 0.7, grosor, 3);
+        muro(anchoSeg, grosor, cx, cz, yBot, cima, ang);
         if (i % 2 === 1) {
-          anadirCortinaHiedra(cx + Math.sin(ang) * (grosor * 0.54), hSeg - 0.25, cz + Math.cos(ang) * (grosor * 0.54), ang, hSeg * 0.65, 2);
+          anadirCortinaHiedra(cx + Math.sin(ang) * (grosor * 0.54), hSeg - 0.9, cz + Math.cos(ang) * (grosor * 0.54), ang, hSeg * 0.65, 2);
         }
       }
     }
 
     // Vigas de madera rotas sobresaliendo del piso intermedio interior
     const matMad = crearMaterialPolyHaven('dark_wood', { roughness: 0.92, normalScale: 1.1, fallbackCategoria: 'madera' });
-    const yViga = alto * 0.50;
+    const yViga = alto * 0.42;
     for (let k = 0; k < 3; k++) {
       const a = 0.6 + k * 1.35;
       const vx = Math.sin(a) * (R - grosor * 0.4);
@@ -218,11 +194,11 @@ export function crearRuinaReal(el, ctx) {
       g.add(viga);
     }
 
-    for (let k = 0; k < 14; k++) {
+    for (let k = 0; k < 16; k++) {
       const a = rnd() * Math.PI * 2;
       if (Math.abs(Math.sin(a)) < 0.32 && Math.cos(a) > 0) continue; // dejar libre la puerta frontal
-      const dist = R * (1.15 + rnd() * 0.85);
-      bloquesEscombro.push({ x: Math.sin(a) * dist, z: Math.cos(a) * dist, s: 0.42 + rnd() * 0.68 });
+      const dist = R * (1.25 + rnd() * 0.75);
+      caido(Math.sin(a) * dist, Math.cos(a) * dist, 0.45 + rnd() * 0.7);
     }
   } else if (estilo === 'muralla') {
     // Muralla fortificada con contrafuertes y brecha central derrumbada
@@ -234,41 +210,39 @@ export function crearRuinaReal(el, ctx) {
       const lx = -ancho * 0.5 + (i + 0.5) * wTramo;
       const yT = hLocal(lx, 0);
       const hSeg = alto * alturas[i];
-      if (alturas[i] > 0.22) {
-        const yBot = yT - 1.4;
-        const hTot = (yT + hSeg) - yBot;
-        bloquePiedra(wTramo * 1.03, hTot, gr, lx, yBot + hTot * 0.5, 0, 0, 0, 0, matPiedra, 0.86 + (i % 2) * 0.05);
-        // Almenas parciales en los tramos intactos
-        if (alturas[i] > 0.78) {
-          bloquePiedra(wTramo * 0.42, 0.95, gr * 0.52, lx - wTramo * 0.22, yT + hSeg + 0.44, gr * 0.22, 0, 0, 0, matPiedraOsc, 0.84);
-          if (i !== 1) bloquePiedra(wTramo * 0.42, 0.82, gr * 0.52, lx + wTramo * 0.24, yT + hSeg + 0.38, gr * 0.22, 0, 0, 0, matPiedraOsc, 0.82);
-        }
-        // Contrafuertes exteriores en extremos y junto a la brecha
-        if (i === 0 || i === 2 || i === 4 || i === 6) {
-          const hCF = hSeg * 0.76;
-          bloquePiedra(wTramo * 0.42, hCF + 1.2, gr * 0.55, lx, yT - 1.2 + (hCF + 1.2) * 0.5, gr * 0.62, 0, 0, 0, matPiedraOsc, 0.80);
-          anadirBordeMusgo(lx, yT + hCF, gr * 0.62, wTramo * 0.4, gr * 0.5, 2);
-        }
-        anadirBordeMusgo(lx, yT + hSeg, 0, wTramo * 0.9, gr * 0.9, 3);
-        if (i === 1 || i === 5 || i === 2) {
-          anadirCortinaHiedra(lx, yT + hSeg - 0.2, gr * 0.54, 0, hSeg * 0.72, 3);
-          anadirCortinaHiedra(lx, yT + hSeg - 0.2, -gr * 0.54, Math.PI, hSeg * 0.65, 2);
-        }
-      } else {
-        // Zócalo bajo de la brecha para pasar por encima
-        bloquePiedra(wTramo * 1.04, 1.35, gr * 0.92, lx, yT - 0.35, 0, 0, 0, 0, matPiedraOsc, 0.76);
+      if (alturas[i] <= 0.22) { // zócalo bajo de la brecha para pasar por encima
+        muro(wTramo * 1.04, gr * 0.92, lx, 0, yT - 0.9, yT + 0.3, 0, { mella: 0, tono: 0.85 });
+        continue;
+      }
+      const cima = u => {
+        const v = alturas[i + (u > 0 ? 1 : -1)], h = v == null ? alturas[i] : alturas[i] + (v - alturas[i]) * Math.max(0, Math.abs(u) / wTramo - 0.12) * (v < 0.22 ? 0.7 : 1.3);
+        return yT + alto * h + (alturas[i] > 0.78 && Math.abs(Math.abs(u) - 0.25 * wTramo) < 0.15 * wTramo ? 0.95 : 0);
+      };
+      muro(wTramo * 1.01, gr, lx, 0, yT - 1.0, cima);
+      if (i % 2 === 0) muro(wTramo * 0.46, gr * 0.55, lx, gr * 0.62, yT - 1.0, yT + hSeg * 0.72, 0, { tono: 0.92, mella: 0.3 });
+      if (i === 1 || i === 5 || i === 2) {
+        anadirCortinaHiedra(lx, yT + hSeg - 0.7, gr * 0.54, 0, hSeg * 0.72, 3);
+        anadirCortinaHiedra(lx, yT + hSeg - 0.7, -gr * 0.54, Math.PI, hSeg * 0.65, 2);
       }
     }
-    for (let k = 0; k < 15; k++) {
-      bloquesEscombro.push({ x: (rnd() - 0.5) * ancho * 0.72, z: (rnd() - 0.5) * gr * 3.6, s: 0.42 + rnd() * 0.75 });
-    }
+    for (let k = 0; k < 18; k++) caido((rnd() - 0.5) * ancho * 0.72, (rnd() - 0.5) * gr * 3.6, 0.45 + rnd() * 0.75);
   } else {
-    // 'templo_ruinas': podio escalonado, columnas clásicas enteras y partidas, arquitrabe roto y altar central
+    // 'templo_ruinas': podio, columnas acanaladas enteras y partidas, arquitrabe roto y altar central
     const dTemplo = ancho * 0.74;
     const hPodio = 1.05;
-    bloquePiedra(ancho * 1.06, hPodio + 1.4, dTemplo * 1.06, 0, (hPodio - 1.4) * 0.5, 0, 0, 0, 0, matPiedraOsc, 0.80);
-    bloquePiedra(ancho * 0.96, 0.42, dTemplo * 0.96, 0, hPodio + 0.16, 0, 0, 0, 0, matPiedra, 0.88);
-    anadirBordeMusgo(0, hPodio + 0.38, 0, ancho * 0.92, dTemplo * 0.92, 8);
+    alma(ancho * 1.02, hPodio + 1.3, dTemplo * 1.02, 0, (hPodio - 1.4) * 0.5, 0);
+    const wP = ancho * 1.07, dP = dTemplo * 1.07;
+    for (const l of [-1, 1]) {
+      S.muro({ x: 0, z: l * (dP / 2 - 0.35), ancho: wP, fondo: 0.7, y0: -0.75, cima: () => hPodio, hilada: 0.6, mella: 0, tono: 0.92 });
+      S.muro({ x: l * (wP / 2 - 0.35), z: 0, ang: Math.PI / 2, ancho: dP - 1.3, fondo: 0.7, y0: -0.75, cima: () => hPodio, hilada: 0.6, mella: 0, tono: 0.92 });
+    }
+    S.cimas.length = 0; // encima va el enlosado
+    const nx = Math.round(ancho / 1.3), nz = Math.round(dTemplo / 1.15), lw = ancho * 0.98 / nx, ld = dTemplo * 0.98 / nz;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = (i + 0.5 - nx / 2) * lw, z = (j + 0.5 - nz / 2) * ld;
+      S.sillar(lw * 0.995, 0.42, ld * 0.995, x, hPodio + 0.14 + rnd() * 0.035, z, (rnd() - 0.5) * 0.015, 0, (rnd() - 0.5) * 0.015);
+      if (rnd() < 0.16) S.cimas.push({ x: x + lw / 2, y: hPodio + 0.35, z, w: 0.9, d: 0.9 });
+    }
 
     const rCol = clamp(ancho * 0.055, 0.42, 0.95);
     const hColMax = Math.max(3.2, alto - hPodio - 1.1);
@@ -280,73 +254,43 @@ export function crearRuinaReal(el, ctx) {
       { x: -ancho * 0.38, z:  dTemplo * 0.34, f: 0.82 },
       { x:  ancho * 0.38, z:  dTemplo * 0.34, f: 0.45 }
     ];
-    for (let i = 0; i < cols.length; i++) {
-      const c = cols[i];
+    for (const c of cols) {
       const hc = hColMax * c.f;
-      bloquePiedra(rCol * 2.4, 0.45, rCol * 2.4, c.x, hPodio + 0.55, c.z, 0, 0, 0, matPiedraOsc, 0.84);
-      const geoC = new THREE.CylinderGeometry(rCol * 0.88, rCol, hc, 10);
-      prepararGeoDetalle(geoC, 2.0, 0.90);
-      const mC = new THREE.Mesh(geoC, matPiedra);
-      mC.position.set(c.x, hPodio + 0.75 + hc * 0.5, c.z);
-      mC.castShadow = true; mC.receiveShadow = true;
-      g.add(mC);
-      if (c.f > 0.92) {
-        bloquePiedra(rCol * 2.5, 0.42, rCol * 2.5, c.x, hPodio + 0.78 + hc, c.z, 0, 0, 0, matPiedraOsc, 0.86);
-      } else {
-        anadirBordeMusgo(c.x, hPodio + 0.78 + hc, c.z, rCol * 1.8, rCol * 1.8, 2);
-      }
-      if (c.f > 0.75) {
-        anadirCortinaHiedra(c.x, hPodio + 0.7 + hc, c.z + rCol * 0.96, 0, hc * 0.78, 2);
-      }
+      S.columna(rCol, hc, c.x, hPodio + 0.55, c.z, c.f > 0.92);
+      if (c.f > 0.75) anadirCortinaHiedra(c.x, hPodio + (c.f > 0.92 ? 0.7 : -0.1) + hc, c.z + rCol * 0.98, 0, hc * 0.7, 2);
     }
-    // Arquitrabe roto uniendo las dos columnas enteras traseras
-    const xA = (cols[0].x + cols[1].x) * 0.5;
-    const wA = Math.abs(cols[1].x - cols[0].x) + rCol * 3.4;
-    bloquePiedra(wA, 0.88, rCol * 2.2, xA, hPodio + 0.98 + hColMax + 0.44, cols[0].z, 0, 0, 0, matPiedra, 0.88);
-    anadirBordeMusgo(xA, hPodio + 0.98 + hColMax + 0.88, cols[0].z, wA * 0.9, rCol * 2.0, 4);
+    // Arquitrabe roto y un resto de cornisa sobre las dos columnas enteras
+    const xA = (cols[0].x + cols[1].x) * 0.5, sepA = cols[1].x - cols[0].x, yA = hPodio + 1.24 + hColMax, zA = cols[0].z;
+    S.sillar(sepA * 0.5 + rCol * 1.9, 0.86, rCol * 2.1, xA - sepA * 0.25 - rCol * 0.95, yA + 0.42, zA);
+    S.sillar(sepA * 0.5 + rCol * 1.3, 0.86, rCol * 2.1, xA + sepA * 0.25 + rCol * 0.65, yA + 0.42, zA);
+    const wC = (sepA + rCol * 2) / 3;
+    for (const k of [0, 1]) S.poner('cornisa', wC, 0.6, rCol * 3, xA - sepA * 0.5 - rCol + wC * (k + 0.5), yA + 1.1, zA, 0, k * 0.02, k * -0.015);
+    S.cimas.push({ x: xA + sepA * 0.35, y: yA + 0.84, z: zA, w: 1.4, d: 1.1 }, { x: xA - sepA * 0.35, y: yA + 1.36, z: zA, w: 1.3, d: 1.1 });
 
-    // Altar central musgoso
-    bloquePiedra(2.1, 1.15, 1.35, 0, hPodio + 0.92, 0, 0, 0, 0, matPiedraOsc, 0.86);
-    anadirBordeMusgo(0, hPodio + 1.50, 0, 1.9, 1.2, 3);
+    // Altar central
+    S.sillar(1.85, 0.95, 1.12, 0, hPodio + 0.8, 0);
+    S.poner('cornisa', 2.2, 0.4, 1.45, 0, hPodio + 1.38, 0);
+    S.cimas.push({ x: 0.5, y: hPodio + 1.55, z: 0.1, w: 1, d: 0.9 });
 
     // Tambores de columnas caídos alrededor
     for (let k = 0; k < 4; k++) {
-      const geoT = new THREE.CylinderGeometry(rCol * 0.92, rCol * 0.96, 1.35 + rnd() * 0.9, 10);
-      prepararGeoDetalle(geoT, 2.0, 0.82);
-      const mT = new THREE.Mesh(geoT, matPiedra);
-      const tx = (rnd() - 0.2) * ancho * 0.85, tz = (rnd() - 0.5) * dTemplo * 1.45;
-      mT.position.set(tx, hLocal(tx, tz) + rCol * 0.75, tz);
-      mT.rotation.set(Math.PI * 0.5 + (rnd() - 0.5) * 0.15, rnd() * Math.PI, (rnd() - 0.5) * 0.2);
-      mT.castShadow = true; mT.receiveShadow = true;
-      g.add(mT);
+      const tx = (rnd() - 0.2) * ancho * 0.85, tz = (rnd() < 0.5 ? -1 : 1) * dTemplo * (0.62 + rnd() * 0.16);
+      S.poner(k % 2 ? 'tambor' : 'tambor_roto', rCol * 0.94, 1.35 + rnd() * 0.9, rCol * 0.94, tx, hLocal(tx, tz) + rCol * 0.7, tz, Math.PI * 0.5 + (rnd() - 0.5) * 0.15, rnd() * 6.28, (rnd() - 0.5) * 0.2);
     }
-    for (let k = 0; k < 10; k++) {
-      bloquesEscombro.push({ x: (rnd() - 0.5) * ancho * 1.15, z: (rnd() - 0.5) * dTemplo * 1.35, s: 0.38 + rnd() * 0.65 });
+    for (let k = 0; k < 14; k++) {
+      const x = (rnd() - 0.5) * ancho * 1.3, z = (rnd() - 0.5) * dTemplo * 1.5;
+      if (Math.abs(x) > wP / 2 + 0.2 || Math.abs(z) > dP / 2 + 0.2) caido(x, z, 0.4 + rnd() * 0.65);
     }
   }
 
-  // Sillares caídos y escombros en 1 solo InstancedMesh (bien asentados sobre hLocal)
-  if (conEscombros && bloquesEscombro.length) {
-    const geoEsc = new THREE.BoxGeometry(1, 0.68, 0.86);
-    prepararGeoDetalle(geoEsc, 1.6, 0.84);
-    const imE = new THREE.InstancedMesh(geoEsc, matPiedraOsc, bloquesEscombro.length);
-    const dum = new THREE.Object3D();
-    for (let i = 0; i < bloquesEscombro.length; i++) {
-      const b = bloquesEscombro[i];
-      const yT = hLocal(b.x, b.z);
-      dum.position.set(b.x, yT + b.s * 0.20, b.z);
-      dum.rotation.set((rnd() - 0.5) * 0.45, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.45);
-      dum.scale.set(b.s * (0.9 + rnd() * 0.5), b.s * (0.75 + rnd() * 0.4), b.s * (0.85 + rnd() * 0.45));
-      dum.updateMatrix();
-      imE.setMatrixAt(i, dum.matrix);
-      if (musgo > 0.35 && i % 3 === 0) {
-        puntosMusgo.push({ x: b.x, y: yT + b.s * 0.44, z: b.z, sx: b.s * 0.65, sy: 0.42, sz: b.s * 0.65, ry: rnd() * 6.28 });
-      }
-    }
-    imE.castShadow = true;
-    imE.receiveShadow = true;
-    imE.computeBoundingSphere();
-    g.add(imE);
+  g.add(S.grupo(matSillar));
+
+  // El musgo crece donde no hay nada encima, en unas piedras sí y en otras no
+  const puntosMusgo = [];
+  for (const q of S.cimas) {
+    if (rnd() < 0.4) continue;
+    const t = Math.min(q.w, q.d) * (0.5 + rnd() * 0.22);
+    puntosMusgo.push({ x: q.x, y: q.y - 0.03, z: q.z, sx: t, sy: 0.4 + rnd() * 0.3, sz: t, ry: rnd() * 6.28 });
   }
 
   // Mantas 3D fotorrealistas de musgo aterciopelado sobre cornisas, bases y escombros (1 draw call)
@@ -461,62 +405,28 @@ export function crearMonolitoReal(el, ctx) {
   const colRuna = new THREE.Color(p.colorRunas || '#4ae6ff');
   const musgo = clamp(p.musgo == null ? 0.75 : p.musgo, 0, 1.5);
 
-  const matPiedra = crearMaterialPolyHaven(piedraId, { roughness: 0.90, normalScale: 1.35, fallbackCategoria: 'roca' });
-  const matPiedraOsc = crearMaterialPolyHaven(piedraId, { roughness: 0.94, normalScale: 1.4, color: new THREE.Color('#aaa7a0'), fallbackCategoria: 'roca' });
   const matRuna = new THREE.MeshStandardMaterial({
     color: colRuna, emissive: colRuna, emissiveIntensity: 2.0, roughness: 0.22, metalness: 0.15
   });
-  const texMusgoM = _texturasMusgoReal();
-  const matMusgo = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    map: texMusgoM.parche,
-    normalMap: texMusgoM.parcheN,
-    normalScale: new THREE.Vector2(1.55, 1.55),
-    alphaTest: 0.32,
-    side: THREE.DoubleSide,
-    roughness: 0.92,
-    metalness: 0.0
-  });
-
+  const poner = (clave, mat, donde, escala) => {
+    const m = new THREE.Mesh(talla(clave), mat);
+    m.scale.setScalar(escala || tam);
+    m.castShadow = mat !== matRuna; m.receiveShadow = mat !== matRuna;
+    (donde || g).add(m);
+    return m;
+  };
   let luzM = null;
   let cristalTop = null;
   let ptsAgua = null;
   let aguaMeta = null;
   let ondasFuente = [];
-  let anillosM = [];
 
   if (estilo === 'obelisco_runico') {
-    // Pedestal octogonal + obelisco monolítico tallado + bandas rúnicas + cristal flotante
-    const fald = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(2.1 * tam, 2.3 * tam, 1.3, 8), 2.0), matPiedraOsc);
-    fald.position.y = -0.65;
-    g.add(fald);
-    const base1 = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.95 * tam, 2.15 * tam, 0.45 * tam, 8), 2.0), matPiedraOsc);
-    base1.position.y = 0.22 * tam; base1.castShadow = true; base1.receiveShadow = true; g.add(base1);
-    const base2 = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.35 * tam, 1.6 * tam, 0.55 * tam, 8), 1.8), matPiedra);
-    base2.position.y = 0.72 * tam; base2.castShadow = true; base2.receiveShadow = true; g.add(base2);
-
+    // Gradas octogonales + obelisco de una pieza con runas grabadas en sus cuatro caras + cristal flotante
     const hOb = 5.4 * tam;
-    const fuste = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(0.48 * tam, 0.92 * tam, hOb, 4), 2.0), matPiedra);
-    fuste.position.y = 0.98 * tam + hOb * 0.5;
-    fuste.rotation.y = Math.PI * 0.25;
-    fuste.castShadow = true; fuste.receiveShadow = true;
-    g.add(fuste);
-
-    const piramide = new THREE.Mesh(prepararGeoDetalle(new THREE.ConeGeometry(0.48 * tam, 0.95 * tam, 4), 1.4), matPiedraOsc);
-    piramide.position.y = 0.98 * tam + hOb + 0.47 * tam;
-    piramide.rotation.y = Math.PI * 0.25;
-    piramide.castShadow = true;
-    g.add(piramide);
-
-    // Anillos de runas talladas incrustadas en el obelisco
-    for (let i = 0; i < 4; i++) {
-      const f = (i + 0.6) / 4.2;
-      const rAn = (0.92 * (1 - f) + 0.48 * f) * tam * 0.76;
-      const band = new THREE.Mesh(new THREE.BoxGeometry(rAn * 2.02, 0.14 * tam, rAn * 2.02), matRuna);
-      band.position.y = 1.0 * tam + f * hOb;
-      g.add(band);
-      anillosM.push(band);
-    }
+    poner('obelisco_base', matTalla(piedraId, 'gris', 1.7, '#d6c19c', 0.4));
+    poner('obelisco', matTalla(piedraId, 'gris', 1.7, '#d6c19c', 0.4));
+    poner('obelisco_runas', matRuna);
 
     // Cristal flotante rotatorio en la cúspide
     cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.46 * tam, 0), matRuna);
@@ -532,89 +442,32 @@ export function crearMonolitoReal(el, ctx) {
       g.add(luzM);
     }
   } else if (estilo === 'estatua_guardian') {
-    // Estatua monumental de caballero guardián de piedra con espada apoyada en el suelo
-    const matEst = crearMaterialPolyHaven(piedraId, { roughness: 0.88, normalScale: 1.2, color: new THREE.Color('#c2bfb8'), fallbackCategoria: 'roca' });
-    const addPart = (geo, x, y, z, rx, ry, rz, mat) => {
-      prepararGeoDetalle(geo, 1.8);
-      const m = new THREE.Mesh(geo, mat || matEst);
-      m.position.set(x * tam, y * tam, z * tam);
-      if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
-      m.castShadow = true; m.receiveShadow = true;
-      g.add(m);
-      return m;
-    };
-    // Plinto escalonado con faldón
-    addPart(new THREE.BoxGeometry(2.8 * tam, 1.4, 2.8 * tam), 0, -0.7 / tam, 0, 0, 0, 0, matPiedraOsc);
-    addPart(new THREE.BoxGeometry(2.6 * tam, 0.55 * tam, 2.6 * tam), 0, 0.27, 0, 0, 0, 0, matPiedraOsc);
-    addPart(new THREE.BoxGeometry(2.0 * tam, 0.75 * tam, 2.0 * tam), 0, 0.90, 0, 0, 0, 0, matPiedra);
-    const y0 = 1.28;
-    // Piernas acorazadas
-    addPart(new THREE.CylinderGeometry(0.28 * tam, 0.34 * tam, 1.65 * tam, 8), -0.38, y0 + 0.82, 0.04);
-    addPart(new THREE.CylinderGeometry(0.28 * tam, 0.34 * tam, 1.65 * tam, 8), 0.38, y0 + 0.82, 0.04);
-    // Túnica y coraza
-    addPart(new THREE.CylinderGeometry(0.72 * tam, 0.54 * tam, 1.55 * tam, 8), 0, y0 + 2.30, 0);
-    // Capa de piedra fluida por la espalda
-    addPart(new THREE.BoxGeometry(1.45 * tam, 2.85 * tam, 0.26 * tam), 0, y0 + 1.60, -0.52, 0.08, 0, 0, matPiedraOsc);
-    // Hombreras monumentales
-    addPart(new THREE.SphereGeometry(0.46 * tam, 10, 8), -0.90, y0 + 2.95, 0.04);
-    addPart(new THREE.SphereGeometry(0.46 * tam, 10, 8), 0.90, y0 + 2.95, 0.04);
-    // Brazos cruzados hacia el frente sosteniendo la empuñadura de la gran espada
-    addPart(new THREE.CylinderGeometry(0.21 * tam, 0.24 * tam, 1.35 * tam, 8), -0.58, y0 + 2.30, 0.45, 0.65, 0, -0.52);
-    addPart(new THREE.CylinderGeometry(0.21 * tam, 0.24 * tam, 1.35 * tam, 8), 0.58, y0 + 2.30, 0.45, 0.65, 0, 0.52);
-    // Yelmo con capucha
-    addPart(new THREE.CylinderGeometry(0.34 * tam, 0.42 * tam, 0.78 * tam, 8), 0, y0 + 3.48, 0.05);
-    addPart(new THREE.ConeGeometry(0.48 * tam, 0.55 * tam, 8), 0, y0 + 3.98, 0.02);
-    // Visor luminoso místico
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42 * tam, 0.09 * tam, 0.14 * tam), matRuna);
-    visor.position.set(0, (y0 + 3.50) * tam, 0.36 * tam);
-    g.add(visor);
-    // Gran espada vertical apoyada sobre el pedestal
-    const matEspada = new THREE.MeshStandardMaterial({ color: '#8f969e', metalness: 0.62, roughness: 0.42 });
-    addPart(new THREE.BoxGeometry(0.22 * tam, 2.35 * tam, 0.07 * tam), 0, y0 + 1.18, 0.74, 0, 0, 0, matEspada);
-    addPart(new THREE.BoxGeometry(0.95 * tam, 0.14 * tam, 0.16 * tam), 0, y0 + 2.32, 0.74, 0, 0, 0, matEspada);
-    addPart(new THREE.CylinderGeometry(0.06 * tam, 0.06 * tam, 0.52 * tam, 8), 0, y0 + 2.62, 0.74, 0, 0, 0, matPiedraOsc);
-    cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * tam, 0), matRuna);
-    cristalTop.position.set(0, (y0 + 2.92) * tam, 0.74 * tam);
+    // Caballero de piedra con capa, velando sobre su mandoble hincado en el pedestal
+    poner('pedestal', matTalla(piedraId, 'gris', 1.7, '#c8b38f', 0.4));
+    poner('guardian', matTalla(piedraId, 'gris', 1.3, '#d8c5a2', 0.28));
+    poner('guardian_mirada', matRuna);
+    cristalTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.1 * tam, 0), matRuna);
+    cristalTop.position.set(0, 4.36 * tam, 0.94 * tam);
     cristalTop.userData.movil = true; // gira (js/unir-piezas.js)
     g.add(cristalTop);
-    if (musgo > 0.1) {
-      const geoM = _geosVegetacionRuina().musgo;
-      for (let k = 0; k < 8; k++) {
-        const m = new THREE.Mesh(geoM, matMusgo);
-        m.position.set((rnd() - 0.5) * 1.8 * tam, (0.55 + rnd() * 2.9) * tam, (rnd() - 0.5) * 1.2 * tam);
-        m.rotation.set((rnd() - 0.5) * 0.35, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.35);
-        const sM = (0.45 + rnd() * 0.45) * tam;
-        m.scale.set(sM * 1.15, sM * 0.72, sM);
-        m.receiveShadow = true;
-        g.add(m);
-      }
-    }
   } else if (estilo === 'menhir_circulo') {
     // Círculo druídico de 6 menhires inclinados + mesa de altar rúnica en el centro
     const radC = 4.6 * tam;
+    const matMenhir = matTalla(piedraId, 'granito', 2.8, '#d2bf9d', 0.7);
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
-      const hM = (3.4 + rnd() * 2.2) * tam;
-      const geoM = prepararGeoDetalle(new THREE.CylinderGeometry((0.36 + rnd() * 0.2) * tam, (0.72 + rnd() * 0.25) * tam, hM + 1.2, 6), 2.0);
-      const men = new THREE.Mesh(geoM, i % 2 === 0 ? matPiedra : matPiedraOsc);
-      men.position.set(Math.cos(a) * radC, hM * 0.5 - 0.55, Math.sin(a) * radC);
-      men.rotation.set((rnd() - 0.5) * 0.18, rnd() * Math.PI, (rnd() - 0.5) * 0.18);
-      men.castShadow = true; men.receiveShadow = true;
+      const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.22, k = (i + (p.semilla | 0)) % 3;
+      const men = new THREE.Group(), e = 0.86 + rnd() * 0.24;
+      for (const [clave, mat] of [['menhir' + k, matMenhir], ['menhir' + k + '_runas', matRuna]]) poner(clave, mat, men, 1);
+      men.position.set(Math.cos(a) * radC, 0, Math.sin(a) * radC);
+      men.rotation.set((rnd() - 0.5) * 0.14, -Math.PI / 2 - a + (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.14, 'YXZ'); // las runas miran al altar
+      men.scale.set(tam * e * (rnd() < 0.5 && k !== 1 ? 1.12 : 0.95), tam * e, tam * e);
       g.add(men);
-      // Glifo luminoso interior mirando al altar
-      const glifo = new THREE.Mesh(new THREE.BoxGeometry(0.22 * tam, 0.65 * tam, 0.08 * tam), matRuna);
-      glifo.position.set(Math.cos(a) * (radC - 0.58 * tam), hM * 0.46, Math.sin(a) * (radC - 0.58 * tam));
-      glifo.lookAt(0, hM * 0.46, 0);
-      g.add(glifo);
     }
     // Altar central
-    const altBase = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.35 * tam, 1.65 * tam, 1.4, 8), 1.6), matPiedraOsc);
-    altBase.position.y = 0.05; altBase.castShadow = true; altBase.receiveShadow = true; g.add(altBase);
-    const altLosa = new THREE.Mesh(prepararGeoDetalle(new THREE.CylinderGeometry(1.55 * tam, 1.45 * tam, 0.34 * tam, 8), 1.6), matPiedra);
-    altLosa.position.y = 0.88 * tam; altLosa.castShadow = true; altLosa.receiveShadow = true; g.add(altLosa);
-    const sello = new THREE.Mesh(new THREE.RingGeometry(0.55 * tam, 0.92 * tam, 24), matRuna);
+    poner('altar', matTalla(piedraId, 'gris', 1.7, '#d6c19c', 0.4));
+    const sello = new THREE.Mesh(new THREE.RingGeometry(0.66 * tam, 0.82 * tam, 40), matRuna);
     sello.rotation.x = -Math.PI * 0.5;
-    sello.position.y = 1.07 * tam;
+    sello.position.y = 1.055 * tam;
     g.add(sello);
     if (p.luz !== false) {
       luzM = new THREE.PointLight(colRuna, 13, 18 * tam, 1.4);

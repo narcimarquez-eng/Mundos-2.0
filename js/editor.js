@@ -1737,10 +1737,10 @@ function panelDisenoPuerta(el, rehacerEl) {
     ),
     p.estilo !== 'fortaleza' ? tarjetaPolyHaven(
       'Hojas de la puerta (Poly Haven)',
-      p.hojaPolyHaven || (p.estilo === 'durin' ? 'rock_wall_04' : (p.estilo === 'enana' ? 'stone_tile_wall' : 'dark_wood')),
+      p.hojaPolyHaven || (p.estilo === 'madera' ? 'dark_wood' : 'rock_boulder_dry'),
       true,
       async () => {
-        const defH = p.estilo === 'madera' ? 'dark_wood' : 'rock_wall_04';
+        const defH = p.estilo === 'madera' ? 'dark_wood' : 'rock_boulder_dry';
         const elegido = await elegirTexturaPolyHaven(p.hojaPolyHaven || defH, '🌐 Hojas de puerta · Poly Haven');
         if (!elegido) return;
         puntoDeshacer();

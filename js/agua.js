@@ -4,6 +4,7 @@
 //   - espuma en la orilla y ondas de dos capas de normales que se mueven a distinta velocidad (y río abajo)
 //   - brillos del sol (rugosidad muy baja)
 import * as THREE from 'three';
+import { GLSL_FONDO, GLSL_OLAS, uniformesFondo } from './orilla.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 
 const E = window.Escenario;
@@ -24,7 +25,10 @@ const MAPA_N = THREE.ShaderChunk.normal_fragment_maps.replace(
    float turbRap = 1.0 + clamp(vRapido, 0.0, 1.5) * 1.45;
    vec3 mapN = normalize( vec3( (n1.xy + n2.xy * 0.65) * turbRap, max(0.15, n1.z * n2.z) ) );`);
 
+// Los atributos aTinte y aUnion solo los llevan los ríos (js/uniones-agua.js); en las demás mallas faltan y uUnion los deja a cero (opts.union)
 // opts: { colorSomero, colorHondo, flujo: [x, y] (dirección de las ondas en uv; los ríos, río abajo) }
+let FONDO_VACIO = null;
+const GLSL_OLAS_VERT = 'uniform float uPlaya, uTiempoAgua;\nvarying float vVaiven;\n' + GLSL_OLAS.slice(0, GLSL_OLAS.indexOf('// x: espuma')); // solo el vaivén
 export function materialAgua(opts) {
   opts = opts || {};
   const m = new THREE.MeshStandardMaterial({
@@ -36,6 +40,8 @@ export function materialAgua(opts) {
     uFlujo: { value: new THREE.Vector2(...(opts.flujo || [0.6, -0.8])) },
     uSomero: { value: new THREE.Color(opts.colorSomero || '#6fa7a0') },
     uHondo: { value: new THREE.Color(opts.colorHondo || '#123c4a') },
+    uUnion: { value: opts.union ? 1 : 0 },
+    uPlaya: { value: opts.playa ? 1 : 0 }, ...(opts.playa || (FONDO_VACIO = FONDO_VACIO || uniformesFondo())), // el mar: hondura por píxel y olas en la orilla (js/orilla.js)
     uHondura: { value: opts.hondura || 2.0 }, // metros a partir de los cuales el agua ya es «honda»
     uDirSol: { value: new THREE.Vector3(0.3, 0.8, 0.3) }, uColorSol: { value: new THREE.Color('#fff4e0') } // la escena los pone con la hora
   };
@@ -44,12 +50,14 @@ export function materialAgua(opts) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     if (!baja) sh.defines = Object.assign({}, sh.defines, { AGUA_DETALLE: 1 });
-    sh.vertexShader = 'attribute float aProf;\nattribute float aOrilla;\nattribute float aRapido;\nvarying float vProf;\nvarying float vOrilla;\nvarying float vRapido;\nvarying vec3 vPosAgua;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla; vRapido = aRapido;')
+    sh.vertexShader = GLSL_OLAS_VERT + 'uniform float uUnion;\nattribute float aProf;\nattribute float aOrilla;\nattribute float aRapido;\nattribute vec3 aTinte;\nattribute vec2 aUnion;\nvarying vec3 vTinte;\nvarying vec2 vUnion;\nvarying float vProf;\nvarying float vOrilla;\nvarying float vRapido;\nvarying vec3 vPosAgua;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla; vRapido = aRapido; vTinte = aTinte; vUnion = aUnion * uUnion;\n vVaiven = 0.0;\n if (uPlaya > 0.5) { vVaiven = vaivenOrilla((modelMatrix * vec4(position, 1.0)).xz, uTiempoAgua); transformed.y += vVaiven; }')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosAgua = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = `uniform float uTiempoAgua; uniform vec2 uFlujo; uniform vec3 uSomero; uniform vec3 uHondo; uniform float uHondura;
       uniform vec3 uDirSol, uColorSol;
-      varying float vProf; varying float vOrilla; varying float vRapido; varying vec3 vPosAgua;
+      varying float vProf; varying float vOrilla; varying float vRapido; varying vec3 vPosAgua; varying vec3 vTinte; varying vec2 vUnion; varying float vVaiven; uniform float uPlaya, uUnion;
+      ${GLSL_FONDO}
+      ${GLSL_OLAS}
       float ruidoAgua(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
         float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
@@ -57,12 +65,15 @@ export function materialAgua(opts) {
     ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
-          float h = max(vProf, 0.0);
+          float prof = uPlaya > 0.5 ? honduraEn(vPosAgua.xz) + vVaiven : vProf; // el mar la lee por píxel: su malla es basta
+          float h = max(prof, 0.0);
           float fondo = smoothstep(0.0, uHondura, h);
-          diffuseColor.rgb = mix(uSomero, uHondo, fondo);
+          // vUnion: x, cuánto se desvanece la cinta de un río; y, cuánto toma el color (vTinte) del agua que lo recibe
+          diffuseColor.rgb = mix(mix(uSomero, vec3(0.075, 0.25, 0.22), vUnion.y), mix(uHondo, vTinte, vUnion.y), fondo);
           // lo muy hondo, aún más oscuro (la luz se apaga con la profundidad)
           diffuseColor.rgb *= mix(1.0, 0.55, smoothstep(uHondura, uHondura * 4.0, h));
           diffuseColor.a = mix(0.45, 0.93, smoothstep(0.0, uHondura * 0.5, h));
+          if (uPlaya > 0.5) diffuseColor.a = mix(0.06, 0.93, smoothstep(0.0, uHondura * 0.5, h)); // en la arena, una lámina transparente
           // espuma fina y translúcida: hilos (las crestas de un ruido que se mueve con el agua) que se rompen a trozos
           vec2 q = vPosAgua.xz * 1.9 + uFlujo * uTiempoAgua * 0.5;
           float hilo = 1.0 - smoothstep(0.0, 0.07, abs(ruidoAgua(q) - 0.5));
@@ -78,20 +89,36 @@ export function materialAgua(opts) {
           float esp = banda * hilo;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.92), esp * 0.45);
           diffuseColor.a = max(diffuseColor.a, esp * 0.5);
+          #ifdef AGUA_DETALLE
+          if (uPlaya > 0.5) {
+            vec2 ola = olasPlaya(vPosAgua.xz, prof, uTiempoAgua);
+            diffuseColor.rgb += uSomero * 0.3 * ola.y; // el lomo de la ola deja pasar la luz
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.94), ola.x * 0.92);
+            diffuseColor.a = max(diffuseColor.a, ola.x * 0.95);
+          }
+          #endif
           // Rápidos, espuma turbulenta y remolinos alrededor de rocas sumergidas/emergentes (vRapido > 0)
           float rap = clamp(vRapido, 0.0, 1.35);
           if (rap > 0.01) {
-            vec2 pRap = vPosAgua.xz * 1.65 + uFlujo * uTiempoAgua * 1.35;
-            float nA = ruidoAgua(pRap);
-            float nB = ruidoAgua(vPosAgua.xz * 3.4 - uFlujo.yx * uTiempoAgua * 0.95 + vec2(nA * 1.6, -nA * 1.3));
-            float remolino = smoothstep(0.32, 0.76, nA * 0.52 + nB * 0.58);
-            float hebras = smoothstep(0.46, 0.82, ruidoAgua(vPosAgua.xz * 2.4 + uFlujo * uTiempoAgua * 2.0 + vec2(0.0, nB * 1.4)));
-            float espumaRap = clamp(rap * (0.42 + remolino * 0.55 + hebras * 0.42), 0.0, 0.96);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.90, 0.92), clamp(rap * 0.48, 0.0, 0.65));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 0.99), espumaRap * 0.82);
-            diffuseColor.a = max(diffuseColor.a, clamp(0.58 + espumaRap * 0.38, 0.0, 0.96));
+            // En un río el dibujo va en metros a lo ancho y a lo largo (sus uv) y se estira río abajo: hilos y estelas, no manchas.
+            // Con poca fuerza solo asoman los hilos más marcados; con mucha se juntan, siempre con huecos de agua entre ellos
+            vec2 m = uUnion > 0.5 ? vNormalMapUv * 5.0 : vPosAgua.xz * 0.8;
+            float baja = uUnion > 0.5 ? uTiempoAgua * 1.5 : uTiempoAgua * 0.25;
+            float largo = uUnion > 0.5 ? 0.34 : 1.2;
+            m.x += (ruidoAgua(vec2(m.x * 0.5, m.y * 0.4 - baja * 0.3)) - 0.5) * 1.5; // los hilos serpentean
+            float nA = ruidoAgua(vec2(m.x * 1.7, (m.y - baja) * largo));
+            float nB = ruidoAgua(vec2(m.x * 4.1 + 5.0, (m.y - baja * 1.25) * largo * 2.1));
+            float nC = ruidoAgua(vec2(m.x * 9.0, (m.y - baja * 1.4) * largo * 6.0));
+            float campo = nA * 0.46 + nB * 0.34 + nC * 0.20;
+            float umbral = mix(0.74, 0.47, clamp(rap / 1.1, 0.0, 1.0));
+            float espumaRap = smoothstep(umbral, umbral + 0.17, campo);
+            // agua batida: burbujas bajo la superficie, más clara y verdosa
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.42, 0.40), clamp(rap * 0.42, 0.0, 0.45));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.94, 0.93), espumaRap * 0.86);
+            diffuseColor.a = max(diffuseColor.a, clamp(0.5 * min(rap * 3.0, 1.0) + espumaRap * 0.45, 0.0, 0.95));
           }
-          diffuseColor.a *= smoothstep(-0.3, 0.02, vProf); // donde la malla queda fuera del agua (hondura negativa), desaparece
+          diffuseColor.a *= smoothstep(-0.3, 0.02, prof); // donde la malla queda fuera del agua (hondura negativa), desaparece
+          diffuseColor.a *= 1.0 - clamp(vUnion.x, 0.0, 1.0);
         }`)
       .replace('#include <normal_fragment_maps>', MAPA_N)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -108,7 +135,7 @@ export function materialAgua(opts) {
         }
         #endif`);
   };
-  m.customProgramCacheKey = () => 'agua-v6' + (baja ? 'b' : '');
+  m.customProgramCacheKey = () => 'agua-v8' + (baja ? 'b' : '');
   return m;
 }
 
@@ -251,7 +278,7 @@ export function materialAguaCongelada(opts) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     if (!baja) sh.defines = Object.assign({}, sh.defines, { AGUA_DETALLE: 1 });
-    sh.vertexShader = 'attribute float aProf;\nattribute float aOrilla;\nvarying float vProf;\nvarying float vOrilla;\nvarying vec3 vPosHielo;\n' + sh.vertexShader
+    sh.vertexShader = 'uniform float uUnion;\nattribute float aProf;\nattribute float aOrilla;\nvarying float vProf;\nvarying float vOrilla;\nvarying vec3 vPosHielo;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vProf = aProf; vOrilla = aOrilla;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosHielo = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = `uniform vec3 uSomero; uniform vec3 uHondo; uniform float uHondura; uniform float uEscalaHielo; uniform float uEscarcha;

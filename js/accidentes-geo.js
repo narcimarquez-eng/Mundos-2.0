@@ -1,6 +1,6 @@
 // Índice re-exportador de los módulos 3D de accidentes geográficos y estructuras (js/geo/*).
 // Mantiene compatibilidad total con todos los imports existentes de ./accidentes-geo.js.
-export { crearCascadaReal } from './geo/agua.js';
+export { crearCascadaReal, pieCascada } from './geo/agua.js';
 export { crearCuevaReal } from './geo/cuevas.js';
 export { perfilArcoRoca, crearArcoRocaReal, crearPuertaMonumentalReal } from './geo/arcos-puertas.js';
 export { flechaEfectivaPuente, perfilPuenteColgante, crearPuenteColganteReal } from './geo/puentes.js';

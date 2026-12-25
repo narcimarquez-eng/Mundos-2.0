@@ -6,6 +6,7 @@
 //     píxel sacadas de las pendientes de las 4 cascadas, color por hondura y espuma en crestas y orilla
 //   - las olas se amansan en lo somero (mapa de hondura sacado del terreno) y nunca bajan del fondo
 // La física (nadar, flotar, barcos) sigue con el nivel plano del agua: las olas son solo visuales.
+import { GLSL_FONDO, GLSL_OLAS, uniformesFondo, ponerFondo } from './orilla.js';
 import * as THREE from 'three';
 import { OceanSim, defaultOceanParams, N } from './vendor/ultrawater/water/OceanSim.js';
 
@@ -52,18 +53,7 @@ const GLSL_COMUN = /* glsl */`
 uniform sampler2D uDisp0, uDisp1, uDisp2;
 uniform sampler2D uSlope0, uSlope1, uSlope2, uSlope3;
 uniform vec4 uLongitudes;
-uniform sampler2D uFondo;
-uniform vec4 uFondoRect;   // x0, z0, tamaño, (res-1)/res
-uniform vec2 uFondoFuera;  // hondura fuera del terreno, metros de transición
-uniform vec2 uAmortigua;   // hondura a la que el mar de fondo existe entero, fuerza del picado en lo somero
-float honduraEn(vec2 xz) {
-  vec2 uv = (xz - uFondoRect.xy) / uFondoRect.z;
-  vec2 uvt = uv * uFondoRect.w + 0.5 * (1.0 - uFondoRect.w);
-  float h = texture(uFondo, clamp(uvt, 0.0, 1.0)).r;
-  vec2 fuera = max(max(-uv, uv - 1.0), 0.0) * uFondoRect.z;
-  float d = max(fuera.x, fuera.y);
-  return d > 0.0 ? mix(h, max(h, uFondoFuera.x), smoothstep(0.0, uFondoFuera.y, d)) : h;
-}
+${GLSL_FONDO}uniform vec2 uAmortigua;   // hondura a la que el mar de fondo existe entero, fuerza del picado en lo somero
 vec3 amortiguado(float prof) {
   float fondo = smoothstep(1.5, uAmortigua.x, prof);
   float picado = smoothstep(-0.3, 1.5, prof) * mix(uAmortigua.y, 1.0, smoothstep(0.0, 8.0, prof));
@@ -95,7 +85,7 @@ const VERT_POSICION = /* glsl */`
   vXZ = xzO; vProfO = profO; vAlturaO = dO.y;
 `;
 
-const FRAG_CABECERA = GLSL_COMUN + /* glsl */`
+const FRAG_CABECERA = GLSL_COMUN + GLSL_OLAS + /* glsl */`
 uniform vec3 uSomero, uHondo, uDirSol, uColorSol;
 uniform float uTiempoMar;
 uniform vec4 uEspuma;      // umbral del jacobiano, escala, brillo, ancho de la espuma de orilla (m)
@@ -122,16 +112,18 @@ const FRAG_COLOR = /* glsl */`
   float t0 = texture(uDisp0, vXZ / uLongitudes.x).w, t1 = texture(uDisp1, vXZ / uLongitudes.y).w, t2 = texture(uDisp2, vXZ / uLongitudes.z).w;
   float jacO = mix(1.0, t0, amF.x) + mix(1.0, t1, amF.y) + mix(1.0, t2, amF.z) - 2.0;
   float espumaO = clamp((uEspuma.x - jacO) * uEspuma.y, 0.0, 1.0);
-  // espuma de orilla: una franja rota que respira con las olas
-  float bandaO = 1.0 - smoothstep(0.0, uEspuma.w * (0.6 + 0.8 * ruidoMar(vXZ * 0.15 + 3.1)), vProfO);
-  float hiloO = smoothstep(0.35, 0.75, ruidoMar(vXZ * 0.9 + vec2(uTiempoMar * 0.25, -uTiempoMar * 0.18)));
-  float olaO = 0.55 + 0.45 * sin(uTiempoMar * 0.9 - vProfO * 3.0 + ruidoMar(vXZ * 0.05) * 6.0);
-  espumaO = max(espumaO, bandaO * mix(0.35, 1.0, hiloO) * olaO * step(-0.2, vProfO));
+  // orilla: olas que rompen y corren hacia la arena (js/orilla.js) y una franja fina en el filo del agua
+  float profP = honduraEn(vXZ);
+  vec2 playaO = olasPlaya(vXZ, profP, uTiempoMar);
+  float bandaO = 1.0 - smoothstep(0.0, uEspuma.w * (0.15 + 0.3 * ruidoMar(vXZ * 0.15 + 3.1)), vProfO);
+  float hiloO = smoothstep(0.4, 0.75, ruidoMar(vXZ * 1.7 + vec2(uTiempoMar * 0.25, -uTiempoMar * 0.18)));
+  espumaO = max(max(espumaO, playaO.x), bandaO * hiloO * 0.6 * step(-0.2, vProfO));
   {
     float hO = max(vProfO, 0.0);
     diffuseColor.rgb = mix(uSomero, uHondo, smoothstep(0.0, 6.0, hO));
     diffuseColor.rgb *= mix(1.0, 0.6, smoothstep(6.0, 40.0, hO));
-    diffuseColor.a = mix(0.5, 0.96, smoothstep(0.0, 3.0, hO));
+    diffuseColor.rgb += uSomero * 0.22 * playaO.y;
+    diffuseColor.a = mix(0.32, 0.96, smoothstep(0.0, 3.0, hO));
     // las crestas, más claras (la luz atraviesa la ola)
     diffuseColor.rgb += uSomero * 0.35 * smoothstep(0.0, 1.5, vAlturaO) * amF.x;
     float textura = smoothstep(0.25, 0.7, ruidoMar(vXZ * 1.7 + pendO * 3.0));
@@ -183,9 +175,7 @@ export class MarOceanico {
       uDisp0: { value: null }, uDisp1: { value: null }, uDisp2: { value: null },
       uSlope0: { value: null }, uSlope1: { value: null }, uSlope2: { value: null }, uSlope3: { value: null },
       uLongitudes: { value: lon },
-      uFondo: { value: null },
-      uFondoRect: { value: new THREE.Vector4(-100, -100, 200, 1) },
-      uFondoFuera: { value: new THREE.Vector2(60, 250) },
+      ...uniformesFondo(),
       uAmortigua: { value: new THREE.Vector2(22, 0.55) },
       uMalla: { value: new THREE.Vector2(1, (2 * Math.PI) / 256) },
       uSomero: { value: new THREE.Color(opts.colorSomero || '#3f8f8a') },
@@ -194,7 +184,6 @@ export class MarOceanico {
       uTiempoMar: opts.tiempo || { value: 0 },
       uEspuma: { value: new THREE.Vector4(0.05, 1.3, 1.0, 0.9) }
     };
-    this._crearFondoVacio();
     const m = new THREE.MeshStandardMaterial({
       color: '#ffffff', roughness: 0.03, metalness: 0, transparent: true, depthWrite: false,
       side: THREE.DoubleSide, envMapIntensity: 0.32
@@ -213,7 +202,7 @@ export class MarOceanico {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FRAG_DESTELLO);
     };
-    m.customProgramCacheKey = () => 'mar-oceanico-v1';
+    m.customProgramCacheKey = () => 'mar-oceanico-v2';
     this.material = m;
     this.mallas = [mallaPolar(256), mallaPolar(128)];
     this.mesh = new THREE.Mesh(this.mallas[0], m);
@@ -225,30 +214,8 @@ export class MarOceanico {
     this._viento = -1; this._dir = null;
   }
 
-  _crearFondoVacio() {
-    const t = new THREE.DataTexture(new Uint16Array([THREE.DataUtils.toHalfFloat(60)]), 1, 1, THREE.RedFormat, THREE.HalfFloatType);
-    t.needsUpdate = true;
-    this.u.uFondo.value = t;
-  }
-
   // Mapa de hondura (nivel − terreno) a partir de la rejilla de alturas del escenario
-  actualizarFondo(esc) {
-    const t = esc.terreno, r = t.res, nivel = t.agua.nivel || 0, al = t.alturas;
-    if (!al || !r) return;
-    const datos = new Uint16Array(r * r);
-    for (let k = 0; k < r * r; k++) datos[k] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(nivel - al[k], -60, 200));
-    const tex = new THREE.DataTexture(datos, r, r, THREE.RedFormat, THREE.HalfFloatType);
-    tex.minFilter = tex.magFilter = THREE.LinearFilter;
-    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.needsUpdate = true;
-    const viejo = this.u.uFondo.value;
-    this.u.uFondo.value = tex;
-    if (viejo) viejo.dispose();
-    this.u.uFondoRect.value.set(-t.tam / 2, -t.tam / 2, t.tam, (r - 1) / r);
-    // fuera del terreno, mar abierto (o tierra si el borde está seco: el borde manda hasta 250 m)
-    this.u.uFondoFuera.value.set(60, Math.max(120, t.tam * 0.25));
-    this._nivelFondo = nivel;
-  }
+  actualizarFondo(esc) { ponerFondo(this.u, esc); this._nivelFondo = esc.terreno.agua.nivel || 0; }
 
   // oceano: true | { viento (m/s), direccion (grados, hacia donde sopla), picado (0–1,5), mar de fondo (0–1.5) }
   configurar(oceano, ambiente) {
