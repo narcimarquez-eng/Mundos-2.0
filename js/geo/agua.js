@@ -633,28 +633,12 @@ function crearMaterialPozaEspuma(colorHex, estiloAgua, tiempoUniform, aguaPolyHa
   return mat;
 }
 
-export function crearCascadaReal(el, ctx) {
+// Dónde nace y dónde cae una cascada, según el relieve (coordenadas locales del elemento). Lo usan crearCascadaReal
+// y pieCascada (de ahí sale el río: js/uniones-agua.js)
+function anclaCascada(el, ctx) {
   const p = el.props || {};
-  const ancho = Math.max(0.8, p.ancho || 5);
   const alto = Math.max(1.2, p.alto || 10);
   const salto = p.salto != null ? Math.max(0.4, p.salto) : Math.min(4.5, Math.max(1.4, alto * 0.22));
-  const estiloAgua = p.lava ? 'lava' : (p.estiloAgua || 'cristalina');
-  const lava = !!p.lava || estiloAgua === 'lava';
-  const defEstilo = ESTILOS_AGUA_CASCADA[estiloAgua] || ESTILOS_AGUA_CASCADA.cristalina;
-  const bruma = p.bruma == null ? 0.85 : clamp(p.bruma, 0, 1);
-  const conRocas = p.rocas !== false;
-  const conPoza = p.poza !== false;
-  // Cascada realista (WateryJS, js/lago-wateryjs.js): un solo salto libre; el velo y la poza de aquí se ocultan
-  // mientras WateryJS dibuja el chorro (las rocas, la bruma y las gotas se quedan)
-  const realista = !!p.realista && !lava;
-  const aguaPolyHaven = p.aguaPolyHaven || '';
-  const semilla = p.semilla || 1;
-  const rnd = crearRnd(semilla * 131 + Math.round((el.x || 0) * 13 + (el.z || 0) * 29 + ancho * 7));
-
-  const g = new THREE.Group();
-  const segX = Math.max(12, Math.min(30, Math.round(ancho * 3.2)));
-  const segY = Math.max(16, Math.min(38, Math.round(alto * 1.75)));
-
   // 0) Muestreo real del relieve de la montaña en coordenadas locales de la cascada
   const E = typeof window !== 'undefined' ? window.Escenario : null;
   const esc = ctx && ctx.esc;
@@ -732,6 +716,41 @@ export function crearCascadaReal(el, ctx) {
     zPieCentro = Math.min(zPieCentro, zInicioCentro + Math.max(salto * 2.8, alto * 0.85));
   }
   const yPieCentro = tieneTerreno ? terrenoRelY(0, zPieCentro) : 0;
+  return { E, esc, tieneTerreno, cs, sn, escS, baseY, terrenoRelY, buscarParedEnY, hayMontanaReal, hayColina, zInicioCentro, necesitaContrafuerte, zPieCentro, yPieCentro };
+}
+
+// Pie de la cascada en el mundo: { x, z, ancho } (null si es de lava)
+export function pieCascada(el, ctx) {
+  const p = el.props || {};
+  if (p.lava || p.estiloAgua === 'lava') return null;
+  const a = anclaCascada(el, ctx), k = a.zPieCentro * a.escS;
+  return { x: (el.x || 0) + a.sn * k, z: (el.z || 0) + a.cs * k, ancho: Math.max(0.8, p.ancho || 5) * a.escS };
+}
+
+export function crearCascadaReal(el, ctx) {
+  const p = el.props || {};
+  const ancho = Math.max(0.8, p.ancho || 5);
+  const alto = Math.max(1.2, p.alto || 10);
+  const salto = p.salto != null ? Math.max(0.4, p.salto) : Math.min(4.5, Math.max(1.4, alto * 0.22));
+  const estiloAgua = p.lava ? 'lava' : (p.estiloAgua || 'cristalina');
+  const lava = !!p.lava || estiloAgua === 'lava';
+  const defEstilo = ESTILOS_AGUA_CASCADA[estiloAgua] || ESTILOS_AGUA_CASCADA.cristalina;
+  const bruma = p.bruma == null ? 0.85 : clamp(p.bruma, 0, 1);
+  const conRocas = p.rocas !== false;
+  const conPoza = p.poza !== false;
+  // Cascada realista (WateryJS, js/lago-wateryjs.js): un solo salto libre; el velo y la poza de aquí se ocultan
+  // mientras WateryJS dibuja el chorro (las rocas, la bruma y las gotas se quedan)
+  const realista = !!p.realista && !lava;
+  const aguaPolyHaven = p.aguaPolyHaven || '';
+  const semilla = p.semilla || 1;
+  const rnd = crearRnd(semilla * 131 + Math.round((el.x || 0) * 13 + (el.z || 0) * 29 + ancho * 7));
+
+  const g = new THREE.Group();
+  const segX = Math.max(12, Math.min(30, Math.round(ancho * 3.2)));
+  const segY = Math.max(16, Math.min(38, Math.round(alto * 1.75)));
+
+  // 0) Relieve real de la montaña: dónde nace el chorro y dónde cae
+  const { E, esc, tieneTerreno, cs, sn, escS, baseY, terrenoRelY, buscarParedEnY, hayMontanaReal, hayColina, zInicioCentro, necesitaContrafuerte, zPieCentro, yPieCentro } = anclaCascada(el, ctx);
 
   // Perfil 3D real del chorro pegado a la montaña en el inicio y saltando limpiamente sobre la pared hasta el pie
   const cacheCol = new Map();
@@ -1393,7 +1412,11 @@ export function crearCascadaReal(el, ctx) {
 
   // 3) Poza de impacto en el punto exacto donde el agua toca el terreno al pie de la última meseta
   const zPozaFinal = perfilVelo(0, 0.5, 1.0, 0).z;
-  const yPoza = tieneTerreno ? (terrenoRelY(0, zPozaFinal + 0.5) + 0.14) : 0.12;
+  let yPoza = tieneTerreno ? (terrenoRelY(0, zPozaFinal + 0.5) + 0.14) : 0.12;
+  if (tieneTerreno && typeof E.aguaEn === 'function') { // si allí ya hay un río o un lago, la espuma va sobre su agua
+    const zA = zPozaFinal + 1.5, yA = (E.aguaEn(esc, (el.x || 0) + zA * sn * escS, (el.z || 0) + zA * cs * escS) - baseY) / escS + 0.05;
+    if (yA > yPoza && yA < yPoza + 2.5) yPoza = yA;
+  }
   if (conPoza && !lava) {
     const rPoza = Math.max(ancho * 0.92, salto * 1.05, 3.0);
     const matPoza = crearMaterialPozaEspuma(p.color, estiloAgua, ctx.tiempoAgua, aguaPolyHaven);

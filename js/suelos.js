@@ -518,6 +518,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
     uRuptura: { value: 1 },
     // Matas pintadas a lo lejos: tantas como hierba automática tenga el mapa (se lee en marcha: el editor la cambia)
     uMatas: { get value() { return Math.min(1, (esc.terreno.hierbaAuto || 0) * 1.3); } },
+    // Nivel del mar: por encima, una franja de arena mojada (js/orilla.js). Sin mar, o helado, queda muy abajo
+    uMar: { get value() { const a = esc.terreno.agua; return a && a.activa && !a.congelada ? a.nivel : -1e5; } },
     uReboteActivo: { value: 1 },
     uDirSol: { value: new THREE.Vector3(0.3, 0.8, 0.3) },
     uRebote: { value: new THREE.Color('#6e5846') },
@@ -543,7 +545,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
     sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNormMundo;
       uniform highp sampler2DArray uMezcla;
       uniform float uTam, uRes, uEscala, uTiempo, uSombraNubes, uPbrActivo, uRuptura, uReboteActivo;
-      uniform float uNubesAW, uMatas;
+      uniform float uNubesAW, uMatas, uMar;
+      float tMojado;
       uniform sampler2D uArbHuella;
       uniform vec3 uArb;
       ${GLSL_SOMBRA_NUBES_AW}
@@ -887,6 +890,14 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
             diffuseColor.rgb *= 1.0 - 0.70 * sArb * vArb;
           }
         }
+        // Arena (o roca) mojada donde llega el agua: más oscura y brillante, con el filo irregular
+        tMojado = 0.0;
+        float sobreMar = vPosMundo.y - uMar;
+        if (sobreMar < 0.7 && sobreMar > -1.2) {
+          float tope = 0.16 + 0.2 * ruidoSuelo(q * 0.22);
+          tMojado = (1.0 - smoothstep(tope, tope + 0.12, sobreMar)) * smoothstep(-1.2, -0.3, sobreMar);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.56, 0.52), tMojado);
+        }
         // Sombras de las nubes en movimiento
         if (uSombraNubes > 0.01) {
           vec2 qn = q * 0.0035 + uTiempo * vec2(0.012, 0.005);
@@ -897,7 +908,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         if (uNubesAW > 0.5) diffuseColor.rgb *= 1.0 - 0.62 * cloudShadow(vPosMundo);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(0.95, tRoughPbr, uPbrActivo);`)
+      roughnessFactor = mix(mix(0.95, tRoughPbr, uPbrActivo), 0.42, tMojado * 0.62);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef DETALLE_ROCA
       if (uPbrActivo > 0.5) {
@@ -957,7 +968,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-24' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-25' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 

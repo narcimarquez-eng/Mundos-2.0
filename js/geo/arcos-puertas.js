@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { geoRocaForma, geoBoulderAcantilado, materialRoca } from '../rocas.js';
 import { crearMaterialPolyHaven } from '../fotorrealismo.js';
+import { Silleria, materialPiedraTallada } from './silleria.js';
+import { Carpinteria, ROBLE } from './carpinteria.js';
 import { E, clamp, prepararGeoDetalle, prepararGeoPuerta, _crearMaterialMetalForjado, crearRnd, crearRuido3, piedraDeBioma } from './comun.js';
 import { construirModeloAntorcha } from './fuego.js';
 
@@ -477,23 +479,14 @@ export function crearPuertaMonumentalReal(el, ctx) {
     ? 'medieval_blocks_05'
     : (estilo === 'fortaleza' ? 'rustic_stone_wall_02' : 'stone_wall');
   const idMarcoPH = p.marcoPolyHaven || defMarcoPH;
-  const idPiedraOscPH = (estilo === 'durin' || estilo === 'enana') ? 'volcanic_rock' : 'rock_08';
+  const idPiedraOscPH = 'rock_08';
 
-  const matPiedra = crearMaterialPolyHaven(idMarcoPH, {
-    vertexColors: true,
-    color: estilo === 'durin' ? '#b8bec8' : '#d6d2ca',
-    roughness: 0.92,
-    normalScale: 1.65,
-    aoMapIntensity: 0.88,
-    fallbackCategoria: 'piedra'
-  });
+  const matSillar = materialPiedraTallada(idMarcoPH);
+  const matNucleo = materialRoca('gris', 1.6, new THREE.Color('#857a69'), 0.4); // relleno, tras los sillares
   const matPiedraOscura = crearMaterialPolyHaven(idPiedraOscPH, {
     vertexColors: true,
-    color: estilo === 'durin' ? '#7d8594' : (estilo === 'enana' ? '#8c8882' : '#96928b'),
-    roughness: 0.93,
-    normalScale: 1.75,
-    aoMapIntensity: 0.90,
-    fallbackCategoria: 'roca'
+    color: estilo === 'durin' ? '#a9afb8' : (estilo === 'enana' ? '#c4bdb0' : '#b8b0a2'),
+    roughness: 0.93, normalScale: 1.5, aoMapIntensity: 0.90, fallbackCategoria: 'roca'
   });
   const matHierro = _crearMaterialMetalForjado('hierro');
   const matBronce = _crearMaterialMetalForjado(estilo === 'durin' ? 'mithril' : 'bronce');
@@ -519,215 +512,124 @@ export function crearPuertaMonumentalReal(el, ctx) {
     return yImposta + altoArco * Math.pow(Math.sin(u * Math.PI), 0.72);
   };
 
-  // 1) Umbral empedrado sólidamente empotrado en el terreno (con losas biseladas)
-  const geoUmbral = prepararGeoPuerta(new THREE.BoxGeometry(wTotal + 1.1, 1.05, grosor + 1.35), escTex * 0.85, 0.82, -0.45, hTotal, semilla + 1);
-  const umbral = new THREE.Mesh(geoUmbral, matPiedraOscura);
-  umbral.position.set(0, -0.44, 0);
+  const S = new Silleria(rnd);
+  const halfExt = wTotal * 0.5;
+  // Perfil de arriba: a dos aguas (Durin), en tronco de pirámide (enana) o plano
+  const techo = x => {
+    const f = Math.min(1, Math.abs(x) / halfExt);
+    if (estilo === 'durin') return hTotal + altoDintel * 0.56 - f * altoDintel * 1.04;
+    if (estilo === 'enana') return hTotal + 0.35 - Math.max(0, f - 0.64) / 0.36 * (altoDintel * 0.28 + 0.35);
+    return hTotal;
+  };
+
+  // 1) Umbral enterrado y losas de paso
+  const umbral = new THREE.Mesh(prepararGeoDetalle(new THREE.BoxGeometry(wTotal + 0.9, 0.9, grosor + 1.15), 2, 0.5), matNucleo);
+  umbral.position.y = -0.46;
   umbral.receiveShadow = true;
-  umbral.castShadow = true;
   g.add(umbral);
+  const nLosa = Math.max(3, Math.round((wTotal + 1) / 1.25)), wLosa = (wTotal + 1) / nLosa;
+  for (let i = 0; i < nLosa; i++) for (const l of [-1, 1]) S.sillar(wLosa, 0.3, (grosor + 1.3) / 2, (i + 0.5 - nLosa / 2) * wLosa, -0.05 + rnd() * 0.02, l * (grosor + 1.3) / 4);
 
-  // Peldaño superior de desgaste en el paso
-  const geoPeld = prepararGeoPuerta(new THREE.BoxGeometry(ancho + 0.5, 0.16, grosor + 0.55), escTex * 0.7, 0.88, 0.05, hTotal, semilla + 2);
-  const peld = new THREE.Mesh(geoPeld, matPiedra);
-  peld.position.set(0, 0.04, 0);
-  peld.receiveShadow = true;
-  g.add(peld);
-
-  // 2) Jambas monumentales esculpidas en piedra PBR + columnas acanaladas + bloques de anclaje rocosos
+  // 2) Jambas de sillares sobre un zócalo, con imposta moldurada, y contrafuertes en talud
   for (const lado of [-1, 1]) {
     const px = lado * (halfW + anchoPilar * 0.5);
+    S.muro({ x: px, ancho: anchoPilar * 1.2, fondo: grosor * 1.22, y0: -0.5, cima: () => 0.95, mella: 0, tono: 0.92 });
+    S.muro({ x: px, ancho: anchoPilar, fondo: grosor, y0: 0.95, cima: () => yImposta, mella: 0 });
+    S.poner('cornisa', anchoPilar * 1.24, 0.5, grosor * 1.24, px, yImposta + 0.05, 0);
+    const nucleo = new THREE.Mesh(prepararGeoDetalle(new THREE.BoxGeometry(anchoPilar * 0.88, yImposta, grosor * 0.88), 2, 0.4), matNucleo);
+    nucleo.position.set(px, yImposta * 0.5, 0);
+    nucleo.castShadow = true;
+    g.add(nucleo);
 
-    // Doble zócalo escalonado de sillería oscura
-    const basaInf = new THREE.Mesh(
-      prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar * 1.34, 0.62, grosor * 1.34), escTex * 0.75, 0.80, 0.3, hTotal, semilla + 3),
-      matPiedraOscura
-    );
-    basaInf.position.set(px, 0.24, 0);
-    basaInf.castShadow = true; basaInf.receiveShadow = true;
-    g.add(basaInf);
+    const wC = anchoPilar * 0.5, cx = lado * (halfExt + wC * 0.5), hC = yImposta * 0.72;
+    S.muro({ x: cx, ancho: wC, fondo: grosor * 0.82, y0: -0.6, cima: u => hC * (0.86 - lado * u / wC * 0.5), mella: 0, tono: 0.94 });
 
-    const basaSup = new THREE.Mesh(
-      prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar * 1.18, 0.56, grosor * 1.18), escTex * 0.8, 0.88, 0.75, hTotal, semilla + 4),
-      matPiedra
-    );
-    basaSup.position.set(px, 0.82, 0);
-    basaSup.castShadow = true; basaSup.receiveShadow = true;
-    g.add(basaSup);
-
-    // Fuste principal de mampostería Poly Haven
-    const fuste = new THREE.Mesh(
-      prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar, alto + 0.35, grosor), escTex, 0.94, alto * 0.5, hTotal, semilla + 5),
-      matPiedra
-    );
-    fuste.position.set(px, (alto + 0.35) * 0.5, 0);
-    fuste.castShadow = true; fuste.receiveShadow = true;
-    g.add(fuste);
-
-    // Contrafuerte lateral en talud (integra la puerta con muros o laderas)
-    const geoContraf = prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar * 0.58, yImposta * 0.72, grosor * 0.88), escTex * 0.85, 0.84, yImposta * 0.35, hTotal, semilla + 6);
-    const contraf = new THREE.Mesh(geoContraf, matPiedraOscura);
-    contraf.position.set(px + lado * (anchoPilar * 0.62), yImposta * 0.35, 0);
-    contraf.castShadow = true; contraf.receiveShadow = true;
-    g.add(contraf);
-
-    // Columnas adosadas acanaladas (en cara frontal y trasera) + zunchos metálicos forjados
-    if (estilo === 'durin' || estilo === 'enana') {
-      for (const zCara of [-1, 1]) {
-        const colAd = new THREE.Mesh(
-          prepararGeoPuerta(new THREE.CylinderGeometry(anchoPilar * 0.21, anchoPilar * 0.26, yImposta - 0.6, 10), escTex * 0.7, 0.90, yImposta * 0.5, hTotal, semilla + 7),
-          matPiedraOscura
-        );
-        colAd.position.set(px - lado * anchoPilar * 0.28, (yImposta + 0.5) * 0.5, zCara * (grosor * 0.48));
-        colAd.castShadow = true; colAd.receiveShadow = true;
-        g.add(colAd);
-      }
-      // Anillo metálico envejecido bajo el capitel
-      const aroCap = new THREE.Mesh(
-        prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar * 1.18, 0.24, grosor * 1.18), 1.4, 0.92, yImposta, hTotal, semilla + 8),
-        matBronce
-      );
-      aroCap.position.set(px, yImposta - 0.04, 0);
-      aroCap.castShadow = true; aroCap.receiveShadow = true;
-      g.add(aroCap);
+    if (estilo === 'durin' || estilo === 'enana') { // columnas acanaladas en las dos caras
+      const rCol = Math.min(anchoPilar * 0.17, 0.42);
+      for (const z of [-1, 1]) S.columna(rCol, yImposta - 1.0 - rCol * 0.4, px - lado * anchoPilar * 0.2, 0.32, z * (grosor * 0.5 + rCol * 0.8), true);
     }
-
-    // Capitel tallado en dos niveles
-    const capInf = new THREE.Mesh(
-      prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar * 1.16, 0.34, grosor * 1.16), escTex * 0.75, 0.92, yImposta + 0.2, hTotal, semilla + 9),
-      matPiedraOscura
-    );
-    capInf.position.set(px, yImposta + 0.20, 0);
-    capInf.castShadow = true; capInf.receiveShadow = true;
-    g.add(capInf);
-
-    const capSup = new THREE.Mesh(
-      prepararGeoPuerta(new THREE.BoxGeometry(anchoPilar * 1.30, 0.38, grosor * 1.28), escTex * 0.75, 0.96, yImposta + 0.5, hTotal, semilla + 10),
-      matPiedra
-    );
-    capSup.position.set(px, yImposta + 0.52, 0);
-    capSup.castShadow = true; capSup.receiveShadow = true;
-    g.add(capSup);
-
-    // Bloques de roca natural al pie de las jambas para enraizar la puerta al terreno / ladera
-    for (let k = 0; k < 3; k++) {
-      const rx = px + lado * (anchoPilar * (0.68 + k * 0.24)) + (rnd() - 0.5) * 0.35;
-      const rz = (k - 1) * grosor * 0.38 + (rnd() - 0.5) * 0.32;
-      const sc = clamp(anchoPilar * (0.42 + rnd() * 0.26), 0.55, 1.45);
-      const geoR = prepararGeoPuerta(geoRocaForma(k % 2 === 0 ? 'bloque' : 'laja', k % 3).clone(), escTex * 0.65, 0.78, 0.2, hTotal, semilla + 20 + k);
-      const roca = new THREE.Mesh(geoR, matPiedraOscura);
-      roca.position.set(rx, -0.08 + rnd() * 0.14, rz);
-      roca.scale.set(sc * 1.15, sc * 0.68, sc);
-      roca.rotation.y = rnd() * Math.PI * 2;
-      roca.castShadow = true; roca.receiveShadow = true;
-      g.add(roca);
+    for (let k = 0; k < 3; k++) { // piedras caídas al pie
+      const t = 0.35 + rnd() * 0.5;
+      S.sillar(t * 1.3, t * 0.7, t, lado * (halfExt + wC + rnd() * 0.7), t * 0.12, (k - 1) * grosor * 0.4, (rnd() - 0.5) * 0.4, rnd() * 6.28, (rnd() - 0.5) * 0.4, 0.92);
     }
   }
 
-  // 3) Arco y frontón superior en piedra PBR + dovelas individuales esculpidas en 3D
+  // 3) Arco de dovelas y muro de encima. El relleno lleva el hueco exacto del arco
   const formaMarco = new THREE.Shape();
-  const halfExt = wTotal * 0.5;
-  formaMarco.moveTo(-halfExt, yImposta);
-  formaMarco.lineTo(halfExt, yImposta);
-  if (estilo === 'durin') {
-    formaMarco.lineTo(halfExt, alto + altoDintel * 0.52);
-    formaMarco.lineTo(0, hTotal + altoDintel * 0.56);
-    formaMarco.lineTo(-halfExt, alto + altoDintel * 0.52);
-  } else if (estilo === 'enana') {
-    formaMarco.lineTo(halfExt, alto + altoDintel * 0.72);
-    formaMarco.lineTo(halfExt * 0.64, hTotal + 0.35);
-    formaMarco.lineTo(-halfExt * 0.64, hTotal + 0.35);
-    formaMarco.lineTo(-halfExt, alto + altoDintel * 0.72);
-  } else {
-    formaMarco.lineTo(halfExt, hTotal);
-    formaMarco.lineTo(-halfExt, hTotal);
-  }
-  formaMarco.closePath();
-
-  const hueco = new THREE.Path();
-  hueco.moveTo(-halfW, yImposta - 0.05);
-  const segArc = 18;
+  const dentro = 0.1;
+  formaMarco.moveTo(halfW, yImposta);
+  formaMarco.lineTo(halfExt - dentro, yImposta);
+  for (const f of [1, 0.64, 0, -0.64, -1]) formaMarco.lineTo(f * (halfExt - dentro), techo(f * halfExt) - 0.16);
+  formaMarco.lineTo(-halfExt + dentro, yImposta);
+  const segArc = 28, curva = [[-halfW, yImposta]];
   for (let i = 0; i <= segArc; i++) {
-    const u = i / segArc;
-    hueco.lineTo(-halfW + u * ancho, evalArcoY(u));
+    const u = i / segArc, q = [-halfW + u * ancho, evalArcoY(u)];
+    if (q[1] > curva[curva.length - 1][1] + 0.01 || i) curva.push(q);
   }
-  hueco.lineTo(halfW, yImposta - 0.05);
-  hueco.closePath();
-  formaMarco.holes.push(hueco);
-
-  const geoArcoSup = new THREE.ExtrudeGeometry(formaMarco, {
-    depth: grosor * 1.04,
-    bevelEnabled: true,
-    bevelThickness: 0.12,
-    bevelSize: 0.10,
-    bevelSegments: 2
-  });
-  geoArcoSup.translate(0, 0, -grosor * 0.52);
-  prepararGeoPuerta(geoArcoSup, escTex, 0.94, 0, hTotal, semilla + 11);
-  const mallaArcoSup = new THREE.Mesh(geoArcoSup, matPiedra);
-  mallaArcoSup.castShadow = true;
-  mallaArcoSup.receiveShadow = true;
+  curva.push([halfW, yImposta]);
+  for (const [x, y] of curva.slice(0, -1)) formaMarco.lineTo(x, y);
+  formaMarco.closePath();
+  const geoArcoSup = new THREE.ExtrudeGeometry(formaMarco, { depth: grosor * 0.88, bevelEnabled: false });
+  geoArcoSup.translate(0, 0, -grosor * 0.44);
+  const mallaArcoSup = new THREE.Mesh(prepararGeoDetalle(geoArcoSup, 2, 0.4), matNucleo);
+  mallaArcoSup.castShadow = mallaArcoSup.receiveShadow = true;
   g.add(mallaArcoSup);
 
-  // Arquivolta de dovelas de piedra tallada en 3D siguiendo exactamente la curva del arco
-  const nDov = 11;
-  const hDov = clamp(altoDintel * 0.34, 0.42, 0.95);
-  const wDov = (ancho / nDov) * 1.18;
+  // Dovelas: reparto por igual a lo largo de la curva, con la clave en el centro
+  const largos = [0];
+  for (let i = 1; i < curva.length; i++) largos.push(largos[i - 1] + Math.hypot(curva[i][0] - curva[i - 1][0], curva[i][1] - curva[i - 1][1]));
+  const total = largos[largos.length - 1];
+  const enCurva = d => {
+    let i = 1;
+    while (i < curva.length - 1 && largos[i] < d) i++;
+    const f = clamp((d - largos[i - 1]) / Math.max(1e-6, largos[i] - largos[i - 1]), 0, 1);
+    return [curva[i - 1][0] + (curva[i][0] - curva[i - 1][0]) * f, curva[i - 1][1] + (curva[i][1] - curva[i - 1][1]) * f];
+  };
+  const altoD = clamp(altoDintel * 0.42, 0.5, 1.05), nDov = clamp(Math.round(total / 0.55), 11, 31) | 1, trasdos = [];
   for (let i = 0; i < nDov; i++) {
-    const u0 = (i + 0.08) / nDov;
-    const u1 = (i + 0.92) / nDov;
-    const um = (i + 0.5) / nDov;
-    const x0 = -halfW + u0 * ancho, y0 = evalArcoY(u0);
-    const x1 = -halfW + u1 * ancho, y1 = evalArcoY(u1);
-    const xm = -halfW + um * ancho, ym = evalArcoY(um);
-    const angT = Math.atan2(y1 - y0, x1 - x0);
-    const nx = -Math.sin(angT), ny = Math.cos(angT);
-    const esClave = i === Math.floor(nDov / 2);
-    const hBlk = esClave ? hDov * 1.38 : hDov * (0.94 + (i % 2) * 0.12);
-    const dBlk = grosor * 1.04 + (esClave ? 0.44 : (0.34 + (i % 2) * 0.05));
-    const geoDov = prepararGeoPuerta(new THREE.BoxGeometry(wDov * (esClave ? 1.18 : 1.0), hBlk, dBlk), escTex * 0.65, esClave ? 0.95 : 0.88, ym, hTotal, semilla + 30 + i);
-    const dov = new THREE.Mesh(geoDov, (esClave || i % 2 === 0) ? matPiedraOscura : matPiedra);
-    dov.position.set(xm + nx * (hBlk * 0.42), ym + ny * (hBlk * 0.42), 0);
-    dov.rotation.z = angT;
-    dov.castShadow = true;
-    dov.receiveShadow = true;
-    g.add(dov);
+    const [x0, y0] = enCurva(total * i / nDov), [x1, y1] = enCurva(total * (i + 1) / nDov), [xm, ym] = enCurva(total * (i + 0.5) / nDov);
+    const largo = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / largo, ny = (x1 - x0) / largo, clave = i === (nDov - 1) / 2;
+    const h = altoD * (clave ? 1.35 : 1), r = h * 0.5 - 0.05;
+    S.poner('dovela', h, largo * (clave ? 1.25 : 1.12), grosor * (clave ? 1.16 : 1.08), xm + nx * r, ym + ny * r, 0, 0, 0, Math.atan2(ny, nx), clave ? 1.06 : 1);
+    for (const [x, y] of [[x0, y0], [xm, ym], [x1, y1]]) trasdos.push([x + nx * altoD * 0.8, y + ny * altoD * 0.8]);
   }
-
-  // Cornisa superior y almenas de piedra PBR en estilo Fortaleza
+  // Hiladas a los lados y por encima del arco
+  const yAlto = techo(0), nH = Math.max(1, Math.round((yAlto - yImposta - 0.28) / 0.56)), hH = (yAlto - yImposta - 0.28) / nH;
+  for (let f = 0; f < nH; f++) {
+    const y = yImposta + 0.28 + (f + 0.5) * hH;
+    let libre = 0, hasta = halfExt;
+    for (const [x, yt] of trasdos) if (yt > y - hH * 0.25) libre = Math.max(libre, Math.abs(x));
+    while (hasta > 0 && techo(hasta) < y + hH * 0.4) hasta -= 0.05;
+    const tramo = (a, b) => {
+      const n = Math.max(1, Math.round((b - a) / 1.0)), corte = [a];
+      for (let k = 1; k < n; k++) corte.push(a + (b - a) * (k + (f % 2 ? 0.3 : -0.12) + (rnd() - 0.5) * 0.2) / n);
+      corte.push(b);
+      for (let k = 0; k < n; k++) S.sillar((corte[k + 1] - corte[k]) * 1.01, hH * 1.015, grosor * (0.98 + rnd() * 0.04), (corte[k] + corte[k + 1]) / 2, y, 0);
+    };
+    if (libre < 0.05) { if (hasta > 0.3) tramo(-hasta, hasta); }
+    else if (hasta - libre > 0.25) { tramo(-hasta, -libre); tramo(libre, hasta); }
+  }
+  // Remate: albardilla que sigue el perfil; en la fortaleza, canecillos y almenas
+  const quiebros = estilo === 'durin' ? [-1, 0, 1] : (estilo === 'enana' ? [-1, -0.64, 0.64, 1] : [-1, 1]);
+  for (let i = 0; i + 1 < quiebros.length; i++) {
+    const xa = quiebros[i] * halfExt * 1.02, xb = quiebros[i + 1] * halfExt * 1.02, ya = techo(xa), yb = techo(xb);
+    const L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(L / 1.5)), giro = Math.atan2(yb - ya, xb - xa);
+    for (let k = 0; k < n; k++) {
+      const f = (k + 0.5) / n;
+      S.poner('cornisa', L / n * 1.04, 0.42, grosor * 1.26, xa + (xb - xa) * f, ya + (yb - ya) * f + 0.02, 0, 0, 0, giro);
+    }
+  }
   if (estilo === 'fortaleza') {
-    const cornisa = new THREE.Mesh(
-      prepararGeoPuerta(new THREE.BoxGeometry(wTotal + 0.55, 0.42, grosor * 1.34), escTex * 0.75, 0.88, hTotal, hTotal, semilla + 12),
-      matPiedraOscura
-    );
-    cornisa.position.set(0, hTotal - 0.10, 0);
-    cornisa.castShadow = true; cornisa.receiveShadow = true;
-    g.add(cornisa);
-
     const nCan = Math.max(5, Math.round(wTotal / 1.15));
-    const pasoCan = wTotal / nCan;
-    for (let i = 0; i < nCan; i++) {
-      const can = new THREE.Mesh(
-        prepararGeoPuerta(new THREE.BoxGeometry(0.32, 0.44, grosor * 1.24), 1.4, 0.84, hTotal - 0.4, hTotal, semilla + 50 + i),
-        matPiedraOscura
-      );
-      can.position.set(-halfExt + pasoCan * (i + 0.5), hTotal - 0.48, 0);
-      can.castShadow = true;
-      g.add(can);
-    }
-
-    const nAlm = Math.max(4, Math.round(wTotal / 1.55));
-    const pasoA = wTotal / nAlm;
+    for (let i = 0; i < nCan; i++) for (const z of [-1, 1]) S.sillar(0.32, 0.42, 0.4, (i + 0.5 - nCan / 2) * wTotal / nCan, hTotal - 0.38, z * grosor * 0.54, 0, 0, 0, 0.95);
+    const nAlm = Math.max(4, Math.round(wTotal / 1.55)), pasoA = wTotal / nAlm;
     for (let i = 0; i < nAlm; i++) {
-      const alm = new THREE.Mesh(
-        prepararGeoPuerta(new THREE.BoxGeometry(pasoA * 0.56, 0.98, grosor * 0.44), escTex * 0.7, 0.92, hTotal + 0.5, hTotal, semilla + 70 + i),
-        matPiedra
-      );
-      alm.position.set(-halfExt + pasoA * (i + 0.5), hTotal + 0.52, grosor * 0.34);
-      alm.castShadow = true; alm.receiveShadow = true;
-      g.add(alm);
+      const x = (i + 0.5 - nAlm / 2) * pasoA;
+      S.sillar(pasoA * 0.58, 0.52, grosor * 0.44, x, hTotal + 0.46, grosor * 0.34);
+      S.sillar(pasoA * 0.56, 0.46, grosor * 0.43, x, hTotal + 0.94, grosor * 0.34);
     }
   }
+  g.add(S.grupo(matSillar));
 
   // 4) HOJAS BATIENTES PBR CON RELIEVE 3D (Durin / Enana / Madera) o VERJA LEVADIZA FORJADA (Fortaleza)
   let pivotIzq = null, pivotDer = null, grupoReja = null;
@@ -794,15 +696,16 @@ export function crearPuertaMonumentalReal(el, ctx) {
     const espHoja = clamp(grosor * 0.19, 0.26, 0.64);
 
     const defHojaPH = estilo === 'durin'
-      ? 'rock_wall_04'
-      : (estilo === 'enana' ? 'stone_tile_wall' : 'dark_wood');
+      ? 'rock_boulder_dry'
+      : (estilo === 'enana' ? 'rock_boulder_dry' : 'dark_wood');
     const idHojaPH = p.hojaPolyHaven || defHojaPH;
+    const conTablas = estilo === 'madera';
 
     const matHoja = crearMaterialPolyHaven(idHojaPH, {
       vertexColors: true,
-      color: estilo === 'durin' ? '#7a8392' : (estilo === 'enana' ? '#8c9098' : '#b89b7c'),
-      roughness: estilo === 'madera' ? 0.90 : (estilo === 'enana' ? 0.82 : 0.86),
-      metalness: estilo === 'enana' ? 0.14 : (estilo === 'durin' ? 0.08 : 0.04),
+      color: estilo === 'durin' ? '#8f97a3' : (estilo === 'enana' ? '#a39c90' : ROBLE),
+      roughness: 1,
+      metalness: 0,
       normalScale: estilo === 'madera' ? 1.75 : 1.65,
       aoMapIntensity: 0.88,
       fallbackCategoria: estilo === 'madera' ? 'madera' : 'roca'
@@ -960,70 +863,27 @@ export function crearPuertaMonumentalReal(el, ctx) {
         }
       }
 
-      // 4C) En Portón de Roble: listones 3D en relieve, bisagras de hierro forjado y tachuelas (cero z-fighting)
-      if (estilo === 'madera') {
-        const nList = Math.max(3, Math.round(wHoja / 0.55));
-        for (let k = 1; k < nList; k++) {
-          const lx = xCen * (k / nList);
-          const list = new THREE.Mesh(
-            prepararGeoPuerta(new THREE.BoxGeometry(0.06, yImposta * 0.92, espTotalHoja + 0.05), 1.5, 0.78, yImposta * 0.47, alto, semilla + 120 + k),
-            matHoja
-          );
-          list.position.set(lx, yImposta * 0.47, 0);
-          list.castShadow = true;
-          piv.add(list);
+      const herr = new Carpinteria(rnd), dir = -lado; // dir: de la bisagra al centro
+
+      // 4C) Portón de roble: tablones tallados por las dos caras, bisagras de flor de lis y clavos de punta de diamante
+      if (conTablas) {
+        const nT = Math.max(3, Math.round(wHoja / 0.36)), wT = wHoja / nT;
+        for (let k = 0; k < nT; k++) {
+          const xs = [k, k + 0.5, k + 1].map(q => dir * wT * q);
+          const hT = Math.min(...xs.map(x => evalArcoY(clamp((lado * halfW + x + halfW) / ancho, 0, 1)))) - 0.09;
+          for (const z of [-1, 1]) herr.poner('madera', 'tabla' + Math.floor(rnd() * 2), { x: xs[1], y: hT / 2 + 0.02, z: z * halfEsp, w: wT * 0.985, h: hT, d: 0.12, ry: z < 0 ? Math.PI : 0, veta: 'y', foto: 1.3 });
         }
-        const ysBis = [alto * 0.16, alto * 0.48, yImposta * 0.90];
-        const hBis = clamp(alto * 0.044, 0.16, 0.34);
-        for (const yh of ysBis) {
-          const banda = new THREE.Mesh(
-            prepararGeoPuerta(new THREE.BoxGeometry(wHoja * 0.90, hBis, espTotalHoja + 0.12), 1.2, 0.88, yh, alto, semilla + 130),
-            matHierro
-          );
-          banda.position.set(xCen * 0.47, yh, 0);
-          banda.castShadow = true; banda.receiveShadow = true;
-          piv.add(banda);
-
-          const gozne = new THREE.Mesh(
-            prepararGeoPuerta(new THREE.CylinderGeometry(hBis * 0.42, hBis * 0.42, hBis * 1.45, 8), 0.8, 0.92, yh, alto, semilla + 131),
-            matHierro
-          );
-          gozne.position.set(-lado * 0.06, yh, 0);
-          piv.add(gozne);
-
-          for (let r = 0; r < 5; r++) {
-            const rx = xCen * (0.10 + r * 0.195);
-            for (const zc of [-1, 1]) {
-              const tach = new THREE.Mesh(geoRemache, matHierro);
-              tach.position.set(rx, yh, zc * (halfEsp + 0.08));
-              piv.add(tach);
-            }
-          }
+        const zT = halfEsp + 0.065, eB = clamp(alto * 0.16, 0.8, 1.9);
+        for (const yh of [alto * 0.14, alto * 0.46, yImposta * 0.9]) for (const z of [-1, 1]) {
+          herr.poner('hierro', 'bisagra', { x: 0, y: yh, z: z * zT, w: dir * Math.min(eB * 1.3, wHoja * 0.88 / 1.6), h: eB, d: z * Math.min(eB, 1.2), foto: 0.6 });
+          for (let k = 0; k < nT; k++) herr.poner('hierro', 'clavo', { x: dir * wT * (k + 0.5), y: yh + eB * 0.3, z: z * (zT - 0.01), w: 0.09, h: 0.09, d: z * 0.09, foto: 0.6 });
         }
       }
 
-      // Argolla / aldabón forjado monumental en ambas caras (claramente delante del relieve)
-      const yArg = clamp(alto * 0.30, 1.35, 2.65);
-      const rArg = clamp(ancho * 0.040, 0.17, 0.40);
-      const matArg = estilo === 'madera' ? matHierro : matBronce;
-      for (const zCara of [-1, 1]) {
-        const escudo = new THREE.Mesh(
-          prepararGeoPuerta(new THREE.CylinderGeometry(rArg * 0.68, rArg * 0.78, 0.10, 12), 0.8, 0.92, yArg, alto, semilla + 140),
-          matArg
-        );
-        escudo.rotation.x = Math.PI * 0.5;
-        escudo.position.set(xCen * 0.78, yArg, zCara * (halfEsp + 0.055));
-        escudo.castShadow = true;
-        piv.add(escudo);
-
-        const aro = new THREE.Mesh(
-          prepararGeoPuerta(new THREE.TorusGeometry(rArg, rArg * 0.17, 10, 20), 0.8, 0.95, yArg, alto, semilla + 141),
-          matArg
-        );
-        aro.position.set(xCen * 0.78, yArg - rArg * 0.78, zCara * (halfEsp + 0.12));
-        aro.castShadow = true;
-        piv.add(aro);
-      }
+      // Aldabas en las dos caras
+      const rArg = clamp(ancho * 0.04, 0.17, 0.4), zA = halfEsp + (conTablas ? 0.055 : estilo === 'enana' ? 0.05 : 0.01);
+      for (const z of [-1, 1]) herr.poner(conTablas ? 'hierro' : 'bronce', 'aldaba', { x: xCen * 0.78, y: clamp(alto * 0.3, 1.35, 2.65), z: z * zA, w: rArg * 4.4, h: rArg * 4.4, d: z * rArg * 4.4, foto: 0.6 });
+      piv.add(...herr.mallas({ madera: matHoja, hierro: matHierro, bronce: matBronce }));
 
       return piv;
     };
@@ -1037,7 +897,7 @@ export function crearPuertaMonumentalReal(el, ctx) {
   // 5) Antorchas / braseros flanqueando los pilares exteriores
   const animAntorchas = [];
   if (conAntorchas) {
-    const yAnt = clamp(alto * 0.44, 2.2, 4.4);
+    const yAnt = clamp(alto * 0.44, 2.2, 4.4), brasero = estilo === 'durin' || estilo === 'enana';
     for (const lado of [-1, 1]) {
       const ant = construirModeloAntorcha({
         estilo: (estilo === 'durin' || estilo === 'enana') ? 'brasero' : 'pared',
@@ -1052,8 +912,8 @@ export function crearPuertaMonumentalReal(el, ctx) {
       });
       ant.grupo.position.set(
         lado * (halfW + anchoPilar * 0.54),
-        (estilo === 'durin' || estilo === 'enana') ? 0.78 : yAnt,
-        grosor * 0.68
+        brasero ? 0.1 : yAnt,
+        grosor * 0.68 + (brasero ? 0.35 : 0)
       );
       g.add(ant.grupo);
       animAntorchas.push(ant.animar);
