@@ -18,7 +18,9 @@ const CLIPS_HEROE = {
   lanzar: { clip: 'ElementalShot', desde: 0.75, velocidad: 1.4 },
   sobrecarga: { clip: 'arcane_tempest', desde: 0.3, velocidad: 1.3, dur: 0.75 },
   esquiva: { clip: 'dodge', desde: 0.12, velocidad: 2.2 },
-  salto: { clip: 'jump', desde: 0.5, velocidad: 0.35 }
+  salto: { clip: 'jump', desde: 0.5, velocidad: 0.35 },
+  // a qué velocidad (m/s) van los clips de andar y correr, cuánto se aceleran como mucho y desde cuándo se corre
+  marcha: { andar: 1.9, topeAndar: 2.2, correr: 7.5, topeCorrer: 1.5, corre: 4.2 }
 };
 
 // Capa de tela que ondea (deformación por vértices): estrecha en los hombros, más ancha abajo, curvada sobre la
@@ -519,8 +521,8 @@ export class Jugador {
     else if (this._tSobrecarga > 0) anim.reproducir(C.sobrecarga.clip, { unaVez: true, fundido: 0.1, desde: C.sobrecarga.desde, velocidad: C.sobrecarga.velocidad });
     else if (this.montado) anim.reproducir('Idle', { fundido: 0.2 });
     else if (!this.enSuelo && this.coyote <= 0) anim.reproducir(C.salto.clip, { unaVez: true, fundido: 0.15, desde: C.salto.desde, velocidad: C.salto.velocidad });
-    else if (this.velH > 4.2) anim.reproducir('run', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 7.5, 0.75, 1.5) });
-    else if (this.velH > 0.5) anim.reproducir('Walk', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / 1.9, 0.7, 2.2) });
+    else if (this.velH > C.marcha.corre) anim.reproducir('run', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / C.marcha.correr, 0.6, C.marcha.topeCorrer) });
+    else if (this.velH > 0.5) anim.reproducir('Walk', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / C.marcha.andar, 0.7, C.marcha.topeAndar) });
     else anim.reproducir('Idle', { fundido: 0.3 });
     anim.actualizar(dt);
     if (this.montado && !this.caido) posturaJinete(anim.huesos, this.fasePaso * 1.6, this.velH);
