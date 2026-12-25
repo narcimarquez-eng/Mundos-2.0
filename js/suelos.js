@@ -330,16 +330,48 @@ function _ruidoMezcla(x, z) {
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 }
 
+// Materiales que en la naturaleza no acaban en una raya: hierbas, roca, arena, nieve, musgo, ceniza y las piedras
+const NATURAL = new Set([1, 2, 4, 5, 6, 10, 11, 14, 15, 16, 17, 18, 19, 20]), VERDE = new Set([1, 2, 10]);
+const TRANSICION = 3; // m que entra un suelo en el de al lado, a lenguas
+// Mezcla en el límite entre dos suelos automáticos: [[material, peso 0–255], …], o null si alrededor todo es igual.
+// matEn(i, j) → material, o 0 si está pintado a mano (eso no se toca: conserva su borde)
+export function mezclaBorde(matEn, i, j, p, x, z, pendiente) {
+  const mat = matEn(i, j), R = Math.max(2, Math.round(TRANSICION / p));
+  if (!NATURAL.has(mat)) return null;
+  let igual = true;
+  for (let a = -R; a <= R && igual; a += R) for (let b = -R; b <= R; b += R) if (matEn(i + a, j + b) !== mat) { igual = false; break; }
+  if (igual) return null;
+  const A = Math.max(TRANSICION, p * 1.6) * 2.6;
+  const dx = (_ruidoMezcla(x * 0.17 + 3.1, z * 0.17 - 8.7) * 0.62 + _ruidoMezcla(x * 0.52 - 4.4, z * 0.52 + 1.9) * 0.38 - 0.5) * A;
+  const dz = (_ruidoMezcla(x * 0.17 - 21.3, z * 0.17 + 14.2) * 0.62 + _ruidoMezcla(x * 0.52 + 9.6, z * 0.52 - 7.3) * 0.38 - 0.5) * A;
+  const pesos = new Map(), aro = Math.max(0.7, 1.1 / p);
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + 0.6;
+    let m = matEn(Math.round(i + dx / p + Math.cos(a) * aro), Math.round(j + dz / p + Math.sin(a) * aro));
+    if (!NATURAL.has(m) || (pendiente > 1.05 && VERDE.has(m))) m = mat; // en la pared no crece un prado
+    pesos.set(m, Math.min(255, (pesos.get(m) || 0) + 64));
+  }
+  return [...pesos];
+}
+
 export function actualizarMezcla(mezcla, esc, reg, rango) {
   const t = esc.terreno, r = t.res, d = mezcla.image.data, capa = r * r * 4, h = t.alturas, p = E.paso(esc);
   const usadas = mezcla.userData.capas || (mezcla.userData.capas = new Set());
   const pon = (k, ci, w) => { usadas.add(ci); const o = (ci >> 2) * capa + k * 4 + (ci & 3); d[o] = Math.min(255, d[o] + w); };
   const CAPA_TIERRA = CAPA_MATERIAL[3], CAPA_GRAVA = CAPA_MATERIAL[9], CAPA_SECA = CAPA_MATERIAL[2];
+  // Con el borde irregular, lo que se retoca cambia también a sus vecinos
+  const M = Math.max(4, Math.ceil(TRANSICION * 2 / p));
+  reg = { i0: Math.max(0, reg.i0 - M), i1: Math.min(r - 1, reg.i1 + M), j0: Math.max(0, reg.j0 - M), j1: Math.min(r - 1, reg.j1 + M) };
+  const g0 = Math.max(0, reg.i0 - M), g1 = Math.min(r - 1, reg.i1 + M), f0 = Math.max(0, reg.j0 - M), f1 = Math.min(r - 1, reg.j1 + M), gw = g1 - g0 + 1;
+  const auto = new Uint8Array(gw * (f1 - f0 + 1));
+  for (let j = f0; j <= f1; j++) for (let i = g0; i <= g1; i++) if (!t.materiales[j * r + i]) auto[(j - f0) * gw + i - g0] = E.materialEn(esc, i, j, rango);
+  const matEn = (i, j) => auto[(Math.max(f0, Math.min(f1, j)) - f0) * gw + Math.max(g0, Math.min(g1, i)) - g0];
   for (let j = reg.j0; j <= reg.j1; j++) for (let i = reg.i0; i <= reg.i1; i++) {
     const k = j * r + i;
     for (let c = 0; c < CAPAS_MEZCLA; c++) { const o = c * capa + k * 4; d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0; }
-    const mat = E.materialEn(esc, i, j, rango), ci = CAPA_MATERIAL[mat] ?? 0;
-    pon(k, ci, 255);
+    const mat = t.materiales[k] || matEn(i, j), borde = t.materiales[k] ? null : mezclaBorde(matEn, i, j, p, i * p - t.tam / 2, j * p - t.tam / 2, E.pendienteIdx(esc, i, j));
+    if (borde) for (const [m, w] of borde) pon(k, CAPA_MATERIAL[m] ?? 0, w);
+    else pon(k, CAPA_MATERIAL[mat] ?? 0, 255);
     if (SIN_DETALLE.has(mat) || mat >= 14 || i < 3 || j < 3 || i > r - 4 || j > r - 4) continue;
     const s0 = E.pendienteIdx(esc, i, j);
     if (s0 > 0.75) continue;
@@ -660,8 +692,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         pesos[16] = w4.r; pesos[17] = w4.g; pesos[18] = w4.b; pesos[19] = w4.a;
         pesos[20] = w5.r; pesos[21] = w5.g; pesos[22] = w5.b; pesos[23] = w5.a;
 
-        // Ruptura orgánica de alta frecuencia en el borde entre tierra/gravilla y césped
-        float wTG = pesos[2] + pesos[8];
+        // Ruptura orgánica de alta frecuencia en el borde entre césped y tierra, gravilla, roca o arena
+        float wTG = pesos[2] + pesos[8] + pesos[3] + pesos[4] + pesos[16] + pesos[17] + pesos[18] + pesos[19] + pesos[20] + pesos[21];
         float wPast = pesos[0] + pesos[1] + pesos[9];
         if (wTG > 0.01 && wPast > 0.01 && uRuptura > 0.5) {
           float nTrans = fbmSuelo(qTri * 0.85 + vec2(3.7, -5.2)) * 0.65 + ruidoSuelo(qTri * 2.35 - vec2(8.1, 4.3)) * 0.35;
@@ -670,7 +702,8 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           float fP = max(0.0, wTG + wPast - fT);
           float escT = wTG > 1e-4 ? fT / wTG : 1.0;
           float escP = wPast > 1e-4 ? fP / wPast : 1.0;
-          pesos[2] *= escT; pesos[8] *= escT;
+          pesos[2] *= escT; pesos[8] *= escT; pesos[3] *= escT; pesos[4] *= escT;
+          for (int i = 16; i < 22; i++) pesos[i] *= escT;
           pesos[0] *= escP; pesos[1] *= escP; pesos[9] *= escP;
         }
 
@@ -991,7 +1024,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-26' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-27' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 
