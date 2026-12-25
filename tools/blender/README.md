@@ -7,12 +7,14 @@ datos en `js/esculturas/`. El motor no necesita Blender: solo hace falta para vo
 |---|---|---|
 | `rocas.py` | `js/esculturas/rocas-datos.js` | 6 formas de roca × 3 variantes, 4 formaciones y el bloque saliente |
 | `monumentos.py` | `js/esculturas/monumentos-datos.js` | guardián, pedestal, 3 menhires, altar, obelisco y sus runas |
-| `ruinas.py` | `js/esculturas/ruinas-datos.js` | sillares, dovela, cornisa, tambores, basa y capitel de las ruinas |
+| `ruinas.py` | `js/esculturas/ruinas-datos.js` | sillares, dovela, cornisa, tambores, basa y capitel de las ruinas y los portones |
+| `carpinteria.py` | `js/esculturas/carpinteria-datos.js` | cofre (caja, tapa y sus herrajes), tablones, bisagra, aldaba y clavo de los portones |
 
 ```bash
 python -m venv /tmp/blender && /tmp/blender/bin/pip install bpy     # probado con 5.3.1 y Python 3.13
 /tmp/blender/bin/python tools/blender/rocas.py
 /tmp/blender/bin/python tools/blender/ruinas.py
+/tmp/blender/bin/python tools/blender/carpinteria.py
 
 # La estatua sale del Caballero Rúnico (CC0): primero hay que descomprimirlo
 node tools/blender/descomprimir-glb.mjs apps/cronicas/modelos/caballero.glb /tmp/caballero.glb

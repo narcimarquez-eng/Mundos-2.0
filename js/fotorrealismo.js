@@ -1207,7 +1207,7 @@ export function crearMaterialPolyHaven(assetId, opts) {
   const ns = opts.normalScale != null ? opts.normalScale : 1.35;
   const aoInt = opts.aoMapIntensity != null ? opts.aoMapIntensity : 0.72;
   const col = opts.color || '#ffffff';
-  const clave = `${phId}|vc:${vc ? 1 : 0}|s:${side}|r:${rough.toFixed(2)}|m:${metal.toFixed(2)}|n:${ns.toFixed(2)}|a:${aoInt.toFixed(2)}|c:${col}`;
+  const clave = `${phId}|vc:${vc ? 1 : 0}|s:${side}|r:${rough.toFixed(2)}|m:${metal.toFixed(2)}|n:${ns.toFixed(2)}|a:${aoInt.toFixed(2)}|c:${col.isColor ? col.toArray().map(v => v.toFixed(3)) : col}`;
   if (!opts.noCache && cacheMatPH.has(clave)) return cacheMatPH.get(clave);
 
   const mat = new THREE.MeshStandardMaterial({

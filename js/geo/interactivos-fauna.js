@@ -1,7 +1,8 @@
 // Fauna ambiental ligera, portales mágicos de teletransporte y cofres del tesoro interactivos
 import * as THREE from 'three';
 import { crearMaterialPolyHaven } from '../fotorrealismo.js';
-import { E, _texturasMusgoReal, _geosVegetacionRuina, clamp, prepararGeoDetalle, prepararGeoBaseMusgo, crearRnd, texturaBruma } from './comun.js';
+import { Carpinteria, materialMadera, ROBLE } from './carpinteria.js';
+import { E, _texturasMusgoReal, _geosVegetacionRuina, clamp, prepararGeoDetalle, prepararGeoBaseMusgo, crearRnd, texturaBruma, _crearMaterialMetalForjado } from './comun.js';
 
 // ============================================================================
 // 13. FAUNA AMBIENTAL LIGERA: PÁJAROS, MURCIÉLAGOS, LUCIÉRNAGAS Y PECES (Plan 2.4)
@@ -630,111 +631,60 @@ export function crearCofreTesoroReal(el, ctx) {
   const w = 1.36 * tam;
   const hCaja = 0.66 * tam;
   const prof = 0.84 * tam;
-  const esp = 0.08 * tam;
 
-  const colMad = estilo === 'enano' ? new THREE.Color('#4a3c35') : (estilo === 'pirata' ? new THREE.Color('#6b482e') : new THREE.Color('#7a4b29'));
-  const matMadera = crearMaterialPolyHaven('dark_wood', {
-    roughness: 0.78, normalScale: 1.25, color: colMad, fallbackCategoria: 'madera'
-  });
-  const matMetal = new THREE.MeshStandardMaterial({
-    color: estilo === 'real' ? '#d4a63a' : (estilo === 'enano' ? '#b87d3b' : '#3a3f46'),
-    metalness: estilo === 'pirata' ? 0.72 : 0.85,
-    roughness: estilo === 'pirata' ? 0.42 : 0.28
-  });
-  const matHierro = new THREE.MeshStandardMaterial({
-    color: estilo === 'real' ? '#3a3733' : '#2a2e34',
-    metalness: 0.78,
-    roughness: 0.45
-  });
-  const matOro = new THREE.MeshStandardMaterial({
-    color: '#ffd24a',
-    emissive: '#8f5900',
-    emissiveIntensity: 0.35,
-    metalness: 0.92,
-    roughness: 0.18
-  });
+  const matMadera = materialMadera(ROBLE.clone().multiplyScalar(estilo === 'enano' ? 0.62 : (estilo === 'pirata' ? 1.25 : 0.95)));
+  const matMetal = _crearMaterialMetalForjado(estilo === 'pirata' ? 'hierro' : 'bronce');
+  const matOro = new THREE.MeshStandardMaterial({ color: '#e8b54a', emissive: '#5a3500', emissiveIntensity: 0.25, metalness: 0.95, roughness: 0.3 });
 
-  // 1) Base del cofre (paredes huecas para que el botín se vea dentro al abrir la tapa)
-  const fald = new THREE.Mesh(new THREE.BoxGeometry(w * 1.04, 0.26 * tam, prof * 1.04), matHierro);
-  fald.position.set(0, -0.09 * tam, 0);
-  g.add(fald);
+  // 1) Caja tallada en Blender: tablas, flejes con remaches, cantoneras, cerradura y asas. Hueca, para que se vea el botín
+  const escala = { w: tam, h: tam, d: tam };
+  const caja = new Carpinteria(rnd);
+  caja.poner('madera', 'cofre_madera', escala);
+  caja.poner('metal', 'cofre_hierro', Object.assign({ foto: 0.5 }, escala));
+  g.add(...caja.mallas({ madera: matMadera, metal: matMetal }));
 
-  const fondo = new THREE.Mesh(prepararGeoDetalle(new THREE.BoxGeometry(w, 0.12 * tam, prof), 1.0), matMadera);
-  fondo.position.set(0, 0.06 * tam, 0);
-  fondo.castShadow = true; fondo.receiveShadow = true;
-  g.add(fondo);
-
-  const paredes = [
-    [w, hCaja, esp, 0, hCaja * 0.5, prof * 0.5 - esp * 0.5],
-    [w, hCaja, esp, 0, hCaja * 0.5, -prof * 0.5 + esp * 0.5],
-    [esp, hCaja, prof - esp * 2, -w * 0.5 + esp * 0.5, hCaja * 0.5, 0],
-    [esp, hCaja, prof - esp * 2, w * 0.5 - esp * 0.5, hCaja * 0.5, 0]
-  ];
-  for (const [pw, ph, pd, px, py, pz] of paredes) {
-    const m = new THREE.Mesh(prepararGeoDetalle(new THREE.BoxGeometry(pw, ph, pd), 0.9), matMadera);
-    m.position.set(px, py, pz);
-    m.castShadow = true; m.receiveShadow = true;
-    g.add(m);
-  }
-
-  // Flejes metálicos de refuerzo + esquineros + asas laterales
-  for (const sx of [-0.46, -0.18, 0.18, 0.46]) {
-    const fleje = new THREE.Mesh(new THREE.BoxGeometry(0.08 * tam, hCaja * 1.02, prof * 1.04), matMetal);
-    fleje.position.set(sx * w, hCaja * 0.5, 0);
-    fleje.castShadow = true;
-    g.add(fleje);
-  }
-  const bandaInf = new THREE.Mesh(new THREE.BoxGeometry(w * 1.03, 0.09 * tam, prof * 1.05), matHierro);
-  bandaInf.position.set(0, 0.08 * tam, 0);
-  g.add(bandaInf);
-
-  // Cerradura frontal dorada
-  const placa = new THREE.Mesh(new THREE.BoxGeometry(0.24 * tam, 0.24 * tam, 0.06 * tam), matMetal);
-  placa.position.set(0, hCaja * 0.84, prof * 0.5 + 0.02 * tam);
-  g.add(placa);
-  const ojo = new THREE.Mesh(new THREE.BoxGeometry(0.05 * tam, 0.11 * tam, 0.07 * tam), matHierro);
-  ojo.position.set(0, hCaja * 0.82, prof * 0.5 + 0.035 * tam);
-  g.add(ojo);
-
-  // Asas metálicas laterales
-  for (const sgn of [-1, 1]) {
-    const asa = new THREE.Mesh(new THREE.TorusGeometry(0.11 * tam, 0.024 * tam, 8, 16), matMetal);
-    asa.position.set(sgn * (w * 0.5 + 0.03 * tam), hCaja * 0.55, 0);
-    asa.rotation.y = Math.PI * 0.5;
-    g.add(asa);
-  }
-
-  // 2) Botín interior (montón de monedas de oro, gemas o reliquia brillante)
+  // 2) Botín: un lecho dorado cubierto de monedas sueltas, con gemas o una reliquia encima
   const grpBotin = new THREE.Group();
-  const geoMonton = new THREE.SphereGeometry(w * 0.42, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  geoMonton.scale(1.0, 0.42, (prof / w) * 0.86);
-  const monton = new THREE.Mesh(geoMonton, matOro);
-  monton.position.set(0, hCaja * 0.56, 0);
-  grpBotin.add(monton);
+  const wB = w - 0.2 * tam, pB = prof - 0.2 * tam;
+  const altoBotin = (x, z) => hCaja * (0.74 + 0.22 * Math.cos(clamp(x / wB, -0.5, 0.5) * Math.PI) * Math.cos(clamp(z / pB, -0.5, 0.5) * Math.PI));
+  const geoLecho = new THREE.PlaneGeometry(wB, pB, 14, 9).rotateX(-Math.PI / 2), posL = geoLecho.attributes.position;
+  for (let i = 0; i < posL.count; i++) posL.setY(i, altoBotin(posL.getX(i), posL.getZ(i)) - 0.02 * tam);
+  geoLecho.computeVertexNormals();
+  grpBotin.add(new THREE.Mesh(geoLecho, matOro));
 
-  // Monedas individuales y gemas preciosas incrustadas sobre el montón
+  const rMon = 0.046 * tam, nMon = botin === 'oro' ? 170 : 110, colMon = new THREE.Color(), dM = new THREE.Object3D();
+  const monedas = new THREE.InstancedMesh(new THREE.LatheGeometry([[0, -0.1], [0.78, -0.1], [0.86, -0.17], [1, -0.12], [1, 0.12], [0.86, 0.17], [0.78, 0.1], [0, 0.1]].map(q => new THREE.Vector2(q[0], q[1])), 10), matOro, nMon);
+  for (let i = 0; i < nMon; i++) {
+    const x = (rnd() - 0.5) * (wB - rMon * 2), z = (rnd() - 0.5) * (pB - rMon * 2);
+    dM.position.set(x, altoBotin(x, z) + rnd() * 0.018 * tam, z);
+    dM.rotation.set((rnd() - 0.5) * 1.1, rnd() * 6.28, (rnd() - 0.5) * 1.1);
+    dM.scale.setScalar(rMon * (0.85 + rnd() * 0.3)); dM.updateMatrix();
+    monedas.setMatrixAt(i, dM.matrix);
+    monedas.setColorAt(i, rnd() < 0.14 ? colMon.set('#dfe6ee') : colMon.setScalar(0.72 + rnd() * 0.36)); // alguna, de plata
+  }
+  monedas.receiveShadow = true;
+  monedas.computeBoundingSphere();
+  grpBotin.add(monedas);
+
   const paletaGemas = botin === 'gemas'
-    ? ['#38d8ff', '#45ff98', '#c66bff', '#ffe052']
-    : (botin === 'reliquia' ? ['#fff2a8', '#52e0ff', '#ff6452'] : ['#ff3a48', '#42d4ff', '#ffd54a', '#48e878']);
-  for (let i = 0; i < 16; i++) {
-    const colG = paletaGemas[i % paletaGemas.length];
-    const esMoneda = botin === 'oro' && i < 10;
-    const matG = esMoneda ? matOro : new THREE.MeshStandardMaterial({
-      color: colG, emissive: colG, emissiveIntensity: 0.95, roughness: 0.14, metalness: 0.25
-    });
-    const m = new THREE.Mesh(
-      esMoneda ? new THREE.CylinderGeometry(0.065 * tam, 0.065 * tam, 0.022 * tam, 10) : new THREE.OctahedronGeometry((0.065 + rnd() * 0.045) * tam, 0),
-      matG
-    );
-    const a = rnd() * Math.PI * 2;
-    const rr = rnd() * 0.72;
-    m.position.set(Math.cos(a) * w * 0.36 * rr, hCaja * (0.72 + (1 - rr) * 0.14), Math.sin(a) * prof * 0.34 * rr);
-    m.rotation.set(rnd() * Math.PI, rnd() * Math.PI, rnd() * Math.PI);
+    ? ['#1fa5d8', '#1fae62', '#8a3fd0', '#e0b32a']
+    : (botin === 'reliquia' ? ['#f0dc8a', '#2aa9c8', '#d23a2c'] : ['#c41f30', '#1f8fc4', '#1fae58']);
+  const matsGema = paletaGemas.map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.3, roughness: 0.08, metalness: 0.1, flatShading: true }));
+  const geoGema = new THREE.CylinderGeometry(0.6, 1, 0.45, 8).translate(0, 0.22, 0), geoPico = new THREE.ConeGeometry(1, 0.9, 8).rotateX(Math.PI).translate(0, -0.45, 0);
+  for (let i = 0; i < (botin === 'gemas' ? 26 : 8); i++) {
+    const m = new THREE.Group(), mat = matsGema[i % matsGema.length], x = (rnd() - 0.5) * wB * 0.84, z = (rnd() - 0.5) * pB * 0.8;
+    m.add(new THREE.Mesh(geoGema, mat), new THREE.Mesh(geoPico, mat));
+    m.scale.setScalar((0.036 + rnd() * 0.026) * tam);
+    m.position.set(x, altoBotin(x, z) + 0.035 * tam, z);
+    m.rotation.set((rnd() - 0.5) * 2, rnd() * 6.28, (rnd() - 0.5) * 2);
     grpBotin.add(m);
   }
   if (botin === 'reliquia') {
-    const caliz = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * tam, 0.05 * tam, 0.28 * tam, 12), matOro);
-    caliz.position.set(0, hCaja * 0.96, 0);
+    const caliz = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0], [0.085, 0], [0.08, 0.02], [0.022, 0.045], [0.018, 0.09], [0.036, 0.11], [0.018, 0.13], [0.045, 0.16], [0.095, 0.22], [0.1, 0.3], [0.09, 0.3], [0.08, 0.225], [0.001, 0.18]].map(q => new THREE.Vector2(q[0], q[1])), 24), matOro);
+    caliz.material = matOro.clone(); caliz.material.side = THREE.DoubleSide;
+    caliz.scale.setScalar(tam);
+    caliz.position.set(0, altoBotin(0, 0) - 0.03 * tam, 0);
+    caliz.rotation.z = 0.12;
     grpBotin.add(caliz);
   }
   g.add(grpBotin);
@@ -742,50 +692,15 @@ export function crearCofreTesoroReal(el, ctx) {
   // 3) Tapa abovedada con pivote en el borde trasero (se abre suavemente al interactuar con E)
   const pivTapa = new THREE.Group();
   pivTapa.position.set(0, hCaja, -prof * 0.5);
-  const rTapa = prof * 0.5;
-  const geoTapa = new THREE.CylinderGeometry(rTapa, rTapa, w, 16, 1, false, 0, Math.PI);
-  geoTapa.rotateZ(Math.PI * 0.5);
-  geoTapa.rotateX(-Math.PI * 0.5);
-  prepararGeoDetalle(geoTapa, 0.9);
-  const mallaTapa = new THREE.Mesh(geoTapa, matMadera);
-  mallaTapa.position.set(0, 0, prof * 0.5);
-  mallaTapa.castShadow = true; mallaTapa.receiveShadow = true;
-  pivTapa.add(mallaTapa);
-
-  for (const sx of [-0.46, -0.18, 0.18, 0.46]) {
-    const arcoM = new THREE.Mesh(
-      new THREE.CylinderGeometry(rTapa * 1.035, rTapa * 1.035, 0.085 * tam, 16, 1, false, 0, Math.PI),
-      matMetal
-    );
-    arcoM.rotation.z = Math.PI * 0.5;
-    arcoM.rotation.x = -Math.PI * 0.5;
-    arcoM.position.set(sx * w, 0, prof * 0.5);
-    pivTapa.add(arcoM);
-  }
-  // Bisagras traseras
-  for (const sx of [-0.30, 0.30]) {
-    const bis = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * tam, 0.038 * tam, 0.16 * tam, 8), matHierro);
-    bis.rotation.z = Math.PI * 0.5;
-    bis.position.set(sx * w, 0, 0);
-    pivTapa.add(bis);
-  }
+  const tapa = new Carpinteria(rnd);
+  tapa.poner('madera', 'tapa_madera', escala);
+  tapa.poner('metal', 'tapa_hierro', Object.assign({ foto: 0.5 }, escala));
+  pivTapa.add(...tapa.mallas({ madera: matMadera, metal: matMetal }));
   pivTapa.userData.movil = true; // se abre (js/unir-piezas.js)
   g.add(pivTapa);
 
-  // 4) Haz dorado y chispas mágicas que brotan al abrir el cofre
+  // 4) Chispas doradas que brotan al abrir el cofre
   const colBrillo = new THREE.Color(botin === 'gemas' ? '#62e8ff' : '#ffd55a');
-  const matHaz = new THREE.MeshBasicMaterial({
-    color: colBrillo,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending
-  });
-  const haz = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.72, w * 0.30, 2.2 * tam, 16, 1, true), matHaz);
-  haz.position.set(0, hCaja + 1.0 * tam, 0);
-  g.add(haz);
-
   const nChispas = 26;
   const posC = new Float32Array(nChispas * 3);
   const velC = new Float32Array(nChispas);
@@ -798,7 +713,7 @@ export function crearCofreTesoroReal(el, ctx) {
   const geoC = new THREE.BufferGeometry();
   geoC.setAttribute('position', new THREE.BufferAttribute(posC, 3));
   const matC = new THREE.PointsMaterial({
-    color: colBrillo, size: 0.20 * tam, map: texturaBruma(),
+    color: colBrillo, size: 0.09 * tam, map: texturaBruma(),
     transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
   });
   const ptsC = new THREE.Points(geoC, matC);
@@ -836,8 +751,7 @@ export function crearCofreTesoroReal(el, ctx) {
     apertura += (objetivo - apertura) * Math.min(1, step * 5.8);
     pivTapa.rotation.x = -apertura * 1.68;
     const pulso = 0.85 + 0.15 * Math.sin(t * 3.4);
-    matHaz.opacity = apertura * 0.24 * pulso;
-    haz.visible = apertura > 0.02;
+    grpBotin.visible = apertura > 0.02;
     matC.opacity = apertura * 0.92;
     ptsC.visible = apertura > 0.02;
     if (luzCofre) {
