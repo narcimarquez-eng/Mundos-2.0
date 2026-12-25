@@ -399,6 +399,9 @@ export async function createWater({
     const bed = cfg.survey
     if (bed) u.waSurvey.value.set(bed.minX,bed.minZ,1/(bed.maxX-bed.minX),1/(bed.maxZ-bed.minZ))
     u.waVolume.value.set(bed?.depth ?? 0,bed?.level ?? 0,Number(cfg.wetSand),cfg.scattering)
+    const melt=cfg.sheet?.melt // Mundos 3D: see waMelt in pass.js
+    u.waMeltSize.value.set(melt?.length??0,melt?.width??0,0,0)
+    if(melt){u.waMelt0.value.fromArray(melt.ends[0]);u.waMelt1.value.fromArray(melt.ends[1])}
     const swash=cfg.sheet?.runout
     u.waWashBox.value.set(0,0,0,0)
     if(!cfg.bank){
