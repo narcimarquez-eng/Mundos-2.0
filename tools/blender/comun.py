@@ -46,6 +46,25 @@ def grietas(p, escala, sem=0, ancho=0.05):
     return np.clip(1 - np.abs(ruido(p, escala, sem) + 0.35 * ruido(p, escala * 2.7, sem + 5)) / ancho, 0, 1)
 
 
+def celdas(p, tam, sem=0, azar=0.5):
+    """Bloques de roca separados por diaclasas: (azar 0–1 del bloque, distancia a la junta en fracción de bloque)."""
+    q = p / np.asarray(tam) + 1000.0
+    base = np.floor(q).astype(np.int64)
+    d1, d2, dueno = np.full(len(p), 9.0), np.full(len(p), 9.0), np.zeros(len(p))
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for c in (-1, 0, 1):
+                i = base + [a, b, c]
+                h = _azar3(i[:, 0], i[:, 1], i[:, 2], sem)
+                j = np.c_[h & 1023, (h >> 10) & 1023, (h >> 20) & 1023] / 1023 - 0.5
+                d = np.abs(q - i - 0.5 - j * azar).max(1)  # distancia de caja: bloques de caras planas y no burbujas
+                cerca = d < d1
+                d2 = np.where(cerca, d1, np.minimum(d2, d))
+                dueno = np.where(cerca, (_azar3(i[:, 0], i[:, 1], i[:, 2], sem + 7) & 1023) / 1023, dueno)
+                d1 = np.minimum(d1, d)
+    return dueno, d2 - d1
+
+
 # --- mallas ---
 def limpiar():
     bpy.ops.wm.read_factory_settings(use_empty=True)
