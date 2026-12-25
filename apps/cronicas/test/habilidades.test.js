@@ -35,8 +35,8 @@ test('habilidades: gastan aliento, tardan en volver y ninguna arma deja atrás a
 
 test('habilidades: el grado y las mejoras las hacen más fuertes, y cambian con el arma que se lleva', async () => {
   const S = await js('estado.js'), A = await js('armaduras.js'), p = S.crearPartida(), j = S.crearEstadoJugador(p, 'draconico'), antes = S.danoHabilidad(j, 50);
-  assert.strictEqual(j.arma, 'mandoble'); p.armaduras.pesada = 5; A.vestir(p, 'draconico', 'centinela'); j.recargas[0] = 4; S.recalcularJugador(j, p, 'draconico');
-  assert.strictEqual(j.arma, 'espada'); assert.strictEqual(j.recargas[0], 4, 'cambiar de armadura no las recarga'); const con = S.danoHabilidad(j, 50); assert.ok(con >= antes);
+  assert.strictEqual(j.arma, 'espada'); p.armaduras.pesada = 5; A.vestir(p, 'draconico', 'dragon'); j.recargas[0] = 4; S.recalcularJugador(j, p, 'draconico');
+  assert.strictEqual(j.arma, 'mandoble'); assert.strictEqual(j.recargas[0], 4, 'cambiar de armadura no las recarga'); const con = S.danoHabilidad(j, 50); assert.ok(con >= antes);
   for (const h of ['arquera', 'vitral']) assert.ok(S.danoHabilidad(S.crearEstadoJugador({ ...p, armaduras: { ligera: 5, mago: 5 } }, h), 50) > S.danoHabilidad(S.crearEstadoJugador(null, h), 50), h);
   p.mejoras.filo = 3; assert.ok(S.danoHabilidad(S.crearEstadoJugador(p, 'draconico'), 50) > con);
 });

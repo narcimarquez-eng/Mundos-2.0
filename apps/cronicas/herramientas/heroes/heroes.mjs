@@ -50,3 +50,11 @@ export const COMUNES = {
   espada: { overhead_cleave: 'golpe3', ...lanza, ...tempestad }, mandoble: { sword_heavy_cleave: 'golpe1', overhead_cleave: 'golpe3', ...lanza, ...tempestad },
   arco: tempestad, hojas: { sword_double_cross: 'golpe3', ...lanza, ...tempestad }, baston: { overhead_cleave: 'golpe3' }
 };
+
+// Lo que llevan al empezar, antes de tener gremio: ropa de aldea y un arma vieja (viste: oficio del estudio y lo que cambia)
+Object.assign(HEROES, {
+  darian: { ...ARMA.espada, arma: 12, viste: { id: 'campesino', torso: 'peasant_tunic', lower: 'work_breeches', belt: 'rope_pouch', boots: 'cuff_boot', head: 'none', sleeves: 'rolled', shirtColor: '#8f8478', leatherColor: '#5c4636', pantsColor: '#4e463e', accentColor: '#6d3a30' } },
+  aelis: { ...ARMA.arco, arma: 75, viste: { id: 'cazador', shirtColor: '#a8a68e', leatherColor: '#7a6248', pantsColor: '#6a5c48', accentColor: '#5c6b4a' } },
+  zuri: { ...ARMA.hojas, arma: 45, par: true, viste: { id: 'tabernero', torso: 'tavern_vest', lower: 'wool_trousers', sleeves: 'leather_bracers', belt: 'waterskin_knife', boots: 'turnshoe', head: 'cloth_cowl', shirtColor: '#6b6460', leatherColor: '#4a3a34', pantsColor: '#3f3a3c', accentColor: '#574a58' } },
+  lyra: { ...ARMA.baston, arma: 64, viste: { id: 'aldeana', head: 'none', shirtColor: '#c9c2b4', leatherColor: '#5a5f74', pantsColor: '#5b5a6c', accentColor: '#80708c' } }
+});

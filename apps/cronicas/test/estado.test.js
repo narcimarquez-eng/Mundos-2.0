@@ -129,7 +129,7 @@ test('héroes: cada estilo cambia el combate y todos existen en el menú', async
   const P = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'personajes.js')).href);
   assert.deepStrictEqual(Object.keys(S.ESTILOS).sort(), Object.keys(P.PERSONAJES).sort());
   const j = h => S.crearEstadoJugador(null, h), base = j();
-  assert.ok(S.danoGolpe(j('draconico'), 0) > S.danoGolpe(base, 0) && S.costeGolpe(j('draconico'), 0) > S.costeGolpe(base, 0));
+  assert.ok(j('draconico').vidaMax === 110 && S.danoGolpe(j('draconico'), 0) === S.danoGolpe(base, 0));
   assert.ok(j('arquera').flechas && j('arquera').vidaMax === 85); assert.ok(S.costeGolpe(j('sombra'), 0) < S.costeGolpe(base, 0) && j('sombra').espalda > 1);
   assert.ok(S.danoLanza(j('vitral')) > S.danoLanza(base) && j('vitral').vidaMax === 90);
 });
@@ -180,9 +180,9 @@ test('guardado: ecos, mejoras y campeones se conservan; las partidas antiguas si
   assert.strictEqual(S.deserializarPartida(Object.assign({}, vieja, { mejoras: { filo: 99 } })).mejoras.filo, S.NIVEL_MEJORA_MAX);
 });
 
-test('estilos: la Sombra es más rápida y el Dragón más lento pero con más alcance; cambiar de héroe lo recalcula', async () => {
+test('estilos: Zuri es más rápida y el mandoble, lento pero con más alcance; cambiar de héroe lo recalcula', async () => {
   const S = await cargar();
-  const p = S.crearPartida(), so = S.crearEstadoJugador(p, 'sombra'), dr = S.crearEstadoJugador(p, 'draconico'), el = S.crearEstadoJugador(p, 'vitral');
+  const p = S.crearPartida(), so = S.crearEstadoJugador(p, 'sombra'), dr = S.crearEstadoJugador({ ...p, armaduras: { pesada: 5 }, viste: { draconico: 'dragon' } }, 'draconico'), el = S.crearEstadoJugador(p, 'vitral');
   assert.ok(so.ritmo > 1 && dr.ritmo < 1 && dr.alcance > 0 && dr.remate > 0);
   assert.ok(el.ritmo === 1 && el.alcance === 0 && el.espalda === 1 && !el.flechas && !so.rebotes);
   // daño por segundo parecido: nadie deja atrás a los demás

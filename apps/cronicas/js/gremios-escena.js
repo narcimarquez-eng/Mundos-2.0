@@ -1,7 +1,7 @@
 // Paneles de los gremios: la armería (qué se viste y qué se forja) y la charla con quien los dirige.
 // Las reglas están en armaduras.js y gremios.js. G: el juego (ModoAventura o ModoRegion).
 import { recalcularJugador } from './estado.js';
-import { CLASES, CONJUNTOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, conjuntosDe, armaDe, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
+import { CLASES, CONJUNTOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, ROPA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, conjuntosDe, armaDe, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
 import { GREMIOS, hechos, jefesVencidos, hablarMaestro } from './gremios.js';
 import { PERSONAJES } from './personajes.js';
 import { habilidadesDe } from './habilidades.js';
@@ -21,9 +21,8 @@ export function panelArmeria(G, volver, armero) {
   }
   if (g && propia) {
     const v = vestido(p, heroe), carta = (id, foto, titulo, sub, puesta, no) => `<button data-v="${id}" class="av-conj${puesta ? ' av-puesta' : ''}"${no ? ' disabled' : ''}><img src="${foto}" alt="" loading="lazy"><b>${titulo}</b><small>${sub}</small></button>`;
-    const suyo = Object.keys(CONJUNTOS).find(k => CONJUNTOS[k].de === heroe);
-    html += `<div class="av-ropero"><button data-v="" class="av-conj${v ? '' : ' av-puesta'}">${suyo ? `<img src="${fotoConjunto(suyo)}" alt="" loading="lazy">` : '<span class="av-conj-yo">⚜</span>'}<b>Tu ropa</b><small>${PERSONAJES[heroe].nombre}</small></button>`
-      + conjuntosDe(heroe).map(id => [id, CONJUNTOS[id]]).filter(([, k]) => k.de !== heroe)
+    html += `<div class="av-ropero"><button data-v="" class="av-conj${v ? '' : ' av-puesta'}"><img src="${fotoConjunto(ROPA[heroe].foto)}" alt="" loading="lazy"><b>Tu ropa</b><small>${ROPA[heroe].nombre}</small></button>`
+      + conjuntosDe(heroe).map(id => [id, CONJUNTOS[id]])
         .map(([id, k]) => carta(id, fotoConjunto(id), `${sello(k.grado)} ${k.nombre}`, ARMAS[k.arma].texto.split(':')[0], v && v.id === id, !puedeVestir(p, heroe, id))).join('') + '</div>';
     html += `<p class="av-nota"><small>${v ? ARMAS[v.arma].texto + '. ' : ''}Habilidades: ${habilidadesDe(armaDe(p, heroe)).map(h => `${h.icono} ${h.nombre}`).join(' · ')}.<br>El grado protege igual lleves lo que lleves; el conjunto cambia el aspecto y el arma.</small></p>`;
   } else if (g) html += `<p class="av-nota"><small>Es para ${CLASES[c].heroes.map(h => PERSONAJES[h].nombre.split(',')[0]).join(', ')}. En la pausa puedes cambiar de personaje.</small></p>`;
@@ -53,8 +52,7 @@ export function panelMaestro(G, h) {
   const m = MATERIALES[CLASES[c].material], premio = q => `${q.ecos} ❖ y ${q.piezas} ${m.icono}`;
   let pie = '';
   if (r.que === 'alista') {
-    G.audio.sello(); const id = conjuntosDe(G.personaje)[0];
-    if (claseDe(G.personaje) === c && !vestido(p, G.personaje)) { vestir(p, G.personaje, id); G._vestirHeroe(); }
+    G.audio.sello(); G._vestirHeroe(); // alistar() ya la ha puesto
     recalcularJugador(G.j, p, G.personaje);
     pie += `<div class="av-encargo">${sello('D')} <b>${CLASES[c].nombre}</b><br>${textoBonos(c, 'D')}<br><small>Cámbiate cuando quieras en la pausa, en «Armadura». ${M.armero.corto} forja los grados siguientes.</small></div>`;
   } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${nivelGrado(p, c) < 5 ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; if (hechos(p, c) === 1) { recalcularJugador(G.j, p, G.personaje); pie += `<div class="av-encargo"><b>✦ Dominio de las armas</b><br>Quienes son del gremio hacen un 20 % más de daño con sus habilidades</div>`; } if (r.secreto) pie += `<div class="av-encargo"><b>${r.secreto.icono} ${r.secreto.nombre}</b><br>${r.secreto.efecto}. Y la marca del gremio abre la cúpula de la cumbre.</div>`; }

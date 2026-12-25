@@ -312,8 +312,7 @@ body.en-otro-mapa #av-hud .av-sellos { display: none; }
 .av-forja.av-una { grid-template-columns: 1fr; margin-bottom: 10px; }
 .av-ropero { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin: 6px 0; }
 .av-conj { pointer-events: auto; cursor: pointer; padding: 0 0 7px; border: 1px solid rgba(224,180,90,0.4); border-radius: 3px; background: rgba(0,0,0,0.3); color: #ecdcbc; text-align: center; overflow: hidden; font-size: 12.5px; line-height: 1.35; }
-.av-conj img, .av-conj-yo { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 12%; margin-bottom: 5px; }
-.av-conj-yo { display: grid; place-items: center; font-size: 44px; color: #ffd27a; background: rgba(255,210,122,0.07); }
+.av-conj img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 12%; margin-bottom: 5px; }
 .av-conj b { display: block; padding: 0 5px; color: #ffdca0; font-weight: 600; } .av-conj small { font-family: system-ui, sans-serif; opacity: 0.8; }
 .av-conj:disabled { cursor: default; opacity: 0.55; } .av-conj:disabled img { filter: grayscale(0.9) brightness(0.45); }
 .av-conj:not(:disabled):hover { border-color: #ffd27a; } .av-conj.av-puesta { border-color: #ffd27a; box-shadow: inset 0 0 12px rgba(255,200,90,0.25), 0 0 0 1px #ffd27a; }
@@ -339,6 +338,9 @@ body.av-tactil .av-habs { display: none; }
 .av-cuatro li { flex-direction: column; }
 .av-cuatro li.av-falta { opacity: 0.62; cursor: default; } .av-cuatro li.av-falta span { font-size: 11px; line-height: 1.2; }
 .av-ficha .av-historia { color: #f1dcb0; font-style: italic; }
+.av-ficha .av-leyenda { display: flex; align-items: center; gap: 10px; margin-top: 8px !important; }
+.av-leyenda img { width: 46px; height: 57px; object-fit: cover; object-position: top; border-radius: 6px; border: 1px solid rgba(255,210,122,0.4); }
+.av-leyenda i { font-style: normal; }
 .av-hab-lista li.av-cerrada { opacity: 0.55; }
 #av-tactil .av-t-hab.av-oculto { display: none; }
 .av-nueva { animation: av-nueva 1.1s ease-in-out infinite; }

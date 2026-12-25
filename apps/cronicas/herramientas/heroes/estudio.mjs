@@ -19,15 +19,23 @@ try{
  await p.waitForFunction(()=>window.__int&&(window.__int.CABEZA.datos||window.__int.CABEZA.fallo)&&document.querySelectorAll('img[src*="fotos/c_"]').length,null,{timeout:60000});
  const r = await p.evaluate(async H => { const { persona, conjunto } = H; const I = window.__int, E = window.__studio, espera = ms => new Promise(ok => setTimeout(ok, ms)), toca = k => document.querySelector(`img[src*="fotos/${k}.webp"]`).closest('button').click();
   if (H.piel) I.PERSONAS[persona.slice(2)].q[2] = H.piel;
-  toca(persona); await espera(2500); toca(conjunto); await espera(1500);
+  toca(persona); await espera(2500);
+  if (H.viste) { // ropa de aldea en vez de armadura: un oficio del estudio, con las prendas y colores que se cambien, y un arma sencilla
+    const M = window.__motor, F = E.STATE.fit, de = JSON.parse(JSON.stringify(M.FIT_DEFAULTS)), o = M.VILLAGER_PROFESSIONS.find(q => q.id === H.viste.id);
+    for (const k in F) if (!(k in de)) delete F[k]; Object.assign(F, de);
+    M.applyVillagerOutfit({ professionId: o.id, professionName: o.name, ...o.outfit, ...H.viste });
+    Object.assign(E.STATE.equipment, { weapon: H.arma || 0, shield: H.escudo || 0 }); I.updateWardrobePieces(); await espera(1500);
+  } else { toca(conjunto); await espera(1500);
   { const F = E.STATE.fit, Q = E.STATE.equipment, propio = JSON.parse(JSON.stringify([F, Q])), PARTE = { hombreras: [['blenderShoulders'], ['shoulders']], peto: [['blenderTorso'], ['torso']], arma: [['blenderWeapon', 'blenderShield'], ['weapon']], arco: [['blenderWeapon', 'blenderShield', 'blenderBow', 'blenderQuiver'], ['weapon']] };
     for (const [parte, c] of Object.entries(H.de || {})) { toca(c); await espera(800); for (let i = 0; i < 40 && I.faltanBlender(); i++) await espera(300); const [f, q] = PARTE[parte]; for (const k of f) propio[0][k] = JSON.parse(JSON.stringify(E.STATE.fit[k] ?? null)); for (const k of q) propio[1][k] = E.STATE.equipment[k]; }
     if (H.de) { toca(conjunto); await espera(800); }
-    if (H.de || H.sin || H.arma) { Object.assign(E.STATE.fit, propio[0]); Object.assign(E.STATE.equipment, propio[1]); for (const k of H.sin || []) E.STATE.fit[k] = null; if (H.arma) { E.STATE.fit.blenderShield = null; E.STATE.equipment.weapon = H.arma; } I.updateWardrobePieces(); await espera(800); } }
+    if (H.de || H.sin || H.arma) { Object.assign(E.STATE.fit, propio[0]); Object.assign(E.STATE.equipment, propio[1]); for (const k of H.sin || []) E.STATE.fit[k] = null; if (H.arma) { E.STATE.fit.blenderShield = null; E.STATE.equipment.weapon = H.arma; } I.updateWardrobePieces(); await espera(800); } } }
   for (let i = 0; i < 60 && (i < 8 || I.faltanBlender()); i++) await espera(400);
+  if (H.par) { const a = E.armorSockets, w = new THREE.Group(); w.scale.x = -1; w.add(a.weaponR.children[0].clone()); a.shieldL.clear(); a.shieldL.add(w); } // la misma daga en la otra mano
   const clips = I.getLightExportClips(30), o = I.buildLightweightExportScene({ maxTex: 1024, simplifyRatio: 1, clips });
   const glb = await new Promise((ok, no) => new THREE.GLTFExporter().parse(o.scene, ok, no, { binary: true, animations: clips, maxTextureSize: 1024 }));
   const b = new Uint8Array(glb); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
   return { tri: o.triangles, mat: o.materials, clips: clips.length, lista: clips.map(c => c.name).join(' '), glb: btoa(s) }; }, H);
+ if(process.env.FOTO){await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:process.env.FOTO});}
  fs.writeFileSync(salida, Buffer.from(r.glb, 'base64')); console.log(quien, process.env.LISTA ? r.lista : '', `${Math.round(r.tri)} triángulos, ${r.mat} materiales, ${r.clips} animaciones, ${(fs.statSync(salida).size / 1e6).toFixed(1)} MB en bruto`);
 }finally{await nav.close();srv.close();}

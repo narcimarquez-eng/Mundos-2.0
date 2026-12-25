@@ -17,9 +17,9 @@ async function pesos(archivo) {
 const clipsDe = async f => { const b = fs.readFileSync(path.join(raiz, f)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).animations.map(a => a.name); };
 
 test('los cuatro héroes y todas sus armaduras mueven brazos y piernas', async () => {
-  const { CONJUNTOS, modelosConjuntos } = await import(pathToFileURL(path.join(raiz, 'js/armaduras.js')).href), defs = modelosConjuntos(), MODELOS = Object.keys(CONJUNTOS).filter(k => !CONJUNTOS[k].de).map(k => `modelos/conjuntos/${k}.glb`);
+  const { CONJUNTOS, modelosConjuntos } = await import(pathToFileURL(path.join(raiz, 'js/armaduras.js')).href), defs = modelosConjuntos(), MODELOS = Object.keys(CONJUNTOS).filter(k => !CONJUNTOS[k].glb).map(k => `modelos/conjuntos/${k}.glb`);
   assert.ok(MODELOS.length >= 20);
-  for (const f of ['caballero_dragon', 'arquera_alba', 'sombra_carmesi', 'maga_vitral'].map(k => `modelos/${k}.glb`).concat(MODELOS)) {
+  for (const f of ['darian', 'aelis', 'zuri', 'lyra', 'caballero_dragon', 'arquera_alba', 'sombra_carmesi', 'maga_vitral'].map(k => `modelos/${k}.glb`).concat(MODELOS)) {
     const { o, clips } = await pesos(path.join(raiz, f)), total = Object.values(o).reduce((a, b) => a + b, 0);
     for (const h of [['Head'], ['Chest'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand'], ['LeftUpLeg'], ['RightUpLeg'], ['LeftLeg'], ['RightLeg'], ['LeftFoot'], ['RightFoot']]) assert.ok(h.reduce((t, k) => t + (o[k] || 0), 0) > 40, `${f}: nada se mueve con ${h[0]}`);
     assert.ok(Math.max(...Object.values(o)) < total * 0.65, `${f}: casi todo cuelga de un hueso`);

@@ -7,13 +7,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { modelosBestias } from './bestiario.js';
-import { modelosConjuntos } from './armaduras.js';
+import { modelosConjuntos, ROPA, ANIMACION, MARCHA } from './armaduras.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const base = new URL('../modelos/', import.meta.url).href;
 // La gente de pueblo la comparte el motor (js/pueblo-vida.js), así que vive en assets/
 const gente = new URL('../../../assets/models/habitantes/', import.meta.url).href;
 
+const deCasa = k => ({ mide: 2.05, centrarCadera: true, capa: false, arma: ROPA[k].arma, animacion: { ...ANIMACION[ROPA[k].arma], marcha: MARCHA } });
 // altura: metros en el juego. golpe: fracción del clip de ataque en la que el arma impacta (medida sobre los clips).
 export const MODELOS = {
   esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
@@ -50,17 +51,13 @@ export const MODELOS = {
   tejedora: { url: gente + 'tejedora.glb', altura: 1.7, mide: 2.04, aparte: true, nombre: 'Tejedora' },
   carretero: { url: gente + 'carretero.glb', altura: 1.82, mide: 2.06, aparte: true, nombre: 'Carretero' },
   hortelana: { url: gente + 'hortelana.glb', altura: 1.64, mide: 2.04, aparte: true, nombre: 'Hortelana' },
-  // Héroes del estudio de Armaduras-glb (herramientas/heroes/): una malla con 17 huesos y dos materiales. mide: lo que mide
-  // la persona, sin cuernos ni tiara. animacion: lo que cambia de CLIPS_HEROE (jugador.js); los golpes, medidos en
-  // cada clip. arma: la suya, y con ella los clips de sus habilidades (modelos/habilidades/<arma>.glb).
-  draconico: { url: base + 'caballero_dragon.glb', altura: 1.86, mide: 2.06, centrarCadera: true, jugable: true, arma: 'mandoble', capa: false, aura: '#ff4a14', nombre: 'Caballero Dragón',
-    animacion: { golpes: [{ clip: 'golpe1', impacto: 1.06, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.2 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
-  arquera: { url: base + 'arquera_alba.glb', altura: 1.76, mide: 2.05, centrarCadera: true, jugable: true, arma: 'arco', capa: false, aura: '#ffd45a', nombre: 'Arquera del Alba',
-    animacion: { golpes: [{ clip: 'tiro', impacto: 2.35, adelanto: 0.12, velocidad: 4 }], lanzar: { clip: 'tiro', desde: 2.1, velocidad: 1.6 } } },
-  sombra: { url: base + 'sombra_carmesi.glb', altura: 1.72, mide: 2.05, centrarCadera: true, jugable: true, arma: 'hojas', capa: false, aura: '#ff2a3a', nombre: 'Sombra Carmesí',
-    animacion: { golpes: [{ clip: 'golpe1', impacto: 0.24, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.58, adelanto: 0.13 }, { clip: 'golpe3', impacto: 1.53, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
-  vitral: { url: base + 'maga_vitral.glb', altura: 1.74, mide: 2.05, centrarCadera: true, jugable: true, arma: 'baston', capa: false, aura: '#7a5cff', nombre: 'Tejedora de Vitral',
-    animacion: { golpes: [{ clip: 'golpe1', impacto: 0.26, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
+  // Héroes del estudio de Armaduras-glb (herramientas/heroes/), con la ropa de aldea con la que empiezan (ROPA en armaduras.js): una
+  // malla con 17 huesos y dos materiales. mide: lo que mide la persona, sin pelo. arma: la suya, y con ella sus golpes y los clips de
+  // sus habilidades (modelos/habilidades/<arma>.glb).
+  draconico: { url: base + 'darian.glb', jugable: true, altura: 1.86, aura: '#ff8a3a', nombre: 'Darian', ...deCasa('draconico') },
+  arquera: { url: base + 'aelis.glb', jugable: true, altura: 1.76, aura: '#ffd45a', nombre: 'Aelis', ...deCasa('arquera') },
+  sombra: { url: base + 'zuri.glb', jugable: true, altura: 1.72, aura: '#ff2a3a', nombre: 'Zuri', ...deCasa('sombra') },
+  vitral: { url: base + 'lyra.glb', jugable: true, altura: 1.74, aura: '#7a5cff', nombre: 'Lyra', ...deCasa('vitral') },
   ...modelosBestias(),   // enemigos del kit (bestiario.js): cada región carga los suyos
   ...modelosConjuntos()  // armaduras de los gremios (armaduras.js): se cargan al ponérselas
 };

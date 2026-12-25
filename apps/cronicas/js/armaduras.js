@@ -1,6 +1,6 @@
 // Armaduras por grado (D → C → B → A → SR) de los tres gremios. Lógica pura (sin Three.js ni DOM), probada en
 // test/gremios.test.js. El grado es lo que protege y lo tiene cada gremio (partida.armaduras); el aspecto se elige aparte
-// (partida.viste): cualquier conjunto del gremio del héroe hasta su grado, o su ropa de siempre. El conjunto trae su arma, y con
+// (partida.viste): cualquier conjunto del gremio del héroe hasta su grado, o la ropa con la que salió de casa (ROPA). El conjunto trae su arma, y con
 // ella su manera de pelear (ARMAS).
 // Conjunto nuevo: se exporta con herramientas/heroes/, va a modelos/conjuntos/<id>.glb y se añade a CONJUNTOS.
 import { RELEVO } from './personajes.js';
@@ -37,29 +37,35 @@ export const ARMAS = {
 export const ARMAS_DE = { draconico: ['espada', 'mandoble'], arquera: ['arco'], sombra: ['hojas'], vitral: ['baston'] };
 const DE_ARMA = { espada: 1, costeGolpe: 1, ritmo: 1, alcance: 0, remate: 0, espalda: 1, flechas: false };
 
-// de: el conjunto es la ropa de un héroe (no gasta archivo)
+// Con lo que empieza cada uno: ropa de aldea y un arma vieja. Todo lo que dan los gremios tiene que lucir más
+export const ROPA = {
+  draconico: { arma: 'espada', nombre: 'Camisa remendada', foto: 'darian' }, arquera: { arma: 'arco', nombre: 'Ropa de caza', foto: 'aelis' },
+  sombra: { arma: 'hojas', nombre: 'Chaleco viejo', foto: 'zuri' }, vitral: { arma: 'baston', nombre: 'Vestido de telar', foto: 'lyra' }
+};
+
+// de: la armadura de leyenda de un héroe, la que se le enseña al elegirlo; glb: su archivo, si no es modelos/conjuntos/<id>.glb
 export const CONJUNTOS = {
   centinela: { clase: 'pesada', grado: 'D', arma: 'espada', nombre: 'Centinela de Hierro', aura: '#9fb4c8' },
   legionario: { clase: 'pesada', grado: 'C', arma: 'espada', nombre: 'Legionario de Bronce', aura: '#e0a050' },
   leon: { clase: 'pesada', grado: 'B', arma: 'espada', nombre: 'Guardia del León', aura: '#ffb02e' },
   fenix: { clase: 'pesada', grado: 'A', arma: 'mandoble', nombre: 'Señor del Fénix', aura: '#ff6a24' },
   abisal: { clase: 'pesada', grado: 'SR', arma: 'mandoble', nombre: 'Coloso Abisal', aura: '#4ad0ff' },
-  dragon: { clase: 'pesada', grado: 'SR', arma: 'mandoble', nombre: 'Placas de Dragón', aura: '#ff4a14', de: 'draconico' },
+  dragon: { clase: 'pesada', grado: 'SR', arma: 'mandoble', nombre: 'Placas de Dragón', aura: '#ff4a14', de: 'draconico', glb: '../caballero_dragon' },
   lobo: { clase: 'ligera', grado: 'D', arma: 'arco', nombre: 'Rastreador del Lobo', aura: '#b8c8a0' },
   corsario: { clase: 'ligera', grado: 'D', arma: 'hojas', nombre: 'Corsario', aura: '#d0a070' },
   vibora: { clase: 'ligera', grado: 'C', arma: 'arco', nombre: 'Víbora', aura: '#7ee06a' },
   escorpion: { clase: 'ligera', grado: 'C', arma: 'hojas', nombre: 'Escorpión', aura: '#ffb040' },
   halcon: { clase: 'ligera', grado: 'B', arma: 'arco', nombre: 'Halcón Real', aura: '#ffe08a' },
   kitsune: { clase: 'ligera', grado: 'B', arma: 'hojas', nombre: 'Kitsune', aura: '#ff7a4a' },
-  alba: { clase: 'ligera', grado: 'A', arma: 'arco', nombre: 'Alba Dorada', aura: '#ffd45a', de: 'arquera' },
+  alba: { clase: 'ligera', grado: 'A', arma: 'arco', nombre: 'Alba Dorada', aura: '#ffd45a', de: 'arquera', glb: '../arquera_alba' },
   jade: { clase: 'ligera', grado: 'A', arma: 'hojas', nombre: 'Tigre de Jade', aura: '#4affb0' },
   vacio: { clase: 'ligera', grado: 'SR', arma: 'hojas', nombre: 'Filo del Vacío', aura: '#a46aff' },
   estelar: { clase: 'ligera', grado: 'SR', arma: 'arco', nombre: 'Arco del Vacío', aura: '#a46aff' },
-  carmesi: { clase: 'ligera', grado: 'SR', arma: 'hojas', nombre: 'Sombra Carmesí', aura: '#ff2a3a', de: 'sombra' },
+  carmesi: { clase: 'ligera', grado: 'SR', arma: 'hojas', nombre: 'Sombra Carmesí', aura: '#ff2a3a', de: 'sombra', glb: '../sombra_carmesi' },
   herbolario: { clase: 'mago', grado: 'D', arma: 'baston', nombre: 'Herbolario', aura: '#a0d880' },
   escriba: { clase: 'mago', grado: 'C', arma: 'baston', nombre: 'Escriba Rúnico', aura: '#8fb8ff' },
   cerezo: { clase: 'mago', grado: 'B', arma: 'baston', nombre: 'Flor de Cerezo', aura: '#ff9ac8' },
-  vidriera: { clase: 'mago', grado: 'B', arma: 'baston', nombre: 'Vitral', aura: '#7a5cff', de: 'vitral' },
+  vidriera: { clase: 'mago', grado: 'B', arma: 'baston', nombre: 'Vitral', aura: '#7a5cff', de: 'vitral', glb: '../maga_vitral' },
   escarcha: { clase: 'mago', grado: 'A', arma: 'baston', nombre: 'Corona de Escarcha', aura: '#8fe8ff' },
   eclipse: { clase: 'mago', grado: 'SR', arma: 'baston', nombre: 'Eclipse', aura: '#c060ff' },
   serafin: { clase: 'mago', grado: 'SR', arma: 'baston', nombre: 'Serafín', aura: '#fff0a0' }
@@ -85,21 +91,22 @@ export function bonos(p, heroe) {
   return b;
 }
 
-// Conjunto que lleva puesto un héroe, si aún puede: { id, ...CONJUNTOS[id] } o null (su ropa de siempre)
+// Conjunto que lleva puesto un héroe, si aún puede: { id, ...CONJUNTOS[id] } o null (la ropa con la que empezó)
 export function vestido(p, heroe) { const id = p.viste && p.viste[heroe]; return id && puedeVestir(p, heroe, id) ? { id, ...CONJUNTOS[id] } : null; }
 export const puedeVestir = (p, heroe, id) => { const c = CONJUNTOS[id]; return conjuntoPara(heroe, id) && GRADOS.indexOf(c.grado) < nivelGrado(p, c.clase); };
 // ¿Es de su gremio y con un arma suya?
 export const conjuntoPara = (heroe, id) => { const c = CONJUNTOS[id]; return !!c && c.clase === claseDe(heroe) && (ARMAS_DE[heroe] || []).includes(c.arma); };
 export const conjuntosDe = heroe => Object.keys(CONJUNTOS).filter(id => conjuntoPara(heroe, id)).sort((a, b) => GRADOS.indexOf(CONJUNTOS[a].grado) - GRADOS.indexOf(CONJUNTOS[b].grado));
-// El arma que lleva en la mano: la del conjunto o la de su ropa de siempre
-export function armaDe(p, heroe) { const v = p && vestido(p, heroe), suya = heroe && Object.values(CONJUNTOS).find(c => c.de === heroe); return v ? v.arma : suya ? suya.arma : 'espada'; }
+// El arma que lleva en la mano: la del conjunto o la que trajo de casa
+export function armaDe(p, heroe) { const v = p && vestido(p, heroe); return v ? v.arma : (ROPA[heroe] || ROPA.draconico).arma; }
+export const leyendaDe = heroe => Object.keys(CONJUNTOS).find(id => CONJUNTOS[id].de === heroe) || null;
 export function vestir(p, heroe, id) {
   if (id && !puedeVestir(p, heroe, id)) return false;
   p.viste = { ...p.viste }; if (id) p.viste[heroe] = id; else delete p.viste[heroe];
   return true;
 }
 // Clave en MODELOS (modelos.js) de lo que se ve
-export const claveModelo = id => CONJUNTOS[id].de || 'conjunto_' + id;
+export const claveModelo = id => 'conjunto_' + id;
 export function modeloDe(p, heroe) { const v = p && vestido(p, heroe); return v ? claveModelo(v.id) : heroe; }
 
 // Estilo del héroe con lo que cambian su armadura y su arma
@@ -135,33 +142,37 @@ export function forjar(p, clase, hechos, jefes) {
   p.ecos -= f.ecos; p.materiales[CLASES[clase].material] -= f.piezas; p.armaduras[clase] = nivelGrado(p, clase) + 1;
   return g;
 }
-export function alistar(p, clase) { if (nivelGrado(p, clase)) return false; p.armaduras[clase] = 1; return true; }
+// Al alistarse, todos los héroes de ese gremio se ponen su primera armadura
+export function alistar(p, clase) { if (nivelGrado(p, clase)) return false; p.armaduras[clase] = 1; estrenar(p, CLASES[clase].heroes); return true; }
+function estrenar(p, heroes) { for (const h of heroes) if (!vestido(p, h)) vestir(p, h, conjuntosDe(h)[0]); }
 export function ganarMaterial(p, id, n) { p.materiales[id] = ent(p.materiales[id] + n, 9999); return p.materiales[id]; }
 
 // Entradas para MODELOS (modelos.js). Los golpes, medidos en cada clip (igual que los de los héroes del mismo estudio)
 const g = (a, b, c, u = 0.17) => [{ clip: 'golpe1', impacto: a, adelanto: 0.13 }, { clip: 'golpe2', impacto: b, adelanto: 0.13 }, { clip: 'golpe3', impacto: c, adelanto: u }];
 const LANZAR = { clip: 'ElementalShot', desde: 1, velocidad: 1.6 };
-const ANIMACION = {
+export const ANIMACION = {
   espada: { golpes: g(0.26, 0.45, 0.82), lanzar: LANZAR }, mandoble: { golpes: g(1.06, 0.45, 0.82, 0.2), lanzar: LANZAR }, hojas: { golpes: g(0.24, 0.58, 1.53), lanzar: LANZAR }, baston: { golpes: g(0.26, 0.45, 0.82), lanzar: LANZAR },
   arco: { golpes: [{ clip: 'tiro', impacto: 2.35, adelanto: 0.12, velocidad: 4 }], lanzar: { clip: 'tiro', desde: 2.1, velocidad: 1.6 } }
 };
 // Los clips de los conjuntos dan pasos más cortos que los de los héroes: con esto los pies no patinan (jugador.js)
-const MARCHA = { andar: 1.2, topeAndar: 2.4, correr: 5.6, topeCorrer: 1.9, corre: 2.9 };
+export const MARCHA = { andar: 1.2, topeAndar: 2.4, correr: 5.6, topeCorrer: 1.9, corre: 2.9 };
 export function modelosConjuntos() {
   const base = new URL('../modelos/conjuntos/', import.meta.url).href;
-  return Object.fromEntries(Object.entries(CONJUNTOS).filter(([, c]) => !c.de).map(([id, c]) => ['conjunto_' + id, {
-    url: base + id + '.glb', altura: c.clase === 'pesada' ? 1.86 : 1.76, mide: 2.05, centrarCadera: true, aparte: true, capa: false, aura: c.aura, nombre: c.nombre, arma: c.arma, animacion: { ...ANIMACION[c.arma], marcha: MARCHA }
+  return Object.fromEntries(Object.entries(CONJUNTOS).map(([id, c]) => ['conjunto_' + id, {
+    url: new URL((c.glb || id) + '.glb', base).href, altura: c.clase === 'pesada' ? 1.86 : 1.76, mide: 2.05, centrarCadera: true, aparte: true, capa: false, aura: c.aura, nombre: c.nombre, arma: c.arma, animacion: c.glb ? ANIMACION[c.arma] : { ...ANIMACION[c.arma], marcha: MARCHA }
   }]));
 }
-export const fotoConjunto = id => new URL(`../modelos/conjuntos/${id}.webp`, import.meta.url).href;
+export const fotoConjunto = id => new URL(`../modelos/conjuntos/${id}.webp`, import.meta.url).href; // o la de una ropa: ROPA[…].foto
 
 // ---- Guardado ----
-export const armadurasNuevas = () => ({ armaduras: { pesada: 0, ligera: 0, mago: 0 }, materiales: { hierro: 0, cuero: 0, eter: 0 }, viste: {} });
+export const armadurasNuevas = () => ({ armaduras: { pesada: 0, ligera: 0, mago: 0 }, materiales: { hierro: 0, cuero: 0, eter: 0 }, viste: {}, ropa: 1 });
 export function sanearArmaduras(o) {
   const p = armadurasNuevas();
   for (const c of Object.keys(CLASES)) p.armaduras[c] = nivelGrado(o, c);
   for (const m of Object.keys(MATERIALES)) p.materiales[m] = ent(o.materiales && o.materiales[m], 9999);
   const puesto = Object.entries((o.viste && typeof o.viste === 'object' && o.viste) || {}).sort((a, b) => (RELEVO[a[0]] ? 1 : 0) - (RELEVO[b[0]] ? 1 : 0)); // lo suyo manda sobre lo heredado
   for (const [k, id] of puesto) { const h = RELEVO[k] || k; if (!p.viste[h] && puedeVestir(p, h, id)) p.viste[h] = id; }
+  // Antes de `ropa`, no llevar conjunto era ir de gala: quien ya tiene grado sigue con su armadura de leyenda o con la primera del gremio
+  if (o.ropa !== 1) for (const h of Object.keys(ROPA)) if (!p.viste[h] && nivelGrado(p, claseDe(h))) vestir(p, h, puedeVestir(p, h, leyendaDe(h)) ? leyendaDe(h) : conjuntosDe(h)[0]);
   return p;
 }

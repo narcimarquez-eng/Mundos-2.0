@@ -40,7 +40,7 @@ import { Favores } from './favores-escena.js';
 import { Cripta } from './cripta-escena.js';
 import { claveGuardado, DIRECTOS } from './directo.js';
 import { MAPAS, cambiarMundo } from './regiones.js';
-import { CLASES, claseDe, gradoDe, modeloDe, armaDe } from './armaduras.js';
+import { CLASES, CONJUNTOS, COLOR_GRADO, claseDe, gradoDe, modeloDe, armaDe, leyendaDe, fotoConjunto } from './armaduras.js';
 import { panelArmeria } from './gremios-escena.js';
 import { estadoCripta, aceptarCripta, contarCripta, DICHOS_CRIPTA, PAGA } from './cripta.js';
 import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
@@ -595,6 +595,9 @@ export class ModoAventura {
     for (const li of this.hud.$.caja.querySelectorAll('.av-calidad li')) li.addEventListener('click', ev => { ev.stopPropagation(); elegir(li.dataset.op); });
   }
 
+  // Lo que podrá llegar a vestir, para el menú de elegir
+  _leyenda(k) { const id = leyendaDe(k), c = CONJUNTOS[id]; return `<p class="av-leyenda"><img src="${fotoConjunto(id)}" alt=""><span>Empieza con lo puesto. En su gremio podrá ganarse armaduras como <b>${c.nombre}</b> <i class="av-grado" style="--g:${COLOR_GRADO[c.grado]}">${c.grado}</i></span></p>`; }
+
   // Ficha de un héroe para los menús. n: cuántas habilidades ha aprendido (sin ella, todas); arma: la que lleva
   _ficha(k, arma, n = 3, antes = '') {
     const P = PERSONAJES[k], l = habilidadesDe(arma).map((h, i) => (i < n ? `<li><i style="--c:${h.color}">${h.icono}</i><span><b>${h.nombre}</b> ${h.texto}</span></li>` : `<li class="av-cerrada"><i style="--c:#777">🔒</i><span>${COMO_SE_APRENDE[i]}</span></li>`)).join('');
@@ -620,7 +623,7 @@ export class ModoAventura {
     this._verHeroe(true);
     const k = this.personaje, O = ORIGENES[k], libre = !!this.ctx.directo;
     const filas = Object.keys(PERSONAJES).map(q => `<li data-op="${q}"${q === k ? ' class="av-sel"' : ''}><b>${NOMBRE[q]}</b></li>`).join('');
-    const html = `<ul class="av-calidad av-heroes av-cuatro">${filas}</ul>${this._ficha(k, armaDe(null, k), libre ? 3 : 1, libre ? '' : `<p class="av-historia">«${O.titulo}» · ${O.resumen}</p>`)}</div>${libre ? '' : '<p class="av-datos">Cada historia empieza en un sitio. A los demás los conocerás por el camino.</p>'}`;
+    const html = `<ul class="av-calidad av-heroes av-cuatro">${filas}</ul>${this._ficha(k, armaDe(null, k), libre ? 3 : 1, libre ? '' : `<p class="av-historia">«${O.titulo}» · ${O.resumen}</p>`)}${libre ? '' : this._leyenda(k)}</div>${libre ? '' : '<p class="av-datos">Cada historia empieza en un sitio. A los demás los conocerás por el camino.</p>'}`;
     this.hud.panel(libre ? '¿Con quién?' : '¿De quién es esta historia?', html, [
       { texto: `Empezar con ${NOMBRE[k]}`, accion: () => { this._verHeroe(false); this.hud.cerrarPanel(); alElegir(); } },
       { texto: 'Volver', secundario: true, accion: () => { this._verHeroe(false); this.hud.cerrarPanel(); } }

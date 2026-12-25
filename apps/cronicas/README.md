@@ -76,10 +76,14 @@ Al empezar una partida se elige entre los cuatro héroes que se ponen las armadu
 
 | Héroe | Gremio | Arma | Estilo |
 |---|---|---|---|
-| Darian, Caballero Dragón | Yunque | Mandoble (y espada, con las armaduras de grado D, C y B) | Espada +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
-| Aelis, Arquera del Alba | Halcón | Arco | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
-| Zuri, Sombra Carmesí | Halcón | Hojas gemelas | Un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
-| Lyra, Tejedora de Vitral | Velo | Bastón | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y golpes −15 % |
+| Darian, de la Linde | Yunque | Espada (y mandoble, con las armaduras de grado A y SR) | Golpes equilibrados y +10 de vida. Con mandoble: +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
+| Aelis, del Bosque | Halcón | Arco | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
+| Zuri, del Bastión | Halcón | Hojas gemelas | Un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
+| Lyra, de la Vega | Velo | Bastón | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y golpes −15 % |
+
+**Empiezan con ropa humilde** (`ROPA` en `js/armaduras.js`): camisa remendada, ropa de caza, chaleco viejo o vestido de telar, y un arma sencilla. Todo lo que dan los gremios
+tiene que lucir más que eso. Los trajes de gala de cada héroe (Placas de Dragón, Alba Dorada, Sombra Carmesí y Vitral) son conjuntos que se ganan con el grado; el menú
+de elegir héroe los enseña. Una partida anterior a este cambio conserva una armadura de su grado (`ropa` en el guardado).
 
 El Caballero Rúnico, el Soldado, el Guerrero León y el Mago Elfo ya no se eligen: `RELEVO` pasa sus partidas a Darian (los tres primeros) y a Lyra,
 con el grado, las mejoras y, si pueden llevarla, la armadura que tenían puesta.
@@ -324,7 +328,7 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Hondarama | Halcón: Aelis y Zuri | Leandra | Cuero curtido | Asterón, que embiste y se aturde contra las piedras |
 | Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
-- **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D; los demás los forja el
+- **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D, y todos los héroes de ese gremio se lo ponen; los demás los forja el
   armero con ecos y material, y cada uno pide un contrato más. El SR pide además los tres señores vencidos. Lo que mejora cada grado
   depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.
 - **Viajar recarga la página**: dos mundos a la vez no caben en la memoria de una tableta. `partida.lugar` dice en qué mapa estás y
@@ -563,7 +567,8 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/soldado.glb` | Sin usar (era jugable): Soldado de la Guardia | `soldado2_real_animado.glb` (Salón 3D, textura PBR) comprimido de 5,8 a 1,2 MB: una malla, WebP 1024, cuantización + meshopt. Ver [`herramientas/soldado/`](herramientas/soldado/README.md) |
 | `modelos/elfo_mago.glb` | Sin usar (era jugable): Mago Elfo | `elfo_mago_mezcla_animado_2.glb` (Salón 3D, textura PBR) comprimido de 6,6 a 1,3 MB con el mismo script que el soldado; aura arcana azul en la Sobrecarga |
 | `modelos/guerrero_leon.glb` | Sin usar (era jugable): Guerrero León | `guerrero_leon_real_animado.glb` (Salón 3D, texturas PBR) con la espada de `soldado2_real_animado.glb` en la mano derecha; de 14,2 a 2,4 MB y 3 draw calls; aura dorada en la Sobrecarga. Ver [`herramientas/guerrero/`](herramientas/guerrero/README.md) |
-| `modelos/{caballero_dragon,arquera_alba,sombra_carmesi,maga_vitral}.glb` | **Jugador** | Del estudio de Armaduras-glb: 230 000–420 000 triángulos en 40 piezas → 45 000–48 000 en una malla con esqueleto y dos materiales, 0,9–1 MB cada uno. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
+| `modelos/{darian,aelis,zuri,lyra}.glb` | **Jugador**, con la ropa con la que empieza | Del mismo estudio: las caras de los héroes con ropa de sus aldeanos y armas sencillas. 34 000–38 000 triángulos, 0,7–0,9 MB cada uno |
+| `modelos/{caballero_dragon,arquera_alba,sombra_carmesi,maga_vitral}.glb` | Armaduras de leyenda de los cuatro héroes (`glb` en `CONJUNTOS`) | Del estudio de Armaduras-glb: 230 000–420 000 triángulos en 40 piezas → 45 000–48 000 en una malla con esqueleto y dos materiales, 0,9–1 MB cada uno. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
 | `modelos/habilidades/*.glb` | Animaciones de las habilidades | Del mismo estudio, solo esqueleto y clips; las comparten todos los conjuntos de cada arma |
 | `modelos/caballero.glb` | Sin usar en el juego (era jugable); `componer.mjs` toma de él la animación de muerte | Construido en Salón 3D: cuerpo MakeHuman (MPFB2), armadura en Python `bpy`, auto-rig humanoide y clips de combate de `robot_alado/robot_alado_animaciones_armadura.glb`. Pipeline: [`herramientas/caballero/`](herramientas/caballero/README.md) |
 

@@ -25,9 +25,18 @@ test('armaduras: el grado se gana por orden, protege a toda la clase y el conjun
   q.armaduras.pesada = 1; assert.strictEqual(S.deserializarPartida(S.serializarPartida(q, null, null)).viste.draconico, undefined, 'no se conserva lo que ya no se puede llevar');
 });
 
+test('armaduras: se empieza con ropa humilde; la de leyenda se gana, y las partidas de antes no pierden aspecto', async () => {
+  const A = await js('armaduras.js'), S = await js('estado.js'), P = await js('personajes.js'), p = S.crearPartida();
+  for (const h of Object.keys(P.PERSONAJES)) { assert.ok(existe(A.fotoConjunto(A.ROPA[h].foto)), h); assert.strictEqual(A.vestido(p, h), null); assert.ok(!A.vestir(p, h, A.leyendaDe(h)), h + ' de gala sin ganárselo'); assert.strictEqual(A.CONJUNTOS[A.conjuntosDe(h)[0]].grado, 'D'); assert.strictEqual(A.CONJUNTOS[A.conjuntosDe(h)[0]].arma, A.ROPA[h].arma, h + ': la primera armadura no le cambia el arma'); }
+  A.alistar(p, 'ligera'); assert.deepStrictEqual(p.viste, { arquera: 'lobo', sombra: 'corsario' }, 'todo el gremio estrena armadura');
+  const lee = o => { const d = JSON.parse(S.serializarPartida(p, null, null)); delete d.ropa; return S.deserializarPartida(JSON.stringify({ ...d, viste: {}, ...o })).viste; };
+  assert.deepStrictEqual(lee({ armaduras: { ligera: 4, pesada: 1 } }), { arquera: 'alba', sombra: 'corsario', draconico: 'centinela' });
+  assert.deepStrictEqual(lee({ armaduras: { ligera: 4 }, ropa: 1 }), {}, 'quien elige su ropa, se la queda');
+});
+
 test('armaduras: cada conjunto tiene su modelo, su foto y su arma, y cada clase, algo de todos los grados', async () => {
   const A = await js('armaduras.js'), P = await js('personajes.js'), M = A.modelosConjuntos();
-  for (const [id, c] of Object.entries(A.CONJUNTOS)) { assert.ok(A.ARMAS[c.arma], id); assert.ok(existe(A.fotoConjunto(id)), 'foto ' + id); if (c.de) assert.ok(P.PERSONAJES[c.de]); else assert.ok(existe(M['conjunto_' + id].url), 'modelo ' + id); }
+  for (const [id, c] of Object.entries(A.CONJUNTOS)) { assert.ok(A.ARMAS[c.arma], id); assert.ok(existe(A.fotoConjunto(id)), 'foto ' + id); if (c.de) assert.ok(P.PERSONAJES[c.de]); assert.ok(existe(M['conjunto_' + id].url), 'modelo ' + id); }
   for (const c of Object.keys(A.CLASES)) for (const g of A.GRADOS) assert.ok(Object.values(A.CONJUNTOS).some(k => k.clase === c && k.grado === g), c + ' ' + g);
   for (const h of Object.keys(P.PERSONAJES)) {
     assert.ok(A.CLASES[A.claseDe(h)].heroes.includes(h), h + ' sin gremio');

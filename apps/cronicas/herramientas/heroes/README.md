@@ -19,6 +19,9 @@ node componer.mjs caballero_dragon dragon.bruto.glb caballero_dragon.glb 45000 2
 node habilidades.mjs hojas kitsune.bruto.glb hojas.glb sombra.bruto.glb   # PICOS=1 dice cuándo da cada golpe
 ```
 
+Los héroes empiezan con ropa de aldea (`darian`, `aelis`, `zuri` y `lyra` en `heroes.mjs`): `viste` es un oficio del estudio con las prendas y colores que se cambian,
+`arma` el número de su arma en el estudio y `par: true` la repite en la otra mano. Se componen con `40000 2048`. `FOTO=<archivo.png>` guarda además una captura del estudio.
+
 Para otro héroe: una entrada en `heroes.mjs`; otra en `MODELOS` (`js/modelos.js`), con `mide` (lo que mide la persona en el
 archivo) y `animacion` (sus golpes: `impacto` es el segundo del clip en el que el arma da, `adelanto` cuánto antes empieza);
 otra en `PERSONAJES` (`js/personajes.js`) y otra en `ESTILOS` (`js/estado.js`), donde se decide cómo juega.

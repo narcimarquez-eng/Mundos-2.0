@@ -44,12 +44,12 @@ export const ORIGENES = {
       { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Está caliente. Y late… ¿Qué escondías aquí, Vharek?».' }
     ],
     encuentro: [
-      { en: 'draconico', cuadro: 'lejos', texto: 'Alguien más ha seguido la luz hasta aquí: un caballero de placas negras.' },
+      { en: 'draconico', cuadro: 'lejos', texto: 'Alguien más ha seguido la luz hasta aquí, con una camisa remendada y la espada de su padre.' },
       { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Soy Darian. Un antepasado mío abrió esa grieta, y yo vengo a cerrarla».' },
       { en: 'draconico', cuadro: 'perfil', quien: 'draconico', texto: '«Mi esquirla late igual que la tuya. Te espero en la Ciudadela: si me necesitas, iré yo».' }
     ],
     junto: '«Uno estaba bajo la tumba de mi familia. Vharek lo escondió para que alguien lo devolviera».',
-    dichos: ['La gente me mira el escudo, y luego mira al suelo. Ya se acostumbrarán.', 'Cuando subamos, déjame ir delante. Es lo único que pido.', 'Orvan se quedó cuando todos se fueron. Ojalá Vharek lo hubiera tenido más cerca.', 'Mi padre ha vuelto a mirar a la cumbre. Dice que es bonita.']
+    dichos: ['La gente me mira la cara, y luego mira al suelo. Ya se acostumbrarán.', 'Cuando subamos, déjame ir delante. Es lo único que pido.', 'Orvan se quedó cuando todos se fueron. Ojalá Vharek lo hubiera tenido más cerca.', 'Mi padre ha vuelto a mirar a la cumbre. Dice que es bonita.']
   },
   arquera: {
     titulo: 'El bosque callado', hora: 8, inicio: { x: -212, z: 76, yaw: 0.9 },

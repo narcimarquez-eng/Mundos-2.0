@@ -48,7 +48,7 @@ export const AJUSTES = {
 // ritmo: velocidad de los golpes; alcance: metros de más; remate: parte del daño que quema tras el tercer golpe; espalda:
 // multiplica el daño por detrás; flechas: el ataque normal dispara; rebotes: enemigos a los que salta la Lanza
 export const ESTILOS = {
-  draconico: { espada: 1.4, costeGolpe: 1.25, ritmo: 0.82, alcance: 0.8, remate: 0.5, texto: 'Mandoble: espada +40 % y más alcance; el tercer golpe quema. Lento, y cansa más' },
+  draconico: { vida: 10, texto: 'Espada: golpes equilibrados y algo más de vida (+10)' },
   arquera: { vida: -15, espada: 0.7, flechas: true, texto: 'Tiradora: el ataque normal son flechas (−30 % de daño); menos vida (−15)' },
   sombra: { vida: -10, espada: 0.72, costeGolpe: 0.7, ritmo: 1.4, alcance: -0.3, espalda: 1.8, texto: 'Dos dagas: golpea un 40 % más rápido y hace ×1,8 por la espalda; cada tajo, −28 %' },
   vitral: { vida: -10, espada: 0.85, lanza: 1.1, rebotes: 2, texto: 'Prisma: la Lanza Arcana salta a otros 2 enemigos; menos vida (−10) y golpes flojos (−15 %)' }
