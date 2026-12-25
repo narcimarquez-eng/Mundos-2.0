@@ -13,12 +13,12 @@ test('el jefe espera entre la prueba y el Sello, también al cargar la partida',
 });
 
 test('cada jefe tiene su escena, sus ecos y una reliquia que hace algo', async () => {
-  const J = await js('jefes.js'), S = await js('estado.js'), { ESCENAS } = await js('escenas.js'), base = S.crearEstadoJugador({}, 'soldado');
+  const J = await js('jefes.js'), S = await js('estado.js'), { ESCENAS } = await js('escenas.js'), base = S.crearEstadoJugador({});
   for (const d of Object.values(J.JEFES)) { assert.ok(ESCENAS[d.escena].some(q => q.jefe) && S.AJUSTES.ecos[d.tipo] > S.AJUSTES.ecos.campeon); assert.ok(d.sale > d.entra + 20); }
-  assert.ok(S.crearEstadoJugador({ reliquias: ['perla'] }, 'soldado').costeLanza < base.costeLanza);
-  const j = S.crearEstadoJugador({ reliquias: ['savia'] }, 'soldado'); j.vida = 1; assert.ok(S.beberVial(j)); assert.strictEqual(j.vida, 1 + Math.round(S.AJUSTES.curaVial * 1.25));
+  assert.ok(S.crearEstadoJugador({ reliquias: ['perla'] }).costeLanza < base.costeLanza);
+  const j = S.crearEstadoJugador({ reliquias: ['savia'] }); j.vida = 1; assert.ok(S.beberVial(j)); assert.strictEqual(j.vida, 1 + Math.round(S.AJUSTES.curaVial * 1.25));
   base.vida = 1; S.beberVial(base); assert.strictEqual(base.vida, 1 + S.AJUSTES.curaVial);
-  const q = S.crearEstadoJugador({ reliquias: ['cuerno'] }, 'soldado'), n = S.crearEstadoJugador({}, 'soldado'); for (const k of [q, n]) { k.esencia = k.esenciaMax; assert.ok(S.activarSobrecarga(k)); } assert.ok(q.sobrecarga > n.sobrecarga * 1.3);
+  const q = S.crearEstadoJugador({ reliquias: ['cuerno'] }), n = S.crearEstadoJugador({}); for (const k of [q, n]) { k.esencia = k.esenciaMax; assert.ok(S.activarSobrecarga(k)); } assert.ok(q.sobrecarga > n.sobrecarga * 1.3);
   assert.ok(J.CORAZA.dura < 0.25 && J.CORAZA.herida >= 1);
 });
 

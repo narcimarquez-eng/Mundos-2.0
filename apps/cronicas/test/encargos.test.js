@@ -36,8 +36,8 @@ test('partidas antiguas o estropeadas: encargos y hora por defecto', async () =>
 });
 
 test('la escama de la dragona reduce el daño', async () => {
-  const S = await cargar('estado.js'), p = S.crearPartida(), a = S.crearEstadoJugador(p, 'soldado').armadura;
-  p.reliquias.push('escama'); assert.ok(Math.abs(S.crearEstadoJugador(p, 'soldado').armadura - a * 0.9) < 1e-9);
+  const S = await cargar('estado.js'), p = S.crearPartida(), a = S.crearEstadoJugador(p).armadura;
+  p.reliquias.push('escama'); assert.ok(Math.abs(S.crearEstadoJugador(p).armadura - a * 0.9) < 1e-9);
 });
 
 test('Rosario pide las ovejas cuando los lobos ya han escarmentado, y Trufa se va contigo', async () => {

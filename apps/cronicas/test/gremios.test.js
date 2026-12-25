@@ -10,31 +10,36 @@ const RAIZ = path.join(__dirname, '..'), js = f => import(pathToFileURL(path.joi
 test('armaduras: el grado se gana por orden, protege a toda la clase y el conjunto solo cambia aspecto y arma', async () => {
   const A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida();
   assert.strictEqual(A.gradoDe(p, 'pesada'), null); assert.match(A.faltaForja(p, 'pesada', 3, 3), /Alístate/);
-  const antes = S.crearEstadoJugador(p, 'caballero');
+  const antes = S.crearEstadoJugador(p, 'draconico');
   A.alistar(p, 'pesada'); assert.strictEqual(A.gradoDe(p, 'pesada'), 'D'); assert.ok(!A.alistar(p, 'pesada'));
-  assert.ok(!A.vestir(p, 'caballero', 'fenix'), 'grado A sin tenerlo'); assert.ok(!A.vestir(p, 'caballero', 'lobo'), 'de otro gremio');
-  assert.ok(A.vestir(p, 'caballero', 'centinela')); assert.strictEqual(A.modeloDe(p, 'caballero'), 'conjunto_centinela'); assert.strictEqual(A.modeloDe(p, 'arquera'), 'arquera');
+  assert.ok(!A.vestir(p, 'draconico', 'fenix'), 'grado A sin tenerlo'); assert.ok(!A.vestir(p, 'draconico', 'lobo'), 'de otro gremio');
+  assert.ok(A.vestir(p, 'draconico', 'centinela')); assert.strictEqual(A.modeloDe(p, 'draconico'), 'conjunto_centinela'); assert.strictEqual(A.modeloDe(p, 'arquera'), 'arquera');
   for (const [g, hechos, jefes] of [['C', 1, 0], ['B', 2, 0], ['A', 3, 1], ['SR', 3, 3]]) {
     const f = A.FORJA[g]; p.ecos = f.ecos; p.materiales.hierro = f.piezas;
     assert.ok(A.faltaForja(p, 'pesada', hechos - 1, jefes) || g === 'SR'); assert.strictEqual(A.forjar(p, 'pesada', hechos, jefes), g); assert.strictEqual(p.ecos + p.materiales.hierro, 0);
   }
   assert.strictEqual(A.siguienteGrado(p, 'pesada'), null);
-  const j = S.crearEstadoJugador(p, 'caballero'); assert.ok(j.armadura < antes.armadura && j.vidaMax > antes.vidaMax);
-  A.vestir(p, 'caballero', 'fenix'); assert.ok(S.crearEstadoJugador(p, 'caballero').ritmo < 1, 'el mandoble es lento');
+  const j = S.crearEstadoJugador(p, 'draconico'); assert.ok(j.armadura < antes.armadura && j.vidaMax > antes.vidaMax);
+  A.vestir(p, 'draconico', 'fenix'); assert.ok(S.crearEstadoJugador(p, 'draconico').ritmo < 1, 'el mandoble es lento');
   const q = S.deserializarPartida(S.serializarPartida(p, null, null)); assert.deepStrictEqual([q.armaduras, q.viste, q.materiales], [p.armaduras, p.viste, p.materiales]);
-  q.armaduras.pesada = 1; assert.strictEqual(S.deserializarPartida(S.serializarPartida(q, null, null)).viste.caballero, undefined, 'no se conserva lo que ya no se puede llevar');
+  q.armaduras.pesada = 1; assert.strictEqual(S.deserializarPartida(S.serializarPartida(q, null, null)).viste.draconico, undefined, 'no se conserva lo que ya no se puede llevar');
 });
 
 test('armaduras: cada conjunto tiene su modelo, su foto y su arma, y cada clase, algo de todos los grados', async () => {
   const A = await js('armaduras.js'), P = await js('personajes.js'), M = A.modelosConjuntos();
   for (const [id, c] of Object.entries(A.CONJUNTOS)) { assert.ok(A.ARMAS[c.arma], id); assert.ok(existe(A.fotoConjunto(id)), 'foto ' + id); if (c.de) assert.ok(P.PERSONAJES[c.de]); else assert.ok(existe(M['conjunto_' + id].url), 'modelo ' + id); }
   for (const c of Object.keys(A.CLASES)) for (const g of A.GRADOS) assert.ok(Object.values(A.CONJUNTOS).some(k => k.clase === c && k.grado === g), c + ' ' + g);
-  for (const h of Object.keys(P.PERSONAJES)) assert.ok(A.CLASES[A.claseDe(h)].heroes.includes(h), h + ' sin gremio');
+  for (const h of Object.keys(P.PERSONAJES)) {
+    assert.ok(A.CLASES[A.claseDe(h)].heroes.includes(h), h + ' sin gremio');
+    // cada héroe, algo que ponerse en todos los grados, siempre con una de sus armas
+    for (const g of A.GRADOS) assert.ok(A.conjuntosDe(h).some(id => A.CONJUNTOS[id].grado === g), h + ' sin nada de grado ' + g);
+    for (const id of A.conjuntosDe(h)) assert.ok(A.ARMAS_DE[h].includes(A.CONJUNTOS[id].arma), h + ' con ' + id);
+  }
 });
 
 test('gremios: tres contratos por aldea, y con los tres señores vencidos se abre el SR', async () => {
   const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida();
-  assert.match(G.pasoValle(p, 'arquera').texto, /Leandra/); assert.match(G.pasoValle(p, 'elfo').texto, /Isaura/);
+  assert.match(G.pasoValle(p, 'arquera').texto, /Leandra/); assert.match(G.pasoValle(p, 'vitral').texto, /Isaura/);
   for (const c of Object.keys(G.GREMIOS)) {
     assert.strictEqual(G.hablarMaestro(p, c).que, 'alista');
     for (let i = 0; i < 3; i++) {
@@ -46,9 +51,17 @@ test('gremios: tres contratos por aldea, y con los tres señores vencidos se abr
     }
     assert.strictEqual(G.hablarMaestro(p, c).que, 'fin');
   }
-  assert.strictEqual(G.jefesVencidos(p), 3); assert.strictEqual(G.pasoValle(p, 'elfo'), null);
+  assert.strictEqual(G.jefesVencidos(p), 3); assert.strictEqual(G.pasoValle(p, 'vitral'), null);
   p.armaduras.mago = 4; Object.assign(p, { ecos: 9999 }); p.materiales.eter = 99; assert.strictEqual(A.forjar(p, 'mago', 3, 3), 'SR');
   assert.deepStrictEqual(S.deserializarPartida(S.serializarPartida(p, null, null)).gremios, p.gremios);
+});
+
+test('gremios: cada señor vencido da su secreto, y cada secreto ayuda contra el Guardián Colosal', async () => {
+  const G = await js('gremios.js'), S = await js('estado.js'), p = S.crearPartida(), hechos = c => { p.gremios[c] = { hechos: 2, activo: true, n: 1 }; p.armaduras[c] = 1; return G.hablarMaestro(p, c); };
+  assert.deepStrictEqual(G.ayudas(p), { dano: 1, aviso: 1, enlaces: 3 });
+  assert.ok(hechos('pesada').secreto); assert.ok(G.ayudas(p).dano > 1 && G.ayudas(p).enlaces === 3); assert.ok(hechos('ligera').secreto); assert.ok(G.ayudas(p).aviso > 1);
+  p.jefeDerrotado = true; assert.strictEqual(hechos('mago').secreto, null, 'con el Guardián vencido ya no hace falta'); assert.strictEqual(G.ayudas(p).enlaces, 2); assert.strictEqual(G.secretos(p).length, 3);
+  assert.strictEqual(S.deserializarPartida(S.serializarPartida({ ...p, porVer: 5 })).porVer, 5); assert.strictEqual(S.deserializarPartida(S.serializarPartida({ ...p, porVer: 'x' })).porVer, null);
 });
 
 test('mapas: cada uno guarda lo suyo, y las partidas de antes están en el reino', async () => {

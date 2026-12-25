@@ -139,7 +139,7 @@ export class Cripta {
   // --- Entrar y salir ----------------------------------------------------------
   _entrar() {
     const A = this.A, maz = this.maz; this.dentro = true; this.fuego = 0; this._dira = null; A.hud.cine(false);
-    for (const l of A.lanzas) A._quitarLanza(l); A.lanzas.length = 0;
+    for (const l of A.lanzas) A._quitarLanza(l); A.lanzas.length = 0; A.tecnicas.limpiar();
     this.antes = { enemigos: A.enemigos, E: A.E, near: A.camara.near, altura: A.vfx.alturaEn };
     this.quietos = A.scene.children.filter(o => o.visible && ((/^aventura-/.test(o.name) && o.name !== 'aventura-vfx' && o !== this.G.grupo) || o.name === 'habitantes' || (A.poni && o === A.poni.raiz)));
     for (const o of this.quietos) o.visible = false;
@@ -155,13 +155,13 @@ export class Cripta {
     this.poblar(); this._velos(true);
   }
   _poner(p, yaw) {
-    const A = this.A, ju = A.jugador; for (const v of this.velos) v.lado = 0; ju.pos.copy(p); ju.vel.set(0, 0, 0); ju.yaw = yaw; ju.dash = 0; ju.ataque = null; ju.aturdido = 0; ju.caido = false; ju.modelo.position.copy(p); ju.modelo.rotation.y = yaw; ju.setVisible(!A.camAv.primeraPersona);
+    const A = this.A, ju = A.jugador; for (const v of this.velos) v.lado = 0; ju.pos.copy(p); ju.vel.set(0, 0, 0); ju.yaw = yaw; ju.dash = 0; ju.ataque = null; ju.habilidad = null; ju.aturdido = 0; ju.caido = false; ju.modelo.position.copy(p); ju.modelo.rotation.y = yaw; ju.setVisible(!A.camAv.primeraPersona);
     A.camAv.yaw = yaw; A.camAv.pitch = 0.2; A.camAv._inicializada = false; A.camAv._cerca = 1; A.camAv.actualizar(0.016, ju, null); A.escena.actualizar(0.001, A.camara);
   }
   _dejar() {
     const A = this.A, a = this.antes; this.dentro = false; this.fuego = 0;
     this._quitarVelos(); this.G.quitarTodos(); this.jefe = null; A.hud.jefe(null);
-    for (const l of A.lanzas) A._quitarLanza(l); A.lanzas.length = 0;
+    for (const l of A.lanzas) A._quitarLanza(l); A.lanzas.length = 0; A.tecnicas.limpiar();
     this.G.grupo.visible = this.grupo.visible = false; for (const o of this.quietos) o.visible = true; this.quietos = [];
     A.enemigos = a.enemigos; A.enemigos.ponerMultVida(DIFICULTADES[A.dificultad].vida); A.E = A.jugador.E = A.camAv.E = a.E; A.vfx.alturaEn = a.altura; A.fijado = null;
     A.camara.near = a.near; A.camara.updateProjectionMatrix(); A.audio.setAmbiente({ tension: 0 }); A._campeonVisto = null; A.regionActual = null; A.jugador.modelo.visible = !A.camAv.primeraPersona;

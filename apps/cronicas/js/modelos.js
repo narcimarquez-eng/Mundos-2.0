@@ -50,40 +50,34 @@ export const MODELOS = {
   tejedora: { url: gente + 'tejedora.glb', altura: 1.7, mide: 2.04, aparte: true, nombre: 'Tejedora' },
   carretero: { url: gente + 'carretero.glb', altura: 1.82, mide: 2.06, aparte: true, nombre: 'Carretero' },
   hortelana: { url: gente + 'hortelana.glb', altura: 1.64, mide: 2.04, aparte: true, nombre: 'Hortelana' },
-  // Jugador: cuerpo MakeHuman (MPFB) + armadura de placas modelada en Python (bpy) en Salón 3D, auto-rig humanoide
-  // y clips de combate del robot alado de Salón (mismo esqueleto). Ver herramientas/caballero/README.md.
-  // altura incluye la cresta del yelmo; centrarCadera: el auto-rig centró el modelo contando la espada.
-  caballero: { url: base + 'caballero.glb', altura: 1.98, centrarCadera: true, jugable: true, nombre: 'Caballero Rúnico' },
-  // Jugador alternativo: soldado con textura PBR, comprimido (una malla, WebP 1024, geometría cuantizada + meshopt)
-  // con herramientas/soldado/comprimir.mjs. Sus clips llevan los mismos nombres que los del caballero.
-  // capa: false → ya trae faldón con huesos de tela; sin runas emisivas, la Sobrecarga lo enciende entero.
-  soldado: { url: base + 'soldado.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, nombre: 'Soldado de la Guardia' },
-  // Tercer personaje, comprimido igual que el soldado: túnica con huesos de tela y bastón; aura arcana azul.
-  elfo: { url: base + 'elfo_mago.glb', altura: 1.85, centrarCadera: true, jugable: true, capa: false, aura: '#2f8cff', nombre: 'Mago Elfo' },
-  // Cuarto personaje: armadura negra y oro con la espada del soldado trasplantada a su mano (herramientas/guerrero/).
-  // Cuerpo, cabeza y espada en 3 primitivas; aura dorada en la Sobrecarga.
-  leon: { url: base + 'guerrero_leon.glb', altura: 1.88, centrarCadera: true, jugable: true, capa: false, aura: '#ffb02e', nombre: 'Guerrero León' },
   // Héroes del estudio de Armaduras-glb (herramientas/heroes/): una malla con 17 huesos y dos materiales. mide: lo que mide
-  // la persona, sin cuernos ni tiara. animacion: lo que cambia de CLIPS_CABALLERO (jugador.js); los golpes, medidos en cada clip.
-  draconico: { url: base + 'caballero_dragon.glb', altura: 1.86, mide: 2.06, centrarCadera: true, jugable: true, capa: false, aura: '#ff4a14', nombre: 'Caballero Dragón',
+  // la persona, sin cuernos ni tiara. animacion: lo que cambia de CLIPS_HEROE (jugador.js); los golpes, medidos en
+  // cada clip. arma: la suya, y con ella los clips de sus habilidades (modelos/habilidades/<arma>.glb).
+  draconico: { url: base + 'caballero_dragon.glb', altura: 1.86, mide: 2.06, centrarCadera: true, jugable: true, arma: 'mandoble', capa: false, aura: '#ff4a14', nombre: 'Caballero Dragón',
     animacion: { golpes: [{ clip: 'golpe1', impacto: 1.06, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.2 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
-  arquera: { url: base + 'arquera_alba.glb', altura: 1.76, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#ffd45a', nombre: 'Arquera del Alba',
+  arquera: { url: base + 'arquera_alba.glb', altura: 1.76, mide: 2.05, centrarCadera: true, jugable: true, arma: 'arco', capa: false, aura: '#ffd45a', nombre: 'Arquera del Alba',
     animacion: { golpes: [{ clip: 'tiro', impacto: 2.35, adelanto: 0.12, velocidad: 4 }], lanzar: { clip: 'tiro', desde: 2.1, velocidad: 1.6 } } },
-  sombra: { url: base + 'sombra_carmesi.glb', altura: 1.72, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#ff2a3a', nombre: 'Sombra Carmesí',
+  sombra: { url: base + 'sombra_carmesi.glb', altura: 1.72, mide: 2.05, centrarCadera: true, jugable: true, arma: 'hojas', capa: false, aura: '#ff2a3a', nombre: 'Sombra Carmesí',
     animacion: { golpes: [{ clip: 'golpe1', impacto: 0.24, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.58, adelanto: 0.13 }, { clip: 'golpe3', impacto: 1.53, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
-  vitral: { url: base + 'maga_vitral.glb', altura: 1.74, mide: 2.05, centrarCadera: true, jugable: true, capa: false, aura: '#7a5cff', nombre: 'Tejedora de Vitral',
+  vitral: { url: base + 'maga_vitral.glb', altura: 1.74, mide: 2.05, centrarCadera: true, jugable: true, arma: 'baston', capa: false, aura: '#7a5cff', nombre: 'Tejedora de Vitral',
     animacion: { golpes: [{ clip: 'golpe1', impacto: 0.26, adelanto: 0.13 }, { clip: 'golpe2', impacto: 0.45, adelanto: 0.13 }, { clip: 'golpe3', impacto: 0.82, adelanto: 0.17 }], lanzar: { clip: 'ElementalShot', desde: 1, velocidad: 1.6 } } },
   ...modelosBestias(),   // enemigos del kit (bestiario.js): cada región carga los suyos
   ...modelosConjuntos()  // armaduras de los gremios (armaduras.js): se cargan al ponérselas
 };
 
-const cache = new Map();
+const cache = new Map(), habilidades = new Map();
 let loader = null;
+
+// Clips h1, h2 y h3 de las habilidades de un arma, y los que no traen los conjuntos (tercer golpe, Lanza, Sobrecarga). Son del mismo esqueleto que todos los que la llevan (herramientas/heroes/)
+function clipsHabilidades(arma) {
+  if (!habilidades.has(arma)) habilidades.set(arma, loader.loadAsync(base + 'habilidades/' + arma + '.glb').then(g => g.animations, err => { habilidades.delete(arma); console.warn('[Crónicas] sin animaciones de habilidades', arma, err); return []; }));
+  return habilidades.get(arma);
+}
 
 // Carga en paralelo los modelos pedidos (por defecto, los enemigos y el personaje jugable indicado; los demás
 // personajes se cargan al elegirlos). Devuelve { clave: { scene, clips, escala, def } } con todos los cargados.
 // base: false → solo `personaje` (una clave o varias).
-export async function cargarModelos(alProgreso, personaje = 'caballero', base = true) {
+export async function cargarModelos(alProgreso, personaje = 'draconico', base = true) {
   const pedidos = [].concat(personaje);
   if (!loader) loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const claves = Object.keys(MODELOS).filter(k => (base && !MODELOS[k].jugable && !MODELOS[k].aparte) || pedidos.includes(k));
@@ -92,7 +86,7 @@ export async function cargarModelos(alProgreso, personaje = 'caballero', base = 
     if (cache.has(k)) { hechos++; return; }
     const def = MODELOS[k];
     try {
-      const g = await loader.loadAsync(def.url);
+      const [g, suyos] = await Promise.all([loader.loadAsync(def.url), def.arma ? clipsHabilidades(def.arma) : []]);
       g.scene.updateMatrixWorld(true);
       const caja = new THREE.Box3().setFromObject(g.scene);
       const alto = Math.max(0.01, caja.max.y - caja.min.y);
@@ -104,7 +98,7 @@ export async function cargarModelos(alProgreso, personaje = 'caballero', base = 
         }
       });
       const clips = {};
-      for (const c of g.animations) clips[c.name] = c;
+      for (const c of suyos.concat(g.animations)) clips[c.name] = c; // manda el suyo
       const centro = { x: 0, z: 0 };
       if (def.centrarCadera) {
         const cadera = g.scene.getObjectByName('Hips');
@@ -131,7 +125,7 @@ export async function cargarModelo(clave) {
 
 export function liberarModelos() {
   for (const v of cache.values()) v.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { for (const t of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'emissiveMap']) if (m[t]) m[t].dispose(); m.dispose(); } } });
-  cache.clear();
+  cache.clear(); habilidades.clear();
 }
 
 // Instancia animada de un modelo cargado: objeto, mezclador y reproducción con fundidos.

@@ -8,13 +8,15 @@ Caballero Dragón, Arquera del Alba, Sombra Carmesí y Tejedora de Vitral, y los
 | `heroes.mjs` | Quién es cada uno (cara, armadura) y qué animación del estudio usa para cada acción del juego |
 | `estudio.mjs` | Abre el estudio sin ventana, viste al héroe y lo guarda en bruto con sus animaciones (230 000–420 000 triángulos) |
 | `componer.mjs` | Lo deja en una malla con esqueleto y dos materiales (45 000–48 000 triángulos, 0,9–1 MB), corrige el tono de la piel, deja los clips en su sitio y adapta la muerte del Caballero Rúnico, que el estudio no tiene |
+| `habilidades.mjs` | Saca de un conjunto en bruto las tres animaciones de habilidad de su arma y, del héroe, los clips que los conjuntos no traen: solo esqueleto, 35–65 KB |
 
 ```bash
-# en una carpeta aparte, con una copia de los tres archivos
+# en una carpeta aparte, con una copia de los archivos `.mjs`
 npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp playwright three
 npm pack three@0.186.1 && tar xf three-0.186.1.tgz        # la versión que pide el estudio; queda en package/
 node estudio.mjs <Armaduras-glb> package caballero_dragon dragon.bruto.glb
 node componer.mjs caballero_dragon dragon.bruto.glb caballero_dragon.glb 45000 2048 <Mundos-2.0>/apps/cronicas/modelos/caballero.glb
+node habilidades.mjs hojas kitsune.bruto.glb hojas.glb sombra.bruto.glb   # PICOS=1 dice cuándo da cada golpe
 ```
 
 Para otro héroe: una entrada en `heroes.mjs`; otra en `MODELOS` (`js/modelos.js`), con `mide` (lo que mide la persona en el
@@ -25,3 +27,6 @@ Para otro orco: una entrada en `heroes.mjs` a partir de `p_gromak`. Además de l
 otro conjunto), `sin` (lo que se le quita), `arma` (número del arma en el estudio) y `ropa` (cambia un rango de tonos). Los enemigos se
 componen con `13000 1024` y Gromak con `36000 2048`; sus clips llevan los nombres del juego (`Idle`, `Walk`, `Attack`, `Hit`, `Death`) y el
 golpe se dice en `MODELOS` con `golpe` (fracción del clip en que da el arma).
+
+Todos los conjuntos de un arma se exportan con la cara y el cuerpo del héroe que la lleva (`ARMA` en `heroes.mjs`), así que comparten esqueleto y les
+vale el mismo archivo de habilidades. Para cambiar una habilidad: su animación en `HABILIDADES` de `heroes.mjs` y sus tiempos en `js/habilidades.js`.

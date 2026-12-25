@@ -210,7 +210,8 @@ export class VFX {
     });
   }
 
-  // Disco o sector telegrafiado en el suelo que se llena hasta el golpe
+  // Disco o sector telegrafiado en el suelo que se llena hasta el golpe. propio: la zona de una habilidad del héroe, solo el borde
+  // (lo que se llena de color es siempre un peligro)
   telegrafo(x, z, opts) {
     const o = opts || {};
     const radio = o.radio || 3;
@@ -235,11 +236,12 @@ export class VFX {
       new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.4), transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
     );
     relleno.scale.setScalar(0.01);
+    if (o.propio) { relleno.visible = false; fondo.material.opacity = 0.07; }
     grupo.add(fondo, borde, relleno);
     grupo.renderOrder = 4;
     return this._agregar(grupo, dur, (e, k) => {
       relleno.scale.setScalar(Math.max(0.01, k));
-      borde.material.opacity = 0.6 + 0.4 * Math.sin(k * 30);
+      borde.material.opacity = o.propio ? 0.5 * (1 - k * k) + 0.15 : 0.6 + 0.4 * Math.sin(k * 30);
     });
   }
 
@@ -321,15 +323,49 @@ export class VFX {
     return this._agregar(s, 0.35, (e, k) => { s.scale.setScalar(esc * (0.5 + k)); mat.opacity = 1 - k; });
   }
 
+  // Media luna luminosa y plana, de punta a punta en `arco` y abierta hacia +Z; se apaga por los bordes. cola: además se apaga hacia un
+  // extremo, como el rastro de un tajo. Quien la pide la mueve y la quita (habilidades-escena.js)
+  mediaLuna(color, radio, arco = Math.PI * 0.9, cola = false, filo = 0.45) {
+    const N = 32, M = 4, geo = new THREE.RingGeometry(radio * filo, radio, N, M, -arco / 2, arco), c = new Float32Array((N + 1) * (M + 1) * 3), perfil = [0, 0.25, 0.6, 1, 0];
+    for (let m = 0, k = 0; m <= M; m++) for (let n = 0; n <= N; n++, k += 3) { const t = n / N, a = perfil[m] * (cola ? t * t * Math.min(1, (1 - t) / 0.3) : Math.sin(t * Math.PI)); c[k] = c[k + 1] = c[k + 2] = a; }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.rotateZ(Math.PI / 2).rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    m.frustumCulled = false; this.grupo.add(m);
+    return m;
+  }
+
+  // Tajo de una habilidad: la media luna barre `arco` de un lado a otro. lado: 1 o -1; inclina: rad
+  corte(x, y, z, yaw, { color, radio, arco, lado = 1, inclina = 0.2, dur = 0.26 }) {
+    const piv = new THREE.Group(), a = Math.min(arco, Math.PI * 1.5), m = this.mediaLuna(color, radio, a, true, 0.5); piv.position.set(x, y, z); piv.rotation.set(0, yaw, inclina * lado, 'YXZ'); m.scale.x = lado; piv.add(m);
+    return this._agregar(piv, dur, (e, k) => { m.rotation.y = lado * (1 - Math.min(1, k * 1.8)) * a * -0.35; m.material.opacity = 0.95 * (1 - k * k); });
+  }
+
+  // Columna de luz que cae de golpe y se apaga
+  columna(x, y, z, { color, radio = 2, alto = 14, dur = 0.7 }) {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, alphaMap: this._texGrad });
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(radio * 0.7, radio, alto, 20, 1, true).translate(0, alto / 2, 0), mat); m.position.set(x, y, z);
+    return this._agregar(m, dur, (e, k) => { const s = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) * 0.5; m.scale.set(s, 1, s); mat.opacity = 0.9 * (1 - k * k); });
+  }
+
+  // Bola o flecha de luz que va de (x, y, z) a `hasta` y al llegar llama a fin
+  caida(x, y, z, { color, dur = 0.4, gordo = 1, hasta, fin }) {
+    const mat = new THREE.SpriteMaterial({ map: this._texPunto, color: new THREE.Color(color).multiplyScalar(2.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const s = new THREE.Sprite(mat); s.scale.setScalar(gordo); s.position.set(x, y, z);
+    return this._agregar(s, dur, (e, k) => {
+      s.position.set(x + (hasta.x - x) * k, y + (hasta.y - y) * k, z + (hasta.z - z) * k);
+      this.emitir(s.position.x, s.position.y, s.position.z, { n: gordo > 1.5 ? 3 : 2, color, vel: 0.5, vida: 0.32, tam: gordo * 0.26, dispersion: gordo * 0.3 });
+    }, e => { if (fin && e.t >= e.dur) fin(); });
+  }
+
   // Rastro de la esquiva: silueta fantasma que se desvanece
-  fantasma(obj) {
+  fantasma(obj, tinte) {
     // con esqueleto, SkeletonUtils.clone liga la copia a huesos propios: queda congelada en la pose de la esquiva
     let conPiel = false;
     obj.traverse(o => { if (o.isSkinnedMesh) conPiel = true; });
     const clon = conPiel ? SkeletonUtils.clone(obj) : obj.clone(true);
     clon.traverse(o => {
       if (o.isMesh) o.userData.geoCompartida = true;
-      if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.2, 2.0), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: tinte ? new THREE.Color(tinte).multiplyScalar(1.6) : new THREE.Color(0.5, 1.2, 2.0), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     });
     return this._agregar(clon, 0.3, (e, k) => {
       clon.traverse(o => { if (o.isMesh) o.material.opacity = 0.35 * (1 - k); });

@@ -14,21 +14,21 @@ const YUNQUE = { x: -17.4, z: 150.4, mira: [-10, 148.4], oficio: 'yunque' }; // 
 // frases: una lista por tramo de la historia (0–3 Sellos brillando, y 4 cuando cae el Guardián). La primera orienta.
 export const CIUDADANOS = [
   { id: 'anselmo', nombre: 'Anselmo, guardia', modelo: 'guardia', papel: 'guardia', x: 2.6, z: 166.6, mira: [2, 200], desde: 0, frases: [
-    ['El alcalde está ahí fuera, junto al camino. Lleva la boina puesta hasta para dormir.', 'De los cuarenta que hacíamos guardia quedamos tres.'],
+    ['El alcalde está ahí fuera, junto al camino. Lleva la boina puesta hasta para dormir.', 'De los cuarenta que hacíamos guardia quedamos tres.', 'Por la puerta de piedra se va al valle de los gremios. Hace años que no la cruza nadie.'],
     ['Desde el torreón se ve brillar el bosque. ¡Has sido tú!', 'La molinera preguntaba por ti. Vive ahí al este.'],
     ['Hoy la cascada se oía desde la muralla.', 'Si vas a las Agujas, busca al viejo ermitaño antes que a la dragona.'],
-    ['Se ha abierto el Arco, al norte. No envidio al que tenga que cruzarlo.', 'Los tres Sellos… Mi abuelo no llegó a verlos.'],
+    ['Se ha abierto el Arco, al norte. No envidio al que tenga que cruzarlo.', 'Los tres Sellos… Mi abuelo no llegó a verlos.', 'Sobre la cumbre hay una cúpula. Dicen que la tejieron los gremios, los de la puerta de piedra.'],
     ['¡Abrid paso, que viene quien cerró la grieta!', 'Hoy la guardia es de honor.']] },
   { id: 'benito', nombre: 'Benito, guardia', modelo: 'guardia', papel: 'guardia', x: -8.4, z: 166.6, mira: [-8, 200], alto: 1.04, desde: 0, frases: [
     ['No te alejes del camino de noche: salen más criaturas.', 'Yo no he visto nada. Bueno, sí. Pero no quiero hablar de ello.'],
-    ['Los lobos andan cerca del molino. Van de tres en tres.', 'Con un Sello despierto duermo media hora más.'],
+    ['Los lobos andan cerca del molino. Van de tres en tres.', 'Con un Sello despierto duermo media hora más.', 'Del valle de los gremios ya no llega nadie. Antes de la grieta, venían cada jueves.'],
     ['Cuentan que la dragona tiene fiebre. ¡Fiebre, una dragona!', 'Vharek fue el mejor de todos nosotros. Ten cuidado con él.'],
     ['Descansa en una hoguera antes de subir a la cumbre.', 'Si vuelves, te invito a algo. Y si no… vuelve.'],
     ['Me debes una historia y yo te debo una jarra.', 'Ya no sé qué vigilar. ¡Qué maravilla!']] },
   { id: 'casilda', nombre: 'Casilda, panadera', modelo: 'panadera', falda: true, casa: CASA.fuente, desde: 0, sitios: [PLAZA[0], PLAZA[2], CALLE[1], CALLE[2]], frases: [
     ['Sin los sacos de grano no hay pan. Se los llevaron los saqueadores.', 'El horno lleva tres semanas frío. ¡Tres!'],
     ['¡Huele! Es pan de verdad. Y es gracias a ti.', 'Rosario necesita ayuda en el molino, y sin molino no hay harina.'],
-    ['Le guardo una hogaza al ermitaño. Dile que baje alguna vez.', 'Con agua limpia hasta la masa sube mejor.'],
+    ['Le guardo una hogaza al ermitaño. Dile que baje alguna vez.', 'Con agua limpia hasta la masa sube mejor.', 'Mi hermano Baltasar hornea en Torrevela, tras la puerta de piedra. No sé nada de él.'],
     ['Llévate algo de comer para la cumbre. Allí arriba no hay panaderías.', 'No me gusta ese Arco. Hace que se corte la leche.'],
     ['¡Pan para todos! Hoy no cobro. Mañana, ya veremos.', 'Le he puesto tu nombre a un bollo.']] },
   { id: 'nico', nombre: 'Nico, aprendiz', modelo: 'mozo', casa: CASA.norte, desde: 0, velocidad: 1.45, sitios: [PLAZA[1], PLAZA[3], CALLE[0], CALLE[4], MERCADO[0], MERCADO[2]], frases: [
@@ -58,12 +58,12 @@ export const CIUDADANOS = [
   { id: 'elvira', nombre: 'Elvira, hortelana', modelo: 'hortelana', falda: true, casa: CASA.mercado, desde: 2, sitios: [MERCADO[0], MERCADO[3], MERCADO[4], CALLE[0]], frases: [
     [], [],
     ['Con el agua de la cascada han vuelto a brotar las coles.', 'Los ciervos del lago vuelven a beber. Buena señal.'],
-    ['Cuando se abrió el Arco se callaron los pájaros.', 'Hay un viejo en las Agujas que sabe más de lo que cuenta.'],
+    ['Cuando se abrió el Arco se callaron los pájaros.', 'Hay un viejo en las Agujas que sabe más de lo que cuenta.', 'Mi prima Marcela vive con los del Halcón. Ojalá ella tenga huerta todavía.'],
     ['Este año habrá cosecha. ¡Este año habrá de todo!']] },
   { id: 'bruno', nombre: 'Bruno, herrero', modelo: 'herrero', casa: CASA.muralla, comercio: 'herreria', trasnocha: true, desde: 2, sitios: [YUNQUE, MERCADO[2], CALLE[3], CALLE[0]], frases: [
     [], [],
-    ['Tráeme el trofeo de un campeón y te grabo una runa en la hoja.', 'He vuelto a encender la fragua. Ya la echaba de menos.'],
-    ['Al Guardián no se le vence a golpes: espera a que falle y pega entonces.', 'Forjé una lanza para cada Guardián. Once volvieron sin dueño.'],
+    ['Tráeme el trofeo de un campeón y te grabo una runa en la hoja.', 'He vuelto a encender la fragua. Ya la echaba de menos.', 'Lo que sé me lo enseñó Brunilda, en Peñahierro. Las runas no: eso no lo aprueba.'],
+    ['Esa cúpula no la abre mi martillo. Ve a los gremios, y dale recuerdos a Brunilda.', 'Al Guardián no se le vence a golpes: espera a que falle y pega entonces.', 'Mi maestra me enseñó una lanza de los Doce. Tenía el mango gastado.'],
     ['Ahora solo hago rejas y herraduras. Y tan contento.']] },
   { id: 'lope', nombre: 'Lope, carretero', modelo: 'carretero', casa: CASA.oeste, desde: 3, sitios: [CALLE[3], PLAZA[4], PLAZA[3], CALLE[4]], frases: [
     [], [], [],

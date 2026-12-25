@@ -83,7 +83,7 @@ test('aventura: braseros, objetivos y guardado ida y vuelta', async () => {
   partida.sellos.bastion = true; partida.sellos.bosque = true; partida.sellos.cascada = true;
   assert.strictEqual(S.sellosActivos(partida), 3);
   const { objetivo } = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'historia.js')).href);
-  assert.match(objetivo(partida).texto, /Ermitaño/); Object.assign(partida.cripta, { visitada: true, jefe: true, contada: true });
+  assert.match(objetivo(partida).texto, /Ermitaño/); Object.assign(partida.cripta, { visitada: true, jefe: true, contada: true }); assert.match(objetivo(partida).texto, /puerta de los Gremios/); partida.armaduras.mago = 1; partida.gremios.mago.hechos = 3;
   assert.match(objetivo(partida).texto, /Arco de los Titanes/);
   assert.match(objetivo(partida, 'jefe2').texto, /Cristales de Enlace/);
   const j = S.crearEstadoJugador(); j.viales = 1; j.esencia = 42.4;
@@ -129,10 +129,9 @@ test('héroes: cada estilo cambia el combate y todos existen en el menú', async
   const P = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'personajes.js')).href);
   assert.deepStrictEqual(Object.keys(S.ESTILOS).sort(), Object.keys(P.PERSONAJES).sort());
   const j = h => S.crearEstadoJugador(null, h), base = j();
-  assert.strictEqual(S.recibirDano(j('caballero'), 20), 17);
-  assert.ok(S.costeGolpe(j('soldado'), 0) < S.costeGolpe(base, 0) && j('soldado').estaminaMax === 125);
-  assert.ok(S.danoLanza(j('elfo')) > S.danoLanza(base) && j('elfo').vidaMax === 85);
-  assert.ok(S.danoGolpe(j('leon'), 0) > S.danoGolpe(base, 0) && S.danoLanza(j('leon')) < S.danoLanza(base));
+  assert.ok(S.danoGolpe(j('draconico'), 0) > S.danoGolpe(base, 0) && S.costeGolpe(j('draconico'), 0) > S.costeGolpe(base, 0));
+  assert.ok(j('arquera').flechas && j('arquera').vidaMax === 85); assert.ok(S.costeGolpe(j('sombra'), 0) < S.costeGolpe(base, 0) && j('sombra').espalda > 1);
+  assert.ok(S.danoLanza(j('vitral')) > S.danoLanza(base) && j('vitral').vidaMax === 90);
 });
 
 test('esquiva perfecta: prepara un único contraataque que caduca', async () => {
@@ -161,7 +160,7 @@ test('forja: las mejoras cuestan ecos, tienen tope y se aplican sin curar de má
   S.recalcularJugador(j, p);
   assert.strictEqual(j.vidaMax, 112);
   assert.strictEqual(j.vida, 42);
-  S.recalcularJugador(j, p, 'elfo'); // baja el máximo: recorta, no mata
+  S.recalcularJugador(j, p, 'arquera'); // baja el máximo: recorta, no mata
   assert.ok(j.vida === 42 && j.vidaMax === 97);
   p.ecos = 99999;
   while (S.comprarMejora(p, 'filo')) { /* hasta el tope */ }
@@ -183,11 +182,11 @@ test('guardado: ecos, mejoras y campeones se conservan; las partidas antiguas si
 
 test('estilos: la Sombra es más rápida y el Dragón más lento pero con más alcance; cambiar de héroe lo recalcula', async () => {
   const S = await cargar();
-  const p = S.crearPartida(), so = S.crearEstadoJugador(p, 'sombra'), dr = S.crearEstadoJugador(p, 'draconico'), el = S.crearEstadoJugador(p, 'elfo');
+  const p = S.crearPartida(), so = S.crearEstadoJugador(p, 'sombra'), dr = S.crearEstadoJugador(p, 'draconico'), el = S.crearEstadoJugador(p, 'vitral');
   assert.ok(so.ritmo > 1 && dr.ritmo < 1 && dr.alcance > 0 && dr.remate > 0);
-  assert.ok(el.ritmo === 1 && el.alcance === 0 && el.espalda === 1 && !el.flechas && el.rebotes === 0);
+  assert.ok(el.ritmo === 1 && el.alcance === 0 && el.espalda === 1 && !el.flechas && !so.rebotes);
   // daño por segundo parecido: nadie deja atrás a los demás
-  const dps = k => { const j = S.crearEstadoJugador(p, k); return S.danoGolpe(j, 0) * j.ritmo; }, base = dps('soldado');
+  const dps = k => { const j = S.crearEstadoJugador(p, k); return S.danoGolpe(j, 0) * j.ritmo; }, base = dps();
   for (const k of Object.keys(S.ESTILOS)) assert.ok(dps(k) > base * 0.65 && dps(k) < base * 1.35, k + ' ' + dps(k));
   S.recalcularJugador(so, p, 'arquera');
   assert.ok(so.flechas && so.ritmo === 1 && so.espalda === 1);

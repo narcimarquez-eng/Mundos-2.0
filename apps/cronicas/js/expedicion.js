@@ -8,7 +8,9 @@ import { fraseValle, DICHOS_ARMERO } from './valle.js';
 import { MODELOS, cargarModelos, ModeloAnimado } from './modelos.js';
 import { efectosBestias } from './enemigos.js';
 import { BESTIAS, nombreBestia } from './bestiario.js';
-import { GREMIOS, hechos, cumplido, contratoDe, avanzarContratos, pasoValle } from './gremios.js';
+import { GREMIOS, SECRETOS, hechos, jefesVencidos, cumplido, contratoDe, avanzarContratos, pasoValle } from './gremios.js';
+import { CAPITULOS, rotulo, pasoActual, diario } from './historia.js';
+import { LLEGADAS } from './escenas.js';
 import { CLASES, MATERIALES, claseDe, ganarMaterial, nivelGrado } from './armaduras.js';
 import { panelArmeria, panelMaestro, textoMateriales } from './gremios-escena.js';
 import { MapaReino } from './mapa.js';
@@ -20,7 +22,8 @@ const inerte = fijos => class { constructor() { return new Proxy({ ...fijos }, {
 const QUIETOS = {
   Apagadas: inerte({ reto: null, objetivosLanza: () => [], alMorir: () => false, puedeRelevo: () => false, impactoLanza: () => false, texto: () => '' }),
   Vecinos: inerte({ lista: [], reunidos: false, enEscena: false }), Pastoreo: inerte({ perdidas: [], alerta: null }),
-  Favores: inerte({ marcas: () => [], texto: () => '' }), Cripta: inerte({ dentro: false, fuego: 0, vencido: false, mult: () => 1 })
+  Favores: inerte({ marcas: () => [], texto: () => '' }), Cripta: inerte({ dentro: false, fuego: 0, vencido: false, mult: () => 1 }),
+  Prologo: inerte({}), Companeros: inerte({ lista: [], enMarcha: false, plaza: () => false })
 };
 const ICONO = { maestro: '📜', armero: '⚒️' }, RECORTE = { radio: 1.4, alto: 1.2, distancia: { movil: 70, equilibrado: 95, cinematografico: 130 } };
 
@@ -67,7 +70,7 @@ export class ModoRegion extends ModoAventura {
   _zona(x, z) { return zonaDe(this.ctx.lugar, x, z); }
   _inicioPoni() { return this.R.poni; }
   _vista() { const v = this.R.vista, y = this.mundo.spawn.y; return { ...v, alto: y + v.alto, mira: [v.x, y + 4, v.z] }; }
-  _saludo() { setTimeout(() => { if (this.activo && this.estado === 'juego') this.hud.aviso(this.R.llega, 3.4); }, 4600); } // tras el nombre de la zona
+  _saludo() { this._primera = !this.partida.regiones.length; this._capVisto = undefined; setTimeout(() => { if (this.activo && this.estado === 'juego') this.hud.aviso(this.R.llega, 3.4); }, 4600); } // tras el nombre de la zona
   _botin(c) { this._material(c.material, c.n); if (c.ecos) this._ganarEcos(c.ecos); this.hud.aviso(`${MATERIALES[c.material].icono} ${c.n} de ${MATERIALES[c.material].nombre.toLowerCase()} y ${c.ecos} ❖`, 3); }
   _material(id, n) { ganarMaterial(this.partida, id, n); }
 
@@ -152,22 +155,36 @@ export class ModoRegion extends ModoAventura {
   }
 
   // ---- Guía, mapa y diario ----
+  // Lo que toca aquí. Con la marca de un gremio, la historia sigue en el reino: la guía lleva a la puerta, salvo que haya
+  // otro contrato en marcha
+  _paso() {
+    const p = this.partida, s = pasoValle(p, this.personaje), a = pasoActual(p), n = jefesVencidos(p);
+    if (a && a.n === CAPITULOS.length - 1 && n && !Object.values(p.gremios).some(d => d.activo)) return { clase: '', va: 'puerta', cap: a.cap, texto: 'Vuelve al reino por la puerta: la cúpula de la cumbre se abrirá', aparte: n < 3 ? `Si quieres: los otros gremios también saben algo del Guardián Colosal (${n}/3)` : '' };
+    return s && { ...s, cap: a && a.cap.aparte && !a.cap.cripta ? a.cap : null };
+  }
   _destino() {
-    const s = pasoValle(this.partida, this.personaje); if (!s) return null;
+    const s = this._paso(); if (!s) return null;
+    if (s.va === 'puerta') { const q = this.mundo.poi(this.R.puertas[0].poi); return q && { x: q.x, z: q.z, icono: '⛩' }; }
     if (s.va === 'maestro') { const h = this.R.gente.find(q => q.aldea === s.clase && q.oficio === 'maestro'); return { x: h.x, z: h.z, icono: ICONO.maestro }; }
     const k = contratoDe(this.partida, s.clase), [x, z] = this.R.sitios[s.va], J = this.jugador.pos;
     const e = Math.hypot(x - J.x, z - J.z) < 90 && this.enemigos.masCercano(J, 90, q => q.tipo === k.pide.tipo); // cerca, al más próximo
     return e ? { x: e.pos.x, z: e.pos.z, icono: '⚔' } : { x, z, icono: '⚔' };
   }
   _actualizarGuia(dt) {
-    const s = pasoValle(this.partida, this.personaje), paso = s ? s.clase + s.va + s.texto : 'fin';
+    const s = this._paso(), paso = s ? s.clase + s.va + s.texto : 'fin', a = pasoActual(this.partida), cap = a ? a.n : null;
+    if (this.estado === 'juego') {
+      if (this._primera && LLEGADAS[this.ctx.lugar]) { this._primera = false; this._escena(LLEGADAS[this.ctx.lugar], () => this.hud.destelloObjetivo()); return; }
+      // un capítulo que acaba aquí: el siguiente se cuenta al volver al reino (aventura.js, comenzar)
+      if (this._capVisto !== undefined && cap !== this._capVisto && a) { this.partida.porVer = cap; this.audio.sello(); this.hud.region(rotulo(a.cap), a.cap.nombre); this.guardar(); }
+      this._capVisto = cap;
+    }
     if (this.estado === 'juego' && paso !== this._pasoVisto) { if (this._pasoVisto !== undefined) this.hud.destelloObjetivo(); this._pasoVisto = paso; this._tDestino = 0; }
     if ((this._tDestino = (this._tDestino || 0) - dt) <= 0) { this._tDestino = 0.25; const d = this._destino(); this._destinoGuia = d && Object.assign(d, { y: this.E.alturaEn(this.esc, d.x, d.z) }); }
     this.guia.actualizar(dt, this.estado === 'cine' ? null : this._destinoGuia, this.jugador.pos);
   }
   _objetivo() {
-    const s = pasoValle(this.partida, this.personaje);
-    return [this.R.nombre, s ? s.texto : 'Los tres gremios están en paz. Vuelve cuando quieras', textoMateriales(this.partida)];
+    const s = this._paso();
+    return [s && s.cap ? `${s.cap.num} · ${s.cap.nombre}` : this.R.nombre, s ? s.texto : 'Los tres gremios están en paz. Vuelve cuando quieras', [s && s.aparte, textoMateriales(this.partida)].filter(Boolean).join('\n')];
   }
   _marcas(add, p, dg) {
     const P = this.partida, cerca = (q, r) => Math.hypot(q.x - p.x, q.z - p.z) < r;
@@ -213,7 +230,9 @@ export class ModoRegion extends ModoAventura {
       const n = hechos(p, c), d = p.gremios[c], G = GREMIOS[c];
       return `<section class="av-actual"><h4>${G.nombre} · ${CLASES[c].nombre}${n >= G.contratos.length ? ' ✓' : ''}</h4><ul>${G.contratos.map((k, i) => i > n || (i === n && !d.activo) ? '' : `<li${i < n ? '' : ' class="av-ahora"'}>${k.nombre}${i < n ? '' : `. ${k.texto} (${Math.min(d.n, k.pide.n)}/${k.pide.n})`}</li>`).join('')}${n < G.contratos.length && !d.activo ? `<li class="av-falta">${G.maestro.nombre}, tiene trabajo para ti</li>` : ''}</ul></section>`;
     }).join('');
-    this.hud.panel('Contratos', `<div class="av-d">${html}<section><h4>Materiales</h4><p>${Object.entries(MATERIALES).map(([k, m]) => `${m.icono} ${m.nombre}: ${p.materiales[k]}`).join(' · ')}</p></section></div>`, [{ texto: 'Cerrar', accion: volver }, { texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(volver) }], 'av-p-diario');
+    const cap = diario(p).find((c, i) => CAPITULOS[i].aparte && !CAPITULOS[i].cripta && c.estado !== 'oculto'), sabe = p.jefeDerrotado ? [] : Object.keys(SECRETOS).filter(c => hechos(p, c) >= 3); // la historia y lo que se sabe del Guardián
+    const historia = (cap ? `<section><h4>Capítulo ${cap.num} · ${cap.nombre}${cap.estado === 'hecho' ? ' ✓' : ''}</h4><p>${cap.intro}</p></section>` : '') + (sabe.length ? `<section><h4>Secretos del Guardián Colosal (${sabe.length}/3)</h4><ul>${sabe.map(c => `<li>${SECRETOS[c].icono} ${SECRETOS[c].nombre}. ${SECRETOS[c].efecto}</li>`).join('')}</ul></section>` : '');
+    this.hud.panel('Contratos', `<div class="av-d">${historia}${html}<section><h4>Materiales</h4><p>${Object.entries(MATERIALES).map(([k, m]) => `${m.icono} ${m.nombre}: ${p.materiales[k]}`).join(' · ')}</p></section></div>`, [{ texto: 'Cerrar', accion: volver }, { texto: 'Ver en el mapa', secundario: true, accion: () => this.mostrarMapa(volver) }], 'av-p-diario');
   }
 
   _actualizarSonidos(dt) {

@@ -1,12 +1,14 @@
 // Crónicas del Umbral Roto — lógica pura del juego (sin Three.js ni DOM): estadísticas del jugador, combate,
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
-import { armadurasNuevas, sanearArmaduras, estiloVestido } from './armaduras.js';
+import { armadurasNuevas, sanearArmaduras, estiloVestido, armaDe, bonos } from './armaduras.js';
+import { recargar } from './habilidades.js';
 import { gremiosNuevos, sanearGremios } from './gremios.js';
 import { sanearLugar } from './regiones.js';
 import { crearEncargos, sanearEncargos } from './encargos.js';
 import { favoresNuevos, sanearFavores } from './favores.js';
 import { criptaNueva, sanearCripta } from './cripta.js';
+import { origenNuevo, sanearOrigen, ORIGENES, multMaestria, multRecarga } from './origenes.js';
 import { comercioNuevo, sanearComercio, comidaDe } from './comercio.js';
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
@@ -46,14 +48,10 @@ export const AJUSTES = {
 // ritmo: velocidad de los golpes; alcance: metros de más; remate: parte del daño que quema tras el tercer golpe; espalda:
 // multiplica el daño por detrás; flechas: el ataque normal dispara; rebotes: enemigos a los que salta la Lanza
 export const ESTILOS = {
-  caballero: { armadura: 0.85, texto: 'Guardia férrea: recibe un 15 % menos de daño' },
-  soldado: { estamina: 25, costeGolpe: 0.8, multContra: 2, texto: 'Duelista: +25 de aliento, tajos más baratos y contraataque ×2' },
-  elfo: { vida: -15, espada: 0.85, lanza: 1.5, costeLanza: 0.7, texto: 'Arcanista: Lanza Arcana +50 % y más barata; menos vida (−15) y espada (−15 %)' },
-  leon: { vida: 15, espada: 1.2, lanza: 0.8, texto: 'Fiero: espada +20 % y +15 de vida; Lanza Arcana −20 %' },
   draconico: { espada: 1.4, costeGolpe: 1.25, ritmo: 0.82, alcance: 0.8, remate: 0.5, texto: 'Mandoble: espada +40 % y más alcance; el tercer golpe quema. Lento, y cansa más' },
   arquera: { vida: -15, espada: 0.7, flechas: true, texto: 'Tiradora: el ataque normal son flechas (−30 % de daño); menos vida (−15)' },
   sombra: { vida: -10, espada: 0.72, costeGolpe: 0.7, ritmo: 1.4, alcance: -0.3, espalda: 1.8, texto: 'Dos dagas: golpea un 40 % más rápido y hace ×1,8 por la espalda; cada tajo, −28 %' },
-  vitral: { vida: -10, espada: 0.85, lanza: 1.1, rebotes: 2, texto: 'Prisma: la Lanza Arcana salta a otros 2 enemigos; menos vida (−10) y espada (−15 %)' }
+  vitral: { vida: -10, espada: 0.85, lanza: 1.1, rebotes: 2, texto: 'Prisma: la Lanza Arcana salta a otros 2 enemigos; menos vida (−10) y golpes flojos (−15 %)' }
 };
 
 // Mejoras que se compran con Ecos en las hogueras. «porNivel» se suma en cada nivel.
@@ -61,8 +59,8 @@ export const NIVEL_MEJORA_MAX = 5;
 export const MEJORAS = {
   vigor: { nombre: 'Vigor', icono: '❤', porNivel: 12, texto: '+12 de vida' },
   aliento: { nombre: 'Aliento', icono: '🍃', porNivel: 10, texto: '+10 de aliento' },
-  filo: { nombre: 'Filo rúnico', icono: '⚔', porNivel: 0.08, texto: '+8 % de daño de espada' },
-  arcano: { nombre: 'Saber arcano', icono: '✦', porNivel: 0.1, texto: '+10 % de daño de la Lanza' }
+  filo: { nombre: 'Filo rúnico', icono: '⚔', porNivel: 0.08, texto: '+8 % de daño del arma y sus habilidades' },
+  arcano: { nombre: 'Saber arcano', icono: '✦', porNivel: 0.1, texto: '+10 % de Lanza Arcana y de la magia del bastón' }
 };
 const sinMejoras = () => Object.fromEntries(Object.keys(MEJORAS).map(k => [k, 0]));
 const nivelDe = (g, k) => Math.max(0, Math.min(NIVEL_MEJORA_MAX, Math.floor(Number(g.mejoras && g.mejoras[k]) || 0)));
@@ -97,7 +95,7 @@ export function crearEstadoJugador(guardado, heroe) {
   const rel = g.reliquias || [];
   const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
   const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
-  const esenciaMax = AJUSTES.esenciaBase;
+  const esenciaMax = AJUSTES.esenciaBase, arma = armaDe(g, heroe), suyo = bonos(g, heroe), mago = arma === 'baston';
   const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (rel.includes('caliz') ? 1 : 0) + (g.frascos || 0);
   return {
     vida: vidaMax, vidaMax,
@@ -106,6 +104,11 @@ export function crearEstadoJugador(guardado, heroe) {
     danoExtra: rel.filter(r => r === 'filo').length * 0.2 + (rel.includes('llama') ? 0.25 : 0) + (plato.dano || 0),
     multEspada: (est.espada || 1) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo')),
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
+    arma,
+    // las habilidades suben con el grado y con las mejoras, pero no cargan con lo que cada arma quita a los tajos
+    multHabilidad: multMaestria(g, heroe) * (mago ? (1 + (suyo.lanza || 0)) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')) : (1 + (suyo.espada || 0)) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo'))),
+    multRecarga: multRecarga(g), // con las cuatro esquirlas juntas, vuelven antes (origenes.js)
+    recargas: [0, 0, 0],
     armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido
     costeGolpe: est.costeGolpe || 1,   // multiplican la estamina que gastan
     costeLanza: (est.costeLanza || 1) * (rel.includes('perla') ? 0.7 : 1),
@@ -133,7 +136,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'multHabilidad', 'multRecarga', 'arma', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela']) j[k] = n[k];
   return j;
 }
 
@@ -172,6 +175,7 @@ export function actualizarJugador(j, dt, opts) {
   if (j.iframes > 0) j.iframes = Math.max(0, j.iframes - dt);
   if (j.sobrecarga > 0) j.sobrecarga = Math.max(0, j.sobrecarga - dt);
   if (j.contra > 0) j.contra = Math.max(0, j.contra - dt);
+  recargar(j, dt);
 }
 
 export function danoGolpe(j, paso, contra) {
@@ -185,6 +189,9 @@ export function porLaEspalda(yaw, dx, dz) { const l = Math.hypot(dx, dz); return
 export function danoLanza(j) {
   return Math.round(AJUSTES.danoLanza * j.multLanza * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1));
 }
+
+// base: daño del golpe de la habilidad (habilidades.js)
+export function danoHabilidad(j, base) { return base * j.multHabilidad * (1 + j.danoExtra) * (j.sobrecarga > 0 ? AJUSTES.multSobrecarga : 1); }
 
 // Aplica daño al jugador respetando los i-frames de la esquiva. Devuelve el daño efectivo.
 export function recibirDano(j, cantidad) {
@@ -337,9 +344,11 @@ export function actualizarAgujas(p, dt) {
 // ---------------------------------------------------------------------------
 // Partida completa y guardado
 // ---------------------------------------------------------------------------
-export function crearPartida() {
+// heroe: el elegido, con su prólogo por delante (origenes.js); sin él, una partida sin prólogo
+export function crearPartida(heroe) {
   return {
     version: 1,
+    ...origenNuevo(heroe),
     sellos: { bosque: false, cascada: false, bastion: false },
     totems: crearPuzleTotems(),
     resonancia: crearPuzleResonancia(Math.floor(Math.random() * 6)),
@@ -359,12 +368,13 @@ export function crearPartida() {
     encargos: crearEncargos(),
     favores: favoresNuevos(), // lo que piden los habitantes de la Ciudadela (favores.js)
     perro: null,         // Trufa: null (aún con Rosario), 'contigo' o 'molino'
-    hora: 14,            // hora del reino (0–24)
+    hora: ORIGENES[heroe] ? ORIGENES[heroe].hora : 14, // hora del reino (0–24)
     marca: null,         // { x, z }: destino puesto en el mapa
     jefeDerrotado: false,
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
     ...armadurasNuevas(), // grado de cada gremio, materiales y lo que viste cada héroe (armaduras.js)
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
+    porVer: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
     lugar: 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
     cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
     notas: [],
@@ -402,8 +412,10 @@ export function deserializarPartida(texto) {
     p.perro = ['contigo', 'molino'].includes(o.perro) ? o.perro : null;
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.cripta = sanearCripta(o.cripta);
+    Object.assign(p, sanearOrigen(o));
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
     sanearLugar(p, o);
+    p.porVer = Number.isInteger(o.porVer) ? o.porVer : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero
