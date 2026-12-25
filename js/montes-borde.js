@@ -55,6 +55,16 @@ export function relieveMontes(E, esc) {
     return { s: lim(s, 0, n), d: Math.hypot(x - cx, z - cz) };
   };
   const cresta = (x, z) => { const n = N.ruido(x + N.ruido(z * 0.7, x * 0.7) * 0.5, z); return 1 - Math.min(1, (Math.sqrt(n * n + 0.012) - 0.11) * 2); }; // cresta redondeada
+  // Aristas y barrancos: crestas dentro de crestas, más marcadas en lo alto (los valles se rellenan y quedan suaves)
+  const aristas = (x, z) => {
+    let s = 0, peso = 1, amp = 0.6, f = 1 / (1.25 * L);
+    const wx = x + N.ruido(x / (0.9 * L) + 3.3, z / (0.9 * L)) * L * 0.22, wz = z + N.ruido(x / (0.9 * L), z / (0.9 * L) - 6.1) * L * 0.22;
+    for (let o = 0; o < 4; o++) {
+      const c = 1 - Math.min(1, (Math.hypot(N.ruido(wx * f + o * 17.3, wz * f - o * 9.1), 0.07) - 0.07) * 1.9), v = c * c * peso;
+      s += v * amp; peso = lim(v * 1.8, 0, 1); amp *= 0.4; f *= 2.13;
+    }
+    return s;
+  };
   const altura = (x, z) => {
     const { s, d } = sitio(x, z);
     if (d <= 0) return lee(borde, s);
@@ -64,6 +74,7 @@ export function relieveMontes(E, esc) {
     const sierra = Hr * (0.52 * sube(d / L) + 0.48 * suave((d - 0.8 * L) / (2 * L)))
       + H * cfg.picos * (0.24 * suave(d / (0.9 * L)) * (cresta(x / L, z / L) - 0.4)
         + 0.85 * suave((d - 0.42 * ancho) / (0.4 * ancho)) * (0.7 * cresta(x / (3 * L) + 9.3, z / (3 * L) - 4.1) + 0.3 * cresta(x / (1.1 * L) - 2.7, z / (1.1 * L) + 5.5)))
+      + H * cfg.picos * 0.5 * suave((d - 0.12 * ancho) / (0.35 * ancho)) * (aristas(x, z) - 0.32)
       + Math.min(d * 0.16, 2.4) * N.ruido(x / 13, z / 13);
     const w = lee(seco, s);
     if (w >= 0.999) return base + sierra;
@@ -122,7 +133,7 @@ export class MontesBorde {
 
     // Malla: filas alrededor del mapa, cada vez más separadas. La primera se mete bajo el borde para que no haya rendijas
     const paso = Math.max(1, Math.ceil((r - 1) / (baja ? 128 : 256))), q = Math.floor((r - 1) / paso), n = 4 * q, filas = [-p, 0];
-    for (let d = Math.max(p * paso, 1.2), s = d; ; s *= baja ? 1.3 : 1.17, d += s) { if (d > rel.ancho - s * 0.5) { filas.push(rel.ancho); break; } filas.push(d); }
+    for (let d = Math.max(p * paso, 1.2), s = d; ; s = Math.min(s * (baja ? 1.3 : 1.17), rel.ancho / (baja ? 24 : 45)), d += s) { if (d > rel.ancho - s * 0.5) { filas.push(rel.ancho); break; } filas.push(d); }
     const F = filas.length, pos = new Float32Array((n + 1) * F * 3), col = new Float32Array((n + 1) * F * 3), c = new THREE.Color(1, 1, 1);
     const N = E.crearRuido(((t.gen && t.gen.semilla) || 1) + 555);
     for (let k = 0; k <= n; k++) {
@@ -136,6 +147,13 @@ export class MontesBorde {
         const v = 0.92 + N.fbm(x / 90, z / 90, 3) * 0.16;
         col[o3] = c.r * v; col[o3 + 1] = c.g * v; col[o3 + 2] = c.b * v;
       }
+    }
+    // Los barrancos, en penumbra, y las aristas, claras: de lejos es lo que dibuja la montaña
+    for (let f = 4; f < F - 1; f++) for (let k = 0; k <= n; k++) {
+      const Y = (ff, kk) => pos[(ff * (n + 1) + (kk + n) % n) * 3 + 1], o3 = (f * (n + 1) + k) * 3, s = filas[f + 1] - filas[f];
+      const w = Math.max(1, Math.round(s * q / (t.tam + 2 * filas[f]))), hondo = ((Y(f - 1, k) + Y(f + 1, k) + Y(f, k - w) + Y(f, k + w)) / 4 - Y(f, k)) / s;
+      const v = lim(1 - hondo * 1.5, 0.5, 1.3);
+      for (let e = 0; e < 3; e++) col[o3 + e] *= v;
     }
     const aPos = new THREE.BufferAttribute(pos, 3), aCol = new THREE.BufferAttribute(col, 3), total = new THREE.BufferGeometry(), idx = [[], [], [], []];
     for (let k = 0; k < n; k++) for (let f = 0; f < F - 1; f++) {

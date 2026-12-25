@@ -1843,6 +1843,42 @@
     return _finalizarGeoGrupo3D(THREE, P, N, U, C, B, I, maxInstancias);
   }
 
+  // Mata de orilla: hojas largas de anea que salen juntas del agua y se abren, tallos de junco y algunas espadañas
+  function crearGeometriaGrupoJuncos3D(THREE, ancho, alto, maxInstancias = 1800, opts = {}) {
+    const P = [], N = [], U = [], C = [], B = [], I = [], lejos = !!opts.esLejana, rng = makeRng(15823);
+    const nHojas = lejos ? 9 : 26, nTallos = lejos ? 3 : 10, nEsp = lejos ? 2 : 4;
+    const punto = r => { const a = rng() * Math.PI * 2, d = ancho * r * Math.sqrt(rng()); return [Math.cos(a) * d, Math.sin(a) * d, a]; };
+    for (let i = 0; i < nHojas; i++) {
+      const [bx, bz, a] = punto(0.3), [c0, c1, c2] = tonoBrizna(rng() < 0.16 ? 'seca' : 'normal', 0.72 + rng() * 0.4, [0.86, 0.94, 1.05]);
+      _empujarBrizna3D(P, N, U, C, B, I, { bx, bz, ang: a + (rng() - 0.5) * 0.9, largo: alto * (0.5 + rng() * 0.5), ancho: (lejos ? 0.085 : 0.034) * (0.8 + rng() * 0.45),
+        curva: 0.08 + rng() * rng() * 0.5, giroLat: (rng() - 0.5) * 0.15, segs: lejos ? 2 : 3, colBase: c0, colMed: c1, colPunta: c2, fase: rng() * Math.PI * 2 });
+    }
+    for (let i = 0; i < nTallos; i++) {
+      const [bx, bz, a] = punto(0.26), [c0, c1] = tonoBrizna('normal', 0.62 + rng() * 0.25, [0.75, 0.9, 1.1]), punta = tonoBrizna('seca', 0.55)[1];
+      _empujarBrizna3D(P, N, U, C, B, I, { bx, bz, ang: a, largo: alto * (0.6 + rng() * 0.35), ancho: lejos ? 0.045 : 0.014, curva: 0.04 + rng() * 0.12, giroLat: 0, segs: 2, colBase: c0, colMed: c1, colPunta: punta, fase: rng() * Math.PI * 2 });
+    }
+    const pardo = [0.075, 0.034, 0.014], pardoL = [0.14, 0.068, 0.028];
+    for (let i = 0; i < nEsp; i++) {
+      // Espadaña: tallo de tres caras (una cinta desaparecería vista de canto) y un puro de seis
+      const [bx, bz, a] = punto(0.22), alt = alto * (0.74 + rng() * 0.2), curva = 0.05 + rng() * 0.08, fase = rng() * Math.PI * 2, [c0, c1] = tonoBrizna('normal', 0.75);
+      const r = lejos ? 0.028 : 0.0125, rt = lejos ? 0.014 : 0.0065, h = 0.15, L = lejos ? 3 : 6;
+      const tubo = (caras, anillos) => {
+        const v0 = P.length / 3;
+        anillos.forEach(([t, y, rr, c], f) => {
+          const av = alt * curva * t * t, cx = bx + Math.cos(a) * av, cz = bz + Math.sin(a) * av;
+          for (let k = 0; k < caras; k++) {
+            const g = k / caras * Math.PI * 2, x = Math.cos(g), z = Math.sin(g);
+            P.push(cx + x * rr, y, cz + z * rr); N.push(x * 0.8, 0.6, z * 0.8); U.push(0.5, 0.9); C.push(...(c || (k % 2 ? pardo : pardoL))); B.push(t * 0.8, fase);
+            if (f < anillos.length - 1) { const b = v0 + f * caras + k, d = v0 + f * caras + (k + 1) % caras; I.push(b, b + caras, d, d, b + caras, d + caras); }
+          }
+        });
+      };
+      tubo(3, [[0, 0, rt, c0], [0.55, alt * 0.55, rt, c1], [1, alt + 0.01, rt * 0.8, c1]]);
+      tubo(L, [[1, alt, r], [1, alt + h / 2, r], [1, alt + h, r * 0.45]]);
+    }
+    return _finalizarGeoGrupo3D(THREE, P, N, U, C, B, I, maxInstancias);
+  }
+
   // Grupo 3D de flores silvestres: base de matas de hierba 3D + tallos curvos + corolas de pétalos 3D
   function crearGeometriaGrupoFlores3D(THREE, ancho, alto, maxInstancias = 1200, opts = {}) {
     const P = [], N = [], U = [], C = [], B = [], I = [];
@@ -2118,13 +2154,15 @@
     const esLejana = !!(opts && opts.esLejana);
     const sinFadeDistancia = !!(opts && opts.sinFadeDistancia);
     // Hierba, hierba alta, hierba de camino, flores y flora de cueva usan grupos de briznas 3D reales (sin planos recortados)
-    const esGeo3D = meta.id === 'hierba' || meta.id === 'hierbaAlta' || meta.id === 'camino' || meta.id === 'flores' || meta.id === 'hierbaCueva';
+    const esGeo3D = meta.id === 'hierba' || meta.id === 'hierbaAlta' || meta.id === 'camino' || meta.id === 'flores' || meta.id === 'juncos' || meta.id === 'hierbaCueva';
 
     let tex = null;
     let geo;
     if (esGeo3D) {
       if (meta.id === 'hierbaCueva') {
         geo = crearGeometriaGrupoFloraCueva3D(THREE, meta.anchoBase * 1.15, meta.altoBase * 1.12, maxInstancias);
+      } else if (meta.id === 'juncos') {
+        geo = crearGeometriaGrupoJuncos3D(THREE, meta.anchoBase, meta.altoBase, maxInstancias, { esLejana });
       } else if (meta.id === 'flores') {
         geo = crearGeometriaGrupoFlores3D(THREE, meta.anchoBase * (esLejana ? 1.55 : 1.16), meta.altoBase * (esLejana ? 1.12 : 1.08), maxInstancias, { esLejana });
       } else {
