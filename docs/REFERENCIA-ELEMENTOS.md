@@ -230,7 +230,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `rocas` (`true`), `rocaModo` (`'montana'` | `'piedra'` | `'polyhaven'`), `piedra` (`'auto'` o local), `rocaPolyHaven` (`''`)
   - `cantidadRocas` (`16`, 0–40), `tamMinRocas` (`0.75`), `tamMaxRocas` (`2.6`), `distribucionRocas` (`'natural'` | `'bordes'` | `'escalonada'` | `'caotica'`), `dispersionRocas` (`1.0`), `semilla` (`1`)
   - `realista` (`false`)
-- **Agua realista** (`realista: true`; WorldAPI `waterfall` con `realistic: true`): WateryJS dibuja un chorro en caída libre de un solo salto. Necesita una **pared casi vertical**: el labio se coloca en el punto más alto desde el que el agua cae sin tocar la roca y, si no quedan 3 m de salto, se ve la cascada clásica (con aviso en la consola). Hasta 260 m de la cámara.
+- **Agua realista** (`realista: true`; WorldAPI `waterfall` con `realistic: true`): un solo salto, sin escalones, que dibuja el motor, y poza de WateryJS con refracción y reflejos (solo la de la cascada realista más cercana a la cámara). Luce más en una pared casi vertical.
 - **Rápidos realistas de un río** (`realista: true` en un camino de tipo `riachuelo`; WorldAPI `paths[].realistic`; casilla en el panel del río): lámina de hasta 42 m en el tramo más cercano a la cámara (hasta 160 m), con la corriente rodeando las rocas del río. Necesita pendiente suave (14 % como mucho) y sin escalones; si no, agua clásica.
 - WateryJS solo tiene una lámina libre: se dibuja lo más cercano a la cámara, la cascada o los rápidos (a menos de 60 m del salto manda la cascada). La física no cambia.
 

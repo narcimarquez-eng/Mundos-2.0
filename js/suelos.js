@@ -490,6 +490,22 @@ float cloudShadow(vec3 p) {
 
 // opts: { calidad, montes, sombraArboles: vegetacion.sombras (js/vegetacion.js) }
 let sinHuella = null;
+// Roca mojada alrededor de las cascadas: 0 seca … 1 empapada. Baja a chorretones, más ancha cuanto más abajo
+export const MAX_MOJADAS = 4;
+const GLSL_MOJADA = `
+      uniform vec4 uMojada[${MAX_MOJADAS}];
+      float rocaMojada(vec3 p) {
+        float m = 0.0;
+        for (int i = 0; i < ${MAX_MOJADAS}; i++) {
+          vec4 c = uMojada[i];
+          float baja = c.w - p.y, d = length(p.xz - c.xy);
+          if (c.w < -9e4 || baja < -1.5 || d > c.z * 2.2) continue;
+          float r = c.z * (0.75 + 0.30 * clamp(baja / 14.0, 0.0, 1.0)) + (ruidoSuelo(vec2((p.x + p.z) * 0.8, p.y * 0.07)) - 0.5) * c.z * 0.75;
+          m = max(m, (1.0 - smoothstep(r * 0.72, r * 1.12, d)) * smoothstep(-1.5, 1.0, baja));
+        }
+        return m;
+      }`;
+
 export function materialTerreno(suelos, mezcla, esc, opts) {
   if (!sinHuella) { sinHuella = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat); sinHuella.needsUpdate = true; }
   const arb = (opts && opts.sombraArboles) || { uArbHuella: { value: null }, uArb: { value: new THREE.Vector3() } };
@@ -519,6 +535,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
     // Matas pintadas a lo lejos: tantas como hierba automática tenga el mapa (se lee en marcha: el editor la cambia)
     uMatas: { get value() { return Math.min(1, (esc.terreno.hierbaAuto || 0) * 1.3); } },
     // Nivel del mar: por encima, una franja de arena mojada (js/orilla.js). Sin mar, o helado, queda muy abajo
+    uMojada: { value: Array.from({ length: MAX_MOJADAS }, () => new THREE.Vector4(0, 0, 0, -1e5)) }, // cascadas: x, z, radio mojado, altura del labio (Escena3D._mojarParedes)
     uMar: { get value() { const a = esc.terreno.agua; return a && a.activa && !a.congelada ? a.nivel : -1e5; } },
     uReboteActivo: { value: 1 },
     uDirSol: { value: new THREE.Vector3(0.3, 0.8, 0.3) },
@@ -562,6 +579,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       vec3 tNormTri;
       float tRoughPbr;
       ${GLSL_CAPA}
+      ${GLSL_MOJADA}
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
       if (uNumCuevas > 0.5) {
@@ -898,6 +916,11 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           tMojado = (1.0 - smoothstep(tope, tope + 0.12, sobreMar)) * smoothstep(-1.2, -0.3, sobreMar);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.56, 0.52), tMojado);
         }
+        if (pared > 0.05) {
+          float moja = rocaMojada(vPosMundo) * pared;
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.53, 0.57), moja);
+          tMojado = max(tMojado, moja);
+        }
         // Sombras de las nubes en movimiento
         if (uSombraNubes > 0.01) {
           vec2 qn = q * 0.0035 + uTiempo * vec2(0.012, 0.005);
@@ -968,7 +991,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-25' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-26' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 
@@ -1027,8 +1050,9 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
       uniform float uNeblinaCalida, uBaseAltura, uHumidoLadera, uEstiloFormacion, uCapaRocaDef;
       uniform vec3 uDirSol, uRebote, uColorBrumaCalida;
       vec3 tNormPert;
-      float tRoughPbr;
+      float tRoughPbr, tMojado;
       ${GLSL_CAPA}
+      ${GLSL_MOJADA}
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
       tNormPert = vec3(0.0);
@@ -1059,7 +1083,10 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         float totR = sumR + wDef;
 
         vec3 nW = normalize(vNormMundo);
-        vec3 tri = pow(abs(nW), vec3(4.0));
+        // En el canto de una repisa la normal suavizada mira a otro lado que la cara: manda la cara, o la foto se estira
+        vec3 nGeo = normalize(cross(dFdx(vPosMundo), dFdy(vPosMundo)));
+        nGeo *= sign(dot(nGeo, nW) + 1e-5);
+        vec3 tri = pow(abs(normalize(mix(nW, nGeo, smoothstep(0.05, 0.25, 1.0 - dot(nW, nGeo))))), vec3(4.0));
         tri /= max(1e-4, tri.x + tri.y + tri.z);
 
         float escPared = uEscala * 1.38;
@@ -1207,6 +1234,8 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
           float mg = ruidoSuelo(q * 0.009 + 11.0) * 0.6 + ruidoSuelo(q * 0.018 - 4.0) * 0.4;
           diffuseColor.rgb *= mix(vec3(0.90, 0.92, 0.96), vec3(1.05, 1.03, 0.96), mg);
         }
+        tMojado = rocaMojada(vPosMundo);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.53, 0.57), tMojado);
         if (uSombraNubes > 0.01) {
           vec2 qn = q * 0.0035 + uTiempo * vec2(0.012, 0.005);
           float nn = ruidoSuelo(qn) * 0.55 + ruidoSuelo(qn * 2.3 + 5.1) * 0.3 + ruidoSuelo(qn * 5.2 - 2.7) * 0.15;
@@ -1216,7 +1245,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         if (uNubesAW > 0.5) diffuseColor.rgb *= 1.0 - 0.62 * cloudShadow(vPosMundo);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(uEstiloFormacion > 2.5 ? 0.26 : 0.92, tRoughPbr, uPbrActivo);`)
+      roughnessFactor = mix(uEstiloFormacion > 2.5 ? 0.26 : 0.92, tRoughPbr, uPbrActivo) * (1.0 - 0.45 * tMojado);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef DETALLE_ROCA
       if (uPbrActivo > 0.5) {
@@ -1291,7 +1320,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         }
       }`);
   };
-  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-09-' + estId;
+  m.customProgramCacheKey = () => 'formacion-acantilado-pbr-11-' + estId;
   return m;
 }
 

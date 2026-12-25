@@ -21,7 +21,12 @@ CAJAS = {
     'caliza_estratificada': [-1.244, -0.83, -0.848, 1.214, 0.843, 0.956], 'granito_anguloso': [-1.09, -1.402, -0.984, 1.298, 1.229, 1.062],
     'basalto_columnar': [-0.999, -1.242, -0.874, 0.961, 1.206, 0.892], 'volcanica_obsidiana': [-0.96, -1.781, -0.95, 1.14, 1.169, 0.788],
     'saliente': [-1.122, -0.831, -1.06, 0.963, 0.798, 0.873],
+    # Lienzos: trozos de pared con repisas y grietas para pegar a un acantilado (z = 0 es la pared; el filo queda enterrado)
+    'lienzo0': [-1, -1, -0.12, 1, 1, 0.24], 'lienzo1': [-1, -1, -0.12, 1, 1, 0.24],
+    # Piedras caídas al pie: pequeñas y muchas, así que con muy pocas caras
+    'cascote0': [-1.05, -0.35, -0.8, 1, 0.95, 0.85], 'cascote1': [-1, -0.3, -0.95, 1.1, 0.7, 0.8],
 }
+CARAS = {'basalto_columnar': 700, 'granito_anguloso': 1500, 'caliza_estratificada': 1500, 'lienzo': 1000, 'cascote': 130}  # triángulos
 # Cómo es cada una: proporción, planos de rotura (cuántos, a qué distancia), bulto, estratos, grietas y desgaste
 FORMAS = {
     'canto': dict(esc=(1, .86, .72), planos=4, d=(.88, .98), bulto=.1, detalle=.008, desgaste=24, golpes=0),
@@ -30,11 +35,45 @@ FORMAS = {
     'aguja': dict(esc=(.5, .55, 1.9), planos=13, d=(.6, .85), bulto=.08, detalle=.014, desgaste=3, grieta=.035, tumbados=.9, golpes=14),
     'partida': dict(esc=(1.05, .9, .8), planos=7, d=(.66, .88), bulto=.06, detalle=.011, desgaste=5, grieta=.015, raja=True, golpes=8),
     'risco': dict(esc=(.62, .55, 2.1), planos=15, d=(.5, .72), bulto=.03, estratos=(1.3, .03), detalle=.014, desgaste=2, grieta=.04, tumbados=.95, golpes=16),
-    'caliza_estratificada': dict(esc=(1.4, 1.05, 1), planos=11, d=(.64, .82), bulto=.05, estratos=(3.4, .13), detalle=.014, desgaste=2, grieta=.035, tumbados=.96, golpes=18),
-    'granito_anguloso': dict(esc=(1.24, 1.1, 1.38), planos=16, d=(.52, .78), bulto=.06, detalle=.016, desgaste=2, grieta=.05, tumbados=.45, golpes=20),
+    'cascote': dict(esc=(1, .85, .75), planos=9, d=(.6, .82), bulto=.05, detalle=.008, desgaste=2, golpes=6),
+    # bloques: tamaño de cada bloque y cuánto sobresale (grandes, pequeños)
+    'caliza_estratificada': dict(esc=(1.4, 1.05, 1), planos=9, d=(.70, .88), bulto=.07, bloques=((.9, .9, .27), .17, (.34, .34, .10), .045), detalle=.012, desgaste=2, grieta=.03, tumbados=.96, golpes=22),
+    'granito_anguloso': dict(esc=(1.24, 1.1, 1.38), planos=10, d=(.64, .86), bulto=.09, bloques=((.62, .62, .82), .20, (.27, .27, .33), .06), detalle=.014, desgaste=2, grieta=.045, tumbados=.7, golpes=26),
     'volcanica_obsidiana': dict(esc=(1.1, 1.05, 1.54), planos=24, d=(.46, .74), bulto=.08, detalle=.008, desgaste=0, grieta=.03, filo=True, golpes=30),
     'saliente': dict(esc=(1.18, .96, .86), planos=12, d=(.58, .82), bulto=.07, estratos=(2.2, .05), detalle=.014, desgaste=2, grieta=.035, golpes=16),
 }
+
+
+def fracturas(v, sem, grande, g, chico, c, giro=.16, alabeo=.10, junta=1):
+    """Cuánto sale (o se hunde, en las juntas) cada bloque de una roca cuarteada."""
+    w = v + np.c_[ruido(v, 1.3, sem + 21), ruido(v, 1.3, sem + 22), ruido(v, 1.3, sem + 23)] * alabeo
+    w = np.c_[w[:, 0], w[:, 1], w[:, 2] + w[:, 0] * giro]  # las capas buzan un poco
+    a, ja = celdas(w, grande, sem + 31)
+    b, jb = celdas(w + .37, chico, sem + 32)
+    return (a - .5) * 2 * g + (b - .5) * 2 * c - (np.clip(1 - ja / .10, 0, 1) * g * .45 + np.clip(1 - jb / .10, 0, 1) * c * .8) * junta
+
+
+def cuartear(o, v, sem, grande, g, chico, c):
+    f = v / np.linalg.norm(v, axis=1)[:, None] * [1, 1, .55]
+    poner_verts(o, v + f * fracturas(v, sem, grande, g, chico, c)[:, None])
+
+
+def lienzo(sem):
+    """Un trozo de pared de 2 × 2 (luego mide lo que se quiera): repisas, bloques salidos y grietas que mueren en los bordes."""
+    n = 340
+    x, z = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n))
+    p = np.c_[x.ravel(), np.zeros(n * n), z.ravel()]
+    i = np.arange(n * n).reshape(n, n)
+    o = objeto('lienzo', p, np.c_[i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel()])
+    alto = .035 + fracturas(p, sem, (.80, .5, .50), .10, (.40, .4, .27), .022, .22, .34, .25) + fbm(p, 1.2, sem + 3, 3) * .10
+    alto += fbm(p, 7, sem + 5, 3) * .010 - grietas(p * [1, 1, .4], 2.0, sem + 9, .05) * .05
+    r = np.maximum(np.abs(p[:, 0]), np.abs(p[:, 2])) + ruido(p, 2.6, sem + 12) * .16 + .10 * (p[:, 0] ** 2 + p[:, 2] ** 2)
+    f = np.clip((1.04 - r) / .34, 0, 1)
+    f = f * f * (3 - 2 * f)
+    p[:, 1] = -(np.maximum(alto, -.05) * f - .12 * (1 - f))
+    p[:, 2] += np.maximum(alto, 0) * f * .12
+    poner_verts(o, p)
+    return desconchar(suavizar(o, 2), 24, .14, .03, sem)
 
 
 def esculpir(clave, forma, sem):
@@ -69,7 +108,9 @@ def esculpir(clave, forma, sem):
         plano = np.linalg.norm(v[:, :2], axis=1)[:, None] + 1e-6
         v[:, :2] += v[:, :2] / plano * (sale * hondo * 2 - junta * hondo * .9)[:, None]
     poner_verts(o, v)
-    voxel(o, .024 * max(f['esc']))
+    if 'bloques' in f:
+        cuartear(o, v, sem, *f['bloques'])
+    voxel(o, (.018 if 'bloques' in f else .024) * max(f['esc']))
     suavizar(o, f['desgaste'])
     v = verts(o)
     d = fbm(v, 3.4, sem + 60, 4) * f['detalle'] - grietas(v, 1.1, sem + 70, .035) * f.get('grieta', 0)
@@ -109,13 +150,13 @@ def hacer(clave):
     limpiar()
     forma = clave.rstrip('012')
     sem = 101 + list(CAJAS).index(clave) * 13
-    o = basalto(sem) if clave == 'basalto_columnar' else esculpir(clave, forma, sem)
-    pared = clave not in ('canto', 'losa') and forma == clave
+    o = basalto(sem) if clave == 'basalto_columnar' else lienzo(sem) if forma == 'lienzo' else esculpir(clave, forma, sem)
+    pared = forma == clave or forma == 'lienzo'
     c = caja_de_three(CAJAS[clave])
     v = verts(o)
     a, b = v.min(0), v.max(0)
     poner_verts(o, (v - a) / (b - a) * (np.array(c[3:]) - c[:3]) + c[:3])  # ya a su tamaño: el suelo queda en 0
-    return rematar(o, 700 if clave == 'basalto_columnar' else 560 if pared else 720, .9, suelo=None if pared else 0.0, caja_final=c)
+    return rematar(o, CARAS.get(forma, 560 if pared else 720), .9, suelo=None if pared else 0.0, caja_final=c)
 
 
 if __name__ == '__main__':

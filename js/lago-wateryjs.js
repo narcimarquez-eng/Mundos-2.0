@@ -7,9 +7,8 @@
 // La física (nado, flotación, nivel del agua) no cambia: usa el mismo nivel plano que el lago clásico.
 //
 // Además, WateryJS tiene UNA lámina de agua libre, que se da a lo más cercano a la cámara de:
-//  · una cascada con «agua realista» (props.realista; WorldAPI waterfall.realistic): chorro en caída libre
-//    (createSpillway + createCascade) desde el labio más alto de la pared que lo deja caer sin tocar roca, y poza;
-//    en paredes tendidas (rampas) no hay salto libre y se queda la cascada clásica;
+//  · una cascada con «agua realista» (props.realista; WorldAPI waterfall.realistic): solo su poza, con refracción y
+//    reflejos; la caída, de un solo salto, la dibuja js/geo/agua.js como en cualquier otra cascada;
 //  · un río con «rápidos realistas» (camino.realista; WorldAPI paths[].realistic): tramo de ~42 m con rápidos
 //    (createRapids) cuyo campo de corriente rodea las rocas del río y deja espuma detrás.
 import * as THREE from 'three';
@@ -52,9 +51,8 @@ export function aguaTapada(b, p, alto) {
   return true;
 }
 
-let _modulo = null, _salto = null, _rapidos = null;
+let _modulo = null, _rapidos = null;
 const cargarWatery = () => (_modulo ||= import('./vendor/wateryjs/src/water.js'));
-const cargarSalto = () => (_salto ||= import('./vendor/wateryjs/src/plunge.js'));
 const cargarRapidos = () => (_rapidos ||= Promise.all([import('./vendor/wateryjs/src/rapids.js'), import('./vendor/wateryjs/src/current.js')])
   .then(([r, c]) => ({ createRapids: r.createRapids, currentMap: c.currentMap })));
 
@@ -139,32 +137,12 @@ export class LagosWatery {
     return els ? els.filter(cascadaEsRealista) : [];
   }
 
-  // Velo y poza clásicos de las cascadas. En la que dibuja WateryJS: la poza se oculta y del velo solo quedan los
-  // triángulos por encima del labio del salto libre (el agua que corre por la ladera hasta el labio)
+  // La caída la dibuja siempre el motor (js/geo/agua.js): la lámina de WateryJS es opaca y no se deshace en hilos. De la
+  // cascada activa solo se oculta la poza clásica, porque esa agua ya la pone WateryJS
   _mostrarVelos() {
-    const c = this._lamina && this._lamina.tipo === 'cascada' ? this._lamina : null;
     for (const el of this._cascadas()) {
       const g = this.e.objetos.get(el.id);
-      if (!g) continue;
-      const activa = c && el.id === c.id;
-      g.traverse(o => {
-        if (!o.userData || !o.userData.aguaCascada) return;
-        const geo = o.geometry;
-        if (o.userData.indiceOriginal !== undefined) { geo.setIndex(o.userData.indiceOriginal); delete o.userData.indiceOriginal; }
-        o.visible = true;
-        if (!activa) return;
-        const pos = geo && geo.attributes.position;
-        if (!pos || o.isPoints || !o.isMesh || (o.geometry.type === 'PlaneGeometry')) { o.visible = false; return; }
-        o.userData.indiceOriginal = geo.index;
-        const n = geo.index ? geo.index.count : pos.count, idx = geo.index ? geo.index.array : null, quedan = [];
-        const corte = c.yLabio + 0.15;
-        for (let i = 0; i < n; i += 3) {
-          const a = idx ? idx[i] : i, b = idx ? idx[i + 1] : i + 1, d = idx ? idx[i + 2] : i + 2;
-          if (Math.max(pos.getY(a), pos.getY(b), pos.getY(d)) > corte) quedan.push(a, b, d);
-        }
-        if (!quedan.length) { o.visible = false; return; }
-        geo.setIndex(quedan);
-      });
+      if (g) g.traverse(o => { if (o.userData && o.userData.pozaCascada) o.visible = el.id !== this.cascadaActiva; });
     }
   }
 
@@ -175,68 +153,14 @@ export class LagosWatery {
     return obj;
   }
 
-  // Construye el chorro (createSpillway + createCascade) con el labio y la poza que ha encontrado la cascada del motor
+  // La poza: un cuerpo de agua de WateryJS alrededor de donde cae el chorro
   async _prepararCascada(el, obj, firma) {
-    const { createSpillway, createCascade } = await cargarSalto();
-    const d = obj.userData.wateryCascada, E = window.Escenario, esc = this.e.esc;
+    const d = obj.userData.wateryCascada, r = Math.max(d.ancho * 0.92, 3.2), w = new THREE.Vector3();
     obj.updateWorldMatrix(true, false);
     const m = new THREE.Matrix4().extractRotation(obj.matrixWorld).setPosition(new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld));
-    const oy = m.elements[13], w = new THREE.Vector3();
-    const suelo = (lx, lz) => { w.set(lx, 0, lz).applyMatrix4(m); return E.alturaEn(esc, w.x, w.z) - oy; };
-    const nivel = d.yPoza;
-    // Perfil de la pared: la z (aguas abajo) donde el terreno baja de la altura y, en la columna x
-    const zPared = (x, y) => {
-      for (let z = d.zLabio - 4; z <= d.zPie + 8; z += 0.2) if (suelo(x, z) <= y) return z;
-      return d.zLabio;
-    };
-    // Labio del salto libre: el punto más alto de la pared desde el que el chorro no toca la roca al caer. Por
-    // encima sigue el velo clásico corriendo por la ladera (en una pared vertical, el labio es la cima)
-    // El labio sigue la pared en cada columna (una pared oblicua da un labio oblicuo), dentro de ±0.4·ancho
-    const labioEn = (x, yl) => {
-      const zc = zPared(0, yl) + 0.25, tope = d.ancho * 0.4;
-      return Math.max(zc - tope, Math.min(zc + tope, zPared(x, yl) + 0.25));
-    };
-    const libre = (yl, uSal, carga, ancho) => {
-      const y0 = yl + 0.71 * carga;
-      for (const x of [0, -ancho * 0.4, ancho * 0.4]) {
-        const z0 = labioEn(x, yl);
-        if (suelo(x, z0 - 0.25) < yl - 0.6 || suelo(x, z0 - 0.25) > yl + 0.6) return false; // labio en el aire o dentro de la roca
-        for (let t = 0.05; ; t += 0.05) {
-          const y = y0 - 0.5 * G * t * t, z = z0 + uSal * t;
-          if (y <= nivel + 0.4) break;
-          if (suelo(x, z) > y - 0.35) return false;
-        }
-      }
-      return true;
-    };
-    // Carga (agua sobre el labio) y anchura adaptativas: la menor carga que deja saltar al menos el 65 % de la altura;
-    // si la pared no lo permite, un chorro más estrecho; si ni así salta 2 m, se queda la cascada clásica
-    let yLabio = null, carga = 0, uSal = 0, ancho = d.ancho;
-    for (const fa of [1, 0.75, 0.55]) {
-      for (const c of [0.8, 1.2, 1.6]) {
-        const u = 1.28 * Math.sqrt(G * 0.71 * c);
-        let yl = null;
-        for (let y = d.alto; y >= nivel + 1.5; y -= 0.5) if (libre(y, u, c, d.ancho * fa)) { yl = y; break; }
-        if (yl != null && (yLabio == null || yl > yLabio + 0.4)) { yLabio = yl; carga = c; uSal = u; ancho = d.ancho * fa; }
-        if (yLabio != null && yLabio - nivel >= 0.65 * (d.alto - nivel)) break;
-      }
-      if (yLabio != null && yLabio - nivel >= 0.65 * (d.alto - nivel)) break;
-    }
-    if (yLabio == null || yLabio - nivel < 3) throw new Error('la pared no deja un salto libre (es una rampa): se queda la cascada clásica');
-    const caida = yLabio - nivel;
-    const zLabio0 = zPared(0, yLabio) + 0.25;
-    const zCae = zLabio0 + uSal * Math.sqrt(2 * (caida + 0.71 * carga) / G);
-    const spill = createSpillway({
-      seed: (d.semilla * 7919) | 0, level: nivel, stage: yLabio + carga, start: zCae - 1.1, centre: 0, width: ancho,
-      sill: () => yLabio, lip: x => labioEn(x, yLabio)
-    });
-    const filas = THREE.MathUtils.clamp(Math.round(caida * 3.2 + 30), 48, 110);
-    const lamina = createCascade({ spill, bed: suelo, center: () => 0, columns: 96, rows: filas, poolRows: 64, local: true, inletFloor: yLabio - 0.05, accelerate: false });
-    // Poza: un cuerpo de agua de WateryJS alrededor de donde cae el chorro (la lámina de la poza es corta)
-    const r = Math.max(ancho * 0.92, 3.2);
-    w.set(0, 0, zCae + 0.6).applyMatrix4(m);
-    const cuerpo = { id: 'cascada:' + el.id, minX: w.x - r, maxX: w.x + r, minZ: w.z - r, maxZ: w.z + r, shape: 'ellipse', offset: oy + nivel };
-    return { tipo: 'cascada', id: el.id, firma, lamina: enMarco(lamina, m), original: lamina, cuerpo, yLabio, carga, ancho };
+    w.set(0, 0, d.zPoza + 0.6).applyMatrix4(m);
+    const cuerpo = { id: 'cascada:' + el.id, minX: w.x - r, maxX: w.x + r, minZ: w.z - r, maxZ: w.z + r, shape: 'ellipse', offset: m.elements[13] + d.yPoza };
+    return { tipo: 'cascada', id: el.id, firma, lamina: null, original: { dispose() {} }, cuerpo };
   }
 
   // Ríos con «rápidos realistas»: el tramo más cercano a la cámara (a saltos de PASO_RAPIDOS m)

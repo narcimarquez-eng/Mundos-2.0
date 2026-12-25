@@ -375,6 +375,7 @@ function prepararNoche() {
 // Los bloques de roca que el motor pone en los acantilados son grandes (5-14 m): los que quedan delante del carril y
 // asoman por encima del suelo del robot taparían la vista, así que se hunden lo justo para quedar por debajo
 function rebajarAcantilado() {
+  if (escena.detalleAcantilado) escena.detalleAcantilado.visible = false; // los lienzos y las piedras caídas también estorbarían
   const m = escena.bloquesAcantilado;
   if (!m || !m.isInstancedMesh) return;
   if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();

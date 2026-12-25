@@ -85,6 +85,10 @@ export function geoFormacionAcantilado(estilo) {
   const clave = SEM_FORMACION[estilo] ? estilo : 'granito_anguloso';
   return geoPared(clave, SEM_FORMACION[clave], 0.35);
 }
+// Trozo de pared con repisas y grietas, de 2 × 2 y mirando a +Z, para pegar a un acantilado (js/detalle-acantilado.js)
+export function geoLienzo(variante) { return geoPared('lienzo' + (variante ? 1 : 0), 733 + (variante ? 1 : 0), 0.35); }
+// Piedra caída, de radio 1 y muy pocas caras
+export function geoCascote(variante) { return geoPared('cascote' + (variante ? 1 : 0), 757 + (variante ? 1 : 0), 0.42); }
 
 const TEX = {}, MATS = {};
 const reflejo = relieve => relieve < 1 ? 0.78 : 1; // la piedra labrada tiene caras grandes: con todo el reflejo del cielo azulea
