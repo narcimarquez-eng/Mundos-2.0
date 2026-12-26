@@ -126,6 +126,7 @@ app.get('/api/capacidades', (_req, res) => {
     tiposTerreno: core.TIPOS_TERRENO || [],
     tiposCamino: core.TIPOS_CAMINO || [],
     climas: core.CLIMAS || [],
+    vegetacionAuto: core.VEGETACION_AUTO || {},
     praderaAuto: ['hierba', 'flores', 'hierbaAlta', 'juncos', 'trigo', 'bambu'],
     interacciones: ['puerta_monumental', 'portal_magico', 'cofre_tesoro', 'monolito']
   });

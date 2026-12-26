@@ -1095,6 +1095,13 @@
   const FORMAS_VILLA = [['aldea', 'Aldea (sendas que se ramifican)'], ['calle_mayor', 'Calle mayor'], ['radial', 'Radial, con ronda'], ['anillos', 'Anillos alrededor de la plaza'], ['ladera', 'En ladera, por bancales']];
   // Todo lo que se puede elegir en `props.cfg` de un pueblo: lo publican MundoAPI.capacidades() y /api/capacidades.
   // En WorldAPI son las props de village_cluster (PUEBLO_CLAVES en js/world-api.js; un test comprueba que coinciden).
+  // Vegetación que sale sola (js/pradera.js, js/plantas-silvestres.js, js/arbustos.js): campos de esc.terreno, para quien use MundoAPI
+  const VEGETACION_AUTO = {
+    hierbaAuto: 'densidad de la hierba, 0–1 (0 = ninguna)',
+    hierbaAlto: 'altura de la hierba, 0.2–3 (1 = normal; 0.35 = césped; 1.8 = salvaje)',
+    plantasSilvestres: 'helechos, flores y gramíneas entre la hierba según el lugar, 0–1 (sin definir = 0.6)',
+    arbustos: 'enebro, coscoja, brezo, retama, avellano y majuelo en laderas, bosques y prados, 0–1 (sin definir = 0.5); no chocan'
+  };
   const OPCIONES_PUEBLO = {
     style: { valores: ESTILOS_PUEBLO.map(e => e[0]), nota: 'estilo arquitectónico' },
     size: { min: 2, max: 5, nota: 'de aldea a ciudadela' },
@@ -6733,7 +6740,7 @@
   ];
 
   const API = {
-    OPCIONES_PUEBLO, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, registrarArbolGlb,
+    OPCIONES_PUEBLO, VEGETACION_AUTO, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, registrarArbolGlb,
     mulberry32, crearAzar, crearRuido, hashTexto, clamp, lerp,
     registrarTipo, registrarPlantilla, leerRuta, escribirRuta, cfgPuebloPorDefecto, radioPueblo,
     crearVacio, crear, generarTerreno, paso, idx, xDe, aRejilla, dentro, alturaEn, sueloEn, pendienteIdx, pendienteEn, MAX_PENDIENTE_ARBOL, rangoAlturas, rangoCache, olvidarRango,
