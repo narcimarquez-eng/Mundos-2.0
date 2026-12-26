@@ -148,7 +148,7 @@ export const PRESETS_EZ_TREE = {
       start: 0.12,
       size: 3.1,
       sizeVariance: 0.45,
-      tint: 0xdce8c2,
+      tint: 0xe1c9f3,
       alphaTest: 0.45
     }
   },
@@ -312,7 +312,7 @@ export const PRESETS_EZ_TREE = {
       start: 0.10,
       size: 2.55,
       sizeVariance: 0.42,
-      tint: 0xaab998,
+      tint: 0xffe0ff,
       alphaTest: 0.44
     }
   },
@@ -322,7 +322,7 @@ export const PRESETS_EZ_TREE = {
     alto: 15.8,
     seed: 27461,
     type: 'evergreen',
-    tinteRango: ['#5f8a58', '#709c66', '#4e774a'],
+    tinteRango: ['#dfe6d0', '#f4f4e4', '#cfd9c0'],
     bark: {
       pbr: 'pine',
       tint: 0xb8a392,
@@ -353,7 +353,7 @@ export const PRESETS_EZ_TREE = {
       start: 0.10,
       size: 2.85,
       sizeVariance: 0.36,
-      tint: 0x628b5a,
+      tint: 0xb5b6ff,
       alphaTest: 0.40
     }
   },
@@ -363,8 +363,8 @@ export const PRESETS_EZ_TREE = {
     alto: 19.3,
     seed: 61903,
     type: 'conifer',
-    tinteRango: ['#5f7a4f', '#728f5d', '#4d6741'],
-    clusterColors: ['#4a633e', '#698555', '#8fa771'],
+    tinteRango: ['#dfe6d0', '#f4f4e4', '#cfd9c0'],
+    clusterColors: ['#b4c0a4', '#dfe4cf', '#ffffff'],
     bark: {
       pbr: 'pine',
       tint: 0xa89280,
@@ -395,7 +395,7 @@ export const PRESETS_EZ_TREE = {
       start: 0.10,
       size: 5.4,
       sizeVariance: 0.36,
-      tint: 0x769162,
+      tint: 0xc2c0ff,
       alphaTest: 0.30
     }
   },
@@ -405,8 +405,8 @@ export const PRESETS_EZ_TREE = {
     alto: 13.7,
     seed: 83417,
     type: 'conifer_umbrella',
-    tinteRango: ['#658052', '#7a9461', '#546d45'],
-    clusterColors: ['#516a43', '#718b5a', '#96ac76'],
+    tinteRango: ['#dfe6d0', '#f4f4e4', '#cfd9c0'],
+    clusterColors: ['#b4c0a4', '#dfe4cf', '#ffffff'],
     bark: {
       pbr: 'pine',
       tint: 0xbd9a7e,
@@ -437,7 +437,7 @@ export const PRESETS_EZ_TREE = {
       start: 0.12,
       size: 5.2,
       sizeVariance: 0.38,
-      tint: 0x7d9666,
+      tint: 0xcecaff,
       alphaTest: 0.30
     }
   }
