@@ -360,3 +360,12 @@ body.av-tactil .av-habs { display: none; }
 /* Arenas de Nahir (js/desierto-escena.js): lo que falta para que el sol dé la vuelta */
 .av-sol > i { background: linear-gradient(90deg, #d98a2a, #ffe6a0); box-shadow: 0 0 10px rgba(255,210,120,0.6); }
 .av-sol.av-llena { border-color: #ff8a5a; }
+/* Armas del arsenal (js/arsenal.js) */
+.av-arma img { aspect-ratio: 1; object-fit: contain; object-position: 50% 50%; background: radial-gradient(circle at 50% 45%, rgba(255,220,150,0.16), rgba(0,0,0,0) 70%); }
+.av-arma small { display: block; padding: 0 5px; font-size: 11px; line-height: 1.3; }
+.av-arma.av-falta { opacity: 0.82; } .av-arma.av-falta img { filter: brightness(0.62) saturate(0.6); }
+.av-arma.av-lista { border-color: #8fe07a; box-shadow: 0 0 0 1px #8fe07a, inset 0 0 12px rgba(140,230,120,0.22); } .av-arma.av-lista i { color: #a8f090; font-style: normal; font-weight: 600; }
+.av-ropero.av-armas { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+/* El hierro en la fragua (js/volcan-escena.js): del negro al blanco, con la franja en la que hay que golpear */
+.av-calor { height: 13px; } .av-calor > i { background: linear-gradient(90deg, #5a1408, #ff7a12 60%, #ffd23a); }
+.av-calor > b { position: absolute; top: -3px; bottom: -3px; border: 2px solid #ffe98a; border-radius: 4px; box-shadow: 0 0 10px rgba(255,220,90,0.7); }

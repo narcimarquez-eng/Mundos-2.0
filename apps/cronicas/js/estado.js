@@ -2,9 +2,11 @@
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
 import { armadurasNuevas, sanearArmaduras, estiloVestido, armaDe, bonos } from './armaduras.js';
+import { arsenalNuevo, sanearArsenal, aplicarArma } from './arsenal.js';
 import { recargar } from './habilidades.js';
 import { gremiosNuevos, sanearGremios } from './gremios.js';
 import { nieveNueva, sanearNieve } from './nieve.js';
+import { volcanNuevo, sanearVolcan } from './volcan.js';
 import { desiertoNuevo, sanearDesierto } from './desierto.js';
 import { sanearEntreno } from './nivel.js';
 import { sanearLugar } from './regiones.js';
@@ -100,7 +102,7 @@ export function crearEstadoJugador(guardado, heroe) {
   const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
   const esenciaMax = AJUSTES.esenciaBase, arma = armaDe(g, heroe), suyo = bonos(g, heroe), mago = arma === 'baston';
   const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (rel.includes('caliz') ? 1 : 0) + (g.frascos || 0);
-  return {
+  return aplicarArma({ // con lo que añade el arma forjada que lleve
     vida: vidaMax, vidaMax,
     estamina: estaminaMax, estaminaMax,
     esencia: Math.min(esenciaMax, g.esencia || 0), esenciaMax,
@@ -121,6 +123,7 @@ export function crearEstadoJugador(guardado, heroe) {
     multSobrecargaDura: rel.includes('cuerno') ? 1.4 : 1,
     multContra: est.multContra || AJUSTES.multContra,
     ritmo: est.ritmo || 1, alcance: est.alcance || 0, remate: est.remate || 0, espalda: est.espalda || 1, flechas: !!est.flechas, rebotes: est.rebotes || 0,
+    botin: 0,          // vida que le devuelve cada enemigo que cae
     contra: 0,         // s que queda disponible el contraataque
     viales: g.viales == null ? vialesMax : Math.min(vialesMax, g.viales),
     vialesMax,
@@ -128,7 +131,7 @@ export function crearEstadoJugador(guardado, heroe) {
     sobrecarga: 0,     // s restantes de Sobrecarga Rúnica
     iframes: 0,
     muerto: false
-  };
+  }, g, heroe);
 }
 
 // Recalcula los máximos y multiplicadores tras una reliquia, una mejora o un cambio de héroe, sin curar ni quitar de
@@ -139,7 +142,7 @@ export function recalcularJugador(j, partida, heroe) {
     j[v] = Math.max(v === 'vida' && !j.muerto ? 1 : 0, Math.min(n[max], j[v] + Math.max(0, n[max] - j[max])));
     j[max] = n[max];
   }
-  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'multHabilidad', 'multRecarga', 'arma', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela']) j[k] = n[k];
+  for (const k of ['danoExtra', 'multEspada', 'multLanza', 'multHabilidad', 'multRecarga', 'arma', 'armadura', 'costeGolpe', 'costeLanza', 'multContra', 'multCura', 'multSobrecargaDura', 'ritmo', 'alcance', 'remate', 'espalda', 'flechas', 'rebotes', 'vela', 'botin']) j[k] = n[k];
   return j;
 }
 
@@ -376,9 +379,11 @@ export function crearPartida(heroe) {
     jefeDerrotado: false,
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
     ...armadurasNuevas(), // grado de cada gremio, materiales y lo que viste cada héroe (armaduras.js)
+    arsenal: arsenalNuevo(), // armas forjadas, trofeos y colosos vencidos (arsenal.js)
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
     puertaPedida: false, // Curro ya ha contado adónde lleva la puerta de piedra
     llegada: false,      // ya se ha visto dónde está el Valle de los Gremios
+    volcan: volcanNuevo(), // la de la Fragua Honda (volcan.js)
     desierto: desiertoNuevo(), // la de las Arenas de Nahir (desierto.js)
     nieve: nieveNueva(), // la lección de Sierra Callada (nieve.js)
     entreno: {},         // qué se ha contestado al volver a entrenar: { C: 'va' | 'salta', B, A } (historia.js)
@@ -421,9 +426,9 @@ export function deserializarPartida(texto) {
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.cripta = sanearCripta(o.cripta);
     Object.assign(p, sanearOrigen(o));
-    Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
+    Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios); p.arsenal = sanearArsenal(o.arsenal, p);
     sanearLugar(p, o);
-    p.nieve = sanearNieve(o.nieve); p.desierto = sanearDesierto(o.desierto); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
+    p.nieve = sanearNieve(o.nieve); p.desierto = sanearDesierto(o.desierto); p.volcan = sanearVolcan(o.volcan); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
     p.puertaPedida = !!o.puertaPedida; p.llegada = !!o.llegada;
     p.verCap = Number.isInteger(o.verCap) ? o.verCap : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;

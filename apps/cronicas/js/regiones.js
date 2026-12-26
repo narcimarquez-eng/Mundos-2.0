@@ -9,6 +9,7 @@
 //   cofres: { id, x, z, ecos, material, n }. gente: ver js/habitantes.js; aldea dice de qué gremio habla
 import { GENTE_VALLE } from './valle.js';
 import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
+import { GENTE_VOLCAN, puertaVolcan, FRAGUAS, CALDERA, calderaAbierta } from './volcan.js';
 import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
@@ -17,9 +18,11 @@ export const MAPAS = {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
     puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Volver al reino, a la Ciudadela' }, { poi: 'puerta_nieve', a: 'nieve', texto: 'Cruzar la puerta blanca, a Sierra Callada', nombre: 'Puerta blanca', abierta: puertaNieve, dormida: 'La puerta blanca está helada. Solo se abre para quien envía un gremio' },
-      { poi: 'puerta_arena', a: 'desierto', texto: 'Cruzar la puerta dorada, a las Arenas de Nahir', nombre: 'Puerta dorada', abierta: puertaDesierto, dormida: 'La puerta dorada está cegada de arena. Solo se abre para quien envía un gremio' }],
+      { poi: 'puerta_arena', a: 'desierto', texto: 'Cruzar la puerta dorada, a las Arenas de Nahir', nombre: 'Puerta dorada', abierta: puertaDesierto, dormida: 'La puerta dorada está cegada de arena. Solo se abre para quien envía un gremio' },
+      { poi: 'puerta_fuego', a: 'volcan', texto: 'Cruzar la puerta roja, a la Fragua Honda', nombre: 'Puerta roja', abierta: puertaVolcan, dormida: 'La puerta roja quema. Solo se abre para quien envía un gremio' }],
     hogueras: [['hoguera_cruce', 'Hoguera del Cruce'], ['hoguera_mina', 'Hoguera de la Bocamina'], ['hoguera_crater', 'Hoguera del Cráter'], ['hoguera_bosque', 'Hoguera del Bosque'], ['hoguera_salon', 'Hoguera del Salón']],
     zonas: [
+      { id: 'g_ensayo', nombre: 'El Robledal Mudo', sub: 'Aquí no anidan los pájaros', x: 64, z: 208, r: 34, aire: 'bosque' },
       { id: 'g_mina', nombre: 'La Bocamina', sub: 'Abajo todavía pican', x: -76, z: -104, r: 40, aire: 'bastion' },
       { id: 'g_paso', nombre: 'El Paso de Aldric', sub: 'Aquí no pasa nadie', x: -58, z: -242, r: 42, aire: 'bastion' },
       { id: 'g_crater', nombre: 'El Cráter', sub: 'La montaña tiene fiebre', x: 55, z: -338, r: 62, aire: 'cumbre' },
@@ -34,11 +37,11 @@ export const MAPAS = {
       { id: 'torrevela', nombre: 'Torrevela', sub: 'Aldea del Gremio del Velo', x: 255, z: 5, r: 105, gremio: 'mago', aire: 'cascada' },
       { id: 'g_cruce', nombre: 'El Cruce de los Gremios', sub: 'Tres caminos y una hoguera', x: 0, z: 52, r: 58 }
     ],
-    sitios: { mina: [-76, -108], paso: [-58, -242], crater: [55, -338], espesura: [-70, 190], claro: [-46, 262], laberinto: [60, 330], orilla: [196, 224], cementerio: [156, -190], salon: [300, -290] },
+    sitios: { mina: [-76, -108], paso: [-58, -242], crater: [55, -338], espesura: [-70, 190], claro: [-46, 262], laberinto: [60, 330], orilla: [196, 224], cementerio: [156, -190], salon: [300, -290], g_huesos: [-76, -108], g_colmillos: [-70, 190], g_umbral: [196, 224] },
     bestias: [
       ['gruben', -76, -108, 3], ['gruben', -106, -76, 2], ['cerbax', -124, -150, 2], ['cerbax', 14, -196, 2], ['gruben', 32, -246, 1], ['aldric', -60, -243, 1], ['magmor', 55, -340, 1],
       ['velkara', -88, 172, 2], ['velkara', -48, 212, 2], ['velkara', 26, 196, 2], ['sporul', -112, 208, 1], ['sporul', -84, 312, 1], ['hrodulf', -46, 262, 1], ['asteron', 60, 330, 1],
-      ['nivareth', 190, 216, 2], ['nivareth', 268, 306, 1], ['sorrel', 206, 156, 2], ['sorrel', 122, -164, 2], ['sorrel', 216, -246, 2], ['morgath', 158, -190, 1], ['osric', 300, -294, 1]
+      ['nivareth', 190, 216, 2], ['nivareth', 268, 306, 1], ['sorrel', 206, 156, 2], ['sorrel', 122, -164, 2], ['sorrel', 216, -246, 2], ['morgath', 158, -190, 1], ['osric', 300, -294, 1], ['oldrun', 64, 208, 1]
     ],
     cofres: [
       { id: 'g_cofre_mina', x: -104, z: -122, material: 'hierro', n: 4, ecos: 60 }, { id: 'g_cofre_paso', x: -84, z: -278, material: 'hierro', n: 5, ecos: 80 },
@@ -54,6 +57,7 @@ export const MAPAS = {
     puertas: [{ poi: 'puerta_valle', a: 'gremios', texto: 'Volver al Valle de los Gremios' }],
     hogueras: [['hoguera_refugio', 'Hoguera del Refugio'], ['hoguera_espejo', 'Hoguera del Espejo'], ['hoguera_puerto', 'Hoguera del Puerto'], ['hoguera_glaciar', 'Hoguera del Glaciar']],
     zonas: [
+      { id: 'n_ensayo', nombre: 'La Loma de la Silla', sub: 'Un cerro que respira', x: 232, z: -136, r: 36, aire: 'nieve' },
       { id: 'n_glaciar', nombre: 'El Glaciar', sub: 'El último examen de los Doce', x: 60, z: -236, r: 56, aire: 'nieve' },
       { id: 'n_puerto', nombre: 'El Puerto', sub: ALMENARAS[2].dicho, x: -165, z: -158, r: 58, aire: 'nieve' },
       { id: 'n_dientes', nombre: 'Los Dientes', sub: ALMENARAS[1].dicho, x: 202, z: 6, r: 62, aire: 'nieve' },
@@ -66,7 +70,7 @@ export const MAPAS = {
     cierre: { ...GLACIAR, alto: 26, color: '#dff4ff', abierto: p => glaciarAbierto(p.nieve), dice: p => `El Glaciar está cerrado: enciende las tres almenaras (${p.nieve.almenaras.length}/3)` },
     bestias: [
       ['sabrak', -206, 82, 2], ['sabrak', -184, 52, 1], ['bjornheim', -140, 60, 1], ['umgorr', 204, -8, 1], ['hollow', 190, 26, 1], ['sabrak', 128, 44, 2],
-      ['bjornheim', -150, -148, 1], ['umgorr', -172, -172, 1], ['hollow', -96, -62, 1], ['sabrak', 20, -84, 2], ['bjornheim', 100, -118, 1], ['cryon', 60, -240, 1]
+      ['bjornheim', -150, -148, 1], ['umgorr', -172, -172, 1], ['hollow', -96, -62, 1], ['sabrak', 20, -84, 2], ['bjornheim', 100, -118, 1], ['cryon', 60, -240, 1], ['mammorak', 232, -136, 1]
     ],
     cofres: [
       { id: 'n_cofre_huellas', x: -92, z: 92, material: 'propio', n: 3, ecos: 60 }, { id: 'n_cofre_dientes', x: 222, z: 6, material: 'propio', n: 4, ecos: 70 },
@@ -81,6 +85,7 @@ export const MAPAS = {
     puertas: [{ poi: 'puerta_valle', a: 'gremios', texto: 'Volver al Valle de los Gremios' }],
     hogueras: [['hoguera_pozo', 'Hoguera del Pozo'], ['hoguera_garganta', 'Hoguera de la Garganta'], ['hoguera_colosos', 'Hoguera de los Colosos'], ['hoguera_nahir', 'Hoguera de Nahir'], ['hoguera_tumba', 'Hoguera de la Tumba']],
     zonas: [
+      { id: 'd_ensayo', nombre: 'El Mar que Fue', sub: 'Se fue el agua. Se quedó lo que vivía en ella', x: -32, z: 256, r: 38, aire: 'arena' },
       { id: 'd_tumba', nombre: 'La Tumba de Nekhemet', sub: 'No quiso morirse, y no lo ha hecho', x: 215, z: -216, r: 62, aire: 'arena' },
       { id: 'd_garganta', nombre: 'La Garganta', sub: RELOJES[1].dicho, x: -70, z: -190, r: 66, aire: 'arena' },
       { id: 'd_colosos', nombre: 'Los Colosos', sub: RELOJES[2].dicho, x: 115, z: 202, r: 58, aire: 'arena' },
@@ -92,13 +97,43 @@ export const MAPAS = {
     cierre: { ...TUMBA, alto: 24, color: '#ffd98a', abierto: p => tumbaAbierta(p.desierto), dice: p => `La tumba está sellada: despierta los tres relojes de sol (${p.desierto.relojes.length}/3)` },
     bestias: [
       ['ankrath', -62, 64, 2], ['zahrakan', -60, -20, 1], ['ankrath', -92, -140, 1], ['horakh', -52, -152, 1], ['zahrakan', 78, 8, 2], ['ankrath', 52, 112, 2],
-      ['horakh', 160, 44, 1], ['anhur', 196, 34, 1], ['zahrakan', 206, -6, 1], ['anhur', 150, 158, 1], ['ankrath', 186, -76, 2], ['horakh', 236, -110, 1], ['nekhemet', 215, -224, 1]
+      ['horakh', 160, 44, 1], ['anhur', 196, 34, 1], ['zahrakan', 206, -6, 1], ['anhur', 150, 158, 1], ['ankrath', 186, -76, 2], ['horakh', 236, -110, 1], ['nekhemet', 215, -224, 1], ['karkinos', -32, 256, 1]
     ],
     cofres: [
       { id: 'd_cofre_garganta', x: -46, z: -226, material: 'propio', n: 4, ecos: 80 }, { id: 'd_cofre_colosos', x: 115, z: 236, material: 'propio', n: 5, ecos: 90 },
       { id: 'd_cofre_nahir', x: 212, z: 34, material: 'propio', n: 4, ecos: 80 }, { id: 'd_cofre_tumba', x: 243, z: -232, material: 'propio', n: 5, ecos: 100 }
     ],
     poni: { x: -160, z: 30 }, gente: GENTE_DESIERTO
+  },
+
+  // La lección del grado A (volcan.js; la enseña js/volcan-escena.js)
+  volcan: {
+    nombre: 'La Fragua Honda', sub: 'Se fueron todos, menos uno', blueprint: '../mundo/la-fragua-honda.blueprint.json', nivel: 'La lección del fuego',
+    llega: 'Sigue la calzada hasta el Yunque Frío', centro: [-160, 40], vista: { x: 20, z: 0, r: 180, alto: 60 },
+    puertas: [{ poi: 'puerta_valle', a: 'gremios', texto: 'Volver al Valle de los Gremios' }],
+    hogueras: [['hoguera_yunque', 'Hoguera del Yunque Frío'], ['hoguera_fuelle', 'Hoguera del Fuelle'], ['hoguera_ciega', 'Hoguera de la Garganta'], ['hoguera_colada', 'Hoguera de la Colada'], ['hoguera_naves', 'Hoguera de las Naves'], ['hoguera_caldera', 'Hoguera de la Caldera']],
+    zonas: [
+      { id: 'v_ensayo', nombre: 'La Explanada del Ensayo', sub: 'Algo respira hierro aquí debajo', x: -176, z: -150, r: 40, aire: 'arena' },
+      { id: 'v_caldera', nombre: 'La Caldera', sub: 'Un martillo, y nadie que lo pare', x: 200, z: -196, r: 62, aire: 'arena' },
+      { id: 'v_ciega', nombre: 'La Fragua Ciega', sub: FRAGUAS[1].dicho, x: -60, z: -176, r: 56, aire: 'arena' },
+      { id: 'v_fuelle', nombre: 'La Fragua del Fuelle', sub: FRAGUAS[0].dicho, x: -40, z: 168, r: 50, aire: 'arena' },
+      { id: 'v_colada', nombre: 'La Fragua de la Colada', sub: FRAGUAS[2].dicho, x: 170, z: 128, r: 50, aire: 'arena' },
+      { id: 'v_naves', nombre: 'Las Naves', sub: 'Aquí guardaban los moldes', x: 172, z: 20, r: 50, aire: 'arena' },
+      { id: 'v_rio', nombre: 'El Río de Fuego', sub: 'No se nada', x: 32, z: 40, r: 74, aire: 'arena' },
+      { id: 'v_yunque', nombre: 'El Yunque Frío', sub: 'Lo único que se apagó', x: -160, z: 44, r: 66, aire: 'arena' }
+    ],
+    sitios: { caldera: [200, -176] },
+    cierre: { ...CALDERA, alto: 24, color: '#ff8a4a', abierto: p => calderaAbierta(p.volcan), dice: p => `La caldera arde demasiado: forja los tres eslabones para cerrar el fuelle (${p.volcan.fraguas.length}/3)` },
+    bestias: [
+      ['demonio_lagarto', -96, 104, 2], ['demonio_salamandra', -20, 128, 2], ['durgrim', -40, 156, 1], ['demonio_salamandra', -92, -72, 2], ['demonio_lagarto', -58, -142, 1], ['durgrim', -60, -164, 1],
+      ['demonio_lagarto', 0, -10, 2], ['demonio_salamandra', 92, 40, 2], ['demonio_toro', 118, -10, 1], ['demonio_lagarto', 186, 46, 1], ['demonio_salamandra', 176, 92, 1], ['durgrim', 170, 116, 1], ['demonio_toro', 214, 100, 1],
+      ['demonio_toro', 176, -66, 1], ['demonio_lagarto', 214, -84, 2], ['brontes', 200, -204, 1], ['ferrum', -176, -150, 1]
+    ],
+    cofres: [
+      { id: 'v_cofre_fuelle', x: -58, z: 194, material: 'propio', n: 5, ecos: 100 }, { id: 'v_cofre_ciega', x: -44, z: -210, material: 'propio', n: 5, ecos: 100 },
+      { id: 'v_cofre_naves', x: 190, z: 12, material: 'propio', n: 5, ecos: 110 }, { id: 'v_cofre_caldera', x: 226, z: -214, material: 'propio', n: 6, ecos: 140 }
+    ],
+    poni: { x: -170, z: 30 }, gente: GENTE_VOLCAN
   }
 };
 

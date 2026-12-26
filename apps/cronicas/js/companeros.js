@@ -1,6 +1,8 @@
 // Los otros tres héroes en el reino: dónde aparecen al recuperar un Sello, cómo esperan en la plaza y la escena en la que se
 // juntan los cuatro. Quién es quién y qué dicen, en origenes.js. G: el juego (ModoAventura).
 import { cargarModelo, ModeloAnimado } from './modelos.js';
+import { piezas } from './arsenal.js';
+import { traerPiezas, Manos } from './arsenal-escena.js';
 import { modeloDe } from './armaduras.js';
 import { unidos, dichoCompanero, NOMBRE, VOZ_HEROE, ORIGENES, encuentroPendiente, contarEncuentro } from './origenes.js';
 import { RONDA, COMPAS_FINAL, escenaCuatro } from './escenas.js';
@@ -16,7 +18,7 @@ export class Companeros {
   // Deja en el mundo a los que se han unido y no se manejan. Los modelos llegan de uno en uno, con el juego en marcha
   sincronizar() {
     const G = this.G, p = G.partida; if (!p) return;
-    const quieren = unidos(p).filter(k => k !== G.personaje);
+    const quieren = unidos(p).filter(k => k !== G.personaje); for (const c of this.lista) this._armar(c);
     for (const c of [...this.lista]) if (!quieren.includes(c.id) || c.clave !== modeloDe(p, c.id)) this._quitar(c);
     for (const k of quieren) this._cola = this._cola.then(async () => { const d = await this.traer(k); if (d && !this.lista.some(c => c.id === k) && G.partida === p && G.personaje !== k && unidos(p).includes(k)) { const s = PUESTO[k]; this.poner(k, s.x, s.z, hacia(s.x, s.z, s.mira), d); } }).catch(() => {});
   }
@@ -30,9 +32,14 @@ export class Companeros {
     const G = this.G, clave = modeloDe(G.partida, id); this._quitar(this.lista.find(c => c.id === id));
     const m = new ModeloAnimado(datos), y = G.E.alturaEn(G.esc, x, z);
     m.raiz.position.set(x, y, z); m.raiz.rotation.y = yaw; m.raiz.userData.recorte = RECORTE; m.reproducir('Idle'); m.actualizar(Math.random() * 3); G.scene.add(m.raiz);
-    const c = { id, clave, x, z, y, yaw, yaw0: yaw, m }; this.lista.push(c); return c;
+    const c = { id, clave, x, z, y, yaw, yaw0: yaw, m, manos: null }; this.lista.push(c); this._armar(c); return c;
   }
-  _quitar(c) { if (!c) return; this.G.scene.remove(c.m.raiz); c.m.destruir(); this.lista.splice(this.lista.indexOf(c), 1); }
+  // El arma que se le haya elegido en el arsenal
+  _armar(c) {
+    const pz = piezas(this.G.partida, c.id), k = pz ? pz.t + pz.tipo : ''; if ((c.arma || '') === k) return; c.arma = k;
+    traerPiezas(pz).then(d => { if (c.arma !== k || !this.lista.includes(c)) return; if (c.manos) c.manos.quitar(); c.manos = d ? new Manos(c.m, d) : null; });
+  }
+  _quitar(c) { if (!c) return; if (c.manos) c.manos.quitar(); this.G.scene.remove(c.m.raiz); c.m.destruir(); this.lista.splice(this.lista.indexOf(c), 1); }
   quitarTodos() { this.enMarcha = false; while (this.lista.length) this._quitar(this.lista[0]); }
   _mover(c, x, z, yaw) { c.x = x; c.z = z; c.y = this.G.E.alturaEn(this.G.esc, x, z); c.yaw = c.yaw0 = yaw; c.m.raiz.position.set(x, c.y, z); c.m.raiz.rotation.y = yaw; }
 
@@ -53,7 +60,7 @@ export class Companeros {
       const dx = J.x - c.x, dz = J.z - c.z, d = Math.hypot(dx, dz), s = PUESTO[c.id];
       if (d > 75 && !cine && (c.x !== s.x || c.z !== s.z)) this._mover(c, s.x, s.z, hacia(s.x, s.z, s.mira)); // cuando nadie mira, vuelve a la plaza
       if (d > 130 && !cine) continue;
-      const g = (d < 6 && !cine ? Math.atan2(dx, dz) : c.yaw0) - c.yaw; c.yaw += Math.atan2(Math.sin(g), Math.cos(g)) * (1 - Math.exp(-4 * dt)); c.m.raiz.rotation.y = c.yaw; c.m.actualizar(dt);
+      const g = (d < 6 && !cine ? Math.atan2(dx, dz) : c.yaw0) - c.yaw; c.yaw += Math.atan2(Math.sin(g), Math.cos(g)) * (1 - Math.exp(-4 * dt)); c.m.raiz.rotation.y = c.yaw; c.m.actualizar(dt); if (c.manos) c.manos.actualizar(dt);
       if (d < 0.75 && Math.abs(J.y - c.y) < 2) { const k = 0.75 / (d || 1); J.x = c.x + (d ? dx * k : 0.75); J.z = c.z + dz * k; }
     }
   }

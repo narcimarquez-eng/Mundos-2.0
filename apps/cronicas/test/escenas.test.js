@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert'), path = requi
 const js = f => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
 test('cada capítulo tiene su escena, y el final también', async () => {
   const { ESCENAS, escenaDe, PLAZA, LLEGADAS, escenaLlegada, MAESTROS_FINAL, escenaFinal, escenaCuatro, COMPAS_FINAL, RONDA, duracion } = await js('escenas.js'), { GREMIOS } = await js('gremios.js'), { MAPAS } = await js('regiones.js'), { CAPITULOS } = await js('historia.js'), { VECINOS } = await js('encargos.js');
-  assert.deepStrictEqual(Object.keys(ESCENAS).sort(), [...CAPITULOS.keys()].map(String).concat('arco', 'cryon', 'cuatro', 'doce', 'final', 'gromak', 'nekhemet', 'ondina', 'raigon', 'velador').sort());
+  assert.deepStrictEqual(Object.keys(ESCENAS).sort(), [...CAPITULOS.keys()].map(String).concat('arco', 'brontes', 'cryon', 'cuatro', 'doce', 'final', 'gromak', 'nekhemet', 'ondina', 'raigon', 'velador').sort());
   for (const [k, planos] of Object.entries({ ...ESCENAS, ...Object.fromEntries(Object.keys(GREMIOS).map(c => ['llegada-' + c, escenaLlegada('gremios', c)])), maestros: Object.values(MAESTROS_FINAL).map(m => m.plano) })) {
     const total = planos.reduce((s, p) => s + duracion(p.texto), 0);
     assert.ok(total < (k === 'final' ? 36 : 24), `la escena ${k} dura ${total.toFixed(1)} s`);

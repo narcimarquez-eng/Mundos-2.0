@@ -31,6 +31,8 @@ otro conjunto), `sin` (lo que se le quita), `arma` (número del arma en el estud
 componen con `13000 1024` y Gromak con `36000 2048`; sus clips llevan los nombres del juego (`Idle`, `Walk`, `Attack`, `Hit`, `Death`) y el
 golpe se dice en `MODELOS` con `golpe` (fracción del clip en que da el arma).
 
+`componer.mjs` deja el arma y el escudo en materiales aparte (`Arma`, `Escudo`), para que el juego pueda cambiarlos por los de `../armas` (`js/arsenal-escena.js`).
+
 El estudio saca el cuerpo rígido, por piezas (los héroes y los orcos), o con piel flexible (los conjuntos): `componer.mjs` entiende las dos cosas y se para si
 algún miembro sale sin nada pegado. `test/modelos-heroes.test.js` lo comprueba también en los `.glb` del juego.
 

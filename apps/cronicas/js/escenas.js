@@ -95,6 +95,11 @@ export const ESCENAS = {
     { de: [246, -184, 12], a: [238, -192, 8], mira: [215, -224, 3], texto: 'Cuarenta vinieron a encerrarlo. Veintiocho siguen aquí, debajo de esta arena.' },
     { de: [221, -206, 2.4], a: [219, -210, 1.8], mira: [215, -224, 3.2], texto: 'Nekhemet, faraón de Nahir. La arena es suya. La piedra, no.' }
   ],
+  // La caldera, al acercarse a Brontes (volcan-escena.js)
+  brontes: [
+    { de: [230, -166, 13], a: [222, -174, 9], mira: [200, -204, 3], texto: 'Le mandaron hacer una coraza. Nadie le dijo que con una bastaba.' },
+    { de: [206, -186, 2.4], a: [204, -190, 1.8], mira: [200, -204, 3.4], texto: 'Brontes, el forjador. Mira el agua, y espera a que se apague.' }
+  ],
   // Las doce hogueras encendidas (de noche; doce.js)
   doce: [
     { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },
@@ -145,6 +150,11 @@ export const LLEGADAS = {
     { de: [-236, 60, 26], a: [-214, 54, 15], mira: [-120, 40, 4], texto: 'Las Arenas de Nahir. Los gremios mandaron aquí a cuarenta. Volvieron doce.' },
     { de: [70, 160, 20], a: [84, 172, 12], mira: [115, 205, 5], texto: 'Tres relojes de sol contaban sus guardias. Se pararon la noche de la grieta.' },
     { de: [-150.6, 35.2, 3], a: [-147.6, 42, 1.75], mira: [-143.4, 45.6, 1.5], quien: 'zulema', texto: '«Otro par de botas en mi arena. Bebe algo, y te cuento cómo se queda uno quieto».' }
+  ],
+  volcan: [
+    { de: [-236, 64, 28], a: [-214, 58, 16], mira: [-60, 30, 6], texto: 'La Fragua Honda. Aquí forjaron los tres gremios la coraza del Guardián Colosal.' },
+    { de: [-14, 74, 16], a: [0, 60, 10], mira: [40, 20, 1], texto: 'Cuando acabaron, apagaron y se fueron. Alguien no se enteró.' },
+    { de: [-160.6, 35.2, 3], a: [-157.6, 42, 1.75], mira: [-153.6, 45.4, 1.5], quien: 'candela', texto: '«Pisa donde piso yo. Ven al fuego, que este es de los buenos, y te cuento».' }
   ]
 };
 

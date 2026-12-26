@@ -48,6 +48,8 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 **Directo a las Arenas de Nahir (el desierto):** `apps/cronicas/?desierto`, igual.
 
+**Directo a la Fragua Honda (el volcán):** `apps/cronicas/?volcan`, igual.
+
 ## Controles
 
 | Tecla | Acción |
@@ -252,11 +254,11 @@ Los encargos de los vecinos y la misión principal son una sola historia, en nue
 | I · El pan del valle | Curro y sus sacos → **Runa de Savia** → primera mejora en la forja → los tótems → **Raigón** → Sello del Bosque |
 | II · La puerta de piedra | Curro cuenta adónde lleva la puerta que ha encendido el Sello → cruzarla → alistarse → **el primer contrato** de un gremio, con su armadura |
 | III · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → los cristales → **Ondina** → Sello de la Cascada |
-| IV · El invierno de los Doce ⚒️ | De vuelta al valle: el maestro manda a **Sierra Callada** → Sabina, tres almenaras y **Cryon** → se forja el **grado C** |
+| IV · El invierno de los Doce ⚒️ | De vuelta al valle: el maestro manda a **Sierra Callada** → Sabina, tres almenaras y **Cryon** → un **arma de grado C** → la armadura del **grado C** |
 | V · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
-| VI · Los que no volvieron ⚒️ | El segundo contrato del gremio, para dar descanso a uno de los suyos → **las Arenas de Nahir**: Zulema, tres relojes de sol y **Nekhemet** → el **grado B** |
+| VI · Los que no volvieron ⚒️ | El segundo contrato del gremio, para dar descanso a uno de los suyos → **las Arenas de Nahir**: Zulema, tres relojes de sol y **Nekhemet** → un arma y la armadura de **grado B** |
 | VII · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
-| VIII · Lo que callan los gremios ⚒️ | El tercer contrato, con el señor del gremio → **la marca**, que abre la cúpula de la cumbre → el **grado A** |
+| VIII · Lo que callan los gremios ⚒️ | El tercer contrato, con el señor del gremio → **la marca**, que abre la cúpula de la cumbre → **la Fragua Honda**: Candela, tres fraguas y **Brontes** → un arma y la armadura de **grado A** |
 | IX · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
 
 **Los capítulos ⚒️ son de entrenamiento** (`entreno` en `CAPITULOS`): cada grado de armadura llega con uno, después de una prueba que ha
@@ -343,7 +345,7 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
 - **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D, y todos los héroes de ese gremio se lo ponen; los demás los forja el
-  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y además el C pide la lección de la nieve, y el B, la de la arena (`LECCIONES` en `js/gremios.js`). Lo recién forjado se lleva puesto. El SR pide además los tres señores vencidos. Lo que mejora cada grado
+  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y además el C pide la lección de la nieve, el B, la de la arena, y el A, la del fuego (`LECCIONES` en `js/gremios.js`). Lo recién forjado se lleva puesto. El SR pide además los tres señores vencidos. Lo que mejora cada grado
   depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.
 - **Viajar recarga la página**: dos mundos a la vez no caben en la memoria de una tableta. `partida.lugar` dice en qué mapa estás y
   `partida.sitios` guarda lo de los demás (posición, hogueras, marca y zonas vistas).
@@ -370,6 +372,49 @@ eran doce: los gremios habían mandado allí a cuarenta. La nieve enseña a no p
 - Otro mapa con su lección: sus reglas (como `desierto.js`), su `Modo…` (hereda de `ModoRegion`) en `js/main.js`, su entrada en `MAPAS` y en `PIDE`, y
   en `LECCIONES` y `LECCION` (`js/gremios.js`); lo que pide su grado, en `faltaForja`. El recinto cerrado hasta ganárselo es el `cierre` de `MAPAS`.
   Pruebas: `test/desierto.test.js`.
+
+### La Fragua Honda (`js/volcan.js`, `js/volcan-escena.js`, `js/rojo.js`)
+
+Quinto mapa (640 m), por la puerta roja del valle, con el tercer contrato hecho. Es la lección del grado A: aquí forjaron los gremios la coraza del
+Guardián Colosal. La nieve enseña a no pararse, la arena a no ceder el sitio y el fuego, a esperar el momento:
+
+- **Lo que está al rojo** (`rojo` en `BESTIAS`, `js/rojo.js`): quema a quien le pega de cerca y aguanta mucho. Mojado se queda frío unos segundos: no quema y
+  se parte. Se moja volcando una de las **cubas de temple** (`CUBAS`), con E o haciendo que un enemigo la rompa de un golpe. Se llenan solas.
+- **Tres fraguas** (`FRAGUAS`): vencido su capataz, se forja un eslabón: el hierro sube de color y hay que golpear tres veces **en amarillo** (`HIERRO`).
+  Pronto no se mueve; tarde, se pasa y hay que volver a calentarlo. Con las tres se queda sin aire la caldera.
+- **Brontes** pelea al rojo: hay que llevarlo hasta las cubas. La **lava** quita un poco de vida, igual con cualquier armadura, y devuelve al último sitio seguro.
+- `ModoVolcan` hereda de `ModoRegion`. Pruebas: `test/volcan.test.js`.
+
+### Las armas (`js/arsenal.js`, `js/arsenal-escena.js`)
+
+Veinte familias de armas, cuatro por grado (`FAMILIAS`), con una pieza para cada manera de pelear: espada con escudo, mandoble, hojas, bastón y arco. Una
+familia vale para los cuatro héroes; cada uno empuña la suya. El grado da daño (`DANO`) y cada familia tiene su `rasgo`. Se consiguen de cuatro maneras:
+
+| Cómo | Cuáles |
+|---|---|
+| Al alistarse | Recluta (D) |
+| Forjándolas (`pide`): los enemigos sueltan seis clases de **trofeos** (`SUELTA`), y cualquier armero las hace con ellos y con ecos | tres de D, tres de C, tres de B, dos de A y dos de SR |
+| Quitándosela a un **coloso** | Cruzado (C), Glaciar (B), Tormenta (A), Dragón Soberano (SR) y, con los cuatro vencidos, Vacío (SR) |
+| En la **Cripta de los Doce** | Carmesí (B), que lleva Urzog y también se puede forjar, y Cristal Nocturno (A), en la cámara del tesoro. A quien ya pasó por allí se le dan al volver a bajar |
+
+- En los capítulos IV, VI y VIII el arma va **antes** que la armadura (`arma` en `js/historia.js`); vale cualquiera de ese grado o mejor, venga de donde venga, y quien ya tiene la armadura no la necesita. La guía
+  dice qué cazar y dónde (`armaQueToca` en `js/gremios.js`, `_caza` en `js/expedicion.js`). Un arma va, como mucho, un grado por delante de la armadura.
+- El modelo del héroe lleva su arma en un material aparte (`Arma` y `Escudo`): `Manos` la oculta y pone la forjada en la mano. Un conjunto nuevo tiene que salir así de `herramientas/heroes/componer.mjs`.
+- Las piezas salen de Armaduras-glb con `herramientas/armas/hornear.mjs`, y sus fotos del menú, con `fotos.mjs`. Otra familia: su nombre en `TEMAS`, sus archivos y una entrada en `FAMILIAS`.
+
+### Los colosos (`js/colosos.js`, `js/colosos-ia.js`)
+
+Uno por mapa, de 7 a 12 m, con un arma clavada en el lomo. Son opcionales y duermen medio enterrados hasta que alguien se acerca. De pie casi no notan los golpes; los
+seguidos los hacen caer de rodillas (`RODILLA`), y entonces duele. Barren, pisan, hacen llover rocas y saltan sobre quien se aleja.
+
+| Coloso | Dónde | Grado que pide | Arma |
+|---|---|---|---|
+| Oldrun | Valle de los Gremios | D | Cruzado (C) |
+| Mammorak | Sierra Callada | C | Glaciar (B) |
+| Karkinos | Arenas de Nahir | B | Tormenta (A) |
+| Ferrum | La Fragua Honda | A | Dragón Soberano (SR) |
+
+Otro coloso: su entrada en `COLOSOS`, su ficha con `coloso`, `arma` y `lomo` en `BESTIAS`, su sitio en `bestias` y su zona (`…_ensayo`) en `MAPAS` y en `PIDE`. Pruebas: `test/arsenal.test.js`.
 
 ### Ampliarlo
 
@@ -541,6 +586,9 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `nivel.js` | Qué grado de armadura pide cada zona y cuánto más duro es ir con menos. Lógica pura (`test/nieve.test.js`) |
 | `nieve.js`, `nieve-escena.js` | Sierra Callada: reglas (lógica pura) y escena |
 | `desierto.js`, `desierto-escena.js` | Arenas de Nahir: reglas (lógica pura) y escena |
+| `volcan.js`, `volcan-escena.js`, `rojo.js` | La Fragua Honda: reglas (lógica pura), escena y enemigos al rojo |
+| `arsenal.js`, `arsenal-escena.js` | Armas por grado: trofeos, recetas y lo que cambia cada una (lógica pura), y el arma en la mano |
+| `colosos.js`, `colosos-ia.js` | Colosos: reglas (lógica pura) y comportamiento |
 | `historia.js` | Los nueve capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |

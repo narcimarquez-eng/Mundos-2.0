@@ -11,11 +11,15 @@ import { BESTIAS, nombreBestia } from './bestiario.js';
 import { GREMIOS, SECRETOS, LECCIONES, hechos, jefesVencidos, cumplido, contratoDe, avanzarContratos, pasoValle } from './gremios.js';
 import { CAPITULOS, rotulo, pasoActual, diario } from './historia.js';
 import { LLEGADAS, escenaLlegada } from './escenas.js';
-import { CLASES, MATERIALES, claseDe, ganarMaterial, nivelGrado } from './armaduras.js';
+import { CLASES, MATERIALES, claseDe, ganarMaterial, nivelGrado, armaDe } from './armaduras.js';
 import { panelArmeria, panelMaestro, textoMateriales } from './gremios-escena.js';
 import { MapaReino } from './mapa.js';
 import { VOCES, tramo } from './ciudadanos.js';
 import { DIFICULTADES } from './dificultad.js';
+import { avisoGrado } from './nivel.js';
+import { COLOSOS, colosoDe } from './colosos.js';
+import { traerArma } from './arsenal-escena.js';
+import { caeColoso, colosoVencido, nombreArma, resumenArsenal, SUELTA, TROFEOS } from './arsenal.js';
 
 // Lo que solo existe en el reino (la Cripta, los vecinos, los favores…), aquí no hace nada
 const inerte = fijos => class { constructor() { return new Proxy({ ...fijos }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && k !== 'then' ? () => null : undefined) }); } };
@@ -85,9 +89,12 @@ export class ModoRegion extends ModoAventura {
   _lugar() { return this.ctx.lugar; }
   _mapa() { return { ruta: new URL(this.R.blueprint, import.meta.url).href, id: 'aventura-cronicas-' + this.ctx.lugar, cargando: this.R.nombre + '…', titulo: this.R.nombre, despierta: 'Despiertas junto a la puerta' }; }
   // solo lo de aquí: el héroe, el poni, sus enemigos y quienes dirigen los gremios
-  _pedirModelos() { return cargarModelos(null, [this._vestido, 'poni', ...this._listaTipos, ...this.R.gente.filter(h => h.viste).map(h => 'conjunto_' + h.viste)].filter(k => MODELOS[k]), false); }
+  async _pedirModelos() {
+    const c = colosoDe(this.ctx.lugar), [m, arma] = await Promise.all([this._modelosRegion(), c && traerArma(COLOSOS[c].arma, 'mandoble')]); this._armaColoso = arma; return m; // la que lleva clavada, lista desde el principio
+  }
+  _modelosRegion() { return cargarModelos(null, [this._vestido, 'poni', ...this._listaTipos, ...this.R.gente.filter(h => h.viste).map(h => 'conjunto_' + h.viste)].filter(k => MODELOS[k]), false); }
   _piezas() { this.ctx.getEsc()._mapaCronicas = this.ctx.lugar; return { Mundo: MundoRegion, ...QUIETOS }; }
-  _muestras(g) { g.add(efectosBestias(this.enemigos).muestra(this._listaTipos)); this._ponerMaestros(); }
+  _muestras(g) { if (this._armaColoso) { const o = this._armaColoso.clone(); o.position.set(0, -500, 0); g.add(o); } g.add(efectosBestias(this.enemigos).muestra(this._listaTipos)); this._ponerMaestros(); }
   _trasMuestras() { this.enemigos.habilidades.recoger(); }
   _zona(x, z) { return zonaDe(this.ctx.lugar, x, z); }
   _inicioPoni() { return this.R.poni; }
@@ -104,10 +111,11 @@ export class ModoRegion extends ModoAventura {
   _poblarEnemigos() {
     this.enemigos.quitarTodos(); this.fijado = null; this.jefe = null;
     for (const [tipo, x, z, n] of this.R.bestias) {
-      if (!this.enemigos.modelos[tipo] || (BESTIAS[tipo].jefe && this._jefeCaido(tipo))) continue;
+      if (!this.enemigos.modelos[tipo] || (BESTIAS[tipo].jefe && this._yaCayo(tipo))) continue;
       for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + x, r = n > 1 ? 3.4 : 0; this.enemigos.crear(tipo, x + Math.cos(a) * r, z + Math.sin(a) * r, {}); }
     }
   }
+  _yaCayo(tipo) { return BESTIAS[tipo].coloso ? colosoVencido(this.partida, tipo) : this._jefeCaido(tipo); }
   _jefeCaido(tipo) { return Object.keys(GREMIOS).some(c => GREMIOS[c].contratos.some((k, i) => k.pide.tipo === tipo && (hechos(this.partida, c) > i || (contratoDe(this.partida, c) === k && cumplido(this.partida, c))))); }
   _poblarNoche() {}
   _bestiaMuerta(e) {
@@ -120,7 +128,22 @@ export class ModoRegion extends ModoAventura {
       this.audio.sello(); this.hud.region('Contrato cumplido', a.contrato.nombre); this.hud.destelloObjetivo();
       setTimeout(() => { if (this.activo) this.hud.aviso(`Vuelve con ${G.maestro.corto} a ${G.nombre}`, 3.4); }, 3200);
     }
+    if (e.def.coloso) this._colosoCaido(e);
     if (e.def.jefe || e.def.suelta[1] > 1) this.guardar();
+  }
+
+  // ---- Colosos (colosos.js) ----
+  _sucesoColoso(e, que) {
+    const C = COLOSOS[e.tipo], di = (t, d = 3) => this.hud.aviso(t, d);
+    if (que === 'despierta') { this.enemigos.duelo = e; this._desmontar(); this.hud.region(C.nombre, C.ruge); this.audio.setAmbiente({ tension: 1 }); const pide = avisoGrado(this.partida, C.pide); setTimeout(() => { if (this.activo && !e.muerto) di(pide || 'De pie es duro como el sitio donde lo enterraron. No pares de darle hasta que doble la rodilla', 4.6); }, 3600); }
+    else if (que === 'rodilla') { this.hitStop = 0.14; di('¡Ha doblado la rodilla! Ahora', 2.2); }
+    else if (que === 'vuelve') { this.enemigos.duelo = null; this.audio.setAmbiente({ tension: 0 }); this.hud.jefe(null); di(`${C.corto} vuelve a tumbarse`); }
+  }
+  _colosoCaido(e) {
+    const C = COLOSOS[e.tipo], p = this.partida, l = caeColoso(p, e.tipo), r = resumenArsenal(p);
+    this.enemigos.duelo = null; this.audio.setAmbiente({ tension: 0 }); this.hud.region(`${C.corto} descansa`, `Le arrancas del lomo ${nombreArma(C.arma, armaDe(p, this.personaje)).replace(/^./, c => c.toLowerCase())}`);
+    this._estrenarArmas(l, 4800);
+    setTimeout(() => { if (this.activo && r.colosos < 4) this.hud.aviso(`Colosos vencidos: ${r.colosos} de 4`, 3); }, 5000 + l.length * 5400);
   }
 
   // La cortina del recinto: qué falta para abrirla, y la cámara cuando se abre. dy, dz: desde dónde mira
@@ -200,8 +223,14 @@ export class ModoRegion extends ModoAventura {
     const q = a.paso.texto(p);
     return { clase: '', va: 'puerta', cap: a.cap, texto: `Vuelve al reino por la puerta de piedra. ${q}`, aparte: s ? `Si quieres: ${s.texto[0].toLowerCase()}${s.texto.slice(1)}` : '' };
   }
+  // Lo que se caza para un arma (arsenal.js), en los mapas de las lecciones: null si no toca o no está aquí
+  _caza() { const p = this.partida, a = pasoActual(p), s = pasoValle(p, this.personaje, !p.libre && a && a.cap.entreno); return s && s.caza && TROFEOS[s.caza].caza === this.ctx.lugar ? { ...s, va: 'caza', cap: null } : null; }
   _destino() {
     const s = this._paso(); if (!s) return null;
+    if (s.caza) {
+      const J = this.jugador.pos, q = this.R.sitios && this.R.sitios[s.va]; if (s.va === 'caza' || (q && Math.hypot(q[0] - J.x, q[1] - J.z) < 90)) { const e = this.enemigos.masCercano(J, s.va === 'caza' ? 999 : 90, e => (SUELTA[e.tipo] || [])[0] === s.caza && !e.def.coloso); if (e) return { x: e.pos.x, z: e.pos.z, icono: '⚔' }; }
+      if (s.va === 'caza') return null; if (q) return { x: q[0], z: q[1], icono: '⚔' };
+    }
     if (s.va === 'puerta') { const q = this.mundo.poi(this.R.puertas[0].poi); return q && { x: q.x, z: q.z, icono: '⛩' }; }
     const L = LECCIONES.find(q => q.id === s.va);
     if (L) { const q = this.mundo.poi(this.R.puertas.find(d => d.a === L.id).poi); return q && { x: q.x, z: q.z, icono: L.icono }; }
@@ -235,7 +264,7 @@ export class ModoRegion extends ModoAventura {
     for (const c of this.mundo.cofres) if (!c.abierto && cerca(c, 70)) add('c-' + c.id, '◈', c.x, c.z);
     for (const h of this.maestros) if (cerca(h, 130)) add('m-' + h.id, ICONO.maestro, h.x, h.z);
     for (const h of this.gente.lista) if (h.oficio === 'armero' && !h.dentro && cerca(h, 130)) add('a-' + h.id, ICONO.armero, h.x, h.z, true);
-    for (const e of this.enemigos.lista) if (e.def.jefe && !e.muerto && cerca(e.pos, 110)) add('j-' + e.tipo, '☠', e.pos.x, e.pos.z);
+    for (const e of this.enemigos.lista) if (e.def.jefe && !e.muerto && cerca(e.pos, 110)) add('j-' + e.tipo, e.def.coloso ? '🗿' : '☠', e.pos.x, e.pos.z);
     for (const q of this.R.puertas) { const s = this.mundo.poi(q.poi); if (s && (!q.abierta || q.abierta(P))) add('p-' + q.a, '⛩', s.x, s.z, true); }
   }
   mostrarMapa(volver, hoguera) {
@@ -245,7 +274,7 @@ export class ModoRegion extends ModoAventura {
     for (const h of this.mundo.hogueras) if (p.hogueras.includes(h.id)) l.push({ id: h.id, tipo: 'hoguera', icono: '🕯️', x: h.x, z: h.z, nombre: h.nombre });
     for (const h of this.R.gente) if (ICONO[h.oficio] && !(dg && Math.hypot((h.x ?? h.sitios[0].x) - dg.x, (h.z ?? h.sitios[0].z) - dg.z) < 3)) l.push({ id: h.id, tipo: 'vecino', icono: ICONO[h.oficio], x: h.x ?? h.sitios[0].x, z: h.z ?? h.sitios[0].z, nombre: h.nombre });
     for (const c of this.mundo.cofres) if (c.abierto || visto(c)) l.push({ id: c.id, tipo: 'cofre', icono: '◈', x: c.x, z: c.z, nombre: 'Cofre', hecho: c.abierto });
-    for (const [t, x, z] of this.R.bestias) if (BESTIAS[t].jefe && (visto({ x, z }) || this._jefeCaido(t))) l.push({ id: t, tipo: 'campeon', icono: '☠', x, z, nombre: nombreBestia(t), hecho: this._jefeCaido(t) });
+    for (const [t, x, z] of this.R.bestias) if (BESTIAS[t].jefe && (visto({ x, z }) || this._yaCayo(t))) l.push({ id: t, tipo: 'campeon', icono: BESTIAS[t].coloso ? '🗿' : '☠', x, z, nombre: COLOSOS[t] ? COLOSOS[t].nombre : nombreBestia(t), hecho: this._yaCayo(t) });
     for (const q of this.R.puertas) { const s = this.mundo.poi(q.poi); if (s) l.push({ id: 'p-' + q.a, tipo: 'saco', icono: '⛩', x: s.x, z: s.z, nombre: q.texto }); }
     if (this.poni && !ju.montado) l.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni' });
     if (this._enMapa) this._enMapa(l);

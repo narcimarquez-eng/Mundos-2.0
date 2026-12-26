@@ -172,7 +172,7 @@ export class ModoDesierto extends ModoRegion {
   _paso() {
     const p = this.partida, x = pasoDesierto(p), cap = this._capitulo();
     if (this.prueba) return { clase: '', va: 'nada', texto: 'Aguanta dentro del círculo hasta que el sol dé la vuelta', cap };
-    if (!x) return { clase: '', va: 'puerta', texto: 'Las Arenas de Nahir están en calma. Vuelve cuando quieras' };
+    if (!x) return this._caza() || { clase: '', va: 'puerta', texto: 'Las Arenas de Nahir están en calma. Vuelve cuando quieras' };
     return { clase: '', va: x.va, texto: x.va === 'puerta' ? `Vuelve al valle y cuéntaselo a ${GREMIOS[claseDe(this.personaje)].maestro.corto}` : x.texto(p.desierto), cap };
   }
   _destino() {

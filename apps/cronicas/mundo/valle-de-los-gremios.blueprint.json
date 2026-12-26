@@ -288,6 +288,20 @@
    "color": "#ffcf6a"
   },
   {
+   "id": "puerta_fuego",
+   "type": "portal",
+   "pos": {
+    "x": 44,
+    "z": 88
+   },
+   "scale": 1,
+   "rotation": -137,
+   "color": "#e0240c",
+   "props": {
+    "opaco": true
+   }
+  },
+  {
    "exact": true,
    "id": "hoguera_cruce",
    "type": "campfire",
@@ -1415,6 +1429,26 @@
     }
    ],
    "id": "c_62"
+  },
+  {
+   "style": "grava",
+   "width": 3,
+   "name": "Senda de la puerta roja",
+   "points": [
+    {
+     "x": 12,
+     "z": 60
+    },
+    {
+     "x": 27,
+     "z": 74
+    },
+    {
+     "x": 41,
+     "z": 85
+    }
+   ],
+   "id": "c_63"
   }
  ]
 }

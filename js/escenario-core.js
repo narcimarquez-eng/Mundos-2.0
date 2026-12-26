@@ -900,7 +900,7 @@
   registrarTipo({ id: 'portal_magico', nombre: 'Portal mágico', icono: '🌀', grupo: 'juego',
     props: {
       estilo: 'arcano', color: '#46c8ff', ancho: 3.6, alto: 5.4, canal: 'santuario',
-      piedraPolyHaven: 'stone_wall', luz: true, semilla: 1
+      piedraPolyHaven: 'stone_wall', luz: true, opaco: false, semilla: 1
     },
     campos: [
       { k: 'estilo', n: 'Estilo del portal', t: 'sel', op: [
@@ -909,6 +909,7 @@
         ['feerico', 'Portal feérico con piedra musgosa']
       ] },
       { k: 'color', n: 'Color del vórtice', t: 'color' },
+      { k: 'opaco', n: 'Vórtice denso (su color no se mezcla con lo de detrás)', t: 'bool' },
       NUM('ancho', 'Ancho del vano (m)', 2.4, 8.0, 0.2),
       NUM('alto', 'Altura del arco (m)', 3.6, 11.0, 0.2),
       { k: 'canal', n: 'Canal de teletransporte (empareja portales)', t: 'texto' },

@@ -15,6 +15,8 @@ import { capituloPrologo, ORIGENES } from './origenes.js';
 import { nivelHeroe } from './nivel.js';
 import { estadoNieve, PASOS as NIEVE } from './nieve.js';
 import { estadoDesierto, PASOS as DESIERTO } from './desierto.js';
+import { estadoVolcan, PASOS as VOLCAN } from './volcan.js';
+import { armaDeGrado, resumenArsenal } from './arsenal.js';
 import { GREMIOS, SECRETOS, hechos, jefesVencidos, secretos, deGremio, cruzada, conGremio, puertaAbierta } from './gremios.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
@@ -46,6 +48,8 @@ const PREVIOS = [
 const tope = p => Math.max(...Object.keys(GREMIOS).map(c => hechos(p, c)));
 const grado = (p, g) => nivelHeroe(p) > GRADOS.indexOf(g);
 const salta = (p, g) => !!p.entreno && p.entreno[g] === 'salta';
+// Antes de cada armadura, un arma a su altura (arsenal.js): con la armadura puesta ya no se pide
+const arma = g => valle(`Consigue un arma de grado ${g}: fórjala con trofeos de los monstruos, o quítasela a un coloso`, p => armaDeGrado(p, g) || grado(p, g));
 const forja = g => valle(`Forja el grado ${g} con quien arma a tu gremio`, p => grado(p, g));
 
 export const CAPITULOS = [
@@ -84,7 +88,7 @@ export const CAPITULOS = [
     pasos: [...PREVIOS,
       valle('Vuelve al Valle de los Gremios: quien dirige el tuyo te espera', p => estadoNieve(p) !== 'pedir' && estadoNieve(p) !== 'cerrado'),
       ...NIEVE.map((x, i) => valle(p => (i ? '' : 'Cruza la puerta blanca del valle, sube a Sierra Callada y habla con Sabina') || x.texto(p.nieve), p => x.hecho(p.nieve))),
-      forja('C')
+      arma('C'), forja('C')
     ]
   },
   {
@@ -104,7 +108,7 @@ export const CAPITULOS = [
       valle('Cumple el segundo contrato de tu gremio: da descanso a quien no volvió', p => tope(p) >= 2),
       valle('Habla otra vez con quien dirige tu gremio: queda la lección de los cuarenta', p => !['pedir', 'cerrado'].includes(estadoDesierto(p))),
       ...DESIERTO.map((x, i) => valle(p => (i ? '' : 'Cruza la puerta dorada del valle, a las Arenas de Nahir, y habla con Zulema') || x.texto(p.desierto), p => x.hecho(p.desierto))),
-      forja('B')
+      arma('B'), forja('B')
     ]
   },
   {
@@ -120,10 +124,12 @@ export const CAPITULOS = [
   },
   {
     num: 'VIII', nombre: 'Lo que callan los gremios', encargos: [], aparte: true, gremios: true, entreno: 'A', marca: true, // sin la marca de un gremio no se sube: solo se puede saltar la forja
-    intro: 'Orvan descansa. Al último Guardián lo cierra una cúpula, y esa cúpula, su coraza y su mirada las hicieron los gremios. Te dieron una armadura, pero eso no te lo contaron. Hay que volver al valle, vencer lo que enterraron y ganarse la marca que abre la cúpula.',
+    intro: 'Orvan descansa. Al último Guardián lo cierra una cúpula, y esa cúpula, su coraza y su mirada las hicieron los gremios. Te dieron una armadura, pero eso no te lo contaron. Hay que volver al valle, vencer lo que enterraron y ganarse la marca que abre la cúpula. Y donde forjaron la coraza, alguien sigue dando martillazos.',
     pasos: [...PREVIOS,
       valle(p => `Vuelve al valle: cumple los tres contratos de un gremio y vence a su señor (${tope(p)}/3)`, p => jefesVencidos(p) >= 1),
-      forja('A')
+      valle('Habla otra vez con quien dirige tu gremio: queda la lección del fuego', p => !['pedir', 'cerrado'].includes(estadoVolcan(p)) || grado(p, 'A')),
+      ...VOLCAN.map((x, i) => valle(p => (i ? '' : 'Cruza la puerta roja del valle, a la Fragua Honda, y habla con Candela') || x.texto(p.volcan), p => x.hecho(p.volcan) || grado(p, 'A'))),
+      arma('A'), forja('A')
     ]
   },
   {
@@ -220,6 +226,9 @@ export function opcionales(p, totalCampeones = 0) {
     ...(puertaAbierta(p) ? [{ icono: '⛩', texto: `Valle de los Gremios, por la puerta de piedra: armaduras por grado, contratos (${contratos}/9)${p.jefeDerrotado || !p.cripta.jefe ? '' : ` y secretos del Guardián Colosal (${secretos(p).length}/${Object.keys(SECRETOS).length})`}`, hecho: contratos >= 9 }] : []),
     ...(['volver', 'ir'].includes(estadoNieve(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '❄️', texto: `Sierra Callada, por la puerta blanca del valle: el invierno de los Doce (almenaras ${p.nieve.almenaras.length}/3)`, hecho: false }] : []),
     ...(['volver', 'ir'].includes(estadoDesierto(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '⌛', texto: `Arenas de Nahir, por la puerta dorada del valle: los cuarenta (relojes ${p.desierto.relojes.length}/3)`, hecho: false }] : []),
+    ...(['volver', 'ir'].includes(estadoVolcan(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '🔥', texto: `Fragua Honda, por la puerta roja del valle: lo que no dejó de arder (fraguas ${p.volcan.fraguas.length}/3)`, hecho: false }] : []),
+    ...(cruzada(p) ? [{ icono: '🗿', texto: `Los cuatro Ensayos: colosos dormidos en el valle, la nieve, la arena y el fuego, cada uno con un arma clavada en el lomo (${resumenArsenal(p).colosos}/4)`, hecho: resumenArsenal(p).colosos >= 4 }] : []),
+    ...(cruzada(p) ? [{ icono: '⚔️', texto: `Armas forjadas (${resumenArsenal(p).tiene}/${resumenArsenal(p).total})`, hecho: resumenArsenal(p).tiene >= resumenArsenal(p).total }] : []),
     { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },
     { icono: '◈', texto: `Cofres con reliquias (${p.cofres.length}/4)`, hecho: p.cofres.length >= 4 },
     { icono: '☠', texto: `Campeones derrotados (${p.campeones.length}/${totalCampeones})`, hecho: p.campeones.length >= totalCampeones }

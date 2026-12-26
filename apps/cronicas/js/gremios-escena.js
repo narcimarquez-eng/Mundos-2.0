@@ -2,6 +2,8 @@
 // Las reglas están en armaduras.js y gremios.js. G: el juego (ModoAventura o ModoRegion).
 import { recalcularJugador } from './estado.js';
 import { CLASES, GRADOS, CONJUNTOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, ROPA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, conjuntosDe, armaDe, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
+import { FAMILIAS, TROFEOS, armaPuesta, empunar, faltaArma, forjarArma, tieneArma, nombreArma, textoArma, textoReceta, textoTrofeos, fotoArma, resumenArsenal } from './arsenal.js';
+import { COLOSOS } from './colosos.js';
 import { GREMIOS, LECCIONES, hechos, jefesVencidos, hablarMaestro } from './gremios.js';
 import { PERSONAJES } from './personajes.js';
 import { habilidadesDe } from './habilidades.js';
@@ -26,7 +28,7 @@ export function panelArmeria(G, volver, armero) {
         .map(([id, k]) => carta(id, fotoConjunto(id), `${sello(k.grado)} ${k.nombre}`, ARMAS[k.arma].texto.split(':')[0], v && v.id === id, !puedeVestir(p, heroe, id))).join('') + '</div>';
     html += `<p class="av-nota"><small>${v ? ARMAS[v.arma].texto + '. ' : ''}Habilidades: ${habilidadesDe(armaDe(p, heroe)).map(h => `${h.icono} ${h.nombre}`).join(' · ')}.<br>El grado protege igual lleves lo que lleves; el conjunto cambia el aspecto y el arma.</small></p>`;
   } else if (g) html += `<p class="av-nota"><small>Es para ${CLASES[c].heroes.map(h => PERSONAJES[h].nombre.split(',')[0]).join(', ')}. En la pausa puedes cambiar de personaje.</small></p>`;
-  G.hud.panel(armero ? armero.nombre : 'Armadura', html, [{ texto: armero ? 'Adiós' : 'Volver', secundario: !!armero, accion: () => { G.guardar(); volver(); } }], 'av-tienda');
+  G.hud.panel(armero ? armero.nombre : 'Armadura', html, [{ texto: armero ? 'Adiós' : 'Volver', secundario: !!armero, accion: () => { G.guardar(); volver(); } }, ...(resumenArsenal(p).tiene ? [{ texto: armero ? 'Forjar armas' : 'Armas', secundario: true, accion: () => panelArmas(G, volver, armero) }] : [])], 'av-tienda');
   const caja = G.hud.$.caja, otra = dicho => { const y = caja.scrollTop; panelArmeria(G, volver, armero && { ...armero, dicho: dicho || armero.dicho }); caja.scrollTop = y; };
   const b = caja.querySelector('[data-forjar]');
   if (b) b.addEventListener('click', ev => {
@@ -42,6 +44,33 @@ export function panelArmeria(G, volver, armero) {
     if (!bien) { G.hud.aviso('No se pudo cargar la armadura', 3); vestir(p, heroe, null); await G._vestirHeroe(); }
     recalcularJugador(G.j, p, heroe); G.guardar();
     if (G.estado === 'pausa') otra();
+  });
+}
+
+// Las armas forjadas (arsenal.js). armero: como en panelArmeria; sin él, solo se elige cuál se lleva
+export function panelArmas(G, volver, armero) {
+  const p = G.partida, heroe = G.personaje, tipo = armaDe(p, heroe), lleva = armaPuesta(p, heroe), R = resumenArsenal(p), quien = PERSONAJES[heroe].nombre.split(',')[0];
+  G.estado = 'pausa'; G._soltarPuntero();
+  let html = armero && armero.dicho ? `<p class="av-dicho">«${armero.dicho}»</p>` : '';
+  html += `<p class="av-nota">${lleva ? `${sello(FAMILIAS[lleva].grado)} <b>${nombreArma(lleva, tipo)}</b><br><small>${textoArma(lleva)}</small>` : `${quien} lleva el arma de su ropa`}<br><b>${p.ecos} ❖</b>${textoTrofeos(p) ? ' · ' + textoTrofeos(p) : ''}</p>`;
+  const carta = t => {
+    const F = FAMILIAS[t], mia = tieneArma(p, t), falta = mia ? null : faltaArma(p, t), C = F.coloso && COLOSOS[F.coloso], forja = !mia && armero && !falta;
+    const sub = mia ? textoArma(t) : C ? `☠ La lleva clavada ${C.corto}, ${C.donde}` : F.cofre ? '🗝️ En la Cripta de los Doce, en la cámara del tesoro' : F.pide ? `${textoReceta(t, p)}${falta && falta.startsWith('Pide') ? `<br>🔒 ${falta}` : forja ? '<br><i>⚒️ Forjar</i>' : ''}` : falta || '';
+    return `<button data-a="${t}" class="av-conj av-arma${mia && t === lleva ? ' av-puesta' : ''}${mia ? '' : forja ? ' av-lista' : ' av-falta'}"${mia || forja ? '' : ' disabled'}><img src="${fotoArma(t, tipo)}" alt="" loading="lazy"><b>${sello(F.grado)} ${F.de[0].toUpperCase()}${F.de.slice(1)}</b><small>${sub}</small></button>`;
+  };
+  html += `<div class="av-ropero av-armas"><button data-a="" class="av-conj av-arma${lleva ? '' : ' av-puesta'}"><img src="${fotoConjunto((vestido(p, heroe) || {}).id || ROPA[heroe].foto)}" alt="" loading="lazy"><b>La de su ropa</b><small>Sin nada de más</small></button>${Object.keys(FAMILIAS).map(carta).join('')}</div>`;
+  html += `<p class="av-nota"><small>Armas: ${R.tiene}/${R.total} · Colosos vencidos: ${R.colosos}/4. Cada familia vale para los cuatro héroes: cada uno usa la pieza que sabe manejar.<br>${Object.values(TROFEOS).map(t => `${t.icono} ${t.nombre}: ${t.de}`).join('<br>')}</small></p>`;
+  const botones = [{ texto: armero ? 'Adiós' : 'Volver', secundario: !!armero, accion: () => { G.guardar(); volver(); } }];
+  if (armero) botones.push({ texto: 'Armaduras', secundario: true, accion: () => panelArmeria(G, volver, armero) });
+  G.hud.panel(armero ? armero.nombre : 'Armas y trofeos', html, botones, 'av-tienda');
+  const caja = G.hud.$.caja, otra = dicho => { const y = caja.scrollTop; panelArmas(G, volver, armero && { ...armero, dicho: dicho || armero.dicho }); caja.scrollTop = y; };
+  for (const e of caja.querySelectorAll('[data-a]')) e.addEventListener('click', async ev => {
+    ev.stopPropagation(); const t = e.dataset.a; if (G._vistiendo) return;
+    const nueva = t && !tieneArma(p, t); if (nueva && (!armero || !forjarArma(p, t))) return;
+    empunar(p, heroe, t); G._vistiendo = true; e.classList.add('av-espera');
+    if (nueva) { G.audio.sello(); G.hud.aviso(`Has forjado las armas ${FAMILIAS[t].de}`, 3); if (G.audio.lugares) G.audio.lugares.sonar('martillo', { x: G.jugador.pos.x, z: G.jugador.pos.z, alcance: 60, volumen: 0.35, eco: 0.25 }); } else G.audio.ui();
+    await G._vestirHeroe(); G._vistiendo = false; if (!G.activo) return;
+    recalcularJugador(G.j, p, heroe); G.guardar(); if (G.estado === 'pausa') otra(nueva ? FAMILIAS[t].dice : '');
   });
 }
 

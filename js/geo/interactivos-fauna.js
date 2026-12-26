@@ -338,7 +338,7 @@ export function crearPortalMagicoReal(el, ctx) {
   const alto = clamp(p.alto || 5.4, 3.6, 11.0);
   const colorHex = p.color || (estilo === 'feerico' ? '#4cffb8' : estilo === 'runico_enano' ? '#ffb238' : '#46c8ff');
   const colVortice = new THREE.Color(colorHex);
-  const colSec = colVortice.clone().offsetHSL(0.08, 0.05, 0.14);
+  const colSec = p.opaco ? colVortice.clone().offsetHSL(0.02, 0.05, 0.12) : colVortice.clone().offsetHSL(0.08, 0.05, 0.14); // denso: sin virar de tono
   const canal = String(p.canal || 'santuario').trim() || 'santuario';
   const piedraId = p.piedraPolyHaven || (estilo === 'feerico' ? 'mossy_rock' : 'stone_wall');
 
@@ -512,7 +512,7 @@ export function crearPortalMagicoReal(el, ctx) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending
+    blending: p.opaco ? THREE.NormalBlending : THREE.AdditiveBlending
   });
 
   const altoVortice = yCentroArco + rArco * 0.82 - yUmbral;

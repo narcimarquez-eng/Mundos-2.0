@@ -25,6 +25,8 @@ import { FIERAS, iaFiera, golpeFiera } from './fieras.js';
 import { TIPOS_JEFES, RECORTE_JEFES, prepararJefes, actualizarEfectos, limpiarEfectos, iaJefe, filtroJefe, morirJefe } from './jefes-ia.js';
 import { JEFES } from './jefes.js';
 import { tiposBestias } from './bestiario.js';
+import { iaColoso, filtroColoso, clavar } from './colosos-ia.js';
+import { filtroRojo, templar, enfriarRojo } from './rojo.js';
 import { iaBestia, golpeBestia, cortar as cortarBestia, RECORTE_BESTIA, efectosBestias } from './bestias-ia.js';
 export { efectosBestias };
 
@@ -277,7 +279,7 @@ export class Enemigo {
 }
 
 // El Guardián no sale de su arena y la dragona vuela: se mueven a su manera
-const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon' || !!e.def.sello;
+const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon' || !!e.def.sello || !!e.def.coloso;
 
 export class GestorEnemigos {
   constructor(opts) {
@@ -318,7 +320,7 @@ export class GestorEnemigos {
     opts = Object.assign({}, opts);
     const clave = opts.modelo || MODELO_POR_TIPO[tipo] || tipo;
     if (clave && this.modelos[clave]) opts.datosModelo = this.modelos[clave];
-    const e = new Enemigo(tipo, x, z, opts);
+    const e = new Enemigo(tipo, x, z, opts); e.clave = clave;
     e.zona = this.vidaEn ? this.vidaEn(x, z) : 1; // más duro donde se va con menos armadura de la que toca (nivel.js)
     e.vida = e.vidaMax = Math.round(e.vidaMax * this.multVida * e.zona);
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
@@ -326,6 +328,7 @@ export class GestorEnemigos {
     e.modelo.userData.recorte = e.def.sello ? RECORTE_JEFES : e.def.bestia ? RECORTE_BESTIA(e) : RECORTE[tipo] || RECORTE.normal;
     if (e.def.jefe) { e.capitan = tipo; e.nombre = e.modelo.userData.nombre || tipo; e.color = e.def.jefe.color; }
     e.manada = opts.manada;
+    if (e.def.coloso) clavar(e); if (e.def.rojo) templar(e);
     this.grupo.add(e.modelo);
     this.lista.push(e);
     if (tipo === 'guardian') this.jefe = e;
@@ -382,6 +385,7 @@ export class GestorEnemigos {
     if (b) { this.grupo.remove(b.g); b.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
     this._barras.delete(e);
     if (e.modelo.userData.anim) e.modelo.userData.anim.destruir();
+    if (e.mats) for (const q of e.mats) q.m.dispose();
     e.modelo.traverse(o => { if (o.userData.compartido) return; if (o.geometry) o.geometry.dispose(); if (o.userData.matPropio && o.material) o.material.dispose(); if (o.isLight) o.dispose && o.dispose(); });
   }
 
@@ -418,6 +422,8 @@ export class GestorEnemigos {
       return false;
     }
     if (e.def.sello && !(dano = filtroJefe(this, e, dano))) return false;
+    if (e.def.coloso) dano = filtroColoso(this, e, dano, fuente);
+    if (e.def.rojo && !(dano = filtroRojo(this, e, dano, fuente))) return false;
     if (e.tipo === 'guardian') dano *= this.ayuda.dano;
     e.vida -= dano;
     if (this.al.golpe) this.al.golpe(e, dano, !!critico, fuente);
@@ -485,7 +491,7 @@ export class GestorEnemigos {
 
   // Efectos de las runas de Bruno (comercio.js). quemar: `total` de daño repartido en `dur` segundos; enfriar: `k` más lento
   quemar(e, total, dur) { if (e.muerto || e.invulnerable) return; const q = e.quema || (e.quema = { queda: 0, tic: 0.5, t: 0 }); q.queda += total; q.t = dur; }
-  enfriar(e, k, dur) { if (e.muerto || e.invulnerable) return; e.frio = { k: e.tipo === 'guardian' || e.tipo === 'dragon' || e.def.jefe ? k / 2 : k, t: dur }; } // a los grandes, la mitad
+  enfriar(e, k, dur) { if (e.muerto || e.invulnerable) return; if (e.def.rojo) enfriarRojo(this, e, dur); e.frio = { k: e.tipo === 'guardian' || e.tipo === 'dragon' || e.def.jefe ? k / 2 : k, t: dur }; } // a los grandes, la mitad
   // Devuelve cuánto le corre el tiempo a este enemigo (1 = normal)
   _efectos(e, dt) {
     const q = e.quema, f = e.frio, y = e.pos.y + e.modelo.userData.altura * 0.5;
@@ -698,8 +704,9 @@ export class GestorEnemigos {
           // animación de muerte y, después, el cuerpo se hunde en el suelo
           if (!e._animMuerte) { e._animMuerte = true; an.reproducir('Death', { unaVez: true, reiniciar: true, fundido: 0.1 }); }
           an.actualizar(dt);
-          e.modelo.position.y = e.pos.y - Math.max(0, (e.tMuerto - 2.0) / 1.2) * 1.4;
-          if (e.tMuerto > 3.2) e.modelo.visible = false;
+          const c = e.def.coloso; // a los colosos se los traga la tierra más despacio
+          e.modelo.position.y = e.pos.y - Math.max(0, (e.tMuerto - (c ? 3.4 : 2.0)) / (c ? 3 : 1.2)) * (c ? e.modelo.userData.altura * 0.6 : 1.4);
+          if (e.tMuerto > (c ? 6.4 : 3.2)) e.modelo.visible = false;
           const b = this._barras.get(e); if (b) b.g.visible = false;
           continue;
         }
@@ -715,6 +722,7 @@ export class GestorEnemigos {
       // Sin actualizar la IA lejos del jugador (rendimiento)
       const enFoco = this.foco && Math.hypot(e.pos.x - this.foco.x, e.pos.z - this.foco.z) < 70; // lo enseña una escena
       if (e.def.sello) { iaJefe(this, e, dt, jugador, dist, dx, dz); continue; }
+      if (e.def.coloso && (dist <= 90 || e.estado !== 'dormido')) { iaColoso(this, e, dt, jugador, dist, dx, dz); continue; }
       if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
         this._posar(e, dt, 0, dist > 140 && !enFoco); continue;
       }

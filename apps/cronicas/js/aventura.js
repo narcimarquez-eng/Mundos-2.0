@@ -33,6 +33,7 @@ import { seguirSinEntrenar, hayQueDecidir, decidir, saltado, CAPITULOS, rotulo, 
 import { PIDE, pideEn, dureza, avisoGrado, consejoCaida, nivelHeroe } from './nivel.js';
 import { GENTE_NIEVE } from './nieve.js';
 import { GENTE_DESIERTO } from './desierto.js';
+import { GENTE_VOLCAN } from './volcan.js';
 import { ESCENAS, escenaDe, PLAZA, MAESTROS_FINAL, escenaFinal, duracion } from './escenas.js';
 import { GREMIOS, SECRETOS, ayudas, secretos, estadoPuerta, dichoPuerta, cruzada, puertaAbierta, conGremio } from './gremios.js';
 import { GENTE_VALLE } from './valle.js';
@@ -44,7 +45,9 @@ import { Cripta } from './cripta-escena.js';
 import { claveGuardado, DIRECTOS } from './directo.js';
 import { MAPAS, cambiarMundo } from './regiones.js';
 import { CLASES, CONJUNTOS, GRADOS, COLOR_GRADO, claseDe, gradoDe, modeloDe, armaDe, leyendaDe, fotoConjunto } from './armaduras.js';
-import { panelArmeria } from './gremios-escena.js';
+import { panelArmeria, panelArmas } from './gremios-escena.js';
+import { piezas, ganarTrofeo, resumenArsenal, armaPuesta, conseguir, nombreArma, textoArma, TROFEOS, FAMILIAS } from './arsenal.js';
+import { traerPiezas } from './arsenal-escena.js';
 import { estadoCripta, aceptarCripta, contarCripta, DICHOS_CRIPTA, PAGA } from './cripta.js';
 import { JEFES, FRAGUA, jefesPendientes, lejosDelHaz } from './jefes.js';
 import { tocarCristal } from './jefes-ia.js';
@@ -98,9 +101,11 @@ const AL_CRUZAR = {
   nieve: { sabe: p => p.nieve.visitada, titulo: 'La puerta blanca', dicho: 'Por la rendija entra un aire que corta. Al otro lado está Sierra Callada, donde los Doce pasaron su primer invierno.', que: '❄ La lección del frío',
     como: 'El frío sube al raso y baja junto a cualquier fuego. Si se llena la barra ❄, pierdes vida. Correr y pelear lo frenan, y un vial lo quita' },
   desierto: { sabe: p => p.desierto.visitada, titulo: 'La puerta dorada', dicho: 'Del umbral cae un hilo de arena que no se acaba nunca. Al otro lado está Nahir. Los gremios mandaron a cuarenta, y volvieron doce.', que: '⌛ La lección de la arena',
-    como: 'Hay tres relojes de sol. Al tocarlos, vendrán a por ti: aguanta dentro del círculo hasta que el sol dé la vuelta. Si sales, retrocede' }
+    como: 'Hay tres relojes de sol. Al tocarlos, vendrán a por ti: aguanta dentro del círculo hasta que el sol dé la vuelta. Si sales, retrocede' },
+  volcan: { sabe: p => p.volcan.visitada, titulo: 'La puerta roja', dicho: 'La piedra está tibia, y al otro lado se oye un martillo. Es la Fragua Honda, donde los tres gremios forjaron la coraza del Guardián Colosal.', que: '🔥 La lección del fuego',
+    como: 'Lo que está al rojo te quema si le pegas. Llévalo junto a una cuba de agua y vuélcala, o espera a que suelte el fuego. Y no pises la lava' }
 };
-const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO].find(h => h.id === id); // quien habla en una escena y no es del reino
+const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN].find(h => h.id === id); // quien habla en una escena y no es del reino
 const cap0 = a => (a ? a.n : CAPITULOS.length);
 export class ModoAventura {
   constructor(ctx) {
@@ -241,7 +246,8 @@ export class ModoAventura {
         salvada: (presa, lobo) => { const n = this._ganarEcos('presa'); this._numero(lobo, `+${n} ❖`, 'av-eco'); this.hud.aviso(`Has espantado la caza: ${['cierva', 'liebre'].includes(presa.especie) ? 'la' : 'el'} ${presa.m.C.n.toLowerCase()} escapa`, 2.6); },
         golpe: (e, dano, critico, fuente) => this._numeroDano(e, dano, critico, fuente),
         esquivado: () => { if (this.estado === 'juego' && this.tEsquiva > 0) this._esquivaPerfecta(); },
-        golpeJefe: () => this.camAv.sacudir(0.7),
+        golpeJefe: (que, f = 0.7) => this.camAv.sacudir(f),
+        coloso: (e, que) => this._sucesoColoso(e, que), rojo: (e, que) => this._sucesoRojo(e, que),
         faseJefe: n => this.faseJefe(n),
         jefeSello: (e, que, n) => this._sucesoJefe(e, que, n),
         salpicar: (x, z, f) => { if (this.escena.lagosWatery) this.escena.lagosWatery.salpicar(x, z, f, 0.7); }
@@ -263,6 +269,7 @@ export class ModoAventura {
     this.enemigos.vidaEn = (x, z) => { const r = this._zona(x, z); return this.partida && r ? dureza(this.partida, pideEn(this._lugar(), r.id)).vida : 1; };
     this.dificultad = leerDificultad(); this.enemigos.ponerMultVida(DIFICULTADES[this.dificultad].vida);
     this.jugador = new Jugador({ E: this.E, esc: this.esc, sdk: this.sdk, scene: this.scene, modelo: modelos[this._vestido] || modelos[this.personaje] });
+      this._empunar(await this._traerArma(this.guardado, this.personaje)); // antes de preparar la escena, para que no compile nada en marcha
     this.jugador.setVisible(false);
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.tecnicas = new HabilidadesHeroe(this);
@@ -298,6 +305,8 @@ export class ModoAventura {
   _zona(x, z) { return regionEn(x, z); }
   _botin() {}
   _bestiaMuerta() {}  // ha caído un enemigo del bestiario
+  _sucesoColoso() {}
+  _sucesoRojo() {}
   _inicioPoni() { return PONI; }
 
   _leerGuardado() { return deserializarPartida(localStorage.getItem(claveGuardado(this.ctx.directo))); }
@@ -332,13 +341,15 @@ export class ModoAventura {
 
   // Pone al héroe el modelo de la armadura que lleva (o el suyo). Devuelve false si no se pudo cargar
   async _vestirHeroe(p = this.partida) {
-    const clave = modeloDe(p, this.personaje);
-    if (clave === this._vestido) return true;
-    const datos = await cargarModelo(clave);
-    if (!this.activo || !datos) return false;
-    this._vestido = clave; this.jugador.cambiarModelo(datos);
+    const clave = modeloDe(p, this.personaje), [datos, arma] = await Promise.all([clave === this._vestido ? null : cargarModelo(clave), this._traerArma(p, this.personaje)]);
+    if (!this.activo || (clave !== this._vestido && !datos)) return false;
+    if (datos) { this._vestido = clave; this.jugador.cambiarModelo(datos); }
+    this._empunar(arma);
     return true;
   }
+  // El arma forjada que lleva un héroe (arsenal.js): { clave, d }, o null si ya es la que tiene en las manos
+  async _traerArma(p, k, siempre) { const pz = piezas(p, k), clave = pz ? pz.t + '-' + pz.tipo : ''; return clave === (this._empunada || '') && !siempre ? null : { clave, d: await traerPiezas(pz) }; }
+  _empunar(a) { if (a) { this._empunada = a.d ? a.clave : ''; this.jugador.ponerArma(a.d); } }
 
   menuTitulo() {
     const botones = [];
@@ -628,11 +639,11 @@ export class ModoAventura {
     if (k === this.personaje) return true;
     if (this._cambiandoPersonaje) return false;
     this._cambiandoPersonaje = true;
-    const clave = modeloDe(p, k), datos = await cargarModelo(clave).catch(() => null);
+    const clave = modeloDe(p, k), [datos, arma] = await Promise.all([cargarModelo(clave).catch(() => null), this._traerArma(p, k, true)]);
     this._cambiandoPersonaje = false;
     if (!this.activo) return false;
     if (!datos) { this.hud.aviso('No se pudo cargar el personaje', 3); return false; }
-    this.personaje = k; guardarPersonaje(k); this._vestido = clave; this.jugador.cambiarModelo(datos);
+    this.personaje = k; guardarPersonaje(k); this._vestido = clave; this.jugador.ponerArma(null); this.jugador.cambiarModelo(datos); this._empunar(arma);
     if (this.partida && p === this.partida) { p.lleva = k; if (this.j) { recalcularJugador(this.j, p, k); this.j.recargas = [0, 0, 0]; } this._practica = null; this.compas.sincronizar(); this.guardar(); }
     return true;
   }
@@ -697,6 +708,7 @@ export class ModoAventura {
       { texto: 'Mapa', secundario: true, accion: () => this.mostrarMapa(() => this.pausa()) },
       { texto: 'Personaje', secundario: true, accion: () => this.mostrarPersonajes() },
       ...(grado ? [{ texto: `Armadura · grado ${grado}`, secundario: true, accion: () => panelArmeria(this, () => this.pausa()) }] : []),
+      ...(resumenArsenal(this.partida).tiene || Object.values(this.partida.arsenal.trofeos).some(Boolean) ? [{ texto: 'Armas y trofeos', secundario: true, accion: () => panelArmas(this, () => this.pausa()) }] : []),
       { texto: 'Dificultad: ' + DIFICULTADES[this.dificultad].nombre, secundario: true, accion: () => this.mostrarDificultad() },
       { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
@@ -1431,7 +1443,7 @@ export class ModoAventura {
 
   danarJugador(d, desde, tipo) {
     if (this.estado !== 'juego' || this.j.muerto) return;
-    const ef = recibirDano(this.j, d * DIFICULTADES[this.dificultad].dano * dureza(this.partida, this._pide()).dano);
+    const ef = recibirDano(this.j, d * DIFICULTADES[this.dificultad].dano * (tipo === 'lava' ? 1 : dureza(this.partida, this._pide()).dano)); // la lava quema igual con cualquier armadura
     if (ef <= 0) {
       if (this.tEsquiva > 0) this._esquivaPerfecta();
       return;
@@ -1446,7 +1458,7 @@ export class ModoAventura {
       if (k > 6) this.jugador.vel.y = 4;
     }
     if (this.jugador.montado) { this._desmontar(); this.hud.aviso('¡El poni se encabrita!', 1.4); this.audio.relincho(); }
-    if (!['orbe', 'flecha', 'mordisco', 'fuego'].includes(tipo) && !this.jugador.habilidad) { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; } // una habilidad no se corta
+    if (!['orbe', 'flecha', 'mordisco', 'fuego', 'lava'].includes(tipo) && !this.jugador.habilidad) { this.jugador.ataque = null; this.jugador.aturdido = tipo === 'tajo' ? 0.25 : 0.45; } // una habilidad no se corta
     this.j.iframes = Math.max(this.j.iframes, 0.25);
     if (this.j.muerto) this._muerte();
   }
@@ -1525,6 +1537,7 @@ export class ModoAventura {
     ganarEsencia(this.j, 'muerte');
     const n = this._ganarEcos(e.def.bestia ? e.def.ecos : (e.campeon && e.tipo !== 'dragon') || e.capitan ? 'campeon' : e.tipo, (this.ciclo.esNoche && !this.cripta.dentro ? AJUSTES.ecosNoche : 1) * DIFICULTADES[this.dificultad].ecos);
     this._numero(e, `+${n} ❖`, 'av-eco');
+    this._trofeo(e);
     if (e.sello) { this._jefeSelloVencido(e); return; }
     if (this.cripta.dentro) { this.cripta.alMorir(e); return; }
     if (e.def.bestia) { this._bestiaMuerta(e); return; }
@@ -1545,6 +1558,21 @@ export class ModoAventura {
       this.hitStop = 0.16;
       this.guardar();
     }
+  }
+
+  // Armas que se encuentran o se arrebatan (familias ya apuntadas en el arsenal, o por apuntar): a la mano, si son mejores, y se dice cuáles
+  _estrenarArmas(l, espera = 0) {
+    const p = this.partida, h = this.personaje, tipo = armaDe(p, h); if (!l.length) return; for (const t of l) conseguir(p, t);
+    if (l.includes(armaPuesta(p, h))) this._vestirHeroe(); recalcularJugador(this.j, p, h); this.guardar();
+    l.forEach((t, i) => setTimeout(() => { if (this.activo) this.hud.aviso(`⚔️ ${nombreArma(t, tipo)} (${FAMILIAS[t].grado}): ${textoArma(t)}`, 5); }, espera + i * 5400));
+  }
+  // Lo que deja para el arsenal (arsenal.js), y lo que devuelve el arma a quien la lleva
+  _trofeo(e) {
+    const j = this.j, r = !e.secuaz && ganarTrofeo(this.partida, e.tipo, e.clave);
+    if (j.botin && !j.muerto && j.vida < j.vidaMax) { j.vida = Math.min(j.vidaMax, j.vida + j.botin); const p = this.jugador.pos; this.vfx.emitir(p.x, p.y + 1.2, p.z, { n: 8, color: '#ff4a5e', vel: 0.6, subida: 1.2, vida: 0.7, tam: 0.22, dispersion: 0.5 }); }
+    if (!r) return;
+    const l = new THREE.Vector3().copy(e.pos); l.y += 1.1; this._numero({ ...e, pos: l }, `+${r.n} ${TROFEOS[r.id].icono}`, 'av-eco');
+    if (r.lista.length) setTimeout(() => { if (this.activo) this.hud.aviso(`Ya tienes trofeos para forjar las armas ${FAMILIAS[r.lista[0]].de}: habla con quien arma a tu gremio`, 4.2); }, 1600);
   }
 
   // Barra grande del campeón que te esté atacando (la del Guardián manda)

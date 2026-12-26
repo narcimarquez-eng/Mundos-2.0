@@ -130,7 +130,7 @@ export class ModoNieve extends ModoRegion {
 
   // ---- Guía, mapa y diario ----
   _paso() {
-    const p = this.partida, x = pasoNieve(p), a = pasoActual(p); if (!x) return { clase: '', va: 'puerta', texto: 'Sierra Callada está en calma. Vuelve cuando quieras' };
+    const p = this.partida, x = pasoNieve(p), a = pasoActual(p); if (!x) return this._caza() || { clase: '', va: 'puerta', texto: 'Sierra Callada está en calma. Vuelve cuando quieras' };
     return { clase: '', va: x.va, texto: x.va === 'puerta' ? `Vuelve al valle y cuéntaselo a ${GREMIOS[claseDe(this.personaje)].maestro.corto}` : x.texto(p.nieve), cap: a && a.cap.entreno === 'C' && !p.libre ? a.cap : null };
   }
   _destino() {

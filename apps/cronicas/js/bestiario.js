@@ -6,6 +6,8 @@
 //   'alli' (donde esté el jugador). alcance: radio o largo en metros. manada: cuántos salen juntos
 //   suelta: [material de armaduras.js, cuántos]; 'propio': el del gremio del héroe. ecos: lo que da al caer
 //   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos)
+//   coloso: enorme, con su propia manera de pelear (colosos.js, colosos-ia.js); lomo: dónde lleva clavada el arma (y, z y largo, en partes de su
+//   altura; x: inclinación). rojo: { frio, vat }: está al rojo y quema a quien le pega de cerca; se enfría `frio` s al soltar su habilidad (rojo.js)
 //   o 'ventisca' (hiela a quien no esté junto a una pira encendida: nieve-escena.js) o 'arena' (se hunde y sale bajo el jugador: desierto-escena.js)
 import { KIT, urlEnemigo } from '../../../js/enemigos-kit.js';
 
@@ -58,7 +60,27 @@ export const BESTIAS = {
   anhur: { ia: 'cuerpo', vida: 210, dano: 23, vel: 1.4, velPersigue: 4.5, aggro: 20, rango: 3.5, radio: 4.1, carga: 1, mide: 2.9, ecos: 40, suelta: ['propio', 2], pesado: true,
     especial: { cada: 3, forma: 'linea', alcance: 8.5, ancho: 3, dano: 28 } },
   nekhemet: { ia: 'cuerpo', vida: 780, dano: 22, vel: 1.4, velPersigue: 4, aggro: 25, rango: 4.6, radio: 5.2, carga: 1, mide: 3.6, ecos: 160, suelta: ['propio', 8], pesado: true,
-    especial: { cada: 3, forma: 'circulo', alcance: 7.4, dano: 27 }, jefe: { truco: 'arena', color: '#ffc24a', region: 'El que venció a los cuarenta' } }
+    especial: { cada: 3, forma: 'circulo', alcance: 7.4, dano: 27 }, jefe: { truco: 'arena', color: '#ffc24a', region: 'El que venció a los cuarenta' } },
+  // La Fragua Honda: lo que sigue trabajando sin que nadie se lo mande
+  demonio_lagarto: { ia: 'cuerpo', vida: 150, dano: 21, vel: 1.8, velPersigue: 6.2, aggro: 20, rango: 3.2, radio: 3.6, carga: 0.75, mide: 1.5, cuadrupedo: true, ecos: 34, suelta: ['propio', 1], manada: 2, rojo: { frio: 4.5 },
+    especial: { cada: 3, forma: 'cono', alcance: 6.5, dano: 26 } },
+  demonio_salamandra: { ia: 'cuerpo', vida: 130, dano: 20, vel: 1.8, velPersigue: 6.6, aggro: 21, rango: 3, radio: 3.4, carga: 0.7, mide: 1.05, cuadrupedo: true, ecos: 30, suelta: ['propio', 1], manada: 2, rojo: { frio: 5 },
+    especial: { cada: 3, forma: 'circulo', alcance: 4.6, dano: 25 } },
+  demonio_toro: { ia: 'cuerpo', vida: 330, dano: 27, vel: 1.4, velPersigue: 5.4, aggro: 21, rango: 4, radio: 4.6, carga: 1, mide: 2.7, cuadrupedo: true, ecos: 54, suelta: ['propio', 2], pesado: true, rojo: { frio: 4.5 },
+    especial: { cada: 3, forma: 'linea', alcance: 10, ancho: 3.4, dano: 34 } },
+  durgrim: { ia: 'cuerpo', vida: 420, dano: 26, vel: 1.4, velPersigue: 4.4, aggro: 18, rango: 3.8, radio: 4.4, carga: 0.95, mide: 2.7, ecos: 80, suelta: ['propio', 3], pesado: true, rojo: { frio: 3 },
+    especial: { cada: 3, forma: 'circulo', alcance: 6, dano: 32 } },
+  brontes: { ia: 'cuerpo', vida: 1050, dano: 28, vel: 1.4, velPersigue: 4.2, aggro: 28, rango: 5.2, radio: 6, carga: 1.05, mide: 4.6, ecos: 260, suelta: ['propio', 10], pesado: true, rojo: { frio: 2.6 },
+    especial: { cada: 3, forma: 'circulo', alcance: 8.4, dano: 36 }, jefe: { truco: 'lluvia', color: '#ff8a2a', region: 'Le da igual quién lleve la coraza' } },
+  // Los cuatro Ensayos (colosos.js), cada uno en su mapa
+  oldrun: { coloso: true, arma: 'cruzado', polvo: '#8a7a5a', vida: 2300, dano: 26, vel: 1, velPersigue: 3.4, aggro: 15, rango: 7, radio: 8, carga: 1.3, mide: 11, ecos: 260, suelta: ['propio', 6], pesado: true, lomo: { y: 0.72, z: -0.08, x: -0.6, largo: 0.42 },
+    especial: { cada: 99, forma: 'circulo', alcance: 9, dano: 30 }, jefe: { truco: 'coloso', color: '#b8e05a' } },
+  mammorak: { coloso: true, arma: 'glaciar', polvo: '#e8f2fa', vida: 2900, dano: 30, vel: 1, velPersigue: 4, aggro: 15, rango: 7, radio: 8, carga: 1.3, mide: 8.6, cuadrupedo: true, ecos: 340, suelta: ['propio', 8], pesado: true, lomo: { y: 0.98, z: -0.2, x: -0.35, largo: 0.5 },
+    especial: { cada: 99, forma: 'circulo', alcance: 9, dano: 34 }, jefe: { truco: 'coloso', color: '#8fe0ff' } },
+  karkinos: { coloso: true, arma: 'tormenta', polvo: '#d8b98a', vida: 3500, dano: 34, vel: 1, velPersigue: 4.2, aggro: 15, rango: 7, radio: 8, carga: 1.3, mide: 7, cuadrupedo: true, ecos: 420, suelta: ['propio', 10], pesado: true, lomo: { y: 0.98, z: -0.16, x: -0.35, largo: 0.62 },
+    especial: { cada: 99, forma: 'circulo', alcance: 9, dano: 38 }, jefe: { truco: 'coloso', color: '#ff9ac0' } },
+  ferrum: { coloso: true, arma: 'soberano', polvo: '#5a4a44', vida: 4200, dano: 38, vel: 1, velPersigue: 3.6, aggro: 15, rango: 7, radio: 8, carga: 1.3, mide: 12, ecos: 560, suelta: ['propio', 14], pesado: true, lomo: { y: 0.74, z: -0.1, x: -0.6, largo: 0.42 },
+    especial: { cada: 99, forma: 'circulo', alcance: 9, dano: 42 }, jefe: { truco: 'coloso', color: '#ff7a2a' } }
 };
 
 // Nombre corto para carteles y encargos
@@ -75,6 +97,6 @@ export function modelosBestias() {
 export function tiposBestias() {
   return Object.fromEntries(Object.entries(BESTIAS).map(([id, b]) => {
     const k = (b.mide || KIT[id].alto) / KIT[id].alto;
-    return [id, { ...b, bestia: true, radioTajo: b.radio, radio: Math.min(2.2, Math.max(0.6, KIT[id].ancho * k * 0.42)) }];
+    return [id, { ...b, bestia: true, radioTajo: b.radio, radio: Math.min(b.coloso ? 4 : 2.2, Math.max(0.6, KIT[id].ancho * k * (b.coloso ? 0.36 : 0.42))) }];
   }));
 }

@@ -7,6 +7,7 @@ import { esTactil } from './tactil.js';
 import { ModoRegion } from './expedicion.js';
 import { ModoNieve } from './nieve-escena.js';
 import { ModoDesierto } from './desierto-escena.js';
+import { ModoVolcan } from './volcan-escena.js';
 import { directoDe, claveGuardado, DIRECTOS } from './directo.js';
 import { deserializarPartida } from './estado.js';
 
@@ -22,7 +23,7 @@ async function iniciar() {
   // en qué mapa está la partida (regiones.js): el reino o uno de los demás
   const directo = directoDe(location.search), partida = deserializarPartida(localStorage.getItem(claveGuardado(directo))) || (directo && DIRECTOS[directo].partida());
   const lugar = (partida && partida.lugar) || 'reino';
-  const juego = new ({ reino: ModoAventura, nieve: ModoNieve, desierto: ModoDesierto }[lugar] || ModoRegion)({
+  const juego = new ({ reino: ModoAventura, nieve: ModoNieve, desierto: ModoDesierto, volcan: ModoVolcan }[lugar] || ModoRegion)({
     lugar,
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,

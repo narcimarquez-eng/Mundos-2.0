@@ -2,6 +2,7 @@
 // y espada rúnica emisiva), controlador sobre las colisiones reales del motor (MundoSDK.resolverCapsula) y cámara
 // Action-RPG en 3.ª persona (V alterna a 1.ª persona) con fijado de objetivo y sacudida controlada.
 import * as THREE from 'three';
+import { Manos } from './arsenal-escena.js';
 import { ModeloAnimado } from './modelos.js';
 import { PONI, posturaJinete } from './montura.js';
 
@@ -379,13 +380,20 @@ export class Jugador {
   }
 
   _crearModelo(datos) {
-    this.animado = null;
+    this.animado = this.manos = null;
     if (datos) {
       try { this.modelo = crearCaballeroAnimado(datos); this.animado = this.modelo.userData.animado; }
       catch (err) { console.warn('[Crónicas] personaje animado no disponible, uso el caballero procedural', err); }
     }
     if (!this.animado) this.modelo = crearModeloCaballero();
     this.scene.add(this.modelo);
+    if (this.arma && this.animado) this.manos = new Manos(this.animado.anim, this.arma);
+  }
+
+  // d: lo que da traerPiezas (arsenal-escena.js), o null para la de su ropa
+  ponerArma(d) {
+    if (this.manos) { this.manos.quitar(); this.manos = null; }
+    this.arma = d; if (d && this.animado) this.manos = new Manos(this.animado.anim, d);
   }
 
   // Cambia el aspecto del héroe (menú «Personaje») conservando posición, orientación, visibilidad y Sobrecarga.
@@ -405,7 +413,7 @@ export class Jugador {
   vitrina(dt) {
     if (!this.animado) return;
     this.animado.anim.reproducir('Idle', { fundido: 0.3 });
-    this.animado.anim.actualizar(dt);
+    this.animado.anim.actualizar(dt); if (this.manos) this.manos.actualizar(dt);
     if (this.animado.capa) ondearCapa(this.animado.capa, 0.1, performance.now() / 1000);
   }
 
@@ -524,7 +532,7 @@ export class Jugador {
     else if (this.velH > C.marcha.corre) anim.reproducir('run', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / C.marcha.correr, 0.6, C.marcha.topeCorrer) });
     else if (this.velH > 0.5) anim.reproducir('Walk', { fundido: 0.2, velocidad: THREE.MathUtils.clamp(this.velH / C.marcha.andar, 0.7, C.marcha.topeAndar) });
     else anim.reproducir('Idle', { fundido: 0.3 });
-    anim.actualizar(dt);
+    anim.actualizar(dt); if (this.manos) this.manos.actualizar(dt);
     if (this.montado && !this.caido) posturaJinete(anim.huesos, this.fasePaso * 1.6, this.velH);
     if (capa) ondearCapa(capa, this._velCapa(), performance.now() / 1000);
   }
@@ -534,7 +542,7 @@ export class Jugador {
     if (this.animado) {
       // la geometría y los materiales del .glb son compartidos (los libera liberarModelos); solo la capa es propia
       this.setSobrecarga(false);
-      const { anim, capa, tela, aura } = this.animado;
+      const { anim, capa, tela, aura } = this.animado; if (this.manos) { this.manos.quitar(); this.manos = null; }
       anim.destruir();
       if (capa) { capa.geometry.dispose(); tela.dispose(); }
       for (const m of aura) m.dispose();

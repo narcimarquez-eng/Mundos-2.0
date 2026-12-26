@@ -1,6 +1,7 @@
 // Cómo pelean los enemigos del bestiario (bestiario.js). Todos avisan en el suelo antes de golpear; su habilidad se ve con las
 // partículas del kit (js/enemigos-kit.js), que caen justo cuando el aviso se llena.
 import { MathUtils } from 'three';
+import { llevarRojo, enfriarRojo } from './rojo.js';
 import { KIT, GOLPE, Habilidades } from '../../../js/enemigos-kit.js';
 
 const pasar = (e, s) => { e.estado = s; e.tEstado = 0; };
@@ -36,6 +37,7 @@ function golpeLinea(G, e, jugador, a, dano, tipo) {
 export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
   const def = e.def, jp = jugador.pos, cara = Math.atan2(dx, dz), casa = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z), J = def.jefe, rabia = J && !sinFuria(e);
   if (e.tSalto > 0) e.tSalto -= dt;
+  if (def.rojo) llevarRojo(G, e, dt);
   switch (e.estado) {
     case 'patrulla': {
       if (!e.objPatrulla || e.tEstado > 7) { const a = Math.random() * 6.283, r = J ? 2 : 3 + Math.random() * 6, x = e.home.x + Math.cos(a) * r, z = e.home.z + Math.sin(a) * r; e.tEstado = 0; e.objPatrulla = G._pisable(e, x, z) ? { x, z } : { x: e.home.x, z: e.home.z }; }
@@ -101,13 +103,15 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
         G._golpeZona(e, jugador, e.pos.x, e.pos.z, a.radio + 0.2, 0.95, def.dano, J ? 'barrido' : 'tajo');
         if (J) G.vfx.onda(e.pos.x, e.pos.z, { radio: a.radio, dur: 0.35, color: J.color });
         if (G.audio) { if (def.cuadrupedo) G.audio.grunido(); else G.audio.impactoMetal(true); }
+        if (def.rojo && G.al.alcanza) G.al.alcanza(e, e.pos.x + Math.sin(e.yaw) * a.radio * 0.5, e.pos.z + Math.cos(e.yaw) * a.radio * 0.5, a.radio * 0.7);
         if (rabia && !a.doble) { golpe(G, e, cara, true, true); break; }
         descanso(e, J ? 0.9 : 1);
       } else {
         const s = def.especial;
         if (a.forma === 'linea') golpeLinea(G, e, jugador, a, s.dano, 'aplastar'); else G._golpeZona(e, jugador, a.x, a.z, a.alcance + 0.1, a.forma === 'cono' ? 0.62 : null, s.dano, a.forma === 'alli' ? 'orbe' : 'aplastar');
         if (G.audio) G.audio.onda(); if ((J || def.pesado) && G.al.golpeJefe) G.al.golpeJefe('habilidad');
-        descanso(e, J ? 1.7 : 1.4);
+        if (def.rojo) { if (G.al.alcanza) G.al.alcanza(e, a.x, a.z, a.alcance); enfriarRojo(G, e, def.rojo.frio); } // ha soltado el fuego que llevaba
+        descanso(e, J ? 1.7 : def.rojo ? 1.9 : 1.4);
       }
       break;
     }

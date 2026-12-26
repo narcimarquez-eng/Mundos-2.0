@@ -14,6 +14,7 @@ import { cargarModelo } from './modelos.js';
 import { descansar, recalcularJugador, sellosActivos } from './estado.js';
 import { DIFICULTADES } from './dificultad.js';
 import { PIDE, dureza } from './nivel.js';
+import { debeCripta } from './arsenal.js';
 
 const VOTIVO = { llama: [0.6, 0.27, 0.06], brasa: '#ffb83a', chispa: ['#ffd36a', '#fff0b8'] }, E_ = '<span class="av-tecla">E</span> ', TOCA = 2.4;
 const URZOG = { nombre: 'Urzog, Saqueador de Tumbas', vida: 270, escala: 1.18, dano: 23, color: '#ffb04a' };
@@ -153,6 +154,7 @@ export class Cripta {
     maz.llaves.clear(); if (c.llave) for (const q of maz.cofres) if (q.llave) maz.llaves.add(q.llave);
     for (const q of maz.cofres) { q.abierto = c.cofres.includes(q.id); q.giro = q.abierto ? 0.98 : 0; if (!q.abierto) q.tapa.quaternion.identity(); }
     for (const p of maz.rej.puertas) if (p.tipo === 'reja') p.abierta = c.reja;
+    A._estrenarArmas(debeCripta(A.partida, maz.cofres.some(q => q.rico && q.abierto)), 5000); // a quien ya pasó por aquí cuando no había armas
     this.poblar(); this._velos(true);
   }
   _poner(p, yaw) {
@@ -249,7 +251,7 @@ export class Cripta {
     if (!(this.t > (this._tSalas || 0))) return; this._tSalas = this.t + 0.5;
     for (const l of this.lamparas) { const n = this.G.lista.filter(e => e.sala === l.sala && !e.muerto).length; if (l.quedan > 0 && !n && !this.c.lamparas.includes(l.i) && this.maz.salaJugador === l.sala) { this.A.audio.cristal(2); this.A.hud.aviso(`La sala está en silencio. Enciende la ${l.nombre}`, 3); } l.quedan = n; }
   }
-  alMorir(e) { if (e.capitan === 'urzog') { this.c.urzog = true; this.A.hud.region('Urzog ha caído', 'Los Doce recuperan lo suyo'); this.A.audio.sello(); this.A.hitStop = 0.16; this.A.guardar(); } }
+  alMorir(e) { if (e.capitan === 'urzog') { this.c.urzog = true; this.A._estrenarArmas(debeCripta(this.A.partida, false), 4600); this.A.hud.region('Urzog ha caído', 'Suelta el arma que le quitó a uno de los Doce'); this.A.audio.sello(); this.A.hitStop = 0.16; this.A.guardar(); } }
   vencido() {
     const A = this.A; this.c.jefe = true; A.j.iframes = 4; this.fuego = 0; for (const q of this.pebeteros) q.t = 0; this.G.duelo = null; A.guardar();
     this._luego(5.5, 'Las puertas se abren. En el altar, un paso lleva a la superficie: el Ermitaño querrá saberlo', 5);
@@ -280,7 +282,7 @@ export class Cripta {
       if (!this.maz.abrirCofre(o.cofre)) return; const r = abrirCofreCripta(c, o.cofre); if (!r) return; A.audio.sello(); const y = p.y + 0.6; A.vfx.emitir(o.cofre.x + this.maz.origen.x, y, o.cofre.z + this.maz.origen.z, { n: 50, color: '#ffd36a', vel: 2.5, subida: 2.6, vida: 1.1, tam: 0.24 });
       const n = A._ganarEcos(r.ecos);
       if (r.reliquia && !A.partida.reliquias.includes(r.reliquia)) { A.partida.reliquias.push(r.reliquia); recalcularJugador(A.j, A.partida, A.personaje); A.obtenerReliquia(r.reliquia); } else A.hud.aviso(r.llave ? 'La llave de la cámara del tesoro' : `+${n} ecos`, r.llave ? 3.5 : 1.8);
-      A.guardar();
+      A.guardar(); A._estrenarArmas(debeCripta(A.partida, r.reliquia), 5200);
     } else if (o.que === 'reja') { if (o.conLlave && this.maz.abrirPuerta(o.puerta)) { c.reja = true; A.audio.impactoMetal(true); A.guardar(); } else { A.audio.error(); A.hud.aviso('Hace falta su llave. Los Doce la dejaron en una capilla', 2.8); } }
   }
 

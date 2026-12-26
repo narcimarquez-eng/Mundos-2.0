@@ -9,7 +9,11 @@ const valle = ([H, , , , G], p, c, heroe) => {
     const a = H.pasoActual(p); if (!a || a.paso.destino.tipo !== 'puerta') break;
     const s = G.pasoValle(p, heroe, a.cap.entreno); assert.ok(s && s.texto.length > 5, a.cap.num); dicho.push(s.va);
     if (s.va === 'armero' && H.hayQueDecidir(p) && (p.entreno || {}).C === 'salta') break;
+    const r = a.cap.entreno && W.mejorReceta(p, ARM.siguienteGrado(p, c) || 'A'), arma = !W.armaDeGrado(p, ARM.siguienteGrado(p, c) || 'A'); // antes de cada armadura, su arma
     if (s.va === 'maestro') G.hablarMaestro(p, c);
+    else if (/^Un arma de grado/.test(s.texto)) p.arsenal.trofeos[r.caza] += 8; // cazar
+    else if (s.va === 'armero' && arma && ARM.siguienteGrado(p, c) !== 'D') { p.ecos += 500; assert.ok(W.forjarArma(p, r.t), s.texto); }
+    else if (s.va === 'volcan') { Object.assign(p.volcan, { visitada: true, hablada: true, fraguas: ['fuelle', 'ciega', 'colada'], jefe: true }); }
     else if (s.va === 'nieve') { Object.assign(p.nieve, { visitada: true, hablada: true, almenaras: ['mudo', 'dientes', 'puerto'], jefe: true }); }
     else if (s.va === 'desierto') { Object.assign(p.desierto, { visitada: true, hablada: true, relojes: ['dunas', 'garganta', 'colosos'], jefe: true }); }
     else if (s.va === 'armero') assert.ok(ARM.forjar(p, c, G.hechos(p, c), G.jefesVencidos(p)));
@@ -18,11 +22,11 @@ const valle = ([H, , , , G], p, c, heroe) => {
   }
   p.lugar = 'reino'; p.sitios = { gremios: {} }; return dicho;
 };
-let ARM = null;
-const gremio = (G, p, c, n = 3) => { const libre = p.libre; p.libre = true; p.nieve.contada = p.desierto.contada = true; for (let i = 0; i < n; i++) { G.hablarMaestro(p, c); const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); } p.libre = libre; };
+let ARM = null, W = null;
+const gremio = (G, p, c, n = 3) => { const libre = p.libre; p.libre = true; p.nieve.contada = p.desierto.contada = p.volcan.contada = true; for (let i = 0; i < n; i++) { G.hablarMaestro(p, c); const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); } p.libre = libre; };
 // Juega la historia entera por donde lleva la guía. salta: no vuelve a entrenar cuando se le pregunta
 async function jugar(salta) {
-  const T = await todo(), [H, Q, S, C, G] = T, p = S.crearPartida(), dicho = []; ARM = await cargar('armaduras.js');
+  const T = await todo(), [H, Q, S, C, G] = T, p = S.crearPartida(), dicho = []; ARM = await cargar('armaduras.js'); W = await cargar('arsenal.js');
   for (let i = 0; i < 60 && !p.jefeDerrotado; i++) {
     const g = H.hayQueDecidir(p); if (g) { H.decidir(p, g, salta ? 'salta' : 'va'); assert.strictEqual(H.hayQueDecidir(p), null); }
     const { cap, paso } = H.pasoActual(p), { tipo, id } = paso.destino;
@@ -48,12 +52,12 @@ test('una partida entera sigue la historia sin atascarse, en orden, y cada capí
   assert.deepStrictEqual(dicho, ['I:vecino-curro', 'I:encargo-curro', 'I:vecino-curro', 'I:forja', 'I:sello-bosque', 'I:guardian-bosque',
     'II:vecino-curro', 'II:puerta-gremios', 'maestro>espesura>maestro',
     'III:vecino-rosario', 'III:encargo-rosario', 'III:vecino-rosario', 'III:vecino-rosario', 'III:encargo-ovejas', 'III:vecino-rosario', 'III:sello-cascada', 'III:guardian-cascada',
-    'IV:puerta-gremios', 'maestro>nieve>maestro>armero',
+    'IV:puerta-gremios', 'maestro>nieve>maestro>g_colmillos>armero',
     'V:vecino-ermitano', 'V:encargo-ermitano', 'V:vecino-ermitano', 'V:sello-bastion',
-    'VI:puerta-gremios', 'maestro>claro>maestro>desierto>maestro>armero',
+    'VI:puerta-gremios', 'maestro>claro>maestro>desierto>maestro>g_umbral>g_colmillos>armero',
     'VII:vecino-ermitano', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:vecino-ermitano',
-    'VIII:puerta-gremios', 'maestro>laberinto>maestro>armero', 'IX:cumbre', 'IX:jefe']);
-  assert.strictEqual(p.armaduras.ligera, 4); assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+    'VIII:puerta-gremios', 'maestro>laberinto>maestro>volcan>maestro>volcan>armero', 'IX:cumbre', 'IX:jefe']);
+  assert.strictEqual(p.armaduras.ligera, 4); assert.strictEqual(W.nivelArma(p), 4); assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
 });
 
 test('quien no quiere entrenar llega al final con la primera armadura, pero necesita la marca de un gremio', async () => {

@@ -5,8 +5,10 @@
 // contrato y las arenas de Nahir (desierto.js), el B, y el tercero el A. Quien dirige el gremio no ofrece un contrato hasta que toca (`ofrece`). Los gremios armaron a los Doce y, por encargo de Osric, al Guardián Colosal. Quien cumple los tres
 // contratos de uno se lleva su marca (abre la cúpula de la cumbre: historia.js) y su secreto (SECRETOS).
 import { CLASES, FORJA, GRADOS, alistar, ganarMaterial, claseDe, nivelGrado, faltaForja } from './armaduras.js';
+import { FAMILIAS, TROFEOS, armaDeGrado, conseguir, mejorReceta } from './arsenal.js';
 import { estadoNieve, contarNieve } from './nieve.js';
 import { estadoDesierto, contarDesierto } from './desierto.js';
+import { estadoVolcan, contarVolcan } from './volcan.js';
 
 export const GREMIOS = {
   pesada: { aldea: 'penahierro', nombre: 'Peñahierro', maestro: { id: 'brunilda', nombre: 'Brunilda, maestra del Yunque', corto: 'Brunilda' }, armero: { id: 'tello', nombre: 'Tello, el armero', corto: 'Tello' },
@@ -81,7 +83,9 @@ export const LECCIONES = [
   { id: 'nieve', grado: 2, contrato: 1, estado: estadoNieve, contar: contarNieve, icono: '❄', nombre: 'El invierno de los Doce', camino: 'Cruza la puerta blanca, al oeste del cruce, y busca a Sabina en Sierra Callada. Con esa lección se forja el grado C',
     ir: 'Cruza la puerta blanca, al oeste del cruce: lleva a Sierra Callada', pasado: 'lo que ha pasado en la nieve' },
   { id: 'desierto', grado: 3, contrato: 2, estado: estadoDesierto, contar: contarDesierto, icono: '⌛', nombre: 'Los cuarenta de Nahir', camino: 'Cruza la puerta dorada, al este del cruce, y busca a Zulema en el Pozo de Nahir. Con esa lección se forja el grado B',
-    ir: 'Cruza la puerta dorada, al este del cruce: lleva a las Arenas de Nahir', pasado: 'lo que ha pasado en las arenas' }
+    ir: 'Cruza la puerta dorada, al este del cruce: lleva a las Arenas de Nahir', pasado: 'lo que ha pasado en las arenas' },
+  { id: 'volcan', grado: 4, contrato: 3, estado: estadoVolcan, contar: contarVolcan, icono: '🔥', nombre: 'Lo que no dejó de arder', camino: 'Cruza la puerta roja, al sur del cruce, y busca a Candela en el Yunque Frío. Con esa lección se forja el grado A',
+    ir: 'Cruza la puerta roja, al sur del cruce: lleva a la Fragua Honda', pasado: 'lo que ha pasado en la fragua' }
 ];
 // Cómo las manda cada gremio y qué dice al volver
 export const LECCION = { nieve: {
@@ -98,24 +102,37 @@ export const LECCION = { nieve: {
     vuelve: 'Te has quedado en el sitio con eso saliendo de la arena. Yo no sé si habría podido. Ve con Nuño: el grado B te está esperando.' },
   mago: { manda: 'En la sala de abajo hay cuarenta sillas. Solo usamos doce. Las otras son de quienes no volvieron de Nahir, y nadie las ha quitado. Al este del cruce está la puerta dorada. Zulema te dirá qué hacer con los relojes. Un hechizo que tiembla no sirve: aprende a no temblar. Después, Fermín tejerá el grado B.',
     vuelve: 'He contado las sillas esta mañana. Siguen siendo cuarenta. Pero hoy no me pesan igual. Fermín tiene el grado B en el telar, y es tuyo.' }
+}, volcan: {
+  pesada: { manda: 'Ya sabes lo que hicimos. Ahora ve a ver dónde. La coraza del Guardián no salió de esta aldea: salió de la Fragua Honda, un volcán que encendimos los tres gremios. Cuando acabamos nos fuimos, y alguien se quedó dentro dando martillazos. Al sur del cruce está la puerta roja. Busca a Candela. Tello no puede hacerte el grado A con este fuego: necesita que aprendas el de allí.',
+    vuelve: 'Así que Brontes ha soltado el martillo. Me tocaba a mí haber ido a decírselo, hace veinte años. Gracias. Tello, trae el metal bueno. Y sin prisa.' },
+  ligera: { manda: 'Has aprendido a moverte y a quedarte. Te falta lo difícil: elegir cuándo. Los nuestros cosieron las juntas de la coraza en la Fragua Honda, a oscuras, para no ver lo que hacían. Al sur del cruce está la puerta roja. Candela sigue allí. Lo que arde no se toca hasta que deja de arder. Apréndelo, y Nuño te hará el grado A.',
+    vuelve: 'Has esperado el momento, y no una vez: todas. Eso no se lo he sabido enseñar a nadie. Nuño ya tiene tus medidas, no te las va a pedir.' },
+  mago: { manda: 'La voz del Guardián la echamos en el molde con el metal. La mía iba dentro. Fue en la Fragua Honda, y desde entonces no enciendo una vela sin pensarlo. Al sur del cruce está la puerta roja. Candela te enseñará a leer el color del hierro. Un hechizo a destiempo solo es calor. Cuando lo entiendas, Fermín tejerá el grado A.',
+    vuelve: 'Dices que ya no se oye el fuelle. Yo lo he oído cada noche, desde aquí, con la puerta cerrada. Hoy voy a dormir. Fermín tiene el grado A en el telar.' }
 } };
 const PACIENCIA = p => (p.sellos.bastion ? 'Baja a la Cripta y dale descanso a quien la vela. Cuando vuelvas hablaremos de lo que enterramos aquí. Antes, no.' : p.sellos.cascada ? 'Ya tienes con qué ir a por el tercer Sello. Cuando brille, vuelve: lo que sigue es cosa nuestra, y no es bonita.' : 'Con esa armadura llegas al segundo Sello. Cuando brille, vuelve: te falta lo más importante.');
 
+// La lección que toca con este gremio: contar la que se ha superado, o mandar a la siguiente. null si no hay ninguna
+function leccionDe(p, c) {
+  const d = p.gremios[c], suyas = LECCIONES.filter(L => d.hechos >= L.contrato), vuelta = suyas.find(L => L.estado(p) === 'volver');
+  if (vuelta) return { que: 'aprendido', leccion: vuelta, premio: vuelta.contar(p, c), texto: LECCION[vuelta.id][c].vuelve };
+  for (const leccion of suyas.reverse()) { // la última que toca, la primera; las que se dejaron atrás, cuando no hay otra cosa que hacer
+    const e = leccion.estado(p), T = LECCION[leccion.id][c];
+    if (e === 'pedir' && ((d.hechos === leccion.contrato && nivelGrado(p, c) < leccion.grado) || !ofrece(p, c))) { p[leccion.id].pedida = true; return { que: 'leccion', leccion, texto: T.manda }; }
+    if (e === 'ir' && !ofrece(p, c)) return { que: 'leccion', leccion, texto: T.manda };
+  }
+  return null;
+}
 // Hablar con quien dirige el gremio: qué pasa y qué dice. Devuelve { que, texto, premio? }; que: 'alista' | 'contrato' | 'espera' | 'cobra' |
 // 'leccion' (te manda a una de LECCIONES, en `leccion`) | 'aprendido' (ya has vuelto) | 'paciencia' (aún no toca nada más) | 'fin'
 export function hablarMaestro(p, c) {
   const G = GREMIOS[c], d = p.gremios[c];
-  if (alistar(p, c)) { const k = contratoDe(p, c); d.activo = true; d.n = 0; return { que: 'alista', texto: `${G.saluda} ${G.alista}`, contrato: k }; }
+  if (alistar(p, c)) { const k = contratoDe(p, c); d.activo = true; d.n = 0; conseguir(p, 'recluta'); return { que: 'alista', texto: `${G.saluda} ${G.alista}`, contrato: k }; }
   const k = contratoDe(p, c);
+  const lec = !k && leccionDe(p, c); if (lec) return lec;
   if (!k) return { que: 'fin', texto: jefesVencidos(p) >= 3 ? (p.jefeDerrotado ? '' : 'Ve a la cumbre: ya sabes del Guardián Colosal todo lo que sabíamos los tres gremios. ') + 'Los tres señores han caído. Si quieres el grado SR, el armero te espera.' : 'Aquí ya no queda nada que mandarte. ' + (p.jefeDerrotado ? '' : 'La marca abre la cumbre cuando quieras, aunque los otros gremios también saben algo del Guardián Colosal. ') + 'Del grado SR se habla cuando caigan los tres.' };
   if (!d.activo) {
-    const suyas = LECCIONES.filter(L => d.hechos >= L.contrato), vuelta = suyas.find(L => L.estado(p) === 'volver');
-    if (vuelta) return { que: 'aprendido', leccion: vuelta, premio: vuelta.contar(p, c), texto: LECCION[vuelta.id][c].vuelve };
-    for (const leccion of suyas.reverse()) { // la última que toca, la primera; las que se dejaron atrás, cuando no hay otra cosa que hacer
-      const e = leccion.estado(p), T = LECCION[leccion.id][c];
-      if (e === 'pedir' && ((d.hechos === leccion.contrato && nivelGrado(p, c) < leccion.grado) || !ofrece(p, c))) { p[leccion.id].pedida = true; return { que: 'leccion', leccion, texto: T.manda }; }
-      if (e === 'ir' && !ofrece(p, c)) return { que: 'leccion', leccion, texto: T.manda };
-    }
+    const lec = leccionDe(p, c); if (lec) return lec;
     if (!ofrece(p, c)) return { que: 'paciencia', texto: PACIENCIA(p) };
   }
   if (!d.activo) { d.activo = true; d.n = 0; return { que: 'contrato', texto: k.texto, contrato: k }; }
@@ -134,6 +151,14 @@ export function avanzarContratos(p, tipo) {
   }
   return l;
 }
+// Antes de cada grado de armadura (de C a A), un arma a su altura: se forja con trofeos, o se le quita a un coloso. Qué hacer para la que se
+// tiene más cerca, o null si ya hay una
+function armaQueToca(p, g) {
+  if (g === 'D' || g === 'SR' || armaDeGrado(p, g)) return null; const r = mejorReceta(p, g); if (!r) return null;
+  if (!r.caza) return r.falta ? null : { va: 'armero', texto: G => `${G.armero.corto} puede forjarte las armas ${FAMILIAS[r.t].de} con tus trofeos: ve a verlo a ${G.nombre}` };
+  const T = TROFEOS[r.caza], n = FAMILIAS[r.t].pide[r.caza], hay = p.arsenal.trofeos[r.caza];
+  return { va: T.caza, caza: r.caza, texto: () => `Un arma de grado ${g}, antes que la armadura: reúne ${T.nombre.toLowerCase()} (${hay}/${n}), que sueltan ${T.de}. O quítasela a un coloso 🗿` };
+}
 // Lo que hay que hacer ahora en el valle, para la guía: { clase, va, texto }. va: 'maestro', 'armero', una de LECCIONES (su puerta) o un sitio
 // de regiones.js. grado: el que se está entrenando (historia.js); manda el gremio del héroe, o el que lleve más alto; luego, los demás.
 const minus = t => t[0].toLowerCase() + t.slice(1);
@@ -150,8 +175,9 @@ export function pasoValle(p, heroe, grado) {
   }
   if (!activo && entrena && grado && nivelGrado(p, alta) && nivelGrado(p, alta) <= GRADOS.indexOf(grado)) { // hecho el trabajo, a la forja
     const g = GRADOS[nivelGrado(p, alta)], falta = faltaForja(p, alta, hechos(p, alta), jefesVencidos(p));
+    const lista = hechos(p, alta) >= FORJA[g].contrato && !LECCIONES.some(L => GRADOS[L.grado - 1] === g && !p[L.id].jefe && hechos(p, alta) === L.contrato), A = lista && armaQueToca(p, g); if (A) return { clase: alta, ...A, texto: A.texto(G0) };
     if (!falta) return { clase: alta, va: 'armero', texto: `${G0.armero.corto} ya puede forjarte el grado ${g}: ve a verlo a ${G0.nombre}` };
-    if (hechos(p, alta) >= FORJA[g].contrato && !LECCIONES.some(L => GRADOS[L.grado - 1] === g && !p[L.id].jefe && hechos(p, alta) === L.contrato)) return { clase: alta, va: G0.contratos[0].sitio, texto: `Para forjar el grado ${g}: ${minus(falta)}` };
+    if (lista) return { clase: alta, va: G0.contratos[0].sitio, texto: `Para forjar el grado ${g}: ${minus(falta)}` };
   }
   const c = activo || orden.find(q => contratoDe(p, q) && ofrece(p, q)) || null;
   if (!c) return null;
