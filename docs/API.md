@@ -167,6 +167,7 @@ const dentro = sdk.estaEnCueva(pos.x, pos.y, pos.z);
 
 // Raycast contra terreno y colisionadores sólidos
 const hit = sdk.raycast(origen, direccion, 80);
+// Los troncos de los bosques también paran el rayo; para una cámara: sdk.raycast(o, d, 80, { sinTroncos: true })
 
 // Triggers y eventos de zona
 sdk.alEvento(ev => console.log('Evento trigger:', ev));
