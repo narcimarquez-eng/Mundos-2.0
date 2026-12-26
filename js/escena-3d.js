@@ -4112,6 +4112,7 @@ export class Escena3D {
       return {
         esRio: rio,
         ancho: c.ancho,
+        invade: !rio && c.ancho > 1.8 && !c.bordes && c.tipo !== 'asfalto', // la hierba se mete a trozos en sus bordes
         cerca(x, z, extra) {
           const L = lim + (extra || 0);
           if (L <= 10) {
@@ -4706,7 +4707,8 @@ export class Escena3D {
         let uEff = u;
         if (esNatural && au >= 0.40) {
           const sgn = u < 0 ? -1 : 1;
-          const onda = Math.sin(mu[k].d * 0.55 + sgn * 1.9 + semCam * 0.1) * 0.032 + Math.sin(mu[k].d * 1.35 - sgn * 0.7) * 0.018;
+          const piedra = supActual === 'piedra' || supActual === 'adoquin'; // lo colocado va más recto que lo pisado
+          const onda = Math.sin(mu[k].d * 0.55 + sgn * 1.9 + semCam * 0.1) * 0.032 + Math.sin(mu[k].d * 1.35 - sgn * 0.7) * 0.018 + (piedra ? 0 : Math.sin(mu[k].d * 0.21 + sgn * 2.6 + semCam) * 0.045);
           uEff = u + onda * THREE.MathUtils.clamp((au - 0.36) / 0.28, 0, 1);
         }
         const x = mu[k].x + nx * uEff * c.ancho, z = mu[k].z + nz * uEff * c.ancho;
@@ -4721,7 +4723,7 @@ export class Escena3D {
           pA.push(pesos[0], pesos[1], pesos[2], pesos[3]); pB.push(pesos[4], pesos[5], pesos[6], pesos[7]);
           const bordeNorm = (lineas || supActual === 'asfalto') ? -1 : au * 2.0;
           const opBase = hayLineas ? (au > 0.55 ? 0 : au > 0.5 ? 0.55 : 1) : (au > 0.62 ? 0 : au > 0.52 ? 0.80 : 1);
-          extra.push(bordeNorm, linea, opBase);
+          extra.push(bordeNorm, linea, opBase, c.ancho);
           uv.push((uEff + 0.5) * c.ancho / escTex, mu[k].d / escTex);
         } else {
           const cc = colorEn(u);
@@ -4733,7 +4735,7 @@ export class Escena3D {
       // Losas ligeramente separadas y piedras sueltas en los márgenes de caminos empedrados/piedra/adoquín/grava/tierra
       if (esNatural && !hueco[k] && !rampa && supActual !== 'asfalto' && supActual !== 'nieve') {
         const esEmpedrado = supActual === 'piedra' || supActual === 'adoquin';
-        const probLosa = esEmpedrado ? 0.72 : 0.42;
+        const probLosa = esEmpedrado ? 0.62 : 0.55;
         for (const lado of [-1, 1]) {
           const h0 = hashCam(k * 13 + (lado > 0 ? 7 : 3), semCam);
           if (h0 > probLosa) continue;
@@ -4747,9 +4749,11 @@ export class Escena3D {
           const lz = mu[k].z + nz * lado * offLat + dz * offLon;
           const ly = E.alturaEn(esc, lx, lz);
           if (ly <= agua + 0.15) continue;
-          const sx = (esEmpedrado ? 0.56 : 0.38) + h2 * (esEmpedrado ? 0.52 : 0.36);
-          const sz = (esEmpedrado ? 0.46 : 0.34) + h3 * (esEmpedrado ? 0.44 : 0.30);
-          const sy = (esEmpedrado ? 0.42 : 0.55) + h4 * 0.42;
+          // en tierra y grava, casi todo piedras pequeñas y alguna grande
+          const talla = esEmpedrado ? 1 : h4 > 0.86 ? 0.95 : 0.26 + h1 * 0.34;
+          const sx = ((esEmpedrado ? 0.56 : 0.38) + h2 * (esEmpedrado ? 0.52 : 0.36)) * talla;
+          const sz = ((esEmpedrado ? 0.46 : 0.34) + h3 * (esEmpedrado ? 0.44 : 0.30)) * talla;
+          const sy = ((esEmpedrado ? 0.42 : 0.55) + h4 * 0.42) * Math.sqrt(talla) * (esEmpedrado ? 1 : 0.8);
           losasBorde.push({ x: lx, y: ly + 0.02, z: lz, sx, sy, sz, yaw: Math.atan2(dx, dz) + (h1 - 0.5) * 1.4, h4, h2 });
         }
       }
@@ -4762,7 +4766,7 @@ export class Escena3D {
     if (tex) {
       g.setAttribute('aPesosA', new THREE.Float32BufferAttribute(pA, 4));
       g.setAttribute('aPesosB', new THREE.Float32BufferAttribute(pB, 4));
-      g.setAttribute('aExtra', new THREE.Float32BufferAttribute(extra, 3));
+      g.setAttribute('aExtra', new THREE.Float32BufferAttribute(extra, 4));
     }
     g.setIndex(idx); g.computeVertexNormals();
     if (tex && !this._matCamino) this._matCamino = materialCamino(this.suelos);
@@ -4789,7 +4793,7 @@ export class Escena3D {
       im.setMatrixAt(i, mtx);
       const lum = 0.76 + lo.h4 * 0.30;
       const cal = (lo.h2 - 0.5) * 0.08;
-      cV.setRGB(lum + cal, lum + cal * 0.35, lum - cal * 0.45);
+      cV.setRGB((lum + cal) * 1.12, lum + cal * 0.35, (lum - cal * 0.45) * 0.80); // el granito es azulado: se templa para que case con el suelo
       im.setColorAt(i, cV);
     }
     im.instanceMatrix.needsUpdate = true;

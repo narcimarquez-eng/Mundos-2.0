@@ -15,6 +15,9 @@ repetición pasa de 8 a 32 m. Las texturas se bajaron de ambientCG en su versió
 
 ## Suelo HD: hierba seca, tierra y grava
 
+- `assets/texturas/terreno_hd/camino_{adoquin,losas,grava}.jpg` y sus normales: `cobblestone_floor_08`, `grey_stone_path` y
+  `dry_river_pebbles` de Poly Haven (CC0), con `tools/preparar-suelos-hd.mjs`.
+
 `assets/texturas/terreno_hd/{hierba_seca,tierra,grava}.jpg` y sus mapas normales `_n.jpg` (512 px): texturas
 `withered_grass`, `brown_mud_dry` y `floor_pebbles_01` de Poly Haven (CC0, https://polyhaven.com/a/<id>). Las prepara
 `tools/preparar-suelos-hd.mjs` (color medio, contraste y manchas). Se usan en el terreno y los caminos (`js/suelos.js`).
