@@ -4,6 +4,7 @@
 // El terreno mezcla las capas con un «mapa de mezcla» (pesos por punto de la rejilla, filtrados para que las
 // transiciones sean suaves) y los caminos llevan su capa por vértice. Se repiten en metros y se muestrean dos veces
 // a escalas distintas para que no se note la repetición.
+import { cantidadDetalle, calva, bosquesConHojas, hojarasca, firmaDetalle } from './detalle-suelo.js';
 import * as THREE from 'three';
 
 const E = window.Escenario;
@@ -28,7 +29,8 @@ export const CAPAS = [
   { hd: 'tierra' },      // 14 camino de tierra HD
   { hd: 'camino_losas' }, // 15 empedrado HD: losas grandes e irregulares
   // 16–22: rocas HD con mapa normal PBR (assets/rocas/, las mismas que las rocas 3D): paredes, riscos y cumbres
-  { roca: 'granito' }, { roca: 'gris' }, { roca: 'musgo' }, { roca: 'estratos' }, { roca: 'ocre' }, { roca: 'oscura' }, { roca: 'nevada' }
+  { roca: 'granito' }, { roca: 'gris' }, { roca: 'musgo' }, { roca: 'estratos' }, { roca: 'ocre' }, { roca: 'oscura' }, { roca: 'nevada' },
+  { hd: 'hojarasca' } // 23 hojas caídas bajo los árboles (js/detalle-suelo.js)
 ];
 // Capas de la mezcla del terreno: 6 texturas RGBA = 24 pesos por punto
 const CAPAS_MEZCLA = 6;
@@ -41,12 +43,12 @@ const GANANCIA_ROCA = { granito: 1.04, gris: 1.06, musgo: 1.08, estratos: 1.04, 
 // Rugosidad física base por capa (0..22): hielo/barro/asfalto más suaves, hierba/arena/tierra/roca más mates
 const RUGOSIDAD_CAPA = [
   0.88, 0.90, 0.92, 0.84, 0.91, 0.72, 0.66, 0.48, 0.86, 0.88, 0.94, 0.24,
-  0.76, 0.86, 0.90, 0.78, 0.82, 0.84, 0.86, 0.82, 0.84, 0.80, 0.78
+  0.76, 0.86, 0.90, 0.78, 0.82, 0.84, 0.86, 0.82, 0.84, 0.80, 0.78, 0.92
 ];
 // Fuerza del relieve normal por capa (más acusado en rocas, adoquines, grava y caminos de tierra)
 const RELIEVE_CAPA = [
   2.2, 2.3, 3.6, 4.4, 2.0, 1.8, 2.2, 2.6, 4.0, 2.8, 3.0, 2.4,
-  3.8, 3.8, 4.2, 4.4, 4.6, 4.6, 4.2, 4.8, 4.4, 4.6, 4.6
+  3.8, 3.8, 4.2, 4.4, 4.6, 4.6, 4.2, 4.8, 4.4, 4.6, 4.6, 3.2
 ];
 
 function cargarImagen(src) {
@@ -357,6 +359,7 @@ export function mezclaBorde(matEn, i, j, p, x, z, pendiente) {
   return [...pesos];
 }
 
+const CAPA_HOJAS = 23, CON_CALVAS = new Set([1, 2]), CON_HOJAS = new Set([1, 2, 3, 10]);
 export function actualizarMezcla(mezcla, esc, reg, rango) {
   const t = esc.terreno, r = t.res, d = mezcla.image.data, capa = r * r * 4, h = t.alturas, p = E.paso(esc);
   const usadas = mezcla.userData.capas || (mezcla.userData.capas = new Set());
@@ -369,12 +372,22 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
   const auto = new Uint8Array(gw * (f1 - f0 + 1));
   for (let j = f0; j <= f1; j++) for (let i = g0; i <= g1; i++) if (!t.materiales[j * r + i]) auto[(j - f0) * gw + i - g0] = E.materialEn(esc, i, j, rango);
   const matEn = (i, j) => auto[(Math.max(f0, Math.min(f1, j)) - f0) * gw + Math.max(g0, Math.min(g1, i)) - g0];
+  // Calvas de tierra en el prado (no en césped segado) y hojas bajo los árboles
+  const detalle = cantidadDetalle(esc), dCalva = (t.hierbaAlto || 1) < 0.6 ? 0 : detalle, bosques = bosquesConHojas(esc), agua = t.agua && t.agua.activa ? t.agua.nivel + 0.3 : -Infinity;
+  const cubre = (k, w, ...capas) => { for (let o = k * 4, c = 0; c < CAPAS_MEZCLA; c++, o += capa) for (let q = 0; q < 4; q++) d[o + q] = Math.round(d[o + q] * (1 - w)); for (const [ci, f] of capas) pon(k, ci, Math.round(255 * w * f)); };
+  if (reg.i0 === 0 && reg.j0 === 0 && reg.i1 === r - 1 && reg.j1 === r - 1) mezcla.userData.firma = firmaDetalle(esc);
   for (let j = reg.j0; j <= reg.j1; j++) for (let i = reg.i0; i <= reg.i1; i++) {
     const k = j * r + i;
     for (let c = 0; c < CAPAS_MEZCLA; c++) { const o = c * capa + k * 4; d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0; }
     const mat = t.materiales[k] || matEn(i, j), borde = t.materiales[k] ? null : mezclaBorde(matEn, i, j, p, i * p - t.tam / 2, j * p - t.tam / 2, E.pendienteIdx(esc, i, j));
     if (borde) for (const [m, w] of borde) pon(k, CAPA_MATERIAL[m] ?? 0, w);
     else pon(k, CAPA_MATERIAL[mat] ?? 0, 255);
+    if (detalle && !t.materiales[k] && h[k] > agua) {
+      const x = i * p - t.tam / 2, z = j * p - t.tam / 2;
+      const hojas = bosques.length && CON_HOJAS.has(mat) ? hojarasca(bosques, x, z) : 0, tierra = dCalva && CON_CALVAS.has(mat) ? calva(x, z, dCalva, p) * (1 - hojas) : 0;
+      if (tierra > 0.02) cubre(k, tierra * 0.62, [CAPA_TIERRA, 0.5], [CAPA_GRAVA, 0.5]); // a medio peso: el shader la deshace en claros pequeños entre la hierba
+      if (hojas > 0.02) cubre(k, hojas, [CAPA_HOJAS, 1]);
+    }
     if (SIN_DETALLE.has(mat) || mat >= 14 || i < 3 || j < 3 || i > r - 4 || j > r - 4) continue;
     const s0 = E.pendienteIdx(esc, i, j);
     if (s0 > 0.75) continue;
@@ -696,7 +709,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         pesos[20] = w5.r; pesos[21] = w5.g; pesos[22] = w5.b; pesos[23] = w5.a;
 
         // Ruptura orgánica de alta frecuencia en el borde entre césped y tierra, gravilla, roca o arena
-        float wTG = pesos[2] + pesos[8] + pesos[3] + pesos[4] + pesos[16] + pesos[17] + pesos[18] + pesos[19] + pesos[20] + pesos[21];
+        float wTG = pesos[2] + pesos[8] + pesos[3] + pesos[4] + pesos[16] + pesos[17] + pesos[18] + pesos[19] + pesos[20] + pesos[21] + pesos[23];
         float wPast = pesos[0] + pesos[1] + pesos[9];
         if (wTG > 0.01 && wPast > 0.01 && uRuptura > 0.5) {
           float nTrans = fbmSuelo(qTri * 0.85 + vec2(3.7, -5.2)) * 0.65 + ruidoSuelo(qTri * 2.35 - vec2(8.1, 4.3)) * 0.35;
@@ -707,6 +720,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           float escP = wPast > 1e-4 ? fP / wPast : 1.0;
           pesos[2] *= escT; pesos[8] *= escT; pesos[3] *= escT; pesos[4] *= escT;
           for (int i = 16; i < 22; i++) pesos[i] *= escT;
+          pesos[23] *= escT;
           pesos[0] *= escP; pesos[1] *= escP; pesos[9] *= escP;
         }
 

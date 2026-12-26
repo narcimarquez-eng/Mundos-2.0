@@ -1100,7 +1100,8 @@
     hierbaAuto: 'densidad de la hierba, 0–1 (0 = ninguna)',
     hierbaAlto: 'altura de la hierba, 0.2–3 (1 = normal; 0.35 = césped; 1.8 = salvaje)',
     plantasSilvestres: 'helechos, flores y gramíneas entre la hierba según el lugar, 0–1 (sin definir = 0.6)',
-    arbustos: 'enebro, coscoja, brezo, retama, avellano y majuelo en laderas, bosques y prados, 0–1 (sin definir = 0.5); no chocan'
+    arbustos: 'enebro, coscoja, brezo, retama, avellano y majuelo en laderas, bosques y prados, 0–1 (sin definir = 0.5); no chocan',
+    detalleSuelo: 'calvas de tierra con guijarros en los prados y hojas caídas bajo los árboles, 0–1 (sin definir = 0.5)'
   };
   const OPCIONES_PUEBLO = {
     style: { valores: ESTILOS_PUEBLO.map(e => e[0]), nota: 'estilo arquitectónico' },

@@ -36,6 +36,7 @@ import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, Entorn
 import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
 import { CieloIslasPBR } from './cielo-islas.js';
+import { firmaDetalle } from './detalle-suelo.js';
 import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, capaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
 import {
   PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
@@ -2095,6 +2096,13 @@ export class Escena3D {
   _refrescarMezcla(reg, rango) {
     actualizarMezcla(this.mezcla, this.esc, reg, rango);
     if (this.suelos) this.suelos.pedirCapas(this.mezcla.userData.capas);
+  }
+
+  // La hojarasca y las calvas (js/detalle-suelo.js) dependen de los bosques y del mapa: si cambian, se rehace la mezcla
+  detalleSueloAlDia() {
+    if (!this.mezcla || !this.esc || this._construyendoEscena || !this._rango || this.mezcla.userData.firma === firmaDetalle(this.esc)) return;
+    const r = this.esc.terreno.res;
+    this._refrescarMezcla({ i0: 0, i1: r - 1, j0: 0, j1: r - 1 }, this._rango);
   }
 
   desactivarSuelos(motivo) {
@@ -5169,6 +5177,7 @@ export class Escena3D {
     g.rotation.set(0, area ? 0 : (el.rotY || 0) * DEG, 0);
     g.scale.setScalar(area ? 1 : (el.escala || 1));
     g.traverse(o => { if (o.userData.alColocar) o.userData.alColocar(); });
+    if (el.tipo === 'bosque' && this.pradera) this.pradera.centro = null; // su sotobosque y sus hojas, sin esperar a que se mueva la cámara
     if (el.tipo === 'cueva') this._sincronizarCuevasTerreno();
     if (el.tipo === 'cascada' || el.tipo === 'lago') this._riosAlDia();
     if (el.tipo === 'cascada' && this.esc && !this._construyendoEscena) {
@@ -5416,6 +5425,7 @@ export class Escena3D {
   }
   setPueblosReales(v) { this.o.pueblosReales = v; if (!v && this.pueblosVivos) for (const id of Array.from(this.pueblosVivos.keys())) this._quitarPueblo(id); }
   quitarElemento(id) {
+    if (this.pradera && this.objetos.has(id) && this.objetos.get(id).userData.elTipo === 'bosque') this.pradera.centro = null;
     this._quitarPueblo(id);
     const g = this.objetos.get(id);
     if (!g) return;
