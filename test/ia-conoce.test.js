@@ -2,6 +2,22 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
+const { register } = require('node:module');
+
+const STUB = 'data:text/javascript,' + encodeURIComponent(`
+  export const Cache = { enabled: false };
+  export class Group {} export class Box3 {} export class Vector3 {}
+  export class GLTFLoader {} export class DRACOLoader {} export const MeshoptDecoder = {};
+  export function clone() { return null; }
+  export class TextureLoader { setCrossOrigin() { return this; } }
+  export default {};
+`);
+register('data:text/javascript,' + encodeURIComponent(`
+  export async function resolve(spec, ctx, next) {
+    if (spec === 'three' || spec.startsWith('three/')) return { url: ${JSON.stringify(STUB)}, shortCircuit: true };
+    return next(spec, ctx);
+  }
+`));
 const { pathToFileURL } = require('node:url');
 const E = require('../js/escenario-core.js');
 const cargar = f => { global.window = global.window || {}; window.Escenario = E; return import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href); };
@@ -16,4 +32,44 @@ test('el esquema y los prompts de la IA hablan de arbustos, plantas, caminos y r
 test('MundoAPI.capacidades conoce la vegetación automática', async () => {
   const { obtenerCapacidades } = await cargar('api.js');
   assert.deepStrictEqual(Object.keys(obtenerCapacidades(E).vegetacionAuto), ['hierbaAuto', 'hierbaAlto', 'plantasSilvestres', 'arbustos', 'detalleSuelo']);
+});
+
+async function nueva() { const { crearWorldAPI } = await cargar('world-api.js'), ctx = { E, esc: null }; ctx.abrir = e => { ctx.esc = e; }; return { api: crearWorldAPI(ctx), ctx }; }
+const BASE = { name: 'IA', size: 192, res: 65, terrain: { preset: 'plains', seed: 3 } };
+const el = (ctx, id) => ctx.esc.elementos.find(e => e.props._bpId === id);
+
+test('el esquema lista todos los árboles y las opciones de cada POI con sus valores', async () => {
+  const { getBlueprintSchema } = await cargar('world-api.js'), f = getBlueprintSchema(E).properties.pois.itemShape;
+  for (const k of ['roble_real', 'cerezo', 'cactus', 'mixto', 'pinsapo', 'ptt_haya']) assert.ok(f.treeSpecies.includes(k), k);
+  assert.match(f.poiProps.forest, /radius .*density .*undergrowth natural/); assert.match(f.poiProps.gate, /style durin\|enana/); assert.match(f.poiProps.campfire, /style campamento/);
+});
+
+test('entiende nombres en inglés y opciones fuera de props, y avisa de lo que no existe', async () => {
+  const { api, ctx } = await nueva();
+  const r = api.loadBlueprint({ ...BASE, vegetation: 1, pois: [
+    { id: 'b', type: 'forest', pos: [40, 40], radius: 20, species: 'oak', undergrowth: 'flowers', density: 0.5 },
+    { id: 'p', type: 'gate', pos: [-40, 40], style: 'dwarven' }, { id: 'q', type: 'ruin', pos: [-40, -40], style: 'inventado' },
+    { id: 'v', type: 'village_cluster', pos: [40, -40], size: 2, layout: 'organic', walls: true } ] });
+  assert.ok(r.ok, r.error); const b = el(ctx, 'b').props;
+  assert.deepStrictEqual([b.especie, b.sotobosque, b.radio, b.densidad], ['roble_real', 'flores', 20, 8]);
+  assert.strictEqual(el(ctx, 'p').props.estilo, 'enana'); assert.strictEqual(el(ctx, 'q').props.estilo, 'arco_roto'); assert.strictEqual(el(ctx, 'v').props.cfg.hasWalls, true);
+  const m = r.report.warnings.map(w => w.message).join('\n'); assert.match(m, /"vegetation" no existe/); assert.match(m, /style "inventado" no existe.*torre_vigia/);
+  const t = api.patch({ updatePois: [{ id: 'b', radius: 26, species: 'cherry' }], foo: 1 }); assert.ok(t.ok);
+  assert.deepStrictEqual([b.radio, b.especie, b.densidad], [26, 'cerezo', 8]); assert.match(t.report.warnings.map(w => w.message).join('\n'), /"foo" no existe/);
+});
+
+test('el ejemplo del esquema y los mundos guardados se cargan sin claves ni valores desconocidos', async () => {
+  const fs = require('node:fs'), { api } = await nueva(), dir = path.join(__dirname, '..', 'mundos');
+  const l = [api.getBlueprintSchema().exampleBlueprint, ...fs.readdirSync(dir).filter(f => f.endsWith('.blueprint.json')).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))];
+  for (const b of l) { const r = api.loadBlueprint(b); assert.ok(r.ok, r.error); assert.deepStrictEqual(r.report.warnings.map(w => w.message).filter(m => /no existe/.test(m)), [], b.name); }
+});
+
+test('toda opción documentada en la raíz del esquema es una clave conocida, y los mapas de las apps también', async () => {
+  const fs = require('node:fs'), cp = require('node:child_process'), { api } = await nueva();
+  const todo = Object.fromEntries(Object.keys(api.getBlueprintSchema().properties).map(k => [k, null]));
+  const m = api.loadBlueprint({ ...todo, ...BASE }); assert.ok(m.ok, m.error); assert.deepStrictEqual(m.report.warnings.map(w => w.message).filter(q => /no existe en el Blueprint/.test(q)), []);
+  for (const f of cp.execSync('git ls-files "apps/*.blueprint.json"', { cwd: path.join(__dirname, '..') }).toString().trim().split('\n')) {
+    const q = api.loadBlueprint(JSON.parse(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))); assert.ok(q.ok, f + q.error);
+    assert.deepStrictEqual(q.report.warnings.map(w => w.message).filter(t => /no existe/.test(t)), [], f);
+  }
 });

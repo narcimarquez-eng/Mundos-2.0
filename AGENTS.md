@@ -39,7 +39,7 @@ npm run empaquetar  # Genera _site/, la web comprimida que se publica en GitHub 
   - `js/world-api.js` — definición completa de `window.WorldAPI` (`getBlueprintSchema`, `loadBlueprint`, `patch`, `getCurrentBlueprint`, `setCamera`, `captureViews`, `getSceneReport`, `registerSkyboxPreset`), registro interno `SKYBOX_PRESETS`, mapa de biomas/rocas/zonas, nivelado de bases, snapping al terreno y trazado de caminos entre POIs.
   - `js/api.js` — fachada global `window.MundoAPI` (control fino de elementos, terreno, cámaras y utilidades) que conecta `window.WorldAPI` tanto en `js/editor.js` como en `js/visor.js`.
   - `js/ia-modal.js` — interfaz del modal «✨ Generar con IA» (puente JSON: copia el prompt para cualquier chat de IA y carga el JSON que devuelva), con solo `window.WorldAPI`. No hay generación automática ni claves de API: no la añadas sin que se pida.
-  - **Una opción nueva del mapa tiene que llegar a la IA por tres sitios**: el esquema (`getBlueprintSchema`), los dos prompts de `js/ia-modal.js` y el catálogo de `MundoAPI` / `GET /api/capacidades` (vegetación: `VEGETACION_AUTO` en `js/escenario-core.js`). Lo comprueba `test/ia-conoce.test.js`.
+  - **Una opción nueva del mapa tiene que llegar a la IA por tres sitios**: el esquema (`getBlueprintSchema`), los dos prompts de `js/ia-modal.js` y el catálogo de `MundoAPI` / `GET /api/capacidades` (vegetación: `VEGETACION_AUTO` en `js/escenario-core.js`). Lo comprueba `test/ia-conoce.test.js`. Las opciones de cada POI (`poiProps`) y los árboles (`treeSpecies`) salen solos de `Escenario.TIPOS` en `js/world-ayuda.js`, que también traduce valores en inglés (`ALIAS`, `VALORES`) y avisa en `warnings` de los que no existen. Una clave nueva en la raíz del Blueprint va además en `CLAVES_RAIZ` (`js/world-api.js`), o saldrá como desconocida.
   - `mundos/` — carpeta de Blueprints guardados y plantilla de referencia (`mundos/ejemplo-pandora.blueprint.json`).
 - **Constructores de POIs y trazador de caminos:**
   - `js/accidentes-geo.js` — fachada unificada de constructores 3D de accidentes geográficos y POIs.
@@ -183,6 +183,7 @@ Sigue siempre este protocolo paso a paso al crear o iterar un escenario:
 4. **Auditar combinando datos + visión (siempre ambos):**
    - Ejecuta `const report = window.WorldAPI.getSceneReport()` para inspeccionar `warnings`, pendientes de POIs, draw calls, triángulos y FPS medios.
    - Ejecuta `const views = await window.WorldAPI.captureViews(['hero', 'aerial', 'walk_start'])` para obtener las 3 vistas limpias sin UI (`dataUrl` en JPEG).
+   - Si en la captura un pueblo sale como casas blancas de tejado rojo y calles lisas, es su maqueta provisional: todavía se está construyendo. Espera y vuelve a capturar.
 5. **Revisión visual obligatoria de las 3 capturas (`hero`, `aerial`, `walk_start`):**
    - Ningún POI flotando ni en pendientes extremas (`> 35°`, salvo `cave` o `waterfall` encajadas deliberadamente en acantilado).
    - Los `paths` no deben trepar por paredes casi verticales ni cortarse de forma antinatural.

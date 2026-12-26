@@ -281,6 +281,10 @@ A.acosar(q, lobo, lobo.pos); A.abatir(q);                 // perseguir, cada fot
 
 **Plantas silvestres.** `wildPlants` (Blueprint y `patch`, de 0 a 1; por defecto 0,6) mezcla plantas con la hierba automática según el lugar: helechos, ajo de oso y anémonas en los bosques; lirios, caltas y helecho real en las orillas; margaritas, amapolas, acianos y tréboles en la pradera; llantén, diente de león y achicoria junto a los caminos. `0` o `false` las quita. No salen en el césped corto, en lo pintado a mano (salvo flores) ni donde no hay hierba automática. Para una zona concreta con las especies que elijas, usa un POI `garden` o `flower_meadow`.
 
+**Opciones de cada POI.** `getBlueprintSchema()` trae `poiProps` (opciones y valores de cada tipo), `treeSpecies` y `nativeTypes`. Se pueden escribir en el propio POI o en `props`, y los valores comunes también en inglés (`species: "oak"`, `style: "dwarven"`). Un valor que no existe se cambia por el normal, y una clave desconocida se ignora: los dos salen en `report.warnings`.
+
+**Cámaras.** `cameras` (Blueprint y `patch`): `{ hero: { pos, lookAt, relativeToGround } }`; también `aerial` y `walk_start`.
+
 **Detalle del suelo.** `groundDetail` (Blueprint y `patch`, de 0 a 1; por defecto 0,5): calvas de tierra con guijarros en los prados y hojas caídas con ramitas bajo los árboles. En césped corto no hay calvas; en desierto, nieve o volcán no hay hojas; el suelo pintado a mano no cambia. 0 o `false` lo quita.
 
 **Arbustos.** `shrubs` (Blueprint y `patch`, de 0 a 1; por defecto 0,5) reparte arbustos: enebro, coscoja, brezo y retama en las laderas; avellano y majuelo en el borde de los bosques y en corros por los prados. En llano solo salen con hierba automática. No chocan, se apartan de caminos, agua, pueblos y objetos, y respetan lo pintado a mano. `0` o `false` los quita. En un juego, `escena.despejarArbustos([{ x, z, r }])` libera los sitios de lo que no está en el mapa.

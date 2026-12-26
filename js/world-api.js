@@ -1,6 +1,7 @@
 // Capa programática global (window.WorldAPI) para generación rápida de mundos mediante JSON semántico,
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
+import { ALIAS, propsDirectas, corregirValores, ayudaPois } from './world-ayuda.js';
 import { animalDePoi, ajustarManada, manadaABlueprint, repartirAnimales, nombresAnimales } from './world-fauna.js';
 import { assetRegistry } from './asset-registry.js';
 import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, PAINT_HEIGHT, SITE_KINDS } from './world-medicion.js';
@@ -950,6 +951,15 @@ function deconflictPosition(E, esc, x, z, radius, placedSolids, isArea, isAquati
   return { x: bx, z: bz, nudged: false };
 }
 
+// Una clave que no existe se ignora, pero se dice: si no, la IA cree que la ha aplicado
+const CLAVES_ATM = ['timeOfDay', 'sunAzimuth', 'exposure', 'sunIntensity', 'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind', 'realisticWeather'];
+const CLAVES_RAIZ = new Set([...CLAVES_ATM, 'name', 'size', 'res', 'seed', 'biome', 'skyboxPreset', 'skyboxStyle', 'water', 'waterActive', 'waterLevel', 'rockStyle', 'atmosphere', 'terrain', 'terrainZones', 'pois', 'addPois', 'updatePois', 'removePois',
+  'paths', 'addPaths', 'updatePaths', 'replacePaths', 'place', 'sets', 'grassDensity', 'grassHeight', 'wildPlants', 'groundDetail', 'shrubs', 'wildlife', 'mapEdge', 'edgeTrees', 'paint', 'cameras', 'version', 'description']);
+function clavesDesconocidas(bp) {
+  const l = Object.keys(bp).filter(k => k[0] !== '_' && k[0] !== '$' && !CLAVES_RAIZ.has(k)), a = bp.atmosphere && typeof bp.atmosphere === 'object' ? Object.keys(bp.atmosphere).filter(k => !CLAVES_ATM.includes(k)).map(k => 'atmosphere.' + k) : [];
+  return l.concat(a).map(k => `"${k}" no existe en el Blueprint y se ha ignorado (ver getBlueprintSchema).`);
+}
+
 function resolvePoiSpec(E, rawType, poi) {
   const key = normalizeKey(rawType);
   // Animales: la especie decide si es una manada (`animales`) o fauna ambiental (`fauna`)
@@ -1016,45 +1026,8 @@ function translatePoiProps(semanticType, userProps, baseProps) {
     for (const k in PUEBLO_CLAVES) delete userProps[k];
     if (cfg) userProps.cfg = Object.assign({}, baseProps && baseProps.cfg, cfg); // en un patch, lo que no se nombra se queda como estaba
   }
-  const alias = {
-    style: 'estilo',
-    realistic: 'realista',
-    waterDepth: 'hondo',
-    keepCliffs: 'respetaParedes',
-    width: 'ancho',
-    height: 'alto',
-    depth: 'fondo',
-    length: 'largo',
-    radius: 'radio',
-    span: 'vano',
-    thickness: 'grosor',
-    moss: 'musgo',
-    ivy: 'hiedra',
-    rubble: 'escombros',
-    light: 'luz',
-    channel: 'canal',
-    speed: 'velocidad',
-    density: 'densidad',
-    species: 'especie',
-    seed: 'semilla',
-    stone: 'piedra',
-    rock: 'roca',
-    flow: 'caudal',
-    pool: 'poza',
-    size: 'tam',
-    color: 'color',
-    open: 'abierta',
-    torches: 'antorchas',
-    smoke: 'humo',
-    count: 'cantidad',
-    shadows: 'sombras',
-    maturity: 'madurez',
-    wind: 'viento',
-    orientation: 'orientacion',
-    roadGates: 'puertasCaminos'
-  };
   for (const [k, v] of Object.entries(userProps)) {
-    const mapped = alias[k] || k;
+    const mapped = ALIAS[k] || k;
     out[mapped] = v;
   }
   // Normaliza propiedades para props CC0 (type: "asset" / nativeType: "asset_cc0")
@@ -1417,9 +1390,12 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   ]) {
     if (poi[directKey] != null) directUserProps[directKey] = poi[directKey];
   }
+  if (!spec.especie) for (const k of propsDirectas(E, spec.nativeType, Object.keys(PUEBLO_CLAVES))) if (poi[k] != null && directUserProps[k] == null) directUserProps[k] = poi[k];
   if (spec.especie) for (const k of ['count', 'temper', 'size', 'hunt']) if (poi[k] != null) directUserProps[k] = poi[k];
   const mergedProps = translatePoiProps(spec.semanticType, directUserProps, baseProps);
   if (spec.especie) { mergedProps.especie = spec.especie; if (spec.nativeType === 'animales') ajustarManada(mergedProps); }
+
+  const avisosValor = spec.especie ? [] : corregirValores(E, spec.nativeType, mergedProps, baseProps, `POI "${poi.id || poi.type}"`);
 
   const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
   const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
@@ -1430,7 +1406,7 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   const hasExplicitCoords = pos.explicit;
 
   // 3b) Pendiente válida: cuevas encajadas en una pared de roca; el resto fuera de pendientes > 35°
-  const notes = [];
+  const notes = [...avisosValor];
   if (pos.moved > 0.5) notes.push(`POI "${poi.id || spec.semanticType}" movido ${pos.moved.toFixed(1)} m de su pos: chocaba con otro objeto, el agua o el borde (exact: true lo deja donde pides).`);
   const fixed = fixPoiSlope(E, esc, spec.nativeType, x, z, radius, placedSolids, margin, hasExplicitCoords, poi.allowSteep === true || poi.exact === true);
   if (fixed.moved) {
@@ -2180,6 +2156,17 @@ function checkDirectSunlightOnCenter(E, esc, escena) {
 }
 
 // --- Esquema JSON autodescriptivo para agentes IA ---
+const TIPOS_BP = [
+  'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel', 'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
+  'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'dungeon', 'bridge', 'crystals', 'lava_vent', 'wildlife', 'asset', 'set', 'spawn'
+];
+const NATIVOS_JUEGO = new Set(['trampolin', 'geiser', 'tirolina', 'potenciador', 'checkpoint', 'meta', 'moneda', 'gema', 'peligro', 'cartel', 'luz', 'antorcha', 'roca', 'rocas', 'riscos', 'trigger', 'zona', 'enemigo']);
+const ARBOLES_EN = { liquidambar: 'sweetgum, otoñal', pinsapo: 'fir', pino_pinonero: 'stone pine', palmera_datilera: 'date palm', cerezo: 'cherry blossom', almendro: 'almond', roble_real: 'oak', abedul_real: 'birch', sauce_lloron: 'weeping willow', arce_rojo: 'red maple', olivo: 'olive', cipres: 'cypress', pino_acantilado: 'cliff pine', pino_mediterraneo: 'pine' };
+function arbolesParaIA(E) {
+  const l = ((E && E.ESPECIES) || []).map(e => e[0]).filter(k => !/^(roble|pino|abeto|abedul|palmera)$|sencill/.test(k)); // sin los sencillos: hay uno bueno de cada
+  return 'para species en tree y forest (mixto = los propios del bioma): ' + l.map(k => ARBOLES_EN[k] ? `${k} (${ARBOLES_EN[k]})` : k).join(' | ');
+}
+
 export function getBlueprintSchema(E) {
   const nativeBiomes = E && E.BIOMAS ? Object.keys(E.BIOMAS) : ['templado', 'desierto', 'tropical', 'nevado', 'volcanico', 'otono'];
   const nativeRocks = E && E.ROCAS_PARED ? E.ROCAS_PARED.map(r => r[0]) : ['auto', 'mezcla', 'granito', 'gris', 'musgo', 'estratos', 'ocre', 'oscura', 'nevada', 'roca'];
@@ -2209,7 +2196,7 @@ export function getBlueprintSchema(E) {
     methods: {
       'WorldAPI.getBlueprintSchema()': 'Devuelve este esquema autodescriptivo y un blueprint de ejemplo mínimo.',
       'WorldAPI.loadBlueprint(blueprintJson)': 'Valida y genera un mundo completo editable. Devuelve { ok, report } o { ok: false, error }.',
-      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, water y POIs (por id; remove: true los quita) sin regenerar el mundo. paths sustituye TODOS los caminos; addPaths añade. terrainZones retoca el relieve ya hecho (mismas zonas que terrain.zones; objetos y caminos se recolocan). place repite objetos por relaciones. paint pinta suelo y vegetación. Devuelve { ok, report }.',
+      'WorldAPI.patch(partialJson)': 'Modifica atmósfera, skyboxPreset, rockStyle, bioma, water, vegetación y POIs sin regenerar el mundo: updatePois: [{ id, …solo lo que cambia }], addPois: [{ id, type, … }], removePois: [id]. Lo que no nombras se queda igual. paths sustituye TODOS los caminos; addPaths añade. terrainZones retoca el relieve ya hecho (mismas zonas que terrain.zones; objetos y caminos se recolocan). place repite objetos por relaciones. paint pinta suelo y vegetación. Devuelve { ok, report }.',
       'WorldAPI.surveyTerrain({ cells, center, size })': 'Mapa de alturas en texto con agua, laderas y paredes (cells 4..64, defecto 16; center y size amplían una zona). Úsalo antes de colocar nada.',
       'WorldAPI.probe(punto | [puntos] | { from, to, step })': 'Mide altura, pendiente, agua, material y vegetación en puntos exactos, o el perfil entre dos puntos (desnivel, pendiente máxima, si cruza agua).',
       'WorldAPI.findRoute({ from, to, via, width, maxSlope })': 'Busca un camino sin cuestas entre dos puntos o POIs, rodeando agua, paredes y objetos. Devuelve { points, length, maxSlope, ok, bridges } sin tocar el mundo, o null si no se llega por tierra. Para trazarlo directamente: paths[].route "gentle". Para cambiar un camino ya hecho: patch({ updatePaths: [{ id, route: "gentle" }] }) o con points.',
@@ -2320,11 +2307,7 @@ export function getBlueprintSchema(E) {
         type: 'array',
         itemShape: {
           id: 'string (identificador único para paths y patch)',
-          type: [
-            'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel',
-            'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
-            'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'dungeon', 'bridge', 'crystals', 'wildlife', 'asset', 'set', 'spawn'
-          ],
+          type: TIPOS_BP,
           wildlifeSpecies: `species para wildlife (animales). Manadas vivas que pastan, pasean y huyen de quien se acerca: ${nombresAnimales(E).join(' | ')}; en el aire o el agua: birds | bats | fireflies | fish`,
           count: 'solo wildlife: cuántos (defecto, la manada normal de la especie; máx. 24)',
           temper: 'solo wildlife: shy (huyen) | tame (se quedan). Defecto: los salvajes huyen y los de granja no',
@@ -2344,7 +2327,10 @@ export function getBlueprintSchema(E) {
           rotation: 'number (grados Y)',
           remove: 'boolean opcional en patch(): si es true, elimina completamente el POI (malla, colisionadores y referencia)',
           style: 'string opcional (ej. mossy, monumental, tall, wide, guardian, druid, arcano...)',
-          species: 'string. En wildlife: deer, fox, wolf, sheep… (lista en wildlifeSpecies). En tree/forest, opcional (GLB, EZ-Tree o ProcThreeTree: ptt_jacaranda, ptt_baobab, ptt_secuoya, ptt_arce_japones, ptt_acacia, ptt_cocotero, ptt_cedro_atlas, ptt_ginkgo, ptt_baniano, ptt_flamboyan, ptt_picea_azul, ptt_araucaria, ptt_josue, ptt_manglar, ptt_helecho_arboreo, ptt_cipres_monterey, ptt_eucalipto_arcoiris, ptt_haya, o pt:<NombreCatalogo>)',
+          species: 'string. En wildlife: deer, fox, wolf, sheep… (lista en wildlifeSpecies). En tree/forest: ver treeSpecies',
+          treeSpecies: arbolesParaIA(E),
+          poiProps: Object.assign({ note: 'opciones de cada type con su valor normal entre paréntesis; se escriben en el propio POI o en props. Un valor que no existe se cambia por el normal y sale en warnings' }, ayudaPois(E, POI_SPECS, TIPOS_BP, new Set(['village_cluster', 'dungeon', 'garden', 'flower_meadow', 'outcrop', 'structure', 'wildlife', 'asset', 'spawn', 'lake']))),
+          nativeTypes: 'también valen como type los elementos de juego del editor: ' + Object.keys(E && E.TIPOS || {}).filter(k => NATIVOS_JUEGO.has(k)).join(' | '),
           outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
           waterfallRealistic: 'realistic: true en un waterfall = un solo salto, sin escalones, con la poza de WateryJS (refracción y reflejos). Luce más en una pared casi vertical. Solo lleva esa poza la cascada realista más cercana a la cámara y si no toca un río, un lago o el mar (entonces sigue el agua de estos).',
           dungeon: 'type "dungeon" = entrada de piedra a una mazmorra enorme bajo el mapa, aparte del relieve (no necesita acantilado): salas, pasillos, puertas, escaleras entre pisos, llave, cofres y salón final. props: { rooms: 4..240 (30), floors: 1..6 (2), seed, style: crypt | mine | marble_temple | prison | volcanic | mossy_ruin, roomSize: small | normal | large | huge (o un número 0.7..2.2), ceilingHeight: low | normal | high, cathedrals: 0..3 (naves de ~34 m de alto, 79 m de largo, con vidrieras: se entra por una tribuna y se baja por una escalinata; la del último piso es el salón final; úsala si piden algo grandioso), wall, floor, ceiling, corridorWall, corridorFloor, corridorCeiling (ver dungeonMaterials), fire: natural | golden | red | blue | green | violet, roomTypes: { boss | crypt | columns | chapel | ossuary | storeroom | statues | pit | treasure | entrance: { width: [min, max], length: [min, max], height (hasta 10.8), weight (cuántas salen; 0 = ninguna) } } }. Deja libres unos metros delante de la puerta (mira hacia rotation) y lleva hasta ahí un path',
@@ -2396,6 +2382,7 @@ export function getBlueprintSchema(E) {
           soft: 'm de borde difuminado (defecto 1.5; 0 = borde nítido)'
         }
       },
+      cameras: { type: 'object (opcional; en loadBlueprint y patch)', description: 'Fija las cámaras en vez de las automáticas: { hero: { pos: [x, y, z], lookAt: [x, y, z], relativeToGround: true }, aerial: …, walk_start: … }. Con relativeToGround, y son metros sobre el suelo. null quita una.' },
       paths: {
         type: 'array',
         itemShape: {
@@ -2826,7 +2813,7 @@ export function crearWorldAPI(ctx) {
         esc.ambiente.intensidadSol = 1.0;
         esc.ambiente.intensidadAmbiente = 1.0;
 
-        const buildWarnings = [], zonasConjuntos = [];
+        const buildWarnings = clavesDesconocidas(bp), zonasConjuntos = [];
         const nivelBp = bp.water && typeof bp.water === 'object' && bp.water.level != null ? Number(bp.water.level) : NaN;
         // 1) Relieve base + zonas opcionales
         applyTerrainBase(E, esc, Object.assign({ seed }, terrainCfg));
@@ -2953,7 +2940,7 @@ export function crearWorldAPI(ctx) {
         if (typeof ctx.puntoDeshacer === 'function') ctx.puntoDeshacer();
 
         const escena = getEscena();
-        const patchWarnings = [];
+        const patchWarnings = clavesDesconocidas(patch);
 
         if (patch.name) esc.nombre = String(patch.name);
 
@@ -3149,6 +3136,8 @@ export function crearWorldAPI(ctx) {
             for (const dk of ['style', 'kind', 'length', 'curve', 'finish', 'realistic', 'species', 'color', 'assetId', 'polyHavenId', 'source', 'url', 'resolution', 'targetHeight', 'envMapIntensity', 'shadows']) {
               if (poi[dk] != null) directUpdates[dk] = poi[dk];
             }
+            const deAnimales = existing.tipo === 'animales' || existing.tipo === 'fauna';
+            if (!deAnimales) for (const k of propsDirectas(E, existing.tipo, Object.keys(PUEBLO_CLAVES))) if (poi[k] != null && directUpdates[k] == null) directUpdates[k] = poi[k];
             // Otra especie, número o radio para unos animales ya puestos (de pájaros a ciervos cambia también el tipo de elemento)
             if (existing.tipo === 'animales' || existing.tipo === 'fauna') {
               for (const k of ['count', 'radius', 'temper', 'size', 'hunt', 'seed']) if (poi[k] != null) directUpdates[k] = poi[k];
@@ -3163,7 +3152,9 @@ export function crearWorldAPI(ctx) {
               }
             }
             if (Object.keys(directUpdates).length) {
+              const previas = Object.assign({}, existing.props);
               Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, directUpdates, existing.props));
+              if (!deAnimales) patchWarnings.push(...corregirValores(E, existing.tipo, existing.props, previas, `POI "${poi.id}"`));
               if (existing.tipo === 'animales') ajustarManada(existing.props);
               if (existing.tipo === 'pueblo' && directUpdates.size != null && existing.props.cfg) existing.props.radio = E.radioPueblo(existing.props.cfg.size);
             }
