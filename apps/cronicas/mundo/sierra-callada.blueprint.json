@@ -541,7 +541,6 @@
    "scale": 1,
    "rotation": 0,
    "props": {
-    "modoApertura": "abierta",
     "abierta": true
    }
   },

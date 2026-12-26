@@ -94,7 +94,6 @@
       "id": "puerta_sur",
       "type": "gate",
       "props": {
-        "modoApertura": "abierta",
         "abierta": true
       },
       "pos": {
