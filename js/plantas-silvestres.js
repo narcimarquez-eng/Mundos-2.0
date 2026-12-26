@@ -1,14 +1,17 @@
 // Plantas silvestres mezcladas con la hierba (js/pradera.js): qué planta sale depende del lugar.
-//   bosque  → helechos, lengua de ciervo, ajo de oso y anémonas     orilla → lirios, calta y helecho real
-//   pradera → trébol, margaritas, amapolas… en manchas              camino → llantén, diente de león y achicoria
-// La geometría es la de WeedsJS (la misma de los plantíos, js/geo/plantas-weeds.js). Se siembran por teselas, con
+//   bosque  → helechos, ajo de oso, anémonas, zarzas y ortigas       orilla → lirios, calta, juncos y helecho real
+//   pradera → gramíneas con espiga, tréboles, margaritas, amapolas…  camino → llantén, diente de león y trébol blanco
+//   seco    → lastón, festuca, tallos secos, cardos y gordolobos
+// La geometría es la de WeedsJS (la misma de los plantíos, js/geo/plantas-weeds.js) y las gramíneas, de js/gramineas.js. Se siembran por teselas, con
 // azar fijo (siempre salen en el mismo sitio), y solo se dibujan hasta RADIO metros: una orden de dibujo por especie,
 // y otra más para las de menos de CERCA metros, que llevan más detalle. No chocan ni salen en el editor como elementos.
 // Cantidad: terreno.plantasSilvestres (0–1; sin definir = POR_DEFECTO; 0 = sin plantas). Sin hierba automática no hay.
 import * as THREE from 'three';
-import { geoPlanta, materialPlanta } from './geo/plantas-weeds.js';
+import { geoPlanta as geoWeeds, materialPlanta } from './geo/plantas-weeds.js';
+import { GRAMINEAS, geoGraminea } from './gramineas.js';
 
 const E = window.Escenario;
+const geoPlanta = (sp, nivel, ...r) => GRAMINEAS[sp] ? geoGraminea(sp, nivel) : geoWeeds(sp, nivel, ...r);
 export const POR_DEFECTO = 0.6;
 const RADIO = { baja: 18, media: 30, alta: 44 };
 const CERCA = { baja: 0, media: 9, alta: 14 };
@@ -18,13 +21,13 @@ const TOPE = 14;             // de las especies pesadas, como mucho estas a la v
 // [especie, peso]; las pesadas pasan de 2000 triángulos
 const PESADAS = new Set(['ostrichFern', 'bracken', 'royalFern']);
 export const LUGARES = {
-  bosque: [['woodFern', 6], ['wildGarlic', 5], ['woodAnemone', 3], ['hartsTongue', 0.4], ['ostrichFern', 0.35], ['bracken', 0.35]],
-  orilla: [['yellowIris', 4], ['marshMarigold', 3], ['sedge', 3], ['royalFern', 0.3]],
-  pradera: [['redClover', 1.2], ['oxeyeDaisy', 4], ['poppy', 2], ['cornflower', 2.5], ['yarrow', 0.4]],
-  seco: [['yarrow', 2], ['wildCarrot', 2], ['poppy', 2], ['chicory', 1]],
-  camino: [['plantain', 3], ['dandelion', 3], ['chicory', 1.5], ['yarrow', 0.5]]
+  bosque: [['woodFern', 6], ['wildGarlic', 5], ['woodAnemone', 3], ['bramble', 1.4], ['nettle', 1], ['hartsTongue', 0.4], ['ostrichFern', 0.35], ['bracken', 0.35]],
+  orilla: [['yellowIris', 4], ['marshMarigold', 3], ['sedge', 3], ['rush', 3], ['molinia', 1.2], ['royalFern', 0.3]],
+  pradera: [['dactilo', 4], ['festuca', 2.5], ['oxeyeDaisy', 3], ['whiteClover', 2], ['cornflower', 2], ['poppy', 1.6], ['chamomile', 1.4], ['daisy', 1.2], ['molinia', 1], ['redClover', 1], ['brownKnapweed', 1], ['bugloss', 0.5], ['thistle', 0.4], ['yarrow', 0.4]],
+  seco: [['laston', 4], ['festuca', 2.5], ['molinia', 1.5], ['dryStems', 1.2], ['yarrow', 1.2], ['wildCarrot', 1.2], ['poppy', 1.2], ['mullein', 0.5], ['teasel', 0.4], ['thistle', 0.5], ['chicory', 0.6]],
+  camino: [['plantain', 3], ['dandelion', 2.5], ['whiteClover', 1.5], ['daisy', 1.2], ['laston', 1.2], ['chicory', 1], ['nettle', 0.6], ['yarrow', 0.5]]
 };
-const CON_FLOR = new Set(['redClover', 'oxeyeDaisy', 'poppy', 'cornflower', 'yarrow', 'wildCarrot', 'chicory', 'dandelion', 'marshMarigold', 'yellowIris', 'woodAnemone']);
+const CON_FLOR = new Set(['redClover', 'oxeyeDaisy', 'poppy', 'cornflower', 'yarrow', 'wildCarrot', 'chicory', 'dandelion', 'marshMarigold', 'yellowIris', 'woodAnemone', 'whiteClover', 'chamomile', 'daisy', 'brownKnapweed', 'bugloss', 'thistle', 'mullein', 'teasel']);
 // Parte de los puntos posibles que llevan planta en el centro de una mancha
 const TUPIDO = { bosque: 1.1, orilla: 0.8, pradera: 0.95, seco: 0.5, camino: 0.6 };
 
@@ -103,7 +106,7 @@ export class PlantasSilvestres {
       const s = 4.5, jx = N.ruido(x / 5, z / 5) * 1.6, ci = Math.floor((x + jx) / s), cj = Math.floor((z - jx) / s);
       const sp = elegirEspecie(LUGARES[lugar], azar(ix, iz, 105) < 0.25 ? azar(ix, iz, 106) : azar(ci, cj, 107));
       if (PESADAS.has(sp) && azar(ix, iz, 108) > 0.22) continue; // son grandes: pocas y separadas
-      if (junco && junco.enAgua && sp !== 'yellowIris' && sp !== 'sedge') continue; // con los pies en el agua, solo lirios y juncias
+      if (junco && junco.enAgua && sp !== 'yellowIris' && sp !== 'sedge' && sp !== 'rush') continue; // con los pies en el agua, solo lirios, juncias y juncos
       if (!auto.flores && CON_FLOR.has(sp)) continue;
       const tam = (0.68 + azar(ix, iz, 109) * 0.62) * Math.min(1.25, 0.6 + 0.4 * kAlto) * (PESADAS.has(sp) ? 0.8 : sp === 'yarrow' ? 0.72 : 1);
       (sal[sp] || (sal[sp] = [])).push(x, y - 0.02, z, azar(ix, iz, 110) * Math.PI * 2, tam);

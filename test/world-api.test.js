@@ -596,6 +596,9 @@ test('altura de la hierba: en todo el mapa, por zonas, guardada y remuestreada',
   assert.strictEqual(api.getCurrentBlueprint().wildPlants, 0.3);
   assert.strictEqual(E.deserializar(E.serializar(ctx.esc)).escenario.terreno.plantasSilvestres, 0.3);
   assert.ok(api.patch({ wildPlants: false }).ok); assert.strictEqual(ctx.esc.terreno.plantasSilvestres, 0);
+  assert.ok(api.patch({ shrubs: 0.8 }).ok); assert.strictEqual(E.deserializar(E.serializar(ctx.esc)).escenario.terreno.arbustos, 0.8);
+  assert.strictEqual(api.getCurrentBlueprint().shrubs, 0.8);
+  assert.ok(api.patch({ shrubs: false }).ok); assert.strictEqual(ctx.esc.terreno.arbustos, 0);
   // Un mapa que no la usa no guarda nada nuevo
   assert.ok(api.loadBlueprint({ size: 128, res: 65, terrain: { preset: 'plains' } }).ok);
   assert.ok(!('plantasSilvestres' in ctx.esc.terreno) && !('hierbaAlto' in ctx.esc.terreno) && E.serializar(ctx.esc).terreno.alturaHierba === undefined);
