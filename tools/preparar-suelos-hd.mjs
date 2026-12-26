@@ -1,5 +1,6 @@
 // Descarga de Poly Haven (CC0) las fotos de hierba seca, tierra y grava del suelo y las deja listas en
-// assets/texturas/terreno_hd/ (512 px, foto + mapa normal). Uso: node tools/preparar-suelos-hd.mjs
+// assets/texturas/terreno_hd/ (512 px, foto + mapa normal). Uso: node tools/preparar-suelos-hd.mjs [nombre…]
+// Las `camino_*` son solo de los caminos (js/suelos.js, CAPAS 12, 13 y 15).
 // La hierba verde sigue con su foto: las de Poly Haven (grass_ground, leafy_grass…) se ven borrosas de cerca.
 //   media:    color medio final. js/suelos.js y js/pradera.js cuentan con él: si lo cambias, compara capturas.
 //   tinte:    0 = colores de la foto, 1 = un solo tono
@@ -10,8 +11,12 @@ const N = 512, DIR = 'assets/texturas/terreno_hd/';
 const FOTOS = {
   hierba_seca: { id: 'withered_grass',   media: [124, 118, 74],  tinte: 0.35, aplanar: 0.8, contraste: 1.1 },
   tierra:      { id: 'brown_mud_dry',    media: [106, 82, 58],   tinte: 0.1,  aplanar: 0.7, contraste: 1.0 },
-  grava:       { id: 'floor_pebbles_01', media: [112, 105, 93],  tinte: 0.3,  aplanar: 0.7, contraste: 1.0 }
+  grava:       { id: 'floor_pebbles_01', media: [112, 105, 93],  tinte: 0.3,  aplanar: 0.7, contraste: 1.0 },
+  camino_adoquin: { id: 'cobblestone_floor_08', media: [116, 108, 95], tinte: 0.35, aplanar: 0.6, contraste: 1.0 },
+  camino_losas:   { id: 'grey_stone_path',      media: [118, 109, 95], tinte: 0.2,  aplanar: 0.6, contraste: 1.1 },
+  camino_grava:   { id: 'dry_river_pebbles',    media: [120, 111, 96], tinte: 0.55, aplanar: 0.8, contraste: 0.8 }
 };
+const solo = process.argv.slice(2);
 const bajar = async (id, mapa) => {
   const r = await fetch(`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${id}/${id}_${mapa}_1k.jpg`);
   if (!r.ok) throw new Error(`${id} ${mapa}: HTTP ${r.status}`);
@@ -33,6 +38,7 @@ function suavizar(a, radio) {
   return a;
 }
 for (const [nombre, f] of Object.entries(FOTOS)) {
+  if (solo.length && !solo.includes(nombre)) continue;
   const px = await (await bajar(f.id, 'diff')).raw().toBuffer(), n = N * N;
   const l = new Float32Array(n), m = [0, 0, 0];
   for (let k = 0; k < n; k++) { l[k] = lum(px[k * 3], px[k * 3 + 1], px[k * 3 + 2]); for (let c = 0; c < 3; c++) m[c] += px[k * 3 + c] / n; }

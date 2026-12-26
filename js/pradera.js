@@ -42,7 +42,7 @@ function trasSombra(_r, o) { o.count = o.userData.nReal; usarTramo(o.geometry, f
 function antesDibujo(_r, _s, _c, geo) { usarTramo(geo, !!this.userData.sencilla); }
 const LOTE_CERCA = 1, LOTE_LEJOS = 4; // teselas por lado de cada lote; los de cerca, pequeños: el detalle se decide por lote
 // Color según el suelo donde crece (hierba ligeramente desaturada hacia oliva natural, hierba seca más dorada…)
-const TINTE_SUELO = { 1: [1.06, 0.94, 0.77], 2: [2.15, 1.30, 0.95], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
+const TINTE_SUELO = { 1: [0.88, 0.84, 0.72], 2: [2.15, 1.30, 0.95], 10: [0.85, 0.90, 0.72], 3: [1.06, 0.94, 0.76], 5: [1.12, 1.00, 0.70], 8: [0.88, 0.85, 0.68], 6: [1.05, 1.08, 1.1] };
 
 function hash(ix, iz, k) {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(k + 1, 2246822519);
@@ -288,7 +288,8 @@ export class Pradera {
         if (c.esRio) {
           if (c.cerca(x, z)) return false;
         } else if (c.borde) {
-          if (c.borde(x, z) < 0.26 + jitter) return false;
+          // a trozos la hierba se come el borde; en otros se aparta
+          if (c.borde(x, z) < (c.invade ? 0.08 + jitter * 1.9 : 0.26 + jitter)) return false;
         } else if (c.cerca(x, z)) {
           return false;
         }
@@ -576,6 +577,8 @@ export class Pradera {
         if (bordeTierra < 2.6) tam *= 0.78 + 0.26 * Math.max(0, bordeTierra) / 2.6;
         tam *= 1 + hum * 0.32;                             // junto al agua, más lozana y alta
       }
+      // hacia los claros, la hierba va bajando en vez de cortarse de golpe
+      if (!esJuncos && !veg.pintado) { const f = Math.max(0, Math.min(1, (corro - 0.28) / 0.34)); tam *= 0.66 + 0.40 * f * f * (3 - 2 * f); }
       if (tipo === 'flores') tam *= r1 > 0.84 ? 1.48 : 0.86 + r4 * 0.54;
       if (tipo === 'hierbaAlta' && veg.tipo === 'hierba') tam *= 0.74 + r4 * 0.28;
       if (sombra > 0 && tipo === 'hierba') tam *= 1 + sombra * 0.16;
