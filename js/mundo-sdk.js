@@ -161,6 +161,7 @@ export class MundoSDK {
     this._pueblosRegistrados = 0;
     this._firmaPueblos = '';
     this._firmaConstrucciones = '';
+    this._firmaTroncos = '';
     this.superficies = [];
     const esc = this.esc, E = this.E;
     if (!esc || !E) return;
@@ -267,11 +268,12 @@ export class MundoSDK {
           });
           break;
         case 'arbol': {
-          const alto = (p.alto || 12) * s;
+          const d = Object.assign({}, E.ARBOLES_GLB, E.ARBOLES_EZ, E.ARBOLES_PROC)[p.especie], alto = (p.alto || (d && d.alto) || 12) * s;
+          const t = E.troncoArbol(p.especie, el.x, el.z, alto, (el.rotY || 0) * DEG);
           this._agregarColisionador({
             id: el.id, tipo: el.tipo, forma: 'cilindro',
-            x: el.x, z: el.z, yMin: baseY, yMax: baseY + alto * 0.65,
-            radio: clamp(alto * 0.045, 0.35, 1.4), transitable: false, superficie: 'madera'
+            x: t.x, z: t.z, yMin: baseY - 0.5, yMax: baseY + t.alto,
+            radio: Math.max(0.2, t.radio), transitable: false, superficie: 'madera'
           });
           break;
         }
@@ -891,8 +893,28 @@ export class MundoSDK {
     }
   }
 
+  // Troncos de los bosques: los apunta el dibujo del bosque (escena3D.troncos), que es quien decide dónde cae cada árbol
+  sincronizarTroncos() {
+    const t = this.escena3D && this.escena3D.troncos;
+    if (!t || this._firmaTroncos === t.version) return;
+    this._firmaTroncos = t.version;
+    if (this.colisionadores.some(c => c.origen === 'bosque')) {
+      const base = this.colisionadores.filter(c => c.origen !== 'bosque');
+      this.colisionadores = [];
+      this._celdas.clear();
+      for (const c of base) this._agregarColisionador(c);
+    }
+    for (const [id, lista] of t.listas) for (const q of lista) {
+      this._agregarColisionador({
+        id, origen: 'bosque', tipo: 'arbol', elementoId: id, forma: 'cilindro',
+        x: q.x, z: q.z, radio: q.radio, yMin: q.y - 0.8, yMax: q.y + q.alto, transitable: false, superficie: 'madera'
+      });
+    }
+  }
+
   sincronizarPueblosVivos() {
     this.sincronizarConstrucciones();
+    this.sincronizarTroncos();
     if (!this.escena3D || !this.escena3D.pueblosVivos) return;
     const vivos = this.escena3D.pueblosVivos;
     const partesFirma = [];
@@ -1421,7 +1443,8 @@ export class MundoSDK {
   // -------------------------------------------------------------------------
   // 4. Raycast unificado (terreno + colisionadores)
   // -------------------------------------------------------------------------
-  raycast(origen, dir, maxDist) {
+  // opciones.sinTroncos: no se para en los troncos de los bosques (para una cámara: si no, daría saltos entre los árboles)
+  raycast(origen, dir, maxDist, opciones) {
     const interior = this.interiorEn(origen.x, origen.y, origen.z);
     if (interior) return interior.raycast(origen, dir, maxDist);
     const esc = this.esc, E = this.E;
@@ -1460,7 +1483,7 @@ export class MundoSDK {
     const cerca = this.colisionadoresCerca(cx, cz, limT * 0.55 + 4);
     for (let i = 0; i < cerca.length; i++) {
       const c = cerca[i];
-      if (c.desactivado) continue;
+      if (c.desactivado || (opciones && opciones.sinTroncos && c.origen === 'bosque')) continue;
       const hit = this._rayoColisionador(origen, dx, dy, dz, limT, c);
       if (hit && (!mejor || hit.distancia < mejor.distancia)) mejor = hit;
     }

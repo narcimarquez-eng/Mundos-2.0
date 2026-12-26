@@ -573,7 +573,8 @@ registrarDibujo('bosque', (el, ctx) => {
       (porEspecie[sp] = porEspecie[sp] || []).push(q);
     }
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), col = new THREE.Color();
-    const conModelo = [];
+    const conModelo = [], troncos = []; // troncos: lo que choca (js/mundo-sdk.js)
+    const tronco = (sp, q, alto, ancho) => troncos.push(Object.assign(E.troncoArbol(sp, q.x, q.z, alto, q.rot, ancho), { y: q.y }));
     for (const [sp, lista] of Object.entries(porEspecie)) {
       const glb = arbolModelo(sp);
       if (glb) {
@@ -595,6 +596,7 @@ registrarDibujo('bosque', (el, ctx) => {
             tinte: 1 + (q.v - 0.5) * (0.14 + 0.18 * vAmt),
             color: colorBotanicoArbol(sp, rC, vAmt)
           });
+          tronco(sp, q, alto, 1 + (rXZ - 0.5) * 0.30 * vAmt);
         }
         continue;
       }
@@ -607,13 +609,16 @@ registrarDibujo('bosque', (el, ctx) => {
         eu.set(tX, q.rot, tZ); q4.setFromEuler(eu);
         s3.set((alto / 10) * escXZ, alto / 10, (alto / 10) * escXZ);
         im.setMatrixAt(k, m4.compose(p3, q4, s3));
+        tronco(sp, q, alto, escXZ);
         col.setScalar(0.82 + q.v * 0.3); im.setColorAt(k, col);
       });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
       g.add(im);
     }
     if (rocas.length) g.add(instanciasRocas(rocas, el, ctx, 0.5, 2.2, '#7d7a74', { piedra: 'mezcla', semilla: (p.semilla || 1) + 3 }));
-    if (conModelo.length) { ctx.vegetacion.registrar(el.id, conModelo); g.userData.alQuitar = () => ctx.vegetacion.quitar(el.id); }
+    if (conModelo.length) ctx.vegetacion.registrar(el.id, conModelo);
+    ctx.troncos.poner(el.id, troncos);
+    g.userData.alQuitar = () => { if (conModelo.length) ctx.vegetacion.quitar(el.id); ctx.troncos.quitar(el.id); };
     g.userData.sinEscala = true;
     return g;
   }, { maxPendiente: E.MAX_PENDIENTE_ARBOL || 0.54, radioPiePendiente: 2.0, intentosMul: 6 });
@@ -2030,6 +2035,13 @@ function colocarBarreras(esc, c, piezas) {
 // La escena
 // ---------------------------------------------------------------------------
 // Elementos junto a los que sí puede haber lienzos de roca y piedras caídas (la cascada, la cueva y el agua se tratan aparte)
+// Troncos de los bosques tal como se han dibujado: { id del bosque: [{ x, y, z, radio, alto }] }. De aquí los toma el SDK para chocar
+class Troncos {
+  constructor() { this.listas = new Map(); this.version = 1; }
+  poner(id, lista) { if (lista.length) this.listas.set(id, lista); else this.listas.delete(id); this.version++; }
+  quitar(id) { if (this.listas.delete(id)) this.version++; }
+  limpiar() { this.listas.clear(); this.version++; }
+}
 const SIN_ESTORBO = new Set(['arbol', 'bosque', 'roca', 'rocas', 'riscos', 'agua', 'lago', 'cascada', 'cueva', 'puente', 'animales', 'fauna', 'camara', 'luz', 'trigger', 'viento', 'zona', 'zona_deslizar', 'inicio']);
 
 export class Escena3D {
@@ -2180,6 +2192,7 @@ export class Escena3D {
     };
     // SDK del Mundo: colisionadores/consultas unificadas + clima dinámico (partículas/rayos) + audio ambiental procedural
     this.interiores = new Interiores(this);
+    this.troncos = new Troncos();
     this.sdk = new MundoSDK(null, { escena3D: this, core: E });
     this.audio = new AudioEntorno();
     this.clima = new SistemaClima(this.scene, {
@@ -4824,7 +4837,7 @@ export class Escena3D {
       cargarModelo: ruta => self.cargarModelo(ruta),
       animar: (obj, anims) => self._animar(obj, anims),
       muestrasCaminos: () => self.muestrasCaminos(),
-      vegetacion: this.vegetacion,
+      vegetacion: this.vegetacion, troncos: this.troncos,
       realistas: this.o.arbolesRealistas !== false && this.fotorrealismo.geometria,
       geometria: this.fotorrealismo.geometria,
       pbr: this.fotorrealismo.pbr,
