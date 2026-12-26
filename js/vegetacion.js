@@ -182,6 +182,9 @@ const VERT_IMPOSTOR = /* glsl */`
   varying vec3 vTinte;
   varying float vBrumaBorde;
   uniform vec2 uBorde;
+  uniform vec3 uSol;
+  varying vec3 vSol;
+  varying vec2 vLado;
   #include <common>
   #include <fog_pars_vertex>
   void main() {
@@ -193,6 +196,8 @@ const VERT_IMPOSTOR = /* glsl */`
     float fr = mod(floor(ang / 6.28318530718 * uF + 0.5), uF);
     vec3 der = normalize(vec3(a.z, 0.0, -a.x) + vec3(1e-5, 0.0, 0.0));
     vec3 w = o + der * position.x * uW * esc + vec3(0.0, (position.y * uH - 0.01) * esc, 0.0);
+    vSol = vec3(dot(der, uSol), uSol.y, dot(normalize(vec3(a.x, 0.0, a.z) + vec3(0.0, 0.0, 1e-5)), uSol));
+    vLado = vec2(position.x * 2.0, position.y * 2.2 - 1.2);
     vUv = vec2((fr + position.x + 0.5) / uF, position.y);
     #ifdef USE_INSTANCING_COLOR
       vTinte = instanceColor;
@@ -212,12 +217,17 @@ const FRAG_IMPOSTOR = /* glsl */`
   varying vec2 vUv;
   varying vec3 vTinte;
   varying float vBrumaBorde;
+  varying vec3 vSol;
+  varying vec2 vLado;
   #include <common>
   #include <fog_pars_fragment>
   void main() {
     vec4 c = texture2D(uMapa, vUv);
     if (c.a < 0.5) discard;
     vec3 col = c.rgb / max(c.a, 0.001) * vTinte;
+    // La foto lleva una luz fija: aquí se aclara el lado del sol y se oscurece el contrario, como si la copa fuera una bola
+    vec3 nCopa = normalize(vec3(vLado, sqrt(max(0.05, 1.0 - dot(vLado, vLado)))));
+    col *= 0.82 + 0.36 * smoothstep(-0.7, 0.9, dot(nCopa, vSol));
     if (uDesatFrio > 0.001) {
       float fLum = dot(col, vec3(0.299, 0.587, 0.114));
       float esRosa = smoothstep(0.05, 0.24, col.r - col.g) * smoothstep(-0.04, 0.14, col.b - col.g * 0.72);
@@ -261,6 +271,7 @@ export class Vegetacion {
     this.viento = { value: 0 };
     this.luz = { value: 1 };
     this.ambienteFrio = { value: 0 };
+    this.sol = { value: new THREE.Vector3(0.4, 0.8, 0.45) }; // hacia el sol (o la luna); da volumen a los árboles lejanos
     this.borde = { value: new THREE.Vector2(0, 0) }; // medio lado del mapa y escala de la bruma de la sierra (0 = sin sierra)
     // Sombra pintada en el suelo (la lee materialTerreno): huella y { x: medio lado (0 = no hay), y: distancia desde la que se ve, z: fuerza }
     this.sombras = { uArbHuella: { value: null }, uArb: { value: new THREE.Vector3(0, opts.calidad === 'baja' ? 0 : opts.calidad === 'alta' ? this.d.medio : this.d.cerca, 1) } };
@@ -386,11 +397,11 @@ export class Vegetacion {
     this.ambienteFrio.value = antes.desat;
     r.setRenderTarget(antes.rt); r.setClearColor(antes.color, antes.alfa); r.autoClear = antes.auto; r.shadowMap.enabled = antes.sombras;
     const mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMapa: { value: null }, uF: { value: FRAMES }, uW: { value: W }, uH: { value: H }, uBorde: { value: null } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMapa: { value: null }, uF: { value: FRAMES }, uW: { value: W }, uH: { value: H }, uBorde: { value: null }, uSol: { value: null } }]),
       vertexShader: VERT_IMPOSTOR, fragmentShader: FRAG_IMPOSTOR, fog: true
     });
     mat.uniforms.uMapa.value = rt.texture;
-    mat.uniforms.uLuz = this.luz; mat.uniforms.uBorde = this.borde;
+    mat.uniforms.uLuz = this.luz; mat.uniforms.uBorde = this.borde; mat.uniforms.uSol = this.sol;
     mat.uniforms.uDesatFrio = this.ambienteFrio;
     mat.userData.sinSSAO = true;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -406,7 +417,7 @@ export class Vegetacion {
   }
   quitar(clave) { if (this.registros.delete(clave)) this.sucio = true; }
   limpiar() { this.registros.clear(); this.sucio = true; }
-  setLuz(f) { this.luz.value = f; this.sombras.uArb.value.z = 0.3 + 0.7 * Math.min(1, f); for (const m of this.materialesCopa || []) m.emissiveIntensity = 0.055 * f; }
+  setLuz(f, dirSol) { if (dirSol) this.sol.value.copy(dirSol); this.luz.value = f; this.sombras.uArb.value.z = 0.3 + 0.7 * Math.min(1, f); for (const m of this.materialesCopa || []) m.emissiveIntensity = 0.055 * f; }
   setAtmosferaFria(f) { this.ambienteFrio.value = THREE.MathUtils.clamp(f == null ? 0 : Number(f), 0, 1); }
 
   _pintarSombras() {
@@ -500,7 +511,7 @@ export class Vegetacion {
         const x = est.esf[i * 4], y = est.esf[i * 4 + 1], z = est.esf[i * 4 + 2], r = est.esf[i * 4 + 3];
         let fuera = false;
         for (let k = 0; k < 6; k++) { const p = pl[k]; if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < -r) { fuera = true; break; } }
-        if (fuera) continue;
+        if (fuera || (est.fondo[i] && !(this.borde.value.y > 0))) continue; // sin sierra a la vista, sus árboles no flotan
         const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z, d = dx * dx + dy * dy + dz * dz;
         const m = est.mat.subarray(i * 16, i * 16 + 16), c = est.col.subarray(i * 3, i * 3 + 3);
         if (d < d1) { for (let k = 0; k < mc.length; k++) { mc[k].set(m, nc * 16); cc[k].set(c, nc * 3); } nc++; }
@@ -512,10 +523,18 @@ export class Vegetacion {
     }
   }
 
+  // Para una imagen suelta (capturas): los árboles de esta cámara, ya, sin esperar al reparto de cada 0,1 s
+  async alDia(camara) {
+    this._ultimaCamara = camara;
+    const obra = (async () => { await this._obra; for (let k = 0; k < 4 && this.sucio; k++) await (this._obra = this._reconstruir()); })();
+    await Promise.race([obra, new Promise(r => setTimeout(r, 5000))]); // un modelo que no llega no bloquea la captura
+    this._repartir(camara);
+  }
+
   actualizar(camara, dt) {
     this.viento.value += dt;
     this._ultimaCamara = camara;
-    if (this.sucio) { this._reconstruir(); return; }
+    if (this.sucio) { this._obra = this._reconstruir(); return; }
     if (this._sombraSucia && performance.now() - (this._tSombra || -1e9) > 400) this._pintarSombras(); // en el editor, arrastrar un árbol no la rehace a cada paso
     this.t += dt;
     if (this.t < 0.1) return;

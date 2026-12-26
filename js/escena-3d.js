@@ -2333,7 +2333,7 @@ export class Escena3D {
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
     this.hemi.intensity = this._baseHemiInt;
     this.luzPlana.intensity = this._basePlanaInt;
-    this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8));
+    this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8), this.dirSol);
     if (!(opts && opts.suave) || this._horaEntorno == null || Math.abs(h - this._horaEntorno) >= 0.25) { this._entornoPendiente = true; this._horaEntorno = h; }
     if (this.matsAgua) for (const m of this.matsAgua) m.envMapIntensity = (ibl ? (0.12 + 0.22 * diaLuz) : 0.02) * fAmbMediodia * mAmb;
     // Relleno azulado suave en sombras durante la hora dorada (15:30-17:30) para contrastar con el sol cálido #ffd29d

@@ -3476,6 +3476,9 @@ export function crearWorldAPI(ctx) {
           }
           if (typeof cam.updateMatrixWorld === 'function') cam.updateMatrixWorld(true);
           await nextFrame();
+          // Sierra y árboles de esta vista: si no, faltarían los que no veía la cámara anterior
+          if (typeof escena._montesAlDia === 'function') escena._montesAlDia(cam);
+          if (escena.vegetacion && escena.vegetacion.alDia) await escena.vegetacion.alDia(cam);
 
           // Forzar renderizado (EffectComposer si está activo o WebGLRenderer directo) justo antes de toDataURL
           if (typeof escena.render === 'function') {
