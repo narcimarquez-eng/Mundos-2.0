@@ -17,6 +17,7 @@ test('armaduras: el grado se gana por orden, protege a toda la clase y el conjun
   for (const [g, hechos, jefes] of [['C', 1, 0], ['B', 2, 0], ['A', 3, 1], ['SR', 3, 3]]) {
     const f = A.FORJA[g]; p.ecos = f.ecos; p.materiales.hierro = f.piezas;
     if (g === 'C') { assert.match(A.faltaForja(p, 'pesada', 1, 0), /Sierra Callada/); assert.strictEqual(A.faltaForja(p, 'pesada', 2, 0), null, 'quien iba más allá no lo necesita'); p.nieve.jefe = true; }
+    if (g === 'B') { assert.match(A.faltaForja(p, 'pesada', 2, 0), /Arenas de Nahir/); assert.strictEqual(A.faltaForja(p, 'pesada', 3, 0), null, 'quien iba más allá no lo necesita'); p.desierto.jefe = true; }
     assert.ok(A.faltaForja(p, 'pesada', hechos - 1, jefes) || g === 'SR'); assert.strictEqual(A.forjar(p, 'pesada', hechos, jefes), g); assert.strictEqual(p.ecos + p.materiales.hierro, 0);
   }
   assert.strictEqual(A.siguienteGrado(p, 'pesada'), null); assert.strictEqual(p.viste.draconico, 'dragon', 'lo recién forjado se lleva puesto');
@@ -48,7 +49,7 @@ test('armaduras: cada conjunto tiene su modelo, su foto y su arma, y cada clase,
 });
 
 test('gremios: tres contratos por aldea, y con los tres señores vencidos se abre el SR', async () => {
-  const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida(); p.libre = true; p.nieve.jefe = p.nieve.contada = true;
+  const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida(); p.libre = true; p.nieve.jefe = p.nieve.contada = p.desierto.jefe = p.desierto.contada = true;
   assert.match(G.pasoValle(p, 'arquera').texto, /Leandra/); assert.match(G.pasoValle(p, 'vitral').texto, /Isaura/);
   for (const c of Object.keys(G.GREMIOS)) {
     assert.strictEqual(G.hablarMaestro(p, c).que, 'alista');
@@ -66,7 +67,7 @@ test('gremios: tres contratos por aldea, y con los tres señores vencidos se abr
   assert.deepStrictEqual(S.deserializarPartida(S.serializarPartida(p, null, null)).gremios, p.gremios);
 });
 
-test('gremios: el segundo y el tercer contrato llegan con la historia, y antes del grado C, la nieve', async () => {
+test('gremios: el segundo y el tercer contrato llegan con la historia, y antes del grado C, la nieve, y del B, la arena', async () => {
   const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida(), c = 'ligera', va = g => G.pasoValle(p, 'arquera', g);
   const cumple = () => { const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); return G.hablarMaestro(p, c).que; };
   p.sellos.bosque = true; G.hablarMaestro(p, c); assert.strictEqual(cumple(), 'cobra');
@@ -75,6 +76,8 @@ test('gremios: el segundo y el tercer contrato llegan con la historia, y antes d
   p.nieve.jefe = true; assert.strictEqual(va('C').va, 'maestro'); const e = p.ecos; assert.strictEqual(G.hablarMaestro(p, c).que, 'aprendido'); assert.ok(p.ecos > e && p.nieve.contada);
   p.ecos = 0; assert.match(va('C').texto, /Para forjar el grado C: te faltan .* ecos/); p.ecos = 150; p.materiales.cuero = 6; assert.strictEqual(va('C').va, 'armero'); assert.strictEqual(A.forjar(p, c, 1, 0), 'C'); assert.strictEqual(p.viste.arquera, 'vibora'); assert.strictEqual(p.viste.sombra, 'escorpion');
   assert.strictEqual(G.hablarMaestro(p, c).que, 'paciencia'); p.sellos.bastion = true; assert.strictEqual(G.hablarMaestro(p, c).que, 'contrato'); assert.strictEqual(cumple(), 'cobra');
+  assert.strictEqual(va('B').va, 'maestro'); const r = G.hablarMaestro(p, c); assert.deepStrictEqual([r.que, r.leccion.id], ['leccion', 'desierto']); assert.ok(p.desierto.pedida); assert.strictEqual(va('B').va, 'desierto'); assert.notStrictEqual(A.forjar(p, c, 2, 0), 'B');
+  p.desierto.jefe = true; assert.strictEqual(va('B').va, 'maestro'); assert.strictEqual(G.hablarMaestro(p, c).que, 'aprendido'); assert.strictEqual(p.armaduras[c], 2); p.ecos = 9999; p.materiales.cuero = 99; assert.strictEqual(va('B').va, 'armero'); assert.strictEqual(A.forjar(p, c, 2, 0), 'B');
   assert.strictEqual(G.hablarMaestro(p, c).que, 'paciencia'); p.cripta.jefe = true; assert.strictEqual(G.hablarMaestro(p, c).que, 'contrato');
 });
 

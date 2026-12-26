@@ -1,6 +1,5 @@
 // Sierra Callada (nieve.js, las reglas): el mapa de la nieve, con su frío, sus almenaras y Cryon. ModoNieve hereda de ModoRegion
 // (expedicion.js) y añade lo que solo pasa aquí.
-import * as THREE from 'three';
 import { ModoRegion, MundoRegion } from './expedicion.js';
 import { ALMENARAS, GUARDIA, GLACIAR, PIRAS, PIRA, FRIO, SABINA, PAGA_NIEVE, PASOS, enfriar, curtido, glaciarAbierto, encenderAlmenara, pasoNieve, momento, fraseNieve } from './nieve.js';
 import { ESCENAS } from './escenas.js';
@@ -14,18 +13,13 @@ const CUENTA = { hoguera: 10, almenara: 15 }; // metros que calienta cada fuego
 
 class MundoNieve extends MundoRegion {
   _montar() {
-    super._montar(); this.nieve = null;
+    super._montar(); this.nieve = null; // el muro de ventisca del Glaciar es el `cierre` de regiones.js
     this.almenaras = ALMENARAS.map(a => { const f = this._crearFuego(a.x, a.z, LUMBRE); f.g.scale.setScalar(1.9); return Object.assign(f, { id: a.id, nombre: a.nombre }); });
     this.piras = PIRAS.map(([x, z]) => Object.assign(this._crearFuego(x, z, LUMBRE), { t: 0 }));
-    this.muro = null;
   }
   sincronizar(p) {
     super.sincronizar(p); this.nieve = p.nieve; for (const f of this.piras) f.t = 0;
-    const si = glaciarAbierto(p.nieve);
-    if (!si && !this.muro) this.muro = this.vfx.barreraCilindro(new THREE.Vector3(GLACIAR.x, this.alturaEn(GLACIAR.x, GLACIAR.z) - 3, GLACIAR.z), GLACIAR.r, 26, '#dff4ff');
-    else if (si) this.abrirGlaciar();
   }
-  abrirGlaciar(espera = 0) { if (this.muro) { this.vfx.disolverBarrera(this.muro, espera); this.muro = null; } }
   arde(f) { return f.id ? this.nieve.almenaras.includes(f.id) : glaciarAbierto(this.nieve) && !(f.t > 0); }
   // ¿Llega aquí el calor de algún fuego? soloPiras: en la ventisca no vale otra cosa
   calienta(p, soloPiras) {
@@ -35,11 +29,6 @@ class MundoNieve extends MundoRegion {
   interactuable(pos) {
     const f = this.almenaras.find(q => !this.arde(q) && Math.hypot(q.x - pos.x, q.z - pos.z) < 4.6);
     return f ? { tipo: 'almenara', f, texto: `${TECLA}Encender la ${f.nombre}` } : super.interactuable(pos);
-  }
-  limitar(pos) {
-    const empuje = super.limitar(pos); if (!this.muro) return empuje;
-    const dx = pos.x - GLACIAR.x, dz = pos.z - GLACIAR.z, d = Math.hypot(dx, dz) || 1, R = GLACIAR.r + 0.6; if (d >= R) return empuje;
-    pos.x = GLACIAR.x + dx / d * R; pos.z = GLACIAR.z + dz / d * R; return this.tocaMuro = true;
   }
   actualizar(dt) {
     super.actualizar(dt);
@@ -97,7 +86,7 @@ export class ModoNieve extends ModoRegion {
       if (j.vida <= 0) { j.vida = 0; j.muerto = true; this._muerte(); }
     }
     const d = Math.hypot(p.x - GLACIAR.x, p.z - GLACIAR.z);
-    if (M.tocaMuro) { M.tocaMuro = false; if (!(this._tMuro > this.partida.tiempoJuego)) { this._tMuro = this.partida.tiempoJuego + 6; this.audio.error(); this.hud.aviso(`El Glaciar está cerrado: enciende las tres almenaras (${this.partida.nieve.almenaras.length}/3)`, 3.4); } }
+    this._avisarCierre();
     if (!this._cryonVisto && d < GLACIAR.r - 5 && this.enemigos.lista.some(e => e.tipo === 'cryon' && !e.muerto)) { this._cryonVisto = true; this._escena(ESCENAS.cryon, () => {}); }
   }
   _pintarFrio(dt) {
@@ -124,9 +113,7 @@ export class ModoNieve extends ModoRegion {
     this.frio = 0; this.audio.fuego(); this.audio.sello(); this.vfx.chispas(f.p, '#ffd36a', 50); this.camAv.sacudir(0.4);
     this.hud.region(f.nombre, r.quedan ? `Arde otra vez · ${n.almenaras.length}/3` : 'Las tres arden. El Glaciar se abre'); this.hud.destelloObjetivo(); this.guardar();
     if (r.quedan) return;
-    const y = this.E.alturaEn(this.esc, GLACIAR.x, GLACIAR.z); this._desmontar(); this.estado = 'cine'; this.fijado = null; this.hud.cine(true); this.j.iframes = 99;
-    this.mundo.abrirGlaciar(1.8); this.camAv.iniciarCinematica(new THREE.Vector3(GLACIAR.x + 14, y + 30, GLACIAR.z + 78), new THREE.Vector3(GLACIAR.x, y + 6, GLACIAR.z), 1.6, 3.4);
-    this._alFinCine = () => { this._poblarEnemigos(); this.hud.destelloObjetivo(); };
+    this._verAbrirse(30, 78);
   }
   _sabina(h) {
     const n = this.partida.nieve, m = momento(n), nueva = !n.hablada; n.hablada = true; this.estado = 'pausa'; this._soltarPuntero(); this._desmontar(); this.audio.ui(); this.gente.hablar(h, 4, true);

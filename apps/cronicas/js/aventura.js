@@ -32,6 +32,7 @@ import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEnca
 import { seguirSinEntrenar, hayQueDecidir, decidir, saltado, CAPITULOS, rotulo, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto, cimaAbierta, DORMIDO } from './historia.js';
 import { PIDE, pideEn, dureza, avisoGrado, consejoCaida, nivelHeroe } from './nivel.js';
 import { GENTE_NIEVE } from './nieve.js';
+import { GENTE_DESIERTO } from './desierto.js';
 import { ESCENAS, escenaDe, PLAZA, MAESTROS_FINAL, escenaFinal, duracion } from './escenas.js';
 import { GREMIOS, SECRETOS, ayudas, secretos, estadoPuerta, dichoPuerta, cruzada, puertaAbierta, conGremio } from './gremios.js';
 import { GENTE_VALLE } from './valle.js';
@@ -91,7 +92,15 @@ function cargarCss() {
   document.head.appendChild(l);
 }
 
-const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE].find(h => h.id === id); // quien habla en una escena y no es del reino
+const AL_CRUZAR = {
+  gremios: { sabe: cruzada, titulo: 'La puerta de piedra', dicho: 'Al otro lado está el Valle de los Gremios, donde se armó a los Doce Guardianes.', que: '⛩ Lo que vas a buscar',
+    como: 'Tu primera armadura. Alístate en tu gremio, cumple su primer contrato y vuelve al reino por esta misma puerta' },
+  nieve: { sabe: p => p.nieve.visitada, titulo: 'La puerta blanca', dicho: 'Por la rendija entra un aire que corta. Al otro lado está Sierra Callada, donde los Doce pasaron su primer invierno.', que: '❄ La lección del frío',
+    como: 'El frío sube al raso y baja junto a cualquier fuego. Si se llena la barra ❄, pierdes vida. Correr y pelear lo frenan, y un vial lo quita' },
+  desierto: { sabe: p => p.desierto.visitada, titulo: 'La puerta dorada', dicho: 'Del umbral cae un hilo de arena que no se acaba nunca. Al otro lado está Nahir. Los gremios mandaron a cuarenta, y volvieron doce.', que: '⌛ La lección de la arena',
+    como: 'Hay tres relojes de sol. Al tocarlos, vendrán a por ti: aguanta dentro del círculo hasta que el sol dé la vuelta. Si sales, retrocede' }
+};
+const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO].find(h => h.id === id); // quien habla en una escena y no es del reino
 const cap0 = a => (a ? a.n : CAPITULOS.length);
 export class ModoAventura {
   constructor(ctx) {
@@ -305,15 +314,10 @@ export class ModoAventura {
   // Se guarda con el otro mapa puesto y se vuelve a cargar la página: allí espera un botón para entrar
   _cruzar({ a, x, z }, sabe) {
     if (this.fase) { this.hud.aviso('Ahora no', 1); return; }
-    if (a === 'gremios' && !sabe && !cruzada(this.partida)) { // la primera vez, que se sepa adónde va
+    const av = !sabe && AL_CRUZAR[a]; // la primera vez, que se sepa adónde va
+    if (av && !av.sabe(this.partida)) {
       this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
-      this.hud.panel('La puerta de piedra', '<p class="av-dicho">Al otro lado está el Valle de los Gremios, donde se armó a los Doce Guardianes.</p><div class="av-encargo"><b>⛩ Lo que vas a buscar</b><br>Tu primera armadura. Alístate en tu gremio, cumple su primer contrato y vuelve al reino por esta misma puerta</div>', [
-        { texto: 'Cruzar', accion: () => { this.reanudar(); this._cruzar({ a, x, z }, true); } }, { texto: 'Aún no', secundario: true, accion: () => this.reanudar() }], 'av-vitrina');
-      return;
-    }
-    if (a === 'nieve' && !sabe && !this.partida.nieve.visitada) {
-      this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
-      this.hud.panel('La puerta blanca', '<p class="av-dicho">Por la rendija entra un aire que corta. Al otro lado está Sierra Callada, donde los Doce pasaron su primer invierno.</p><div class="av-encargo"><b>❄ La lección del frío</b><br>El frío sube al raso y baja junto a cualquier fuego. Si se llena la barra ❄, pierdes vida. Correr y pelear lo frenan, y un vial lo quita</div>', [
+      this.hud.panel(av.titulo, `<p class="av-dicho">${av.dicho}</p><div class="av-encargo"><b>${av.que}</b><br>${av.como}</div>`, [
         { texto: 'Cruzar', accion: () => { this.reanudar(); this._cruzar({ a, x, z }, true); } }, { texto: 'Aún no', secundario: true, accion: () => this.reanudar() }], 'av-vitrina');
       return;
     }

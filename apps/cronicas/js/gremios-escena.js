@@ -1,8 +1,8 @@
 // Paneles de los gremios: la armería (qué se viste y qué se forja) y la charla con quien los dirige.
 // Las reglas están en armaduras.js y gremios.js. G: el juego (ModoAventura o ModoRegion).
 import { recalcularJugador } from './estado.js';
-import { CLASES, CONJUNTOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, ROPA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, conjuntosDe, armaDe, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
-import { GREMIOS, hechos, jefesVencidos, hablarMaestro } from './gremios.js';
+import { CLASES, GRADOS, CONJUNTOS, COLOR_GRADO, MATERIALES, ARMAS, FORJA, ROPA, claseDe, gradoDe, siguienteGrado, nivelGrado, vestido, puedeVestir, conjuntosDe, armaDe, vestir, faltaForja, forjar, textoBonos, fotoConjunto } from './armaduras.js';
+import { GREMIOS, LECCIONES, hechos, jefesVencidos, hablarMaestro } from './gremios.js';
 import { PERSONAJES } from './personajes.js';
 import { habilidadesDe } from './habilidades.js';
 
@@ -55,9 +55,9 @@ export function panelMaestro(G, h) {
     G.audio.sello(); G._vestirHeroe(); // alistar() ya la ha puesto
     recalcularJugador(G.j, p, G.personaje);
     pie += `<div class="av-encargo">${sello('D')} <b>${CLASES[c].nombre}</b><br>${textoBonos(c, 'D')}<br><small>Cámbiate cuando quieras en la pausa, en «Armadura». ${M.armero.corto} forja los grados siguientes.</small></div>`;
-  } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${hechos(p, c) > 1 && nivelGrado(p, c) <= hechos(p, c) ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; if (hechos(p, c) === 1) { recalcularJugador(G.j, p, G.personaje); pie += `<div class="av-encargo"><b>✦ Dominio de las armas</b><br>Quienes son del gremio hacen un 20 % más de daño con sus habilidades</div>`; } if (r.secreto) pie += `<div class="av-encargo"><b>${r.secreto.icono} ${r.secreto.nombre}</b><br>${r.secreto.efecto}. Y la marca del gremio abre la cúpula de la cumbre.</div>`; }
-  if (r.que === 'leccion') { G.audio.sello(); pie += '<div class="av-encargo"><b>❄ El invierno de los Doce</b><br>Cruza la puerta blanca, al oeste del cruce, y busca a Sabina en Sierra Callada. Con esa lección se forja el grado C</div>'; }
-  if (r.que === 'aprendido') { G.audio.sello(); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ El invierno de los Doce</b><br>Recibes ${premio(r.premio)}. ${M.armero.corto} ya puede forjarte el grado C</div>`; }
+  } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${hechos(p, c) > 1 && nivelGrado(p, c) <= hechos(p, c) && !LECCIONES.some(L => L.contrato === hechos(p, c) && L.grado > nivelGrado(p, c) && !p[L.id].jefe) ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; if (hechos(p, c) === 1) { recalcularJugador(G.j, p, G.personaje); pie += `<div class="av-encargo"><b>✦ Dominio de las armas</b><br>Quienes son del gremio hacen un 20 % más de daño con sus habilidades</div>`; } if (r.secreto) pie += `<div class="av-encargo"><b>${r.secreto.icono} ${r.secreto.nombre}</b><br>${r.secreto.efecto}. Y la marca del gremio abre la cúpula de la cumbre.</div>`; }
+  if (r.que === 'leccion') { G.audio.sello(); pie += `<div class="av-encargo"><b>${r.leccion.icono} ${r.leccion.nombre}</b><br>${r.leccion.camino}</div>`; }
+  if (r.que === 'aprendido') { G.audio.sello(); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.leccion.nombre}</b><br>Recibes ${premio(r.premio)}. ${M.armero.corto} ya puede forjarte el grado ${GRADOS[r.leccion.grado - 1]}</div>`; }
   if (r.contrato) pie += `<div class="av-encargo"><b>📜 ${k.nombre}</b>${k.pide.n > 1 ? ` · ${p.gremios[c].n}/${k.pide.n}` : ''}${r.que === 'alista' ? `<br>${k.texto}` : ''}<br>Recompensa: <b>${premio(k)}</b></div>`;
   const sigue = ['cobra', 'paciencia', 'aprendido'].includes(r.que) && G._paso(); // adónde sigue la historia
   if (sigue && sigue.va === 'puerta') pie += `<div class="av-encargo"><b>⛩ La historia sigue en el reino</b><br>${sigue.texto}</div>`;

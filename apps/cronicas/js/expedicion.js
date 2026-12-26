@@ -8,7 +8,7 @@ import { fraseValle, DICHOS_ARMERO } from './valle.js';
 import { MODELOS, cargarModelos, ModeloAnimado } from './modelos.js';
 import { efectosBestias } from './enemigos.js';
 import { BESTIAS, nombreBestia } from './bestiario.js';
-import { GREMIOS, SECRETOS, hechos, jefesVencidos, cumplido, contratoDe, avanzarContratos, pasoValle } from './gremios.js';
+import { GREMIOS, SECRETOS, LECCIONES, hechos, jefesVencidos, cumplido, contratoDe, avanzarContratos, pasoValle } from './gremios.js';
 import { CAPITULOS, rotulo, pasoActual, diario } from './historia.js';
 import { LLEGADAS, escenaLlegada } from './escenas.js';
 import { CLASES, MATERIALES, claseDe, ganarMaterial, nivelGrado } from './armaduras.js';
@@ -33,12 +33,18 @@ export class MundoRegion extends MundoAventura {
     const ini = (this.esc.elementos || []).find(e => e.tipo === 'inicio') || { x: M.centro[0], z: M.centro[1] };
     this.spawn = { x: ini.x, z: ini.z, y: this.alturaEn(ini.x, ini.z) };
     this.hogueras = M.hogueras.map(([id, nombre]) => { const q = p(id); return q && { id, nombre, x: q.x, z: q.z, y: q.y }; }).filter(Boolean);
-    this.cortinas = {}; this._puertasVivas = {};
+    this.cortinas = {}; this._puertasVivas = {}; this.cierre = M.cierre || null; this.muro = null;
     this.cimaY = this.spawn.y; this.duelo = null; this.arena = null;
     this.braseros = []; this.antorchas = []; this.pebeteros = []; this.cristales = []; this.nodosTotem = [];
     this._crearCofres(M.cofres.map(c => ({ ...c })));
   }
-  sincronizar(p) { for (const c of this.cofres) { c.abierto = p.cofres.includes(c.id); c.tAbrir = c.abierto ? 1 : 0; c.tapaPiv.rotation.x = c.abierto ? -1.9 : 0; } this.sincronizarPuertas(p); }
+  sincronizar(p) { for (const c of this.cofres) { c.abierto = p.cofres.includes(c.id); c.tAbrir = c.abierto ? 1 : 0; c.tapaPiv.rotation.x = c.abierto ? -1.9 : 0; } this.sincronizarPuertas(p); this.sincronizarCierre(p); }
+  // El recinto que se gana (regiones.js, `cierre`): tras una cortina hasta entonces
+  sincronizarCierre(p) {
+    const c = this.cierre; if (!c) return;
+    if (c.abierto(p)) this.abrirCierre(); else if (!this.muro) this.muro = this.vfx.barreraCilindro(new THREE.Vector3(c.x, this.alturaEn(c.x, c.z) - 3, c.z), c.r, c.alto, c.color);
+  }
+  abrirCierre(espera = 0) { if (this.muro) { this.vfx.disolverBarrera(this.muro, espera); this.muro = null; } }
   // Las puertas que aún duermen (regiones.js, `abierta`): sin remolino y tras una cortina
   sincronizarPuertas(p) {
     for (const d of MAPAS[this.esc._mapaCronicas].puertas) {
@@ -54,6 +60,7 @@ export class MundoRegion extends MundoAventura {
   limitar(pos) {
     let empuje = false;
     for (const v of Object.values(this.cortinas)) { const dx = pos.x - v.x, dz = pos.z - v.z, d = Math.hypot(dx, dz), R = v.r + 0.5; if (d < R) { const k = R / (d || 1); pos.x = v.x + (d ? dx * k : R); pos.z = v.z + dz * k; empuje = true; } }
+    if (this.muro) { const c = this.cierre, dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz) || 1, R = c.r + 0.6; if (d < R) { pos.x = c.x + dx / d * R; pos.z = c.z + dz / d * R; empuje = this.tocaMuro = true; } }
     return empuje;
   }
   interactuable(pos) {
@@ -114,6 +121,18 @@ export class ModoRegion extends ModoAventura {
       setTimeout(() => { if (this.activo) this.hud.aviso(`Vuelve con ${G.maestro.corto} a ${G.nombre}`, 3.4); }, 3200);
     }
     if (e.def.jefe || e.def.suelta[1] > 1) this.guardar();
+  }
+
+  // La cortina del recinto: qué falta para abrirla, y la cámara cuando se abre. dy, dz: desde dónde mira
+  _avisarCierre() {
+    const M = this.mundo; if (!M.tocaMuro) return;
+    M.tocaMuro = false; if (this._tMuro > this.partida.tiempoJuego) return;
+    this._tMuro = this.partida.tiempoJuego + 6; this.audio.error(); this.hud.aviso(M.cierre.dice(this.partida), 3.4);
+  }
+  _verAbrirse(dy, dz) {
+    const { x, z } = this.mundo.cierre, y = this.E.alturaEn(this.esc, x, z); this._desmontar(); this.estado = 'cine'; this.fijado = null; this.hud.cine(true); this.j.iframes = 99;
+    this.mundo.abrirCierre(1.8); this.camAv.iniciarCinematica(new THREE.Vector3(x + 14, y + dy, z + dz), new THREE.Vector3(x, y + 6, z), 1.6, 3.4);
+    this._alFinCine = () => { this._poblarEnemigos(); this.hud.destelloObjetivo(); };
   }
 
   // ---- Gente ----
@@ -184,7 +203,8 @@ export class ModoRegion extends ModoAventura {
   _destino() {
     const s = this._paso(); if (!s) return null;
     if (s.va === 'puerta') { const q = this.mundo.poi(this.R.puertas[0].poi); return q && { x: q.x, z: q.z, icono: '⛩' }; }
-    if (s.va === 'nieve') { const q = this.mundo.poi('puerta_nieve'); return q && { x: q.x, z: q.z, icono: '❄️' }; }
+    const L = LECCIONES.find(q => q.id === s.va);
+    if (L) { const q = this.mundo.poi(this.R.puertas.find(d => d.a === L.id).poi); return q && { x: q.x, z: q.z, icono: L.icono }; }
     if (s.va === 'armero') { const h = this.gente.lista.find(q => q.aldea === s.clase && q.oficio === 'armero') || this.R.gente.find(q => q.aldea === s.clase && q.oficio === 'armero').sitios[0]; return { x: h.x, z: h.z, icono: ICONO.armero }; }
     if (s.va === 'maestro') { const h = this.R.gente.find(q => q.aldea === s.clase && q.oficio === 'maestro'); return { x: h.x, z: h.z, icono: ICONO.maestro }; }
     const k = contratoDe(this.partida, s.clase) || GREMIOS[s.clase].contratos[0], [x, z] = this.R.sitios[s.va], J = this.jugador.pos;

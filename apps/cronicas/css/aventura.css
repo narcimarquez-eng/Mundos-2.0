@@ -357,3 +357,6 @@ body.av-tactil .av-habs { display: none; }
 .av-encargo.av-peligro { border-color: rgba(255,110,80,0.6); }
 .av-encargo.av-peligro b { color: #ffb09a; }
 .av-decide .av-caja { max-width: 640px; }
+/* Arenas de Nahir (js/desierto-escena.js): lo que falta para que el sol dé la vuelta */
+.av-sol > i { background: linear-gradient(90deg, #d98a2a, #ffe6a0); box-shadow: 0 0 10px rgba(255,210,120,0.6); }
+.av-sol.av-llena { border-color: #ff8a5a; }

@@ -5,16 +5,19 @@
 //   zonas: la primera que contenga el punto manda. aire: partículas del ambiente (vfx.js), como las de esa región del reino
 //   hogueras: [id del Blueprint, nombre]. puertas: { poi: id del Blueprint, a: mapa, texto, abierta?(partida), dormida? } (lo que dice cerrada)
 //   bestias: [tipo del bestiario, x, z, cuántos]; los jefes, uno, y no vuelven cuando su contrato está cumplido
+//   cierre: { x, z, r, alto, color, abierto(partida), dice(partida) }: un recinto tras una cortina hasta que se gana el paso
 //   cofres: { id, x, z, ecos, material, n }. gente: ver js/habitantes.js; aldea dice de qué gremio habla
 import { GENTE_VALLE } from './valle.js';
-import { GENTE_NIEVE, puertaNieve, ALMENARAS } from './nieve.js';
+import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
+import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
   reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' }] },
   gremios: {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
-    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Volver al reino, a la Ciudadela' }, { poi: 'puerta_nieve', a: 'nieve', texto: 'Cruzar la puerta blanca, a Sierra Callada', nombre: 'Puerta blanca', abierta: puertaNieve, dormida: 'La puerta blanca está helada. Solo se abre para quien envía un gremio' }],
+    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Volver al reino, a la Ciudadela' }, { poi: 'puerta_nieve', a: 'nieve', texto: 'Cruzar la puerta blanca, a Sierra Callada', nombre: 'Puerta blanca', abierta: puertaNieve, dormida: 'La puerta blanca está helada. Solo se abre para quien envía un gremio' },
+      { poi: 'puerta_arena', a: 'desierto', texto: 'Cruzar la puerta dorada, a las Arenas de Nahir', nombre: 'Puerta dorada', abierta: puertaDesierto, dormida: 'La puerta dorada está cegada de arena. Solo se abre para quien envía un gremio' }],
     hogueras: [['hoguera_cruce', 'Hoguera del Cruce'], ['hoguera_mina', 'Hoguera de la Bocamina'], ['hoguera_crater', 'Hoguera del Cráter'], ['hoguera_bosque', 'Hoguera del Bosque'], ['hoguera_salon', 'Hoguera del Salón']],
     zonas: [
       { id: 'g_mina', nombre: 'La Bocamina', sub: 'Abajo todavía pican', x: -76, z: -104, r: 40, aire: 'bastion' },
@@ -60,6 +63,7 @@ export const MAPAS = {
       { id: 'n_refugio', nombre: 'El Refugio', sub: 'Aquí no se apaga la lumbre', x: 0, z: 184, r: 60, aire: 'nieve' }
     ],
     sitios: { glaciar: [60, -214] },
+    cierre: { ...GLACIAR, alto: 26, color: '#dff4ff', abierto: p => glaciarAbierto(p.nieve), dice: p => `El Glaciar está cerrado: enciende las tres almenaras (${p.nieve.almenaras.length}/3)` },
     bestias: [
       ['sabrak', -206, 82, 2], ['sabrak', -184, 52, 1], ['bjornheim', -140, 60, 1], ['umgorr', 204, -8, 1], ['hollow', 190, 26, 1], ['sabrak', 128, 44, 2],
       ['bjornheim', -150, -148, 1], ['umgorr', -172, -172, 1], ['hollow', -96, -62, 1], ['sabrak', 20, -84, 2], ['bjornheim', 100, -118, 1], ['cryon', 60, -240, 1]
@@ -69,6 +73,32 @@ export const MAPAS = {
       { id: 'n_cofre_puerto', x: -186, z: -146, material: 'propio', n: 4, ecos: 70 }, { id: 'n_cofre_glaciar', x: 90, z: -246, material: 'propio', n: 4, ecos: 80 }
     ],
     poni: { x: 9, z: 188 }, gente: GENTE_NIEVE
+  },
+  // La lección del grado B (desierto.js; la enseña js/desierto-escena.js). Los de los relojes salen aparte, al tocarlos
+  desierto: {
+    nombre: 'Arenas de Nahir', sub: 'Fueron cuarenta. Volvieron doce', blueprint: '../mundo/arenas-de-nahir.blueprint.json', nivel: 'La lección de la arena',
+    llega: 'Sigue la calzada hasta el Pozo', centro: [-150, 40], vista: { x: 0, z: 10, r: 180, alto: 60 },
+    puertas: [{ poi: 'puerta_valle', a: 'gremios', texto: 'Volver al Valle de los Gremios' }],
+    hogueras: [['hoguera_pozo', 'Hoguera del Pozo'], ['hoguera_garganta', 'Hoguera de la Garganta'], ['hoguera_colosos', 'Hoguera de los Colosos'], ['hoguera_nahir', 'Hoguera de Nahir'], ['hoguera_tumba', 'Hoguera de la Tumba']],
+    zonas: [
+      { id: 'd_tumba', nombre: 'La Tumba de Nekhemet', sub: 'No quiso morirse, y no lo ha hecho', x: 215, z: -216, r: 62, aire: 'arena' },
+      { id: 'd_garganta', nombre: 'La Garganta', sub: RELOJES[1].dicho, x: -70, z: -190, r: 66, aire: 'arena' },
+      { id: 'd_colosos', nombre: 'Los Colosos', sub: RELOJES[2].dicho, x: 115, z: 202, r: 58, aire: 'arena' },
+      { id: 'd_nahir', nombre: 'Nahir', sub: 'La ciudad que se bebió el desierto', x: 184, z: 20, r: 54, aire: 'arena' },
+      { id: 'd_dunas', nombre: 'El Mar de Dunas', sub: RELOJES[0].dicho, x: 0, z: 30, r: 78, aire: 'arena' },
+      { id: 'd_pozo', nombre: 'El Pozo', sub: 'Aquí nunca ha faltado el agua', x: -152, z: 56, r: 66, aire: 'arena' }
+    ],
+    sitios: { tumba: [215, -192] },
+    cierre: { ...TUMBA, alto: 24, color: '#ffd98a', abierto: p => tumbaAbierta(p.desierto), dice: p => `La tumba está sellada: despierta los tres relojes de sol (${p.desierto.relojes.length}/3)` },
+    bestias: [
+      ['ankrath', -62, 64, 2], ['zahrakan', -60, -20, 1], ['ankrath', -92, -140, 1], ['horakh', -52, -152, 1], ['zahrakan', 78, 8, 2], ['ankrath', 52, 112, 2],
+      ['horakh', 160, 44, 1], ['anhur', 196, 34, 1], ['zahrakan', 206, -6, 1], ['anhur', 150, 158, 1], ['ankrath', 186, -76, 2], ['horakh', 236, -110, 1], ['nekhemet', 215, -224, 1]
+    ],
+    cofres: [
+      { id: 'd_cofre_garganta', x: -46, z: -226, material: 'propio', n: 4, ecos: 80 }, { id: 'd_cofre_colosos', x: 115, z: 236, material: 'propio', n: 5, ecos: 90 },
+      { id: 'd_cofre_nahir', x: 212, z: 34, material: 'propio', n: 4, ecos: 80 }, { id: 'd_cofre_tumba', x: 243, z: -232, material: 'propio', n: 5, ecos: 100 }
+    ],
+    poni: { x: -160, z: 30 }, gente: GENTE_DESIERTO
   }
 };
 

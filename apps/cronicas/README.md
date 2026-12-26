@@ -46,6 +46,8 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 **Directo a Sierra Callada (la nieve):** `apps/cronicas/?nieve`, igual.
 
+**Directo a las Arenas de Nahir (el desierto):** `apps/cronicas/?desierto`, igual.
+
 ## Controles
 
 | Tecla | Acción |
@@ -252,7 +254,7 @@ Los encargos de los vecinos y la misión principal son una sola historia, en nue
 | III · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → los cristales → **Ondina** → Sello de la Cascada |
 | IV · El invierno de los Doce ⚒️ | De vuelta al valle: el maestro manda a **Sierra Callada** → Sabina, tres almenaras y **Cryon** → se forja el **grado C** |
 | V · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
-| VI · Los que no volvieron ⚒️ | El segundo contrato del gremio, para dar descanso a uno de los suyos → el **grado B** |
+| VI · Los que no volvieron ⚒️ | El segundo contrato del gremio, para dar descanso a uno de los suyos → **las Arenas de Nahir**: Zulema, tres relojes de sol y **Nekhemet** → el **grado B** |
 | VII · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
 | VIII · Lo que callan los gremios ⚒️ | El tercer contrato, con el señor del gremio → **la marca**, que abre la cúpula de la cumbre → el **grado A** |
 | IX · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
@@ -341,7 +343,7 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
 - **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D, y todos los héroes de ese gremio se lo ponen; los demás los forja el
-  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y el C pide además la lección de la nieve. Lo recién forjado se lleva puesto. El SR pide además los tres señores vencidos. Lo que mejora cada grado
+  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y además el C pide la lección de la nieve, y el B, la de la arena (`LECCIONES` en `js/gremios.js`). Lo recién forjado se lleva puesto. El SR pide además los tres señores vencidos. Lo que mejora cada grado
   depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.
 - **Viajar recarga la página**: dos mundos a la vez no caben en la memoria de una tableta. `partida.lugar` dice en qué mapa estás y
   `partida.sitios` guarda lo de los demás (posición, hogueras, marca y zonas vistas).
@@ -354,7 +356,20 @@ Tercer mapa (640 m), al que se cruza por la puerta blanca del valle cuando el ma
   vial lo quita casi del todo. Con la barra ❄ llena se pierde vida. Vencido Cryon, el héroe queda `curtido` y apenas lo nota.
 - **Tres almenaras** (`ALMENARAS`): cada una se enciende cuando no queda ningún enemigo a menos de 26 m. Con las tres se deshace la cortina del Glaciar.
 - **Cryon** alza una ventisca de la que solo salva una pira encendida, que al acabar queda apagada un rato. Mientras sopla no se mueve, y se le puede pegar.
-- `ModoNieve` hereda de `ModoRegion`. Otro mapa con reglas propias se hace igual y se apunta en `js/main.js`. Pruebas: `test/nieve.test.js`.
+- `ModoNieve` hereda de `ModoRegion`. Pruebas: `test/nieve.test.js`.
+
+### Arenas de Nahir (`js/desierto.js`, `js/desierto-escena.js`)
+
+Cuarto mapa (640 m), por la puerta dorada del valle cuando lo manda el maestro del gremio. Es la lección del grado B, y cuenta por qué los Doce
+eran doce: los gremios habían mandado allí a cuarenta. La nieve enseña a no pararse; la arena, a no ceder el sitio:
+
+- **Tres relojes de sol** (`RELOJES`, `RELOJ`, `aguantar`): al tocar uno salen tres oleadas de la arena, y hay que aguantar 45 s dentro del círculo.
+  Fuera, el sol retrocede (y si llega a cero, se vuelve a empezar); sin nadie en pie, corre el triple. Lo que queda al acabar se deshace, sin botín.
+- **Nekhemet** se hunde en la arena, persigue por debajo y sale donde esté el jugador (`ARENA` en `js/bestias-ia.js`). Si está sobre una de las cuatro
+  **losas** enteras, se estrella contra ella y queda aturdido; la losa se parte y tarda 24 s en recomponerse. Con furia lo hace dos veces seguidas.
+- Otro mapa con su lección: sus reglas (como `desierto.js`), su `Modo…` (hereda de `ModoRegion`) en `js/main.js`, su entrada en `MAPAS` y en `PIDE`, y
+  en `LECCIONES` y `LECCION` (`js/gremios.js`); lo que pide su grado, en `faltaForja`. El recinto cerrado hasta ganárselo es el `cierre` de `MAPAS`.
+  Pruebas: `test/desierto.test.js`.
 
 ### Ampliarlo
 
@@ -525,6 +540,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
 | `nivel.js` | Qué grado de armadura pide cada zona y cuánto más duro es ir con menos. Lógica pura (`test/nieve.test.js`) |
 | `nieve.js`, `nieve-escena.js` | Sierra Callada: reglas (lógica pura) y escena |
+| `desierto.js`, `desierto-escena.js` | Arenas de Nahir: reglas (lógica pura) y escena |
 | `historia.js` | Los nueve capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |

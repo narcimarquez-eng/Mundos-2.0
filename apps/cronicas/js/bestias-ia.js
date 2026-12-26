@@ -82,6 +82,7 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (J && J.truco === 'carga' && dist > 8 && dist < 22 && !(e.tSalto > 0)) { embestir(G, e, cara, dist); break; }
       if (J && J.truco === 'lluvia' && rabia && !(e.tSalto > 0)) { pasar(e, 'lluvia'); e.rocas = 0; e.tSalto = 13; clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.15, velocidad: 0.9 }); if (G.audio) G.audio.rugido(); break; }
       if (J && J.truco === 'ventisca' && !(e.tSalto > 0) && e.vida < e.vidaMax * 0.92 && G.al.ventisca) { pasar(e, 'ventisca'); e.tSalto = rabia ? 19 : 26; e.dura = G.al.ventisca(e); clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.2, velocidad: 0.8 }); if (G.audio) G.audio.rugido(); if (G.al.golpeJefe) G.al.golpeJefe('rugido'); break; }
+      if (J && J.truco === 'arena' && !(e.tSalto > 0) && e.vida < e.vidaMax * 0.94) { hundirse(G, e); break; }
       if (def.salto && !(e.tSalto > 0) && dist > 4.5 && dist < 10) { saltar(G, e, jp, cara); break; }
       if (dist < def.rango * 1.05 || (dist < def.especial.alcance * 0.8 && ((e.turno || 0) + 1) % def.especial.cada === 0)) {
         e.turno = (e.turno || 0) + 1;
@@ -143,6 +144,26 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 1.5, e.pos.z, { color: J.color, vel: 5, subida: 1, vida: 1.1, tam: 0.35, dispersion: 2 });
       if (e.tEstado > e.dura) descanso(e, 1.4);
       break;
+    case 'arena': { // se deshace, sigue al jugador por debajo y sale donde esté. Solo lo para la piedra (al.emerge: desierto-escena.js)
+      const a = e.ataqueActual, hondo = -1.25 * e.modelo.userData.altura, polvo = n => G.vfx.emitir(e.pos.x + (Math.random() - 0.5) * 2, G.alturaEn(e.pos.x, e.pos.z) + 0.2, e.pos.z + (Math.random() - 0.5) * 2, { n, color: '#c9a878', vel: 2.6, subida: 1.8, vida: 0.8, tam: 0.42, gravedad: 5 });
+      if (e.tEstado < ARENA.baja) { e.vuelo = hondo * (e.tEstado / ARENA.baja) ** 2; if (Math.random() < dt * 40) polvo(2); break; }
+      if (e.tEstado < ARENA.baja + ARENA.sigue) {
+        e.vuelo = hondo; const s = Math.min(dist, ARENA.vel * dt); e.pos.x += dx / (dist || 1) * s; e.pos.z += dz / (dist || 1) * s; e.yaw = cara; if (Math.random() < dt * 50) polvo(1);
+        break;
+      }
+      if (!a.fijo) { a.fijo = true; if (Math.hypot(jp.x - e.home.x, jp.z - e.home.z) < 38) { e.pos.x = jp.x; e.pos.z = jp.z; } a.x = e.pos.x; a.z = e.pos.z; a.t = e.tEstado + ARENA.avisa; e.telegrafo = G.vfx.telegrafo(a.x, a.z, { radio: ARENA.radio, dur: ARENA.avisa, color: '#ff4a3a' }); if (G.audio) G.audio.carga(); }
+      if (Math.random() < dt * 60) polvo(2);
+      if (e.tEstado < a.t) break;
+      G._cancelarTelegrafo(e); e.vuelo = 0; e.invulnerable = false; e.ataqueActual = null; polvo(40); if (G.al.golpeJefe) G.al.golpeJefe('choque');
+      if (G.al.emerge && G.al.emerge(e, a.x, a.z)) { // contra la losa: queda aturdido, y a un lado
+        const q = Math.random() * 6.283; for (let k = 0; k < 6; k++) { const w = q + k * 1.05, x = a.x + Math.sin(w) * 4.6, z = a.z + Math.cos(w) * 4.6; if (G._pisable(e, x, z)) { e.pos.x = x; e.pos.z = z; break; } }
+        e.dobles = 0; pasar(e, 'mareado'); clip(e, 'Hit', { unaVez: true, reiniciar: true, fundido: 0.05, velocidad: 0.4 }); if (G.audio) G.audio.impactoMetal(true); if (G.al.mareado) G.al.mareado(e); break;
+      }
+      clip(e, 'Attack', { unaVez: true, reiniciar: true, fundido: 0.05, velocidad: 1.6 }); G.vfx.onda(a.x, a.z, { radio: ARENA.radio + 2, dur: 0.45, color: J.color }); G._golpeZona(e, jugador, a.x, a.z, ARENA.radio, null, ARENA.dano, 'aplastar'); if (G.audio) G.audio.onda();
+      if (rabia && !e.dobles) { e.dobles = 1; hundirse(G, e, true); break; }
+      e.dobles = 0; descanso(e, 1.5);
+      break;
+    }
     case 'llama': // a salvo mientras quede en pie alguno de los que ha llamado
       G._girarHacia(e, cara, dt, 3); clip(e, 'Idle', { fundido: 0.4 });
       if (Math.random() < dt * 30) G.vfx.emitir(e.pos.x, e.pos.y + 1.6, e.pos.z, { color: J.color, vel: 0.8, subida: 1.6, vida: 1, tam: 0.3, dispersion: 1.6 });
@@ -154,6 +175,13 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
     default: pasar(e, 'persigue');
   }
   G._posar(e, dt, 0);
+}
+
+// Nekhemet: s que tarda en hundirse, s que persigue por debajo (a vel m/s), s de aviso antes de salir, y su golpe
+export const ARENA = { baja: 0.9, sigue: 2.2, vel: 9, avisa: 0.95, radio: 3.4, dano: 32, cada: 17, rabia: 13 };
+function hundirse(G, e, otra) {
+  pasar(e, 'arena'); e.invulnerable = true; e.ataqueActual = {}; e.tSalto = e.vida > e.vidaMax * FURIA ? ARENA.cada : ARENA.rabia;
+  clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.15, velocidad: 1.6 }); if (G.audio) G.audio.rugido(); if (G.al.hunde) G.al.hunde(e, otra);
 }
 
 function descanso(e, s) { pasar(e, 'recupera'); e.dura = s; }

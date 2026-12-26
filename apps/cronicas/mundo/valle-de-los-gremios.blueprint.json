@@ -277,6 +277,17 @@
    "rotation": 90
   },
   {
+   "id": "puerta_arena",
+   "type": "portal",
+   "pos": {
+    "x": 52,
+    "z": 44
+   },
+   "scale": 1,
+   "rotation": -90,
+   "color": "#ffcf6a"
+  },
+  {
    "exact": true,
    "id": "hoguera_cruce",
    "type": "campfire",
@@ -1384,6 +1395,26 @@
      "z": 40
     }
    ]
+  },
+  {
+   "style": "grava",
+   "width": 3,
+   "name": "Senda de la puerta dorada",
+   "points": [
+    {
+     "x": 31,
+     "z": 32
+    },
+    {
+     "x": 41,
+     "z": 39
+    },
+    {
+     "x": 49,
+     "z": 44
+    }
+   ],
+   "id": "c_62"
   }
  ]
 }

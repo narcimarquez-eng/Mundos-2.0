@@ -90,6 +90,11 @@ export const ESCENAS = {
     { de: [92, -196, 11], a: [84, -204, 7], mira: [60, -240, 3], texto: 'Los Doce lo tallaron en el hielo para medirse con él. Era el último examen, y nunca hizo daño a nadie.' },
     { de: [66, -222, 2.4], a: [64, -226, 1.8], mira: [60, -240, 3.2], texto: 'Cryon. La grieta le ha quitado la medida.' }
   ],
+  // La Tumba de Nahir, al acercarse a Nekhemet (desierto-escena.js)
+  nekhemet: [
+    { de: [246, -184, 12], a: [238, -192, 8], mira: [215, -224, 3], texto: 'Cuarenta vinieron a encerrarlo. Veintiocho siguen aquí, debajo de esta arena.' },
+    { de: [221, -206, 2.4], a: [219, -210, 1.8], mira: [215, -224, 3.2], texto: 'Nekhemet, faraón de Nahir. La arena es suya. La piedra, no.' }
+  ],
   // Las doce hogueras encendidas (de noche; doce.js)
   doce: [
     { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },
@@ -135,6 +140,11 @@ export const LLEGADAS = {
     { de: [34, 262, 30], a: [20, 244, 18], mira: [0, 120, 4], texto: 'Sierra Callada. Aquí pasaron los Doce su primer invierno, cuando aún no eran nadie.' },
     { de: [60, -138, 22], a: [60, -152, 14], mira: [60, -236, 4], texto: 'Tres almenaras marcaban la senda hasta el Glaciar. Se apagaron la noche de la grieta.' },
     { de: [9.5, 183, 3.4], a: [8, 174.6, 1.75], mira: [7.2, 170, 1.5], quien: 'sabina', texto: '«Quien se para, se hiela. Ven al fuego, y te cuento lo que has venido a aprender».' }
+  ],
+  desierto: [
+    { de: [-236, 60, 26], a: [-214, 54, 15], mira: [-120, 40, 4], texto: 'Las Arenas de Nahir. Los gremios mandaron aquí a cuarenta. Volvieron doce.' },
+    { de: [70, 160, 20], a: [84, 172, 12], mira: [115, 205, 5], texto: 'Tres relojes de sol contaban sus guardias. Se pararon la noche de la grieta.' },
+    { de: [-150.6, 35.2, 3], a: [-147.6, 42, 1.75], mira: [-143.4, 45.6, 1.5], quien: 'zulema', texto: '«Otro par de botas en mi arena. Bebe algo, y te cuento cómo se queda uno quieto».' }
   ]
 };
 

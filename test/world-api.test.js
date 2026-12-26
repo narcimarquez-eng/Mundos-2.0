@@ -675,3 +675,8 @@ test('MundoAPI conoce las mismas opciones de pueblo que WorldAPI y actualizar un
   m.elementos.actualizar(el.id, { props: { cfg: { hasWalls: true, size: 4 } } });
   const c = el.props.cfg; assert.deepStrictEqual([c.style, c.forma, c.seed, c.hasWalls, c.size, el.props.radio], ['andaluz', 'anillos', 9, true, 4, E.radioPueblo(4)]);
 });
+
+test('paths: junto al camino se pinta tierra pisada, salvo en el desierto, donde sigue siendo arena', async () => {
+  const tierra = async biome => { const { api, ctx } = await nuevaAPI(); assert.ok(api.loadBlueprint(Object.assign({}, BASE, { biome, pois: [], paths: [{ style: 'stone', width: 4, points: [{ x: -40, z: 0 }, { x: 40, z: 0 }] }] })).ok); return ctx.esc.terreno.materiales.filter(m => m === 3).length; };
+  assert.ok(await tierra('templado') > 0); assert.strictEqual(await tierra('desierto'), 0);
+});

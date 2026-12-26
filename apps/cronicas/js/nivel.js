@@ -7,7 +7,8 @@ import { CLASES, GRADOS, nivelGrado } from './armaduras.js';
 export const PIDE = {
   reino: { cascada: 1, levante: 1, agujas: 1, cubil: 2, bastion: 2, piedras: 2, canada: 2, brecha: 2, cumbre: 4, cripta: 3 },
   gremios: { g_mina: 1, g_espesura: 1, g_orilla: 1, g_paso: 2, g_claro: 2, g_cementerio: 2, g_crater: 3, g_laberinto: 3, g_salon: 3 },
-  nieve: { n_dientes: 1, n_mudo: 1, n_puerto: 1, n_glaciar: 1, n_espejo: 1 }
+  nieve: { n_dientes: 1, n_mudo: 1, n_puerto: 1, n_glaciar: 1, n_espejo: 1 },
+  desierto: { d_dunas: 2, d_garganta: 2, d_colosos: 2, d_nahir: 2, d_tumba: 2 }
 };
 export const pideEn = (lugar, zona) => (PIDE[lugar] && PIDE[lugar][zona]) || 0;
 export const nivelHeroe = p => Math.max(0, ...Object.keys(CLASES).map(c => nivelGrado(p, c)));

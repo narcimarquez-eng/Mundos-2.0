@@ -6,7 +6,7 @@
 //   'alli' (donde esté el jugador). alcance: radio o largo en metros. manada: cuántos salen juntos
 //   suelta: [material de armaduras.js, cuántos]; 'propio': el del gremio del héroe. ecos: lo que da al caer
 //   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos)
-//   o 'ventisca' (hiela a quien no esté junto a una pira encendida: nieve-escena.js)
+//   o 'ventisca' (hiela a quien no esté junto a una pira encendida: nieve-escena.js) o 'arena' (se hunde y sale bajo el jugador: desierto-escena.js)
 import { KIT, urlEnemigo } from '../../../js/enemigos-kit.js';
 
 export const BESTIAS = {
@@ -47,7 +47,18 @@ export const BESTIAS = {
   hollow: { ia: 'cuerpo', vida: 125, dano: 18, vel: 1.8, velPersigue: 6, aggro: 22, rango: 3.3, radio: 3.7, carga: 0.8, mide: 2.9, ecos: 28, suelta: ['propio', 1],
     especial: { cada: 4, forma: 'alli', alcance: 3.8, dano: 21 } },
   cryon: { ia: 'cuerpo', vida: 680, dano: 20, vel: 1.3, velPersigue: 3.6, aggro: 26, rango: 4.6, radio: 5.2, carga: 1.1, mide: 3.7, ecos: 140, suelta: ['propio', 6], pesado: true,
-    especial: { cada: 3, forma: 'circulo', alcance: 7.6, dano: 25 }, jefe: { truco: 'ventisca', color: '#8fe0ff', region: 'El último examen de los Doce' } }
+    especial: { cada: 3, forma: 'circulo', alcance: 7.6, dano: 25 }, jefe: { truco: 'ventisca', color: '#8fe0ff', region: 'El último examen de los Doce' } },
+  // Arenas de Nahir: lo que el faraón dejó de guardia
+  ankrath: { ia: 'cuerpo', vida: 120, dano: 18, vel: 1.6, velPersigue: 5.4, aggro: 20, rango: 3.2, radio: 3.6, carga: 0.8, mide: 1.7, cuadrupedo: true, salto: 7, ecos: 24, suelta: ['propio', 1], manada: 2,
+    especial: { cada: 4, forma: 'alli', alcance: 3.2, dano: 23 } },
+  zahrakan: { ia: 'cuerpo', vida: 130, dano: 19, vel: 1.8, velPersigue: 6.2, aggro: 21, rango: 3.2, radio: 3.6, carga: 0.7, mide: 2.4, ecos: 28, suelta: ['propio', 1],
+    especial: { cada: 3, forma: 'cono', alcance: 6, dano: 23 } },
+  horakh: { ia: 'lejos', vida: 120, dano: 17, vel: 1.6, velPersigue: 3.8, aggro: 25, rango: 15, radio: 3.6, carga: 0.85, mide: 2.6, orbes: 2, ecos: 32, suelta: ['propio', 2],
+    especial: { cada: 3, forma: 'alli', alcance: 3.8, dano: 23 } },
+  anhur: { ia: 'cuerpo', vida: 210, dano: 23, vel: 1.4, velPersigue: 4.5, aggro: 20, rango: 3.5, radio: 4.1, carga: 1, mide: 2.9, ecos: 40, suelta: ['propio', 2], pesado: true,
+    especial: { cada: 3, forma: 'linea', alcance: 8.5, ancho: 3, dano: 28 } },
+  nekhemet: { ia: 'cuerpo', vida: 780, dano: 22, vel: 1.4, velPersigue: 4, aggro: 25, rango: 4.6, radio: 5.2, carga: 1, mide: 3.6, ecos: 160, suelta: ['propio', 8], pesado: true,
+    especial: { cada: 3, forma: 'circulo', alcance: 7.4, dano: 27 }, jefe: { truco: 'arena', color: '#ffc24a', region: 'El que venció a los cuarenta' } }
 };
 
 // Nombre corto para carteles y encargos

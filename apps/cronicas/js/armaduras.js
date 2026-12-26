@@ -72,7 +72,7 @@ export const CONJUNTOS = {
 };
 
 // Lo que cuesta forjar cada grado. contrato: cuántos contratos del gremio hay que haber cumplido; jefes: jefes de gremio vencidos
-// El grado C pide además el invierno de Sierra Callada (nieve.js)
+// El grado C pide además el invierno de Sierra Callada (nieve.js), y el B, las arenas de Nahir (desierto.js)
 export const FORJA = {
   D: { ecos: 0, piezas: 0, contrato: 0 },
   C: { ecos: 150, piezas: 6, contrato: 1 },
@@ -133,6 +133,7 @@ export function faltaForja(p, clase, hechos, jefes) {
   if (!nivelGrado(p, clase)) return 'Alístate primero con quien dirige el gremio';
   if (g === 'C' && hechos < 2 && !(p.nieve && p.nieve.jefe)) return 'El grado C se templa con frío: supera antes el invierno de Sierra Callada';
   if (hechos < f.contrato) return `Cumple antes el contrato ${['', 'primero', 'segundo', 'tercero'][f.contrato]} del gremio`;
+  if (g === 'B' && hechos < 3 && !(p.desierto && p.desierto.jefe)) return 'El grado B se gana aguantando: supera antes las Arenas de Nahir';
   if (f.jefes && jefes < f.jefes) return `Hay que vencer a los tres señores del valle (${jefes} de ${f.jefes})`;
   if (t < f.piezas) return `Te faltan ${f.piezas - t} de ${MATERIALES[m].nombre.toLowerCase()}`;
   if (!(p.ecos >= f.ecos)) return `Te faltan ${f.ecos - (p.ecos || 0)} ecos`;
@@ -149,7 +150,7 @@ export function forjar(p, clase, hechos, jefes) {
 export function alistar(p, clase) { if (nivelGrado(p, clase)) return false; p.armaduras[clase] = 1; estrenar(p, CLASES[clase].heroes); return true; }
 function estrenar(p, heroes) { for (const h of heroes) if (!vestido(p, h)) vestir(p, h, conjuntosDe(h)[0]); }
 // Recién forjado se lleva puesto: el de su arma de siempre (o su armadura de leyenda), si lo que llevaba era de un grado menor
-function mejorar(p, h, g) {
+export function mejorar(p, h, g) {
   const v = vestido(p, h); if (v && GRADOS.indexOf(v.grado) >= GRADOS.indexOf(g)) return;
   const l = conjuntosDe(h).filter(id => CONJUNTOS[id].grado === g), arma = armaDe(p, h), id = l.find(q => CONJUNTOS[q].de === h) || l.find(q => CONJUNTOS[q].arma === arma) || l[0];
   if (id) vestir(p, h, id);

@@ -5,6 +5,7 @@ import { armadurasNuevas, sanearArmaduras, estiloVestido, armaDe, bonos } from '
 import { recargar } from './habilidades.js';
 import { gremiosNuevos, sanearGremios } from './gremios.js';
 import { nieveNueva, sanearNieve } from './nieve.js';
+import { desiertoNuevo, sanearDesierto } from './desierto.js';
 import { sanearEntreno } from './nivel.js';
 import { sanearLugar } from './regiones.js';
 import { crearEncargos, sanearEncargos } from './encargos.js';
@@ -378,6 +379,7 @@ export function crearPartida(heroe) {
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
     puertaPedida: false, // Curro ya ha contado adónde lleva la puerta de piedra
     llegada: false,      // ya se ha visto dónde está el Valle de los Gremios
+    desierto: desiertoNuevo(), // la de las Arenas de Nahir (desierto.js)
     nieve: nieveNueva(), // la lección de Sierra Callada (nieve.js)
     entreno: {},         // qué se ha contestado al volver a entrenar: { C: 'va' | 'salta', B, A } (historia.js)
     verCap: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
@@ -421,7 +423,7 @@ export function deserializarPartida(texto) {
     Object.assign(p, sanearOrigen(o));
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
     sanearLugar(p, o);
-    p.nieve = sanearNieve(o.nieve); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
+    p.nieve = sanearNieve(o.nieve); p.desierto = sanearDesierto(o.desierto); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
     p.puertaPedida = !!o.puertaPedida; p.llegada = !!o.llegada;
     p.verCap = Number.isInteger(o.verCap) ? o.verCap : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;

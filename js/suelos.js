@@ -364,7 +364,7 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
   const t = esc.terreno, r = t.res, d = mezcla.image.data, capa = r * r * 4, h = t.alturas, p = E.paso(esc);
   const usadas = mezcla.userData.capas || (mezcla.userData.capas = new Set());
   const pon = (k, ci, w) => { usadas.add(ci); const o = (ci >> 2) * capa + k * 4 + (ci & 3); d[o] = Math.min(255, d[o] + w); };
-  const CAPA_TIERRA = CAPA_MATERIAL[3], CAPA_GRAVA = CAPA_MATERIAL[9], CAPA_SECA = CAPA_MATERIAL[2];
+  const CAPA_TIERRA = CAPA_MATERIAL[3], CAPA_GRAVA = CAPA_MATERIAL[9], CAPA_SECA = CAPA_MATERIAL[2], CAPA_ARENA = CAPA_MATERIAL[5];
   // Con el borde irregular, lo que se retoca cambia también a sus vecinos
   const M = Math.max(4, Math.ceil(TRANSICION * 2 / p));
   reg = { i0: Math.max(0, reg.i0 - M), i1: Math.min(r - 1, reg.i1 + M), j0: Math.max(0, reg.j0 - M), j1: Math.min(r - 1, reg.j1 + M) };
@@ -505,7 +505,9 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
         if (E.pendienteIdx(esc, i, j) > 0.78) continue;
         const wx = m0 + i * p;
         const gMix = _ruidoMezcla(wx * 0.55 - 2.9, wz * 0.55 + 6.7);
-        const aten = 1.0 - Math.min(0.92, w * 0.94);
+        // en la arena no hay tierra que asome: la franja se queda en arena con algo de grava
+        const arena = d[(CAPA_ARENA >> 2) * capa + k * 4 + (CAPA_ARENA & 3)] / 255;
+        const aten = 1.0 - Math.min(0.92, w * 0.94) * (1 - arena * 0.75);
         for (let c = 0; c < CAPAS_MEZCLA; c++) {
           const o = c * capa + k * 4;
           d[o] = Math.round(d[o] * aten);
@@ -513,8 +515,8 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
           d[o + 2] = Math.round(d[o + 2] * aten);
           d[o + 3] = Math.round(d[o + 3] * aten);
         }
-        pon(k, CAPA_TIERRA, Math.round(255 * w * (0.64 + (1 - gMix) * 0.28)));
-        pon(k, CAPA_GRAVA, Math.round(255 * w * (0.24 + gMix * 0.42)));
+        pon(k, CAPA_TIERRA, Math.round(255 * w * (0.64 + (1 - gMix) * 0.28) * (1 - arena)));
+        pon(k, CAPA_GRAVA, Math.round(255 * w * (0.24 + gMix * 0.42) * (1 - arena * 0.6)));
       }
     }
   }

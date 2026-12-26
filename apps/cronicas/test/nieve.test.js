@@ -8,7 +8,7 @@ test('nivel: sin la armadura que toca, el doble de duro; con ella, como siempre'
   for (const g of [1, 2, 3, 4]) { const d = N.dureza(p, g); assert.ok(d.dano > antes && d.vida > 1 && d.falta === g || g === 4); antes = d.dano; }
   assert.match(N.avisoGrado(p, 2), /grado C, y vas sin armadura/); p.armaduras.mago = 2; assert.strictEqual(N.nivelHeroe(p), 2); assert.strictEqual(N.avisoGrado(p, 2), ''); assert.strictEqual(N.dureza(p, 3).falta, 1); assert.match(N.consejoCaida(p, 3), /grado B/);
   p.libre = true; assert.strictEqual(N.dureza(p, 5).dano, 1);
-  for (const m of ['gremios', 'nieve']) for (const z of Object.keys(N.PIDE[m])) assert.ok(MAPAS[m].zonas.some(q => q.id === z), z);
+  for (const m of ['gremios', 'nieve', 'desierto']) for (const z of Object.keys(N.PIDE[m])) assert.ok(MAPAS[m].zonas.some(q => q.id === z), z);
   if (M) for (const z of Object.keys(N.PIDE.reino)) assert.ok(z === 'cripta' || M.REGIONES.some(q => q.id === z), z);
   assert.deepStrictEqual(N.sanearEntreno({ C: 'va', B: 'x', Z: 'va' }), { C: 'va' });
 });

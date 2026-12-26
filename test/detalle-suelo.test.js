@@ -42,3 +42,9 @@ test('guijarros y ramitas son ligeros y van pegados al suelo', async () => {
     assert.ok(g.boundingBox.max.y < 0.12 && g.boundingBox.min.y > -0.08, sp);
   }
 });
+
+test('el borde de un camino lleva tierra en el prado, pero en la arena se queda en arena', async () => {
+  const { crearMezcla, actualizarMezcla } = await cargar('suelos.js'), r = 129, reg = { i0: 0, i1: r - 1, j0: 0, j1: r - 1 };
+  const capas = mat => { const esc = mundo(); esc.terreno.materiales.fill(mat); esc.caminos = [{ id: 'c', tipo: 'piedra', ancho: 4, puntos: [{ x: -40, z: 0 }, { x: 40, z: 0 }] }]; const m = crearMezcla(r); actualizarMezcla(m, esc, reg, { min: 0, max: 10 }); const k = 64 * r + 64; return c => m.image.data[(c >> 2) * r * r * 4 + k * 4 + (c & 3)]; };
+  const prado = capas(1), arena = capas(5); assert.ok(prado(2) > 100, String(prado(2))); assert.strictEqual(arena(2), 0); assert.ok(arena(4) > 60 && arena(4) > arena(8), arena(4) + ' ' + arena(8));
+});

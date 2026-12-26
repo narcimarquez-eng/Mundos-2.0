@@ -2,10 +2,11 @@
 // En la partida: gremios = { pesada: { hechos: 0–3, activo: bool, n } }. Los contratos se cumplen por orden.
 // Contrato nuevo: una entrada más en `contratos`. pide: { tipo, n }: cuántos de ese enemigo del bestiario.
 // En la historia, cada grado tiene su capítulo (II, IV, VI y VIII): el primer contrato da el D, la sierra nevada (nieve.js) abre el C, el segundo
-// contrato el B y el tercero el A. Quien dirige el gremio no ofrece un contrato hasta que toca (`ofrece`). Los gremios armaron a los Doce y, por encargo de Osric, al Guardián Colosal. Quien cumple los tres
+// contrato y las arenas de Nahir (desierto.js), el B, y el tercero el A. Quien dirige el gremio no ofrece un contrato hasta que toca (`ofrece`). Los gremios armaron a los Doce y, por encargo de Osric, al Guardián Colosal. Quien cumple los tres
 // contratos de uno se lleva su marca (abre la cúpula de la cumbre: historia.js) y su secreto (SECRETOS).
 import { CLASES, FORJA, GRADOS, alistar, ganarMaterial, claseDe, nivelGrado, faltaForja } from './armaduras.js';
 import { estadoNieve, contarNieve } from './nieve.js';
+import { estadoDesierto, contarDesierto } from './desierto.js';
 
 export const GREMIOS = {
   pesada: { aldea: 'penahierro', nombre: 'Peñahierro', maestro: { id: 'brunilda', nombre: 'Brunilda, maestra del Yunque', corto: 'Brunilda' }, armero: { id: 'tello', nombre: 'Tello, el armero', corto: 'Tello' },
@@ -13,7 +14,7 @@ export const GREMIOS = {
     alista: 'Ponte esto: es de grado D, pero aguanta. Lo que venga después lo forjamos con lo que saques de la mina.',
     contratos: [
       { nombre: 'Los que siguen picando', pide: { tipo: 'gruben', n: 4 }, sitio: 'mina', ecos: 120, piezas: 5, texto: 'Hay mineros sepultados picando junto a la bocamina. Dales descanso a cuatro.', fin: 'Ya no se oyen los picos. Gracias. Esa chapa ya es tuya de verdad: con ella llegas al segundo Sello. Cuando brille, vuelve, que habrá que templarte.' },
-      { nombre: 'El caballero sin guerra', pide: { tipo: 'aldric', n: 1 }, sitio: 'paso', ecos: 260, piezas: 7, texto: 'Aldric peleó junto a los Doce y volvió para guardar el paso de la montaña. No sabe que ha muerto. Tiene que caer él: a los demás no los deja pasar.', fin: 'Aldric fue maestro de este gremio, y el único que volvió de aquella guerra. Ahora descansa como tal. Que Tello te forje el grado B: no conozco otra cosa que aguante lo que hay en esa cripta.' },
+      { nombre: 'El caballero sin guerra', pide: { tipo: 'aldric', n: 1 }, sitio: 'paso', ecos: 260, piezas: 7, texto: 'Aldric peleó junto a los Doce y volvió para guardar el paso de la montaña. No sabe que ha muerto. Tiene que caer él: a los demás no los deja pasar.', fin: 'Aldric fue maestro de este gremio, y el único que volvió de aquella guerra. Ahora descansa como tal. Para el grado B te falta una cosa, la que él hacía mejor que nadie: no ceder el sitio. Pregúntame por ella.' },
       { nombre: 'El corazón de la montaña', pide: { tipo: 'magmor', n: 1 }, sitio: 'crater', ecos: 500, piezas: 12, texto: 'Lo que hundió la mina se llama Magmor. Con su fuego se forjó la coraza del Guardián Colosal, y la grieta lo ha despertado en el cráter. Cuando ruja, busca los círculos del suelo y sal de ellos.', fin: 'La montaña respira tranquila por primera vez en años. Tello ya calienta la fragua: el grado A te lo has ganado.' }
     ] },
   ligera: { aldea: 'hondarama', nombre: 'Hondarama', maestro: { id: 'leandra', nombre: 'Leandra, ojo del Halcón', corto: 'Leandra' }, armero: { id: 'nuno', nombre: 'Nuño, el curtidor', corto: 'Nuño' },
@@ -21,7 +22,7 @@ export const GREMIOS = {
     alista: 'Cuero de grado D. No para los golpes: te enseña a no estar donde caen. Tráeme más y Nuño lo mejora.',
     contratos: [
       { nombre: 'Colmillos en la espesura', pide: { tipo: 'velkara', n: 4 }, sitio: 'espesura', ecos: 120, piezas: 5, texto: 'Las velkaras cazan en pareja y se tiran encima. Vigila el círculo rojo: ahí es donde caen. Con cuatro bastará.', fin: 'Limpio y rápido. Con eso ya puedes ir a por el segundo Sello. Cuando brille, vuelve: te falta un invierno.' },
-      { nombre: 'El que aúlla de pie', pide: { tipo: 'hrodulf', n: 1 }, sitio: 'claro', ecos: 260, piezas: 7, texto: 'Hrodulf era de los nuestros antes de la mordedura. Ronda el claro de las piedras. No le des la espalda.', fin: 'Era mi hermano. Mejor tú que yo. Gracias. Pasa por casa de Nuño: el grado B ya es tuyo, y abajo, en esa cripta, te hará falta.' },
+      { nombre: 'El que aúlla de pie', pide: { tipo: 'hrodulf', n: 1 }, sitio: 'claro', ecos: 260, piezas: 7, texto: 'Hrodulf era de los nuestros antes de la mordedura. Ronda el claro de las piedras. No le des la espalda.', fin: 'Era mi hermano. Mejor tú que yo. Gracias. Para el grado B te queda una lección, la última que nos dio él. Cuando quieras, pregúntame.' },
       { nombre: 'El laberinto que anda', pide: { tipo: 'asteron', n: 1 }, sitio: 'laberinto', ecos: 500, piezas: 12, texto: 'En su laberinto se entrenaban los Doce. Ahora Asterón se ha hecho una plaza en mitad del bosque y no distingue a un aprendiz de una presa. Embiste recto y no sabe parar: que lo pare una piedra, y entonces pega.', fin: 'Todos los caminos vuelven a llevar a alguna parte. El grado A es tuyo.' }
     ] },
   mago: { aldea: 'torrevela', nombre: 'Torrevela', maestro: { id: 'isaura', nombre: 'Isaura, guarda del Velo', corto: 'Isaura' }, armero: { id: 'fermin', nombre: 'Fermín, el tejedor', corto: 'Fermín' },
@@ -29,7 +30,7 @@ export const GREMIOS = {
     alista: 'Una túnica de grado D. El hilo lleva éter: notarás que la Lanza pesa menos. Fermín teje mejores si le traes con qué.',
     contratos: [
       { nombre: 'Escarcha en agosto', pide: { tipo: 'nivareth', n: 3 }, sitio: 'orilla', ecos: 120, piezas: 5, texto: 'Las nivareth hielan la orilla. Guardan las distancias, así que acércate tú; y si te apuntan al suelo, sal de ahí. Tres.', fin: 'El agua vuelve a sonar. Ve a despertar el segundo Sello con esa túnica. Cuando brille, vuelve, y hablaremos de la nieve.' },
-      { nombre: 'Quien enseñó a los muertos', pide: { tipo: 'morgath', n: 1 }, sitio: 'cementerio', ecos: 260, piezas: 7, texto: 'Morgath daba clase aquí. Ahora da clase en el cementerio viejo. Sus orbes se devuelven con un buen tajo.', fin: 'He borrado su nombre de la puerta. Me ha costado más de lo que creía. Fermín te espera con el grado B: a esa cripta no se baja con menos.' },
+      { nombre: 'Quien enseñó a los muertos', pide: { tipo: 'morgath', n: 1 }, sitio: 'cementerio', ecos: 260, piezas: 7, texto: 'Morgath daba clase aquí. Ahora da clase en el cementerio viejo. Sus orbes se devuelven con un buen tajo.', fin: 'He borrado su nombre de la puerta. Me ha costado más de lo que creía. Para el grado B queda una lección que él ya no puede dar. Pregúntame por ella.' },
       { nombre: 'El rey que no se fue', pide: { tipo: 'osric', n: 1 }, sitio: 'salon', ecos: 500, piezas: 12, texto: 'Osric mandó hacer un Guardián que no durmiera nunca. Ahora es él quien no duerme, y reina en las ruinas del salón. Mientras le quede un súbdito en pie, no hay nada que le toque: empieza por ellos.', fin: 'Esta noche dormiremos. Fermín tiene el grado A en el telar. Y tú, mi respeto.' }
     ] }
 };
@@ -74,29 +75,47 @@ export function ofrece(p, c) {
   const n = hechos(p, c); if (n >= 3) return false;
   return !n || dato(p, c).activo || !!p.libre || !!p.jefeDerrotado || (n === 1 ? !!p.sellos.bastion : !!p.cripta.jefe);
 }
-// La lección de la nieve: cómo la manda cada gremio y qué dice al volver
-export const LECCION = {
+// Las lecciones fuera del valle, en orden: el grado que abren (1: D, 2: C…), a qué puerta llevan (`va` en pasoValle) y sus cuentas en la partida.
+// Otra: su mapa y sus reglas (como nieve.js), una entrada aquí y lo que pide su grado en faltaForja (armaduras.js)
+export const LECCIONES = [
+  { id: 'nieve', grado: 2, contrato: 1, estado: estadoNieve, contar: contarNieve, icono: '❄', nombre: 'El invierno de los Doce', camino: 'Cruza la puerta blanca, al oeste del cruce, y busca a Sabina en Sierra Callada. Con esa lección se forja el grado C',
+    ir: 'Cruza la puerta blanca, al oeste del cruce: lleva a Sierra Callada', pasado: 'lo que ha pasado en la nieve' },
+  { id: 'desierto', grado: 3, contrato: 2, estado: estadoDesierto, contar: contarDesierto, icono: '⌛', nombre: 'Los cuarenta de Nahir', camino: 'Cruza la puerta dorada, al este del cruce, y busca a Zulema en el Pozo de Nahir. Con esa lección se forja el grado B',
+    ir: 'Cruza la puerta dorada, al este del cruce: lleva a las Arenas de Nahir', pasado: 'lo que ha pasado en las arenas' }
+];
+// Cómo las manda cada gremio y qué dice al volver
+export const LECCION = { nieve: {
   pesada: { manda: 'Dos Sellos, y esa chapa ya pide tierra. El grado C no sale solo del hierro: se templa con frío. Al oeste del cruce hay una puerta blanca que lleva a Sierra Callada, donde los Doce pasaron su primer invierno. Busca a Sabina, haz lo que te diga, y vuelve. Si vuelves, Tello enciende la fragua grande.',
     vuelve: 'Traes escarcha en las cejas y sigues de pie. Así bajaron los Doce. Tello tiene la fragua encendida desde ayer: yo no lo dudaba.' },
   ligera: { manda: 'Dos Sellos. Y aún haces ruido al respirar. Lo que te falta no se aprende en un bosque: se aprende en la nieve, donde cada huella te delata. Al oeste del cruce hay una puerta blanca. Lleva a Sierra Callada. Pregunta por Sabina. Cuando vuelvas, Nuño te tomará medidas del grado C.',
     vuelve: 'No te he oído llegar. Los Doce tardaron un invierno entero en hacer eso. Ve con Nuño: ese cuero ya te queda pequeño.' },
   mago: { manda: 'Dos Sellos, y el éter aún te lleva a ti, en vez de llevarlo tú. En el frío no se puede fingir. Al oeste del cruce hay una puerta blanca: lleva a Sierra Callada, donde los Doce pasaron su primer invierno. Sabina guarda el fuego allí. Vuelve cuando lo entiendas, y Fermín tejerá el grado C.',
     vuelve: 'Has estado a punto de apagarte, y has sabido buscar el fuego. No hay más lección que esa. Fermín ya tiene el hilo del grado C en el telar.' }
-};
+}, desierto: {
+  pesada: { manda: 'Los Doce no fueron doce. Los gremios mandamos a cuarenta a las arenas de Nahir, y volvieron doce. Eso no sale en las canciones. El frío enseña a no pararse; la arena, a no dar un paso atrás. Al este del cruce está la puerta dorada. Busca a Zulema, en el Pozo, y aprende a quedarte en el sitio. Tello no encenderá la fragua del grado B hasta que vuelvas.',
+    vuelve: 'Has vuelto. No sabes cuántas veces se ha quedado esa frase sin decir en esta plaza. Tello, ¡la fragua! El grado B es para quien no cede el sitio.' },
+  ligera: { manda: 'Te he enseñado a no estar donde caen los golpes. Ahora olvídalo un rato. De los nuestros, trece fueron a las arenas de Nahir; eran los más rápidos, y corrieron. Volvieron cuatro: los que se quedaron quietos. Al este del cruce está la puerta dorada. Zulema guarda el Pozo. Ve, aprende a aguantar, y Nuño te hará el grado B.',
+    vuelve: 'Te has quedado en el sitio con eso saliendo de la arena. Yo no sé si habría podido. Ve con Nuño: el grado B te está esperando.' },
+  mago: { manda: 'En la sala de abajo hay cuarenta sillas. Solo usamos doce. Las otras son de quienes no volvieron de Nahir, y nadie las ha quitado. Al este del cruce está la puerta dorada. Zulema te dirá qué hacer con los relojes. Un hechizo que tiembla no sirve: aprende a no temblar. Después, Fermín tejerá el grado B.',
+    vuelve: 'He contado las sillas esta mañana. Siguen siendo cuarenta. Pero hoy no me pesan igual. Fermín tiene el grado B en el telar, y es tuyo.' }
+} };
 const PACIENCIA = p => (p.sellos.bastion ? 'Baja a la Cripta y dale descanso a quien la vela. Cuando vuelvas hablaremos de lo que enterramos aquí. Antes, no.' : p.sellos.cascada ? 'Ya tienes con qué ir a por el tercer Sello. Cuando brille, vuelve: lo que sigue es cosa nuestra, y no es bonita.' : 'Con esa armadura llegas al segundo Sello. Cuando brille, vuelve: te falta lo más importante.');
 
 // Hablar con quien dirige el gremio: qué pasa y qué dice. Devuelve { que, texto, premio? }; que: 'alista' | 'contrato' | 'espera' | 'cobra' |
-// 'leccion' (te manda a la nieve) | 'aprendido' (ya has vuelto) | 'paciencia' (aún no toca nada más) | 'fin'
+// 'leccion' (te manda a una de LECCIONES, en `leccion`) | 'aprendido' (ya has vuelto) | 'paciencia' (aún no toca nada más) | 'fin'
 export function hablarMaestro(p, c) {
   const G = GREMIOS[c], d = p.gremios[c];
   if (alistar(p, c)) { const k = contratoDe(p, c); d.activo = true; d.n = 0; return { que: 'alista', texto: `${G.saluda} ${G.alista}`, contrato: k }; }
   const k = contratoDe(p, c);
   if (!k) return { que: 'fin', texto: jefesVencidos(p) >= 3 ? (p.jefeDerrotado ? '' : 'Ve a la cumbre: ya sabes del Guardián Colosal todo lo que sabíamos los tres gremios. ') + 'Los tres señores han caído. Si quieres el grado SR, el armero te espera.' : 'Aquí ya no queda nada que mandarte. ' + (p.jefeDerrotado ? '' : 'La marca abre la cumbre cuando quieras, aunque los otros gremios también saben algo del Guardián Colosal. ') + 'Del grado SR se habla cuando caigan los tres.' };
   if (!d.activo) {
-    const e = d.hechos ? estadoNieve(p) : 'cerrado';
-    if (e === 'volver') return { que: 'aprendido', premio: contarNieve(p, c), texto: LECCION[c].vuelve };
-    if (e === 'pedir' && (nivelGrado(p, c) < 2 || !ofrece(p, c))) { p.nieve.pedida = true; return { que: 'leccion', texto: LECCION[c].manda }; }
-    if (e === 'ir' && !ofrece(p, c)) return { que: 'leccion', texto: LECCION[c].manda };
+    const suyas = LECCIONES.filter(L => d.hechos >= L.contrato), vuelta = suyas.find(L => L.estado(p) === 'volver');
+    if (vuelta) return { que: 'aprendido', leccion: vuelta, premio: vuelta.contar(p, c), texto: LECCION[vuelta.id][c].vuelve };
+    for (const leccion of suyas.reverse()) { // la última que toca, la primera; las que se dejaron atrás, cuando no hay otra cosa que hacer
+      const e = leccion.estado(p), T = LECCION[leccion.id][c];
+      if (e === 'pedir' && ((d.hechos === leccion.contrato && nivelGrado(p, c) < leccion.grado) || !ofrece(p, c))) { p[leccion.id].pedida = true; return { que: 'leccion', leccion, texto: T.manda }; }
+      if (e === 'ir' && !ofrece(p, c)) return { que: 'leccion', leccion, texto: T.manda };
+    }
     if (!ofrece(p, c)) return { que: 'paciencia', texto: PACIENCIA(p) };
   }
   if (!d.activo) { d.activo = true; d.n = 0; return { que: 'contrato', texto: k.texto, contrato: k }; }
@@ -115,22 +134,24 @@ export function avanzarContratos(p, tipo) {
   }
   return l;
 }
-// Lo que hay que hacer ahora en el valle, para la guía: { clase, va, texto }. va: 'maestro', 'armero', 'nieve' (la puerta blanca) o un sitio
+// Lo que hay que hacer ahora en el valle, para la guía: { clase, va, texto }. va: 'maestro', 'armero', una de LECCIONES (su puerta) o un sitio
 // de regiones.js. grado: el que se está entrenando (historia.js); manda el gremio del héroe, o el que lleve más alto; luego, los demás.
 const minus = t => t[0].toLowerCase() + t.slice(1);
 export function pasoValle(p, heroe, grado) {
   const mia = claseDe(heroe), alta = Object.keys(GREMIOS).reduce((m, c) => (nivelGrado(p, c) > nivelGrado(p, m) ? c : m), mia), orden = [alta, ...Object.keys(GREMIOS).filter(c => c !== alta)];
-  const activo = orden.find(q => dato(p, q).activo), e = estadoNieve(p), G0 = GREMIOS[alta];
+  const activo = orden.find(q => dato(p, q).activo), G0 = GREMIOS[alta];
   // quien dijo que no volvía a entrenar (historia.js) va directo a los contratos, hasta que cambie de idea
   const T = p.entreno || {}, entrena = T[grado] === 'va' || T[GRADOS[nivelGrado(p, alta)]] !== 'salta';
-  if (!activo && hechos(p, alta) && e !== 'hecho' && e !== 'cerrado') {
-    if (e === 'volver') return { clase: alta, va: 'maestro', texto: `Cuéntale a ${G0.maestro.corto}, en ${G0.nombre}, lo que ha pasado en la nieve` };
-    if (entrena && nivelGrado(p, alta) < 2) return e === 'pedir' ? { clase: alta, va: 'maestro', texto: `Vuelve con ${G0.maestro.corto} a ${G0.nombre}: te falta una lección` } : { clase: alta, va: 'nieve', texto: 'Cruza la puerta blanca, al oeste del cruce: lleva a Sierra Callada' };
+  if (!activo) for (const L of LECCIONES) {
+    const e = hechos(p, alta) >= L.contrato ? L.estado(p) : 'cerrado';
+    if (e === 'volver') return { clase: alta, va: 'maestro', texto: `Cuéntale a ${G0.maestro.corto}, en ${G0.nombre}, ${L.pasado}` };
+    // al nivel justo: quien ya puede forjar el grado sin ella (faltaForja) no tiene por qué ir
+    if (entrena && nivelGrado(p, alta) === L.grado - 1 && hechos(p, alta) === L.contrato && (e === 'pedir' || e === 'ir')) return e === 'pedir' ? { clase: alta, va: 'maestro', texto: `Vuelve con ${G0.maestro.corto} a ${G0.nombre}: te falta una lección` } : { clase: alta, va: L.id, texto: L.ir };
   }
   if (!activo && entrena && grado && nivelGrado(p, alta) && nivelGrado(p, alta) <= GRADOS.indexOf(grado)) { // hecho el trabajo, a la forja
     const g = GRADOS[nivelGrado(p, alta)], falta = faltaForja(p, alta, hechos(p, alta), jefesVencidos(p));
     if (!falta) return { clase: alta, va: 'armero', texto: `${G0.armero.corto} ya puede forjarte el grado ${g}: ve a verlo a ${G0.nombre}` };
-    if (hechos(p, alta) >= FORJA[g].contrato && (g !== 'C' || p.nieve.jefe || hechos(p, alta) > 1)) return { clase: alta, va: G0.contratos[0].sitio, texto: `Para forjar el grado ${g}: ${minus(falta)}` };
+    if (hechos(p, alta) >= FORJA[g].contrato && !LECCIONES.some(L => GRADOS[L.grado - 1] === g && !p[L.id].jefe && hechos(p, alta) === L.contrato)) return { clase: alta, va: G0.contratos[0].sitio, texto: `Para forjar el grado ${g}: ${minus(falta)}` };
   }
   const c = activo || orden.find(q => contratoDe(p, q) && ofrece(p, q)) || null;
   if (!c) return null;

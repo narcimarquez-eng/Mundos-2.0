@@ -1526,11 +1526,12 @@ function clearVegetationAlongPath(E, esc, cam) {
   const samples = typeof E.muestrearCamino === 'function' ? E.muestrearCamino(cam, Math.max(1.8, cam.ancho * 0.45)) : (cam.puntos || []);
   const clearR = Math.max(2.0, cam.ancho * 0.58);
   const edgeR = Math.max(clearR + 1.2, cam.ancho * 0.78);
+  const t = esc.terreno, p = E.paso(esc), enArena = q => esc.terreno.bioma === 'desierto' || t.materiales[Math.round((q.z + t.tam / 2) / p) * t.res + Math.round((q.x + t.tam / 2) / p)] === 5;
   for (let i = 0; i < samples.length; i++) {
     const pt = samples[i];
     E.pintarVegetacion(esc, { x: pt.x, z: pt.z, radio: clearR, tipo: 'nada' });
-    // Borde orgánico sutil de tierra pisada alrededor de caminos empedrados o de tierra
-    if (typeof E.pintar === 'function' && i % 2 === 0 && (cam.tipo === 'tierra' || cam.tipo === 'adoquin' || cam.tipo === 'piedra')) {
+    // Borde orgánico sutil de tierra pisada alrededor de caminos empedrados o de tierra (en la arena, no: queda la arena)
+    if (typeof E.pintar === 'function' && i % 2 === 0 && (cam.tipo === 'tierra' || cam.tipo === 'adoquin' || cam.tipo === 'piedra') && !enArena(pt)) {
       E.pintar(esc, { x: pt.x, z: pt.z, radio: edgeR, material: 3 });
     }
   }
