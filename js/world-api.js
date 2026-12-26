@@ -1752,6 +1752,10 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
     const k = cfg.wildPlants === false ? 0 : cfg.wildPlants === true ? 0.6 : Number(cfg.wildPlants);
     if (Number.isFinite(k)) t.plantasSilvestres = clamp(k, 0, 1);
   }
+  if (cfg.shrubs != null) {
+    const k = cfg.shrubs === false ? 0 : cfg.shrubs === true ? 0.5 : Number(cfg.shrubs);
+    if (Number.isFinite(k)) t.arbustos = clamp(k, 0, 1);
+  }
 
   if (cfg.mapEdge != null) {
     const b = MAP_EDGES[normalizeKey(cfg.mapEdge)] || Object.values(MAP_EDGES).find(v => v === cfg.mapEdge);
@@ -2371,6 +2375,7 @@ export function getBlueprintSchema(E) {
       grassDensity: { type: 'number (0..1)', default: 0.72, description: 'Hierba automática en todo el mapa.' },
       grassHeight: { type: 'number (0.2..3) | short | medium | tall', default: 1, description: 'Altura de la hierba en todo el mapa: short = césped (0.35), medium = 1, tall = pradera salvaje (1.8). Por zonas: paint con height.' },
       wildPlants: { type: 'number (0..1) | boolean', default: 0.6, description: 'Plantas silvestres entre la hierba, solas según el lugar: helechos y ajo de oso en los bosques, lirios y helecho real en las orillas, tréboles, margaritas y amapolas en la pradera, llantén y diente de león junto a los caminos. 0 = sin plantas. Para una zona concreta con las especies que quieras, usa un POI garden o flower_meadow.' },
+      shrubs: { type: 'number (0..1) | boolean', default: 0.5, description: 'Arbustos que salen solos, sin colisión: enebro, coscoja, brezo y retama en las laderas; avellano y majuelo en el borde de los bosques y en corros por los prados (en llano, solo con grassDensity). Se apartan de caminos, agua y edificios. 0 o false = ninguno.' },
       wildlife: { type: 'true | number (0..1) | { density: 0..1, species: ["deer", "wolf", …] } (opcional; en loadBlueprint y patch)', description: 'Reparte animales salvajes sola por todo el mapa según bioma y lugar (pradera, bosque, montaña, orilla), lejos de casas y caminos: es la forma más rápida de dar vida a un mundo. true = 0.5. Se convierte en POIs wildlife sueltos; en patch, sustituye al reparto anterior y 0 lo quita. Para animales en un sitio concreto (ovejas junto a una granja, un oso en su cueva) usa un POI wildlife con species.' },
       mapEdge: { type: 'enum', values: Object.keys(MAP_EDGES), default: 'mountains (hills en desierto y tropical)', description: 'Cómo termina el mapa: mountains o hills = sierra o colinas alrededor, fuera del mapa, que no se pueden cruzar (donde el borde está bajo el agua sigue el mar, con la sierra al fondo); open = agua o niebla hasta el horizonte; cut = bloque cortado. No cambia el relieve ni quita sitio.' },
       edgeTrees: { type: 'number (0..1) | boolean', default: 0.6, description: 'Árboles en las laderas de mapEdge (mountains, hills): de las especies de los forest del mapa o, si no hay, del bioma. Sin árboles en desierto y volcánico. false = ninguno.' },
@@ -2679,6 +2684,7 @@ export function crearWorldAPI(ctx) {
       ...(t.hierbaAuto != null ? { grassDensity: round2(t.hierbaAuto) } : {}),
       ...(t.hierbaAlto ? { grassHeight: round2(t.hierbaAlto) } : {}),
       ...(t.plantasSilvestres != null ? { wildPlants: round2(t.plantasSilvestres) } : {}),
+      ...(t.arbustos != null ? { shrubs: round2(t.arbustos) } : {}),
       ...(esc._bpCameras && Object.keys(esc._bpCameras).length ? { cameras: deepClone(esc._bpCameras) } : {}),
       paths: (esc.caminos || []).map(c => {
         const out = { id: c.id, name: c.nombre, style: c.tipo, width: c.ancho };
@@ -2951,7 +2957,7 @@ export function crearWorldAPI(ctx) {
         const prevWaterLevel = esc.terreno.agua && esc.terreno.agua.nivel;
         const prevWaterColor = esc.terreno.agua && esc.terreno.agua.color;
         const prevOcean = JSON.stringify((esc.terreno.agua && esc.terreno.agua.oceano) || null);
-        const prevGrass = esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres;
+        const prevGrass = esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres + '/' + esc.terreno.arbustos;
 
         const prevEdge = esc.terreno.bordes + '/' + esc.terreno.arbolesBorde;
         const { atm, skyPreset } = applyEnvironmentToScenario(esc, patch, false);
@@ -2979,7 +2985,7 @@ export function crearWorldAPI(ctx) {
           waterDirty = true;
           blocksDirty = true;
         }
-        if (esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres !== prevGrass) {
+        if (esc.terreno.hierbaAuto + '/' + esc.terreno.hierbaAlto + '/' + esc.terreno.plantasSilvestres + '/' + esc.terreno.arbustos !== prevGrass) {
           if (escena && escena.pradera) escena.pradera.invalidar();
         }
 

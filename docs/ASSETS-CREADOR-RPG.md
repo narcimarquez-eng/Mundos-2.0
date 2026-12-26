@@ -22,6 +22,11 @@ repetición pasa de 8 a 32 m. Las texturas se bajaron de ambientCG en su versió
 `withered_grass`, `brown_mud_dry` y `floor_pebbles_01` de Poly Haven (CC0, https://polyhaven.com/a/<id>). Las prepara
 `tools/preparar-suelos-hd.mjs` (color medio, contraste y manchas). Se usan en el terreno y los caminos (`js/suelos.js`).
 
+## Arbustos
+
+`assets/arboles/arbustos.webp` (3×2 ramas) sale de `tools/preparar-arbustos.mjs`: las ramas de fresno, roble y pino de
+`assets/arboles/leaves` (ez-tree, MIT) y la retama, el brezo y las flores del majuelo, dibujadas por la propia herramienta.
+
 ## Árboles (pueblos)
 
 Fuente: **ez-tree** (MIT, Daniel Greenheck), usado en el proyecto New-Rol

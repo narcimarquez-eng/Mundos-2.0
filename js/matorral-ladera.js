@@ -1,8 +1,9 @@
 // Vegetación de transición global en laderas de pendiente intermedia (~15° a ~32°):
-// añade arbustos bajos 3D, matorrales silvestres y parches de roca encastrada para suavizar el paso
+// añade matorral bajo y parches de roca encastrada para suavizar el paso
 // entre la pradera verde y las paredes rocosas peladas, compatible con cualquier .escenario.json.
 import * as THREE from 'three';
 import { materialRoca } from './rocas.js';
+import { textura, GLSL_OPACIDAD } from './arbustos.js';
 
 const E = window.Escenario;
 
@@ -11,7 +12,6 @@ const SUELOS_SIN_MATORRAL = new Set([5, 6, 11, 12, 13, 14, 15, 16, 17]);
 const SUELOS_SIN_ROCA = new Set([11, 12, 13, 14, 15, 16]);
 
 const CAPAS = {
-  arbusto: { tesela: 24, paso: 4.8, radio: { baja: 95, media: 155, alta: 215 }, viento: 0.7 },
   matorral: { tesela: 24, paso: 3.1, radio: { baja: 85, media: 135, alta: 185 }, viento: 1.0 },
   roca: { tesela: 24, paso: 5.4, radio: { baja: 105, media: 165, alta: 225 }, viento: 0 }
 };
@@ -59,175 +59,6 @@ function geometriaRocaLadera() {
   return g;
 }
 
-// Geometría 3D orgánica de arbusto bajo (varios lóbulos irregulares con normales radiales suaves y AO moderada)
-function geometriaArbusto() {
-  const lobulos = [
-    { x: 0.0, y: 0.34, z: 0.0, sx: 0.52, sy: 0.38, sz: 0.50 },
-    { x: 0.28, y: 0.24, z: 0.14, sx: 0.36, sy: 0.28, sz: 0.34 },
-    { x: -0.26, y: 0.25, z: 0.16, sx: 0.34, sy: 0.27, sz: 0.33 },
-    { x: 0.06, y: 0.22, z: -0.27, sx: 0.35, sy: 0.26, sz: 0.34 },
-    { x: -0.18, y: 0.30, z: -0.18, sx: 0.30, sy: 0.25, sz: 0.30 }
-  ];
-  const base = new THREE.IcosahedronGeometry(1, 1);
-  const bPos = base.attributes.position;
-  const bUv = base.attributes.uv;
-  const bIdx = base.index;
-
-  const pos = [], nor = [], uv = [], col = [], idx = [];
-  const v = new THREE.Vector3(), n = new THREE.Vector3();
-  let offset = 0;
-
-  for (let l = 0; l < lobulos.length; l++) {
-    const lb = lobulos[l];
-    for (let i = 0; i < bPos.count; i++) {
-      let x = bPos.getX(i), y = bPos.getY(i), z = bPos.getZ(i);
-      const w = 1.0 + 0.18 * Math.sin(x * 4.7 + l * 1.9) * Math.cos(z * 4.3 - y * 3.1) + 0.10 * Math.cos(y * 6.2 + x * 5.1);
-      const px = lb.x + x * lb.sx * w;
-      const py = Math.max(0.0, lb.y + y * lb.sy * w);
-      const pz = lb.z + z * lb.sz * w;
-      pos.push(px, py, pz);
-
-      // Normales esféricas radiales suaves hacia fuera/arriba para iluminación natural sin facetas duras
-      n.set(px * 0.95, (py - 0.14) * 1.35 + 0.32, pz * 0.95).normalize();
-      nor.push(n.x, n.y, n.z);
-
-      uv.push(bUv ? bUv.getX(i) * 1.4 : (px + 0.6), bUv ? bUv.getY(i) * 1.4 : (py + 0.2));
-
-      // Oclusión suave en base/interior (mínimo 0.74 para no empastarse en sombra)
-      const hN = THREE.MathUtils.clamp(py / 0.72, 0, 1);
-      const rExt = THREE.MathUtils.clamp(Math.hypot(px, pz) / 0.62, 0, 1);
-      const ao = THREE.MathUtils.clamp(0.74 + 0.18 * hN + 0.12 * rExt, 0.74, 1.04);
-      col.push(ao * 0.96, ao * 1.02, ao * 0.94);
-    }
-    if (bIdx) {
-      for (let i = 0; i < bIdx.count; i++) idx.push(bIdx.getX(i) + offset);
-    } else {
-      for (let i = 0; i < bPos.count; i++) idx.push(i + offset);
-    }
-    offset += bPos.count;
-  }
-  base.dispose();
-
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeBoundingSphere();
-  return g;
-}
-
-// Textura procedural densa de follaje para los arbustos bajos 3D
-let _texArbusto = null;
-function texturaArbusto() {
-  if (_texArbusto) return _texArbusto;
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#334628';
-  ctx.fillRect(0, 0, 256, 256);
-  const paleta = ['#26381e', '#324826', '#3d542d', '#485f34', '#2c3d24', '#55693c'];
-  let s = 1337;
-  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  for (let i = 0; i < 620; i++) {
-    const x = rnd() * 256, y = rnd() * 256;
-    const rx = 5 + rnd() * 11, ry = 3 + rnd() * 6, ang = rnd() * Math.PI;
-    ctx.fillStyle = paleta[Math.floor(rnd() * paleta.length)];
-    for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) {
-      if (x + ox < -20 || x + ox > 276 || y + oy < -20 || y + oy > 276) continue;
-      ctx.save();
-      ctx.translate(x + ox, y + oy);
-      ctx.rotate(ang);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return (_texArbusto = tex);
-}
-
-// Atlas procedural 2×2 de matorrales, brezos y helechos silvestres con canal alfa nítido
-let _texMatorral = null;
-function texturaMatorral() {
-  if (_texMatorral) return _texMatorral;
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 9421;
-  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-
-  const dibujarMata = (cx, cy, tipo) => {
-    const tallos = tipo === 0 ? 15 : tipo === 1 ? 18 : tipo === 2 ? 12 : 16;
-    const colores = tipo === 0
-      ? ['#2a3c22', '#384e2c', '#485f36', '#586d42']
-      : tipo === 1
-      ? ['#344428', '#455433', '#56643d', '#676e47']
-      : tipo === 2
-      ? ['#243820', '#314a28', '#3f5a30', '#4d6a39']
-      : ['#3a462b', '#4b5537', '#5d6342', '#445232'];
-
-    for (let t = 0; t < tallos; t++) {
-      const f = tallos > 1 ? t / (tallos - 1) : 0.5;
-      const spread = (f - 0.5) * 2.0 + (rnd() - 0.5) * 0.22;
-      const len = (tipo === 2 ? 135 : 150) * (0.62 + 0.42 * (1 - Math.abs(spread) * 0.65) + rnd() * 0.16);
-      const bx = cx + spread * 24;
-      const by = cy - 4;
-      const tipX = bx + spread * (tipo === 2 ? 96 : 82);
-      const tipY = by - len;
-      const ctrlX = bx + spread * 46;
-      const ctrlY = by - len * 0.62;
-
-      // Tallo leñoso fino
-      ctx.strokeStyle = tipo === 1 ? '#473e30' : '#3a3b28';
-      ctx.lineWidth = 2.6 + rnd() * 1.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-      ctx.stroke();
-
-      // Racimos de hojas a lo largo del tallo
-      const pasos = tipo === 2 ? 13 : 10;
-      for (let k = 2; k <= pasos; k++) {
-        const u = k / pasos;
-        const inv = 1 - u;
-        const px = inv * inv * bx + 2 * inv * u * ctrlX + u * u * tipX;
-        const py = inv * inv * by + 2 * inv * u * ctrlY + u * u * tipY;
-        const rx = (tipo === 2 ? 15 : 12) * (1.15 - u * 0.55) * (0.75 + rnd() * 0.45);
-        const ry = (tipo === 2 ? 5.2 : 6.8) * (1.1 - u * 0.35);
-        for (const lado of [-1, 1]) {
-          const ang = Math.atan2(tipY - by, tipX - bx) + lado * (0.55 + rnd() * 0.45);
-          ctx.fillStyle = colores[Math.min(colores.length - 1, Math.floor(u * 2.4 + rnd() * 1.6))];
-          ctx.save();
-          ctx.translate(px + lado * 3, py);
-          ctx.rotate(ang);
-          ctx.beginPath();
-          ctx.ellipse(rx * 0.45, 0, rx, ry, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-    }
-  };
-
-  dibujarMata(128, 250, 0);
-  dibujarMata(384, 250, 1);
-  dibujarMata(128, 506, 2);
-  dibujarMata(384, 506, 3);
-
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return (_texMatorral = tex);
-}
-
 // 3 planos cruzados en estrella para matorral voluminoso desde cualquier ángulo en modo Paseo
 function geometriaMatorral() {
   const pos = [], nor = [], uv = [], idx = [];
@@ -255,37 +86,9 @@ function geometriaMatorral() {
 
 const NORMAL_SIN_GIRO = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
 
-function crearMaterialArbusto(uTiempo, fade) {
-  const mat = new THREE.MeshStandardMaterial({
-    map: texturaArbusto(),
-    vertexColors: true,
-    roughness: 0.90,
-    metalness: 0,
-    envMapIntensity: 1.05
-  });
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.uTiempo = uTiempo;
-    sh.uniforms.uFade = fade;
-    sh.vertexShader = 'uniform float uTiempo;\nvarying float vDistCam;\n' + sh.vertexShader
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vec3 oA = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-        float fA = oA.x * 0.23 + oA.z * 0.19;
-        float hA = max(0.0, transformed.y);
-        transformed.x += sin(uTiempo * 1.45 + fA) * 0.035 * hA * hA;
-        transformed.z += cos(uTiempo * 1.15 + fA * 1.3) * 0.028 * hA * hA;`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  vDistCam = -mvPosition.z;');
-    sh.fragmentShader = 'uniform vec2 uFade;\nvarying float vDistCam;\n' + sh.fragmentShader
-      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-        float fD = clamp((vDistCam - uFade.x) / max(1.0, uFade.y - uFade.x), 0.0, 1.0);
-        if (fD > 0.001 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < fD) discard;`);
-  };
-  mat.customProgramCacheKey = () => 'arbustoLadera-v1';
-  return mat;
-}
-
 function crearMaterialMatorral(uTiempo, fade) {
   const mat = new THREE.MeshStandardMaterial({
-    map: texturaMatorral(),
+    map: textura(),
     alphaTest: 0.42,
     side: THREE.DoubleSide,
     roughness: 0.90,
@@ -305,19 +108,21 @@ function crearMaterialMatorral(uTiempo, fade) {
       .replace('#include <project_vertex>', '#include <project_vertex>\n  vDistCam = -mvPosition.z;');
     sh.fragmentShader = 'uniform vec2 uFade;\nvarying float vDistCam;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_begin>', NORMAL_SIN_GIRO)
+      .replace('#include <map_fragment>', GLSL_OPACIDAD)
       .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
         float fD = clamp((vDistCam - uFade.x) / max(1.0, uFade.y - uFade.x), 0.0, 1.0);
         if (fD > 0.001 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < fD) discard;`);
   };
-  mat.customProgramCacheKey = () => 'matorralLadera-v1';
+  mat.customProgramCacheKey = () => 'matorralLadera-v2';
   return mat;
 }
 
+// Láminas de js/arbustos.js: fresno, roble (dos veces) y brezo (u, v, ancho, alto)
 const CELDAS_MATORRAL = [
-  [0, 0.5, 0.5, 0.5],
-  [0.5, 0.5, 0.5, 0.5],
-  [0, 0, 0.5, 0.5],
-  [0.5, 0, 0.5, 0.5]
+  [0, 0.5, 1 / 3, 0.5],
+  [1 / 3, 0.5, 1 / 3, 0.5],
+  [1 / 3, 0, 1 / 3, 0.5],
+  [1 / 3, 0.5, 1 / 3, 0.5]
 ];
 
 export class MatorralLadera {
@@ -327,7 +132,7 @@ export class MatorralLadera {
     this.grupo = new THREE.Group();
     this.grupo.name = 'matorral-ladera';
     this.uTiempo = { value: 0 };
-    this.cache = { arbusto: new Map(), matorral: new Map(), roca: new Map() };
+    this.cache = { matorral: new Map(), roca: new Map() };
     this.mallas = null;
     this.centro = null;
     this._preparar();
@@ -337,22 +142,7 @@ export class MatorralLadera {
     const cal = this.o.calidad || 'media';
     this.mallas = {};
 
-    // 1) Arbustos bajos 3D
-    {
-      const c = CAPAS.arbusto;
-      const radio = c.radio[cal] || c.radio.media;
-      const cap = Math.min(4800, Math.ceil(Math.PI * (radio + c.tesela) ** 2 / (c.paso * c.paso) * 0.45));
-      const fade = { value: new THREE.Vector2(radio * 0.80, radio) };
-      const m = new THREE.InstancedMesh(geometriaArbusto(), crearMaterialArbusto(this.uTiempo, fade), cap);
-      m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = cal !== 'baja';
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.setColorAt(0, new THREE.Color(1, 1, 1));
-      m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      this.grupo.add(m);
-      this.mallas.arbusto = { malla: m, radio, c };
-    }
-
-    // 2) Matorrales bajos y helechos en planos cruzados
+    // 1) Matorrales bajos y helechos en planos cruzados
     {
       const c = CAPAS.matorral;
       const radio = c.radio[cal] || c.radio.media;
@@ -369,7 +159,7 @@ export class MatorralLadera {
       this.mallas.matorral = { malla: m, radio, c };
     }
 
-    // 3) Parches de roca pizarrosa encastrada en laderas de transición
+    // 2) Parches de roca pizarrosa encastrada en laderas de transición
     {
       const c = CAPAS.roca;
       const radio = c.radio[cal] || c.radio.media;
@@ -388,7 +178,6 @@ export class MatorralLadera {
 
   usar(esc) { this.esc = esc; this.invalidar(); }
   invalidar() {
-    this.cache.arbusto.clear();
     this.cache.matorral.clear();
     this.cache.roca.clear();
     this.centro = null;
@@ -443,7 +232,7 @@ export class MatorralLadera {
     const v = new THREE.Vector3(), s = new THREE.Vector3(), m4 = new THREE.Matrix4();
     const ejeY = new THREE.Vector3(0, 1, 0);
     const N = this._N;
-    const sal = capa === 'arbusto' ? 11 : capa === 'matorral' ? 37 : 73;
+    const sal = capa === 'matorral' ? 37 : 73;
 
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
       const ix = tx * n + a, iz = tz * n + b;
@@ -454,7 +243,7 @@ export class MatorralLadera {
 
       const mancha = N.fbm(x / 36 + 5.1, z / 36 - 4.3, 3) * 0.5 + 0.5;
       const corro = N.ruido(x / 8.5 - 2.4, z / 8.5 + 6.7) * 0.5 + 0.5;
-      const baseDens = capa === 'arbusto' ? 0.52 : capa === 'matorral' ? 0.64 : 0.44;
+      const baseDens = capa === 'matorral' ? 0.64 : 0.44;
       const d = baseDens * sitio.pesoPend * (0.35 + mancha * 1.15) * (0.45 + corro * 0.85);
       if (r2 > d) continue;
       if (this.o.libre && !this.o.libre(x, z, false, sitio.y)) continue;
@@ -481,26 +270,8 @@ export class MatorralLadera {
           const lum = 0.72 + rk * 0.24;
           col.push(lum * 0.94, lum * 0.97, lum * 1.02);
         }
-      } else if (capa === 'arbusto') {
-        const tamXZ = (0.78 + r4 * 0.95) * (0.85 + mancha * 0.30);
-        const tamY = tamXZ * (0.64 + r1 * 0.32);
-        q.setFromAxisAngle(ejeY, r3 * Math.PI * 2);
-        qSlope.setFromUnitVectors(ejeY, nLad.clone().lerp(ejeY, 0.65).normalize());
-        q.premultiply(qSlope);
-        m4.compose(v.set(x, sitio.y - 0.14, z), q, s.set(tamXZ, tamY, tamXZ));
-        for (const el of m4.elements) m.push(el);
-
-        // Paleta húmeda/oliva desaturada para encajar con la ladera y el skybox brumoso
-        const vTone = hash(ix, iz, 12 + sal);
-        if (sitio.bio === 'otono') {
-          col.push(0.76 + vTone * 0.18, 0.70 + vTone * 0.14, 0.52 + vTone * 0.10);
-        } else if (sitio.bio === 'nevado') {
-          col.push(0.64 + vTone * 0.14, 0.72 + vTone * 0.14, 0.68 + vTone * 0.14);
-        } else {
-          col.push(0.66 + vTone * 0.18, 0.76 + vTone * 0.18, 0.60 + vTone * 0.14);
-        }
       } else {
-        const tamW = 0.68 + r4 * 0.82;
+        const tamW = 0.42 + r4 * 0.5;
         const tamH = tamW * (0.65 + r1 * 0.42);
         q.setFromAxisAngle(ejeY, r3 * Math.PI * 2);
         qSlope.setFromUnitVectors(ejeY, nLad.clone().lerp(ejeY, 0.68).normalize());
@@ -514,7 +285,7 @@ export class MatorralLadera {
         if (sitio.bio === 'otono') {
           col.push(0.84 + vTone * 0.16, 0.76 + vTone * 0.14, 0.56 + vTone * 0.10);
         } else {
-          col.push(0.72 + vTone * 0.18, 0.80 + vTone * 0.18, 0.66 + vTone * 0.14);
+          col.push(0.50 + vTone * 0.14, 0.47 + vTone * 0.14, 0.29 + vTone * 0.10);
         }
       }
     }

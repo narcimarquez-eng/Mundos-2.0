@@ -903,6 +903,7 @@ function panelPintarVegetacion() {
     casilla('Bambú', !!pa.bambu, v => { puntoDeshacer(); pa.bambu = v; if (v && !esc.terreno.hierbaAuto) esc.terreno.hierbaAuto = 0.7; refrescarPradera(); renderPanel(); }),
     deslizador('Densidad automática global', esc.terreno.hierbaAuto || 0, 0, 1, 0.05, (v, fin) => { esc.terreno.hierbaAuto = v; if (fin) refrescarPradera(); }, v => v ? Math.round(v * 100) + '%' : 'desactivada'),
     deslizador('Plantas silvestres (helechos, flores…)', esc.terreno.plantasSilvestres == null ? 0.6 : esc.terreno.plantasSilvestres, 0, 1, 0.05, (v, fin) => { if (fin) { puntoDeshacer(); esc.terreno.plantasSilvestres = v; refrescarPradera(); } }, v => v ? Math.round(v * 100) + '%' : 'ninguna'),
+    deslizador('Arbustos (retama, enebro, brezo…)', esc.terreno.arbustos == null ? 0.5 : esc.terreno.arbustos, 0, 1, 0.05, (v, fin) => { if (fin) { puntoDeshacer(); esc.terreno.arbustos = v; refrescarPradera(); } }, v => v ? Math.round(v * 100) + '%' : 'ninguno'),
     deslizador('Altura de la hierba', esc.terreno.hierbaAlto || 1, 0.25, 2.5, 0.05, (v, fin) => { if (fin) { puntoDeshacer(); if (v === 1) delete esc.terreno.hierbaAlto; else esc.terreno.hierbaAlto = v; refrescarPradera(); } }, v => v <= 0.45 ? 'césped (' + v + ')' : v >= 1.5 ? 'salvaje (' + v + ')' : '×' + v),
     botones(boton('Borrar lo pintado a mano', () => { if (!confirm('¿Quitar toda la vegetación pintada a mano?')) return; puntoDeshacer(); esc.terreno.vegetacion.fill(0); delete esc.terreno.alturaHierba; refrescarPradera(); })));
 }

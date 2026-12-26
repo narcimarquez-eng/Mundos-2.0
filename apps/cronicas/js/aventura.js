@@ -192,6 +192,7 @@ export class ModoAventura {
         botin: c => this._botin(c)
       }
     });
+    this.escena.despejarArbustos(this.mundo.cofres.map(c => ({ x: c.x, z: c.z, r: 3 })));
     this.apagadas = new Apagadas({
       mundo: this.mundo, scene: this.scene, vfx: this.vfx, audio: this.audio,
       al: { aviso: (t, d) => this.hud.aviso(t, d), crear: (...a) => this.enemigos.crear(...a), retirar: f => { if (this.fijado && f(this.fijado)) this.fijado = null; this.enemigos.retirar(f); }, encendida: h => this._hogueraEncendida(h) }

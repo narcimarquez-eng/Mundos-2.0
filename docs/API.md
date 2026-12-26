@@ -281,6 +281,8 @@ A.acosar(q, lobo, lobo.pos); A.abatir(q);                 // perseguir, cada fot
 
 **Plantas silvestres.** `wildPlants` (Blueprint y `patch`, de 0 a 1; por defecto 0,6) mezcla plantas con la hierba automática según el lugar: helechos, ajo de oso y anémonas en los bosques; lirios, caltas y helecho real en las orillas; margaritas, amapolas, acianos y tréboles en la pradera; llantén, diente de león y achicoria junto a los caminos. `0` o `false` las quita. No salen en el césped corto, en lo pintado a mano (salvo flores) ni donde no hay hierba automática. Para una zona concreta con las especies que elijas, usa un POI `garden` o `flower_meadow`.
 
+**Arbustos.** `shrubs` (Blueprint y `patch`, de 0 a 1; por defecto 0,5) reparte arbustos: enebro, coscoja, brezo y retama en las laderas; avellano y majuelo en el borde de los bosques y en corros por los prados. En llano solo salen con hierba automática. No chocan, se apartan de caminos, agua, pueblos y objetos, y respetan lo pintado a mano. `0` o `false` los quita. En un juego, `escena.despejarArbustos([{ x, z, r }])` libera los sitios de lo que no está en el mapa.
+
 **Hierba pisada (para juegos).** Llama cada fotograma a `escena.pisarHierba(quien, { x, y, z }, { radio })` con los pies de cada personaje, animal o rueda: la hierba y las plantas se tumban a su paso y se levantan solas en unos 9 segundos. `quien` es cualquier clave que lo distinga. No pisa si está a más de 0,7 m del suelo. No frena ni choca: es solo visual. Cubre 64 × 64 m alrededor de la cámara y cuesta lo mismo con uno que con muchos. `escena.pradera.pisada.en(x, z).tumbada` (0–1) dice si alguien ha pasado por ahí. En calidad «baja» está apagada.
 
 ---

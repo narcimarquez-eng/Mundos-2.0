@@ -5493,6 +5493,11 @@ export class Escena3D {
     const alto = pos.y == null ? 0 : pos.y - E.alturaEn(this.esc, pos.x, pos.z);
     p.pisada.pisar(quien, pos.x, pos.z, (opts && opts.radio) || 0.4, alto);
   }
+  // Sitios donde no debe crecer ningún arbusto: lo que pone el juego y no está en el mapa (cofres, gente…). lista: [{ x, z, r }]
+  despejarArbustos(lista) {
+    const a = this.pradera && this.pradera.arbustos;
+    if (a) { a.evitar = lista.map(o => ({ x: o.x, z: o.z, r: o.r || 2 })); a.centro = null; }
+  }
   // Los animales (js/animales.js) huyen de quien se avise aquí cada fotograma: el jugador, un coche…
   //   escena.espantarAnimales(personaje, { x, z }, { fuerza: 1.3 })      fuerza: cuánto más lejos se le oye (corriendo, a caballo)
   espantarAnimales(quien, pos, opts) { this.animales.espantar(quien, pos, (opts && opts.fuerza) || 1); }
