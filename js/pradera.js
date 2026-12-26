@@ -8,9 +8,11 @@
 // envolvente, así que la cámara y cada cascada de sombra descartan los que no ven. Cada mata cercana se parte en dos
 // mallas que comparten sus instancias: la base (la mitad de las briznas, hasta el final del anillo cercano) y el
 // detalle (la otra mitad, que se encoge y desaparece a DETALLE metros). La sombra la da solo la base, hasta SOMBRA metros.
+import { cantidadDetalle, calva, bosquesConHojas, hojarasca } from './detalle-suelo.js';
 import * as THREE from 'three';
 import { MatorralDesierto } from './matorral-desierto.js';
 import { MatorralLadera } from './matorral-ladera.js';
+import { Arbustos } from './arbustos.js';
 import { HierbaPisada, HUELLAS } from './hierba-pisada.js';
 import { PlantasSilvestres } from './plantas-silvestres.js';
 import { anexarSencilla, usarTramo } from './pieza-sencilla.js';
@@ -105,9 +107,12 @@ export class Pradera {
     // Cactus y matorral del desierto (sobre la arena y los suelos secos): se encienden y apagan con la pradera
     this.desierto = new MatorralDesierto({ calidad: opts.calidad, libre: (x, z) => !this._areas || this._libre(x, z) });
     this.grupo.add(this.desierto.grupo);
-    // Arbustos bajos, matorrales y parches de roca en laderas de transición (~15°–32°)
+    // Matorral bajo y parches de roca en laderas de transición (~15°–32°)
     this.ladera = new MatorralLadera({ calidad: opts.calidad, libre: (x, z, esJ, y) => !this._areas || this._libre(x, z, esJ, y) });
     this.grupo.add(this.ladera.grupo);
+    // Avellanos, enebros, retamas, brezos… en laderas, bosques y prados
+    this.arbustos = new Arbustos({ calidad: opts.calidad, pradera: this });
+    this.grupo.add(this.arbustos.grupo);
     // Helechos, flores y plantas de orilla y de camino entre la hierba
     this.plantas = new PlantasSilvestres({ calidad: opts.calidad, uTiempo: this.u.uTime });
     this.grupo.add(this.plantas.grupo);
@@ -248,11 +253,12 @@ export class Pradera {
   }
 
   // Escenario y escena (para la altura, los caminos y las áreas que no llevan hierba)
-  usar(esc, escena) { this.esc = esc; this.escena = escena; this.pisada.limpiar(); this.invalidar(); this.desierto.usar(esc); this.ladera.usar(esc); }
+  usar(esc, escena) { this.esc = esc; this.escena = escena; this.pisada.limpiar(); this.invalidar(); this.desierto.usar(esc); this.ladera.usar(esc); this.arbustos.usar(esc); }
   // Vuelve a calcular todo, o solo las teselas de una región de la rejilla del terreno
   invalidar(reg) {
     this.desierto.invalidar();
     this.ladera.invalidar();
+    this.arbustos.invalidar();
     if (!reg || !this.esc) { this.cache.clear(); this._aMedias = null; this.centro = null; return; }
     const p = E.paso(this.esc), m = this.esc.terreno.tam / 2;
     const x0 = Math.floor((-m + reg.i0 * p) / TESELA) - 1, x1 = Math.floor((-m + reg.i1 * p) / TESELA) + 1;
@@ -536,6 +542,11 @@ export class Pradera {
       }
       if (!veg) continue;
       const esJuncos = veg.tipo === 'juncos';
+      // En las calvas y sobre la hojarasca (js/detalle-suelo.js), solo matas sueltas
+      if (!veg.pintado && !esJuncos && this._detalle) {
+        const ralo = bq && bq.t <= 1 ? hojarasca(this._hojas, x, z) * 0.6 : calva(x, z, this._detalle, E.paso(esc)) * 0.92;
+        if (ralo > 0.02) veg = Object.assign({}, veg, { d: veg.d * (1 - ralo) });
+      }
       // Corros orgánicos multiescala: grupos tupidos alternados con claros naturales, más densos junto a los bordes de tierra
       const corro = N ? N.fbm(x / 6.2 + 11.3, z / 6.2 - 7.1, 2) * 0.5 + 0.5 : 0.5;
       let umbralCorro = esJuncos ? (0.58 + corro * 0.88) : (veg.pintado ? (0.42 + corro * 1.05) : (0.24 + corro * 1.24));
@@ -687,7 +698,9 @@ export class Pradera {
       + '#' + this._lagos.map(l => [l.x, l.z, l.r, l.nivel.toFixed(2)].join()).join('|')
       + '#' + this._cuevas.map(c => c.firma).join('|')
       + '#' + this._fuentes.map(f => [f.x.toFixed(1), f.z.toFixed(1), f.r.toFixed(2)].join()).join('|')
-      + '#' + [this.esc.terreno.hierbaAuto || 0, pa.hierba, pa.flores, pa.hierbaAlta, pa.juncos, pa.trigo, pa.bambu, this.plantas.densidad(this.esc)].join(',');
+      + '#' + [this.esc.terreno.hierbaAuto || 0, pa.hierba, pa.flores, pa.hierbaAlta, pa.juncos, pa.trigo, pa.bambu, this.plantas.densidad(this.esc), cantidadDetalle(this.esc)].join(',');
+    this._detalle = (this.esc.terreno.hierbaAlto || 1) < 0.6 ? 0 : cantidadDetalle(this.esc); this._hojas = bosquesConHojas(this.esc);
+    if (this.escena && this.escena.detalleSueloAlDia) this.escena.detalleSueloAlDia();
     if (firma !== this._firma) { this._firma = firma; this.cache.clear(); this._aMedias = null; }
     const sem = (this.esc.terreno.gen && this.esc.terreno.gen.semilla) || 1;
     if (!this._N || this._N.sem !== sem) { this._N = E.crearRuido(sem * 7 + 101); this._N.sem = sem; const a = this._N.ruido(3.3, 7.7) * Math.PI * 2; this._viento = { x: Math.cos(a), z: Math.sin(a) }; }
@@ -769,6 +782,7 @@ export class Pradera {
     this.plantas.actualizar(camara);
     this.desierto.actualizar(camara, dt);
     this.ladera.actualizar(camara, dt);
+    this.arbustos.actualizar(camara, dt);
   }
 
   resumen() {

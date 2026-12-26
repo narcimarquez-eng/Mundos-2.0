@@ -167,6 +167,7 @@ const dentro = sdk.estaEnCueva(pos.x, pos.y, pos.z);
 
 // Raycast contra terreno y colisionadores sólidos
 const hit = sdk.raycast(origen, direccion, 80);
+// Los troncos de los bosques también paran el rayo; para una cámara: sdk.raycast(o, d, 80, { sinTroncos: true })
 
 // Triggers y eventos de zona
 sdk.alEvento(ev => console.log('Evento trigger:', ev));
@@ -280,6 +281,14 @@ A.acosar(q, lobo, lobo.pos); A.abatir(q);                 // perseguir, cada fot
 **Final del mapa.** `mapEdge` (Blueprint y `patch`): `mountains` (por defecto) o `hills` (por defecto en desierto y tropical) levantan una sierra o unas colinas alrededor del mapa, fuera de él, que el jugador no puede cruzar; donde el borde está bajo el agua sigue el mar, con la sierra al fondo. `open` deja agua o niebla hasta el horizonte y `cut` el bloque cortado. No quita sitio ni cambia las alturas. Solo se ve con la cámara dentro del mapa. Desde código: `escena.setBordes('montanas')`.
 
 **Plantas silvestres.** `wildPlants` (Blueprint y `patch`, de 0 a 1; por defecto 0,6) mezcla plantas con la hierba automática según el lugar: helechos, ajo de oso y anémonas en los bosques; lirios, caltas y helecho real en las orillas; margaritas, amapolas, acianos y tréboles en la pradera; llantén, diente de león y achicoria junto a los caminos. `0` o `false` las quita. No salen en el césped corto, en lo pintado a mano (salvo flores) ni donde no hay hierba automática. Para una zona concreta con las especies que elijas, usa un POI `garden` o `flower_meadow`.
+
+**Opciones de cada POI.** `getBlueprintSchema()` trae `poiProps` (opciones y valores de cada tipo), `treeSpecies` y `nativeTypes`. Se pueden escribir en el propio POI o en `props`, y los valores comunes también en inglés (`species: "oak"`, `style: "dwarven"`). Un valor que no existe se cambia por el normal, y una clave desconocida se ignora: los dos salen en `report.warnings`.
+
+**Cámaras.** `cameras` (Blueprint y `patch`): `{ hero: { pos, lookAt, relativeToGround } }`; también `aerial` y `walk_start`.
+
+**Detalle del suelo.** `groundDetail` (Blueprint y `patch`, de 0 a 1; por defecto 0,5): calvas de tierra con guijarros en los prados y hojas caídas con ramitas bajo los árboles. En césped corto no hay calvas; en desierto, nieve o volcán no hay hojas; el suelo pintado a mano no cambia. 0 o `false` lo quita.
+
+**Arbustos.** `shrubs` (Blueprint y `patch`, de 0 a 1; por defecto 0,5) reparte arbustos: enebro, coscoja, brezo y retama en las laderas; avellano y majuelo en el borde de los bosques y en corros por los prados. En llano solo salen con hierba automática. No chocan, se apartan de caminos, agua, pueblos y objetos, y respetan lo pintado a mano. `0` o `false` los quita. En un juego, `escena.despejarArbustos([{ x, z, r }])` libera los sitios de lo que no está en el mapa.
 
 **Hierba pisada (para juegos).** Llama cada fotograma a `escena.pisarHierba(quien, { x, y, z }, { radio })` con los pies de cada personaje, animal o rueda: la hierba y las plantas se tumban a su paso y se levantan solas en unos 9 segundos. `quien` es cualquier clave que lo distinga. No pisa si está a más de 0,7 m del suelo. No frena ni choca: es solo visual. Cubre 64 × 64 m alrededor de la cámara y cuesta lo mismo con uno que con muchos. `escena.pradera.pisada.en(x, z).tumbada` (0–1) dice si alguien ha pasado por ahí. En calidad «baja» está apagada.
 

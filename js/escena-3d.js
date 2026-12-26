@@ -36,6 +36,7 @@ import { materialAgua, materialAguaCongelada, materialLava, ponerHondura, Entorn
 import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
 import { CieloIslasPBR } from './cielo-islas.js';
+import { firmaDetalle } from './detalle-suelo.js';
 import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, capaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
 import {
   PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
@@ -572,7 +573,8 @@ registrarDibujo('bosque', (el, ctx) => {
       (porEspecie[sp] = porEspecie[sp] || []).push(q);
     }
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), col = new THREE.Color();
-    const conModelo = [];
+    const conModelo = [], troncos = []; // troncos: lo que choca (js/mundo-sdk.js)
+    const tronco = (sp, q, alto, ancho) => troncos.push(Object.assign(E.troncoArbol(sp, q.x, q.z, alto, q.rot, ancho), { y: q.y }));
     for (const [sp, lista] of Object.entries(porEspecie)) {
       const glb = arbolModelo(sp);
       if (glb) {
@@ -594,6 +596,7 @@ registrarDibujo('bosque', (el, ctx) => {
             tinte: 1 + (q.v - 0.5) * (0.14 + 0.18 * vAmt),
             color: colorBotanicoArbol(sp, rC, vAmt)
           });
+          tronco(sp, q, alto, 1 + (rXZ - 0.5) * 0.30 * vAmt);
         }
         continue;
       }
@@ -606,13 +609,16 @@ registrarDibujo('bosque', (el, ctx) => {
         eu.set(tX, q.rot, tZ); q4.setFromEuler(eu);
         s3.set((alto / 10) * escXZ, alto / 10, (alto / 10) * escXZ);
         im.setMatrixAt(k, m4.compose(p3, q4, s3));
+        tronco(sp, q, alto, escXZ);
         col.setScalar(0.82 + q.v * 0.3); im.setColorAt(k, col);
       });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
       g.add(im);
     }
     if (rocas.length) g.add(instanciasRocas(rocas, el, ctx, 0.5, 2.2, '#7d7a74', { piedra: 'mezcla', semilla: (p.semilla || 1) + 3 }));
-    if (conModelo.length) { ctx.vegetacion.registrar(el.id, conModelo); g.userData.alQuitar = () => ctx.vegetacion.quitar(el.id); }
+    if (conModelo.length) ctx.vegetacion.registrar(el.id, conModelo);
+    ctx.troncos.poner(el.id, troncos);
+    g.userData.alQuitar = () => { if (conModelo.length) ctx.vegetacion.quitar(el.id); ctx.troncos.quitar(el.id); };
     g.userData.sinEscala = true;
     return g;
   }, { maxPendiente: E.MAX_PENDIENTE_ARBOL || 0.54, radioPiePendiente: 2.0, intentosMul: 6 });
@@ -2029,6 +2035,13 @@ function colocarBarreras(esc, c, piezas) {
 // La escena
 // ---------------------------------------------------------------------------
 // Elementos junto a los que sí puede haber lienzos de roca y piedras caídas (la cascada, la cueva y el agua se tratan aparte)
+// Troncos de los bosques tal como se han dibujado: { id del bosque: [{ x, y, z, radio, alto }] }. De aquí los toma el SDK para chocar
+class Troncos {
+  constructor() { this.listas = new Map(); this.version = 1; }
+  poner(id, lista) { if (lista.length) this.listas.set(id, lista); else this.listas.delete(id); this.version++; }
+  quitar(id) { if (this.listas.delete(id)) this.version++; }
+  limpiar() { this.listas.clear(); this.version++; }
+}
 const SIN_ESTORBO = new Set(['arbol', 'bosque', 'roca', 'rocas', 'riscos', 'agua', 'lago', 'cascada', 'cueva', 'puente', 'animales', 'fauna', 'camara', 'luz', 'trigger', 'viento', 'zona', 'zona_deslizar', 'inicio']);
 
 export class Escena3D {
@@ -2095,6 +2108,13 @@ export class Escena3D {
   _refrescarMezcla(reg, rango) {
     actualizarMezcla(this.mezcla, this.esc, reg, rango);
     if (this.suelos) this.suelos.pedirCapas(this.mezcla.userData.capas);
+  }
+
+  // La hojarasca y las calvas (js/detalle-suelo.js) dependen de los bosques y del mapa: si cambian, se rehace la mezcla
+  detalleSueloAlDia() {
+    if (!this.mezcla || !this.esc || this._construyendoEscena || !this._rango || this.mezcla.userData.firma === firmaDetalle(this.esc)) return;
+    const r = this.esc.terreno.res;
+    this._refrescarMezcla({ i0: 0, i1: r - 1, j0: 0, j1: r - 1 }, this._rango);
   }
 
   desactivarSuelos(motivo) {
@@ -2172,6 +2192,7 @@ export class Escena3D {
     };
     // SDK del Mundo: colisionadores/consultas unificadas + clima dinámico (partículas/rayos) + audio ambiental procedural
     this.interiores = new Interiores(this);
+    this.troncos = new Troncos();
     this.sdk = new MundoSDK(null, { escena3D: this, core: E });
     this.audio = new AudioEntorno();
     this.clima = new SistemaClima(this.scene, {
@@ -2325,7 +2346,7 @@ export class Escena3D {
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
     this.hemi.intensity = this._baseHemiInt;
     this.luzPlana.intensity = this._basePlanaInt;
-    this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8));
+    this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8), this.dirSol);
     if (!(opts && opts.suave) || this._horaEntorno == null || Math.abs(h - this._horaEntorno) >= 0.25) { this._entornoPendiente = true; this._horaEntorno = h; }
     if (this.matsAgua) for (const m of this.matsAgua) m.envMapIntensity = (ibl ? (0.12 + 0.22 * diaLuz) : 0.02) * fAmbMediodia * mAmb;
     // Relleno azulado suave en sombras durante la hora dorada (15:30-17:30) para contrastar con el sol cálido #ffd29d
@@ -4816,7 +4837,7 @@ export class Escena3D {
       cargarModelo: ruta => self.cargarModelo(ruta),
       animar: (obj, anims) => self._animar(obj, anims),
       muestrasCaminos: () => self.muestrasCaminos(),
-      vegetacion: this.vegetacion,
+      vegetacion: this.vegetacion, troncos: this.troncos,
       realistas: this.o.arbolesRealistas !== false && this.fotorrealismo.geometria,
       geometria: this.fotorrealismo.geometria,
       pbr: this.fotorrealismo.pbr,
@@ -5169,6 +5190,7 @@ export class Escena3D {
     g.rotation.set(0, area ? 0 : (el.rotY || 0) * DEG, 0);
     g.scale.setScalar(area ? 1 : (el.escala || 1));
     g.traverse(o => { if (o.userData.alColocar) o.userData.alColocar(); });
+    if (el.tipo === 'bosque' && this.pradera) this.pradera.centro = null; // su sotobosque y sus hojas, sin esperar a que se mueva la cámara
     if (el.tipo === 'cueva') this._sincronizarCuevasTerreno();
     if (el.tipo === 'cascada' || el.tipo === 'lago') this._riosAlDia();
     if (el.tipo === 'cascada' && this.esc && !this._construyendoEscena) {
@@ -5416,6 +5438,7 @@ export class Escena3D {
   }
   setPueblosReales(v) { this.o.pueblosReales = v; if (!v && this.pueblosVivos) for (const id of Array.from(this.pueblosVivos.keys())) this._quitarPueblo(id); }
   quitarElemento(id) {
+    if (this.pradera && this.objetos.has(id) && this.objetos.get(id).userData.elTipo === 'bosque') this.pradera.centro = null;
     this._quitarPueblo(id);
     const g = this.objetos.get(id);
     if (!g) return;
@@ -5492,6 +5515,11 @@ export class Escena3D {
     if (!p || !p.visible || !p.u.uPisada || !this.esc) return;
     const alto = pos.y == null ? 0 : pos.y - E.alturaEn(this.esc, pos.x, pos.z);
     p.pisada.pisar(quien, pos.x, pos.z, (opts && opts.radio) || 0.4, alto);
+  }
+  // Sitios donde no debe crecer ningún arbusto: lo que pone el juego y no está en el mapa (cofres, gente…). lista: [{ x, z, r }]
+  despejarArbustos(lista) {
+    const a = this.pradera && this.pradera.arbustos;
+    if (a) { a.evitar = lista.map(o => ({ x: o.x, z: o.z, r: o.r || 2 })); a.centro = null; }
   }
   // Los animales (js/animales.js) huyen de quien se avise aquí cada fotograma: el jugador, un coche…
   //   escena.espantarAnimales(personaje, { x, z }, { fuerza: 1.3 })      fuerza: cuánto más lejos se le oye (corriendo, a caballo)

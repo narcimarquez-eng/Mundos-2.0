@@ -410,6 +410,21 @@
     ptt_eucalipto_arcoiris: { nombre: 'Eucalipto arcoíris', procTree: 'ptt_eucalipto_arcoiris', alto: 22.0, sencillo: 'abedul' },
     ptt_haya: { nombre: 'Haya europea', procTree: 'ptt_haya', alto: 18.2, sencillo: 'roble' }
   };
+  // Tronco de cada especie a 1 m del suelo, medido en su modelo y dividido por su altura: radio y, si no nace en el centro, dónde está.
+  // Lo usan los choques (js/mundo-sdk.js). En las que tienen ramas hasta el suelo (sauce, olivo, pícea…) es a ojo
+  const TRONCOS = {
+    liquidambar: [0.025, 0, 0.013], pinsapo: [0.029], pino_pinonero: [0.037, -0.012, 0.027], palmera_datilera: [0.036, -0.085, 0.03],
+    cerezo: [0.039], almendro: [0.037], roble_real: [0.045], abedul_real: [0.024], sauce_lloron: [0.04], arce_rojo: [0.036], olivo: [0.065], cipres: [0.027],
+    pino_acantilado: [0.034], pino_mediterraneo: [0.032],
+    ptt_jacaranda: [0.033], ptt_baobab: [0.12], ptt_secuoya: [0.039], ptt_arce_japones: [0.036], ptt_acacia: [0.037], ptt_cocotero: [0.021],
+    ptt_cedro_atlas: [0.031], ptt_ginkgo: [0.022], ptt_baniano: [0.11], ptt_flamboyan: [0.038], ptt_picea_azul: [0.024], ptt_araucaria: [0.026],
+    ptt_josue: [0.039], ptt_manglar: [0.09], ptt_helecho_arboreo: [0.052], ptt_cipres_monterey: [0.052], ptt_eucalipto_arcoiris: [0.03], ptt_haya: [0.031]
+  };
+  // Tronco de un árbol plantado en (x, z): { x, z, radio, alto } (alto: hasta dónde frena). rot en radianes
+  function troncoArbol(especie, x, z, altura, rot, ancho) {
+    const [r, dx = 0, dz = 0] = TRONCOS[especie] || [0.026], k = altura * (ancho || 1), c = Math.cos(rot || 0), s = Math.sin(rot || 0);
+    return { x: x + (dx * c + dz * s) * k, z: z + (dz * c - dx * s) * k, radio: clamp(r * k, 0.12, 3), alto: altura * 0.65 };
+  }
   function registrarArbolGlb(id, def) { ARBOLES_GLB[id] = def; ESPECIES.splice(ESPECIES.length - 1, 0, [id, def.nombre + ' (modelo)']); }
   // Mezcla de especies de «mixto» según el bioma: realistas y, si están desactivadas, sencillas
   const MEZCLA_BIOMA = {
@@ -1095,6 +1110,14 @@
   const FORMAS_VILLA = [['aldea', 'Aldea (sendas que se ramifican)'], ['calle_mayor', 'Calle mayor'], ['radial', 'Radial, con ronda'], ['anillos', 'Anillos alrededor de la plaza'], ['ladera', 'En ladera, por bancales']];
   // Todo lo que se puede elegir en `props.cfg` de un pueblo: lo publican MundoAPI.capacidades() y /api/capacidades.
   // En WorldAPI son las props de village_cluster (PUEBLO_CLAVES en js/world-api.js; un test comprueba que coinciden).
+  // Vegetación que sale sola (js/pradera.js, js/plantas-silvestres.js, js/arbustos.js): campos de esc.terreno, para quien use MundoAPI
+  const VEGETACION_AUTO = {
+    hierbaAuto: 'densidad de la hierba, 0–1 (0 = ninguna)',
+    hierbaAlto: 'altura de la hierba, 0.2–3 (1 = normal; 0.35 = césped; 1.8 = salvaje)',
+    plantasSilvestres: 'helechos, flores y gramíneas entre la hierba según el lugar, 0–1 (sin definir = 0.6)',
+    arbustos: 'enebro, coscoja, brezo, retama, avellano y majuelo en laderas, bosques y prados, 0–1 (sin definir = 0.5); no chocan',
+    detalleSuelo: 'calvas de tierra con guijarros en los prados y hojas caídas bajo los árboles, 0–1 (sin definir = 0.5)'
+  };
   const OPCIONES_PUEBLO = {
     style: { valores: ESTILOS_PUEBLO.map(e => e[0]), nota: 'estilo arquitectónico' },
     size: { min: 2, max: 5, nota: 'de aldea a ciudadela' },
@@ -6733,7 +6756,7 @@
   ];
 
   const API = {
-    OPCIONES_PUEBLO, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, registrarArbolGlb,
+    OPCIONES_PUEBLO, VEGETACION_AUTO, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, TRONCOS, troncoArbol, registrarArbolGlb,
     mulberry32, crearAzar, crearRuido, hashTexto, clamp, lerp,
     registrarTipo, registrarPlantilla, leerRuta, escribirRuta, cfgPuebloPorDefecto, radioPueblo,
     crearVacio, crear, generarTerreno, paso, idx, xDe, aRejilla, dentro, alturaEn, sueloEn, pendienteIdx, pendienteEn, MAX_PENDIENTE_ARBOL, rangoAlturas, rangoCache, olvidarRango,

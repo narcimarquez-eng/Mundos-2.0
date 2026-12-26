@@ -46,6 +46,7 @@ export function obtenerCapacidades(E) {
     tiposCamino: E.TIPOS_CAMINO || [],
     climas: E.CLIMAS || [],
     opcionesPueblo: E.OPCIONES_PUEBLO || {},
+    vegetacionAuto: E.VEGETACION_AUTO || {},
     praderaAuto: ['hierba', 'flores', 'hierbaAlta', 'juncos', 'trigo', 'bambu'],
     interaccionesModoPrueba: [
       'puerta_monumental (abrir/cerrar con [E])',

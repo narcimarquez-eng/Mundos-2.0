@@ -45,5 +45,5 @@
     { "height": "short", "pos": { "x": 40, "z": 90 }, "radius": 26, "soft": 6 },
     { "material": "dirt", "vegetation": "none", "pos": { "x": 22, "z": 88 }, "radius": 5 }
   ],
-  "grassDensity": 0.66, "grassHeight": 0.6
+  "grassDensity": 0.66, "grassHeight": 0.6, "shrubs": 0.2
 }

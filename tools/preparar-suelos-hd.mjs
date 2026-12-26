@@ -14,7 +14,8 @@ const FOTOS = {
   grava:       { id: 'floor_pebbles_01', media: [112, 105, 93],  tinte: 0.3,  aplanar: 0.7, contraste: 1.0 },
   camino_adoquin: { id: 'cobblestone_floor_08', media: [116, 108, 95], tinte: 0.35, aplanar: 0.6, contraste: 1.0 },
   camino_losas:   { id: 'grey_stone_path',      media: [118, 109, 95], tinte: 0.2,  aplanar: 0.6, contraste: 1.1 },
-  camino_grava:   { id: 'dry_river_pebbles',    media: [120, 111, 96], tinte: 0.55, aplanar: 0.8, contraste: 0.8 }
+  camino_grava:   { id: 'dry_river_pebbles',    media: [120, 111, 96], tinte: 0.55, aplanar: 0.8, contraste: 0.8 },
+  hojarasca:   { id: 'forest_leaves_03', media: [104, 84, 56],   tinte: 0.25, aplanar: 0.7, contraste: 0.9 } // bajo los árboles (js/detalle-suelo.js)
 };
 const solo = process.argv.slice(2);
 const bajar = async (id, mapa) => {

@@ -136,10 +136,12 @@ export class Navegacion {
     return l.length;
   }
 
+  _firmaDe() { const s = this.sdk; return s._firmaPueblos + '#' + s._firmaConstrucciones + '#' + s._firmaTroncos; }
+
   // Un número por loseta que cambia si cambia algo de lo que contiene
   _firmar() {
     const { lado, n } = medidas(this.datos), m = this.datos.tam / 2, celda = this.datos.cfg.celda, f = new Float64Array(n * n), g = 2.5;
-    this._n = n; this._firmaSdk = this.sdk._firmaPueblos + '#' + this.sdk._firmaConstrucciones;
+    this._n = n; this._firmaSdk = this._firmaDe();
     const sumar = (x0, z0, x1, z1, v) => {
       for (let j = Math.max(0, Math.floor((z0 - g + m) / lado)); j <= Math.min(n - 1, Math.floor((z1 + g + m) / lado)); j++)
         for (let i = Math.max(0, Math.floor((x0 - g + m) / lado)); i <= Math.min(n - 1, Math.floor((x1 + g + m) / lado)); i++) f[j * n + i] += v;
@@ -272,7 +274,7 @@ export class Navegacion {
   }
 
   actualizar(dt) {
-    if (this.lista && this.sdk._firmaPueblos + '#' + this.sdk._firmaConstrucciones !== this._firmaSdk) this.rehacer();
+    if (this.lista && this._firmaDe() !== this._firmaSdk) this.rehacer();
     if (!this.agentes.size || !(dt > 0)) return;
     C.update(this.grupo, this.malla, Math.min(dt, 0.1));
     for (const a of this.agentes) {

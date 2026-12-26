@@ -84,7 +84,7 @@ function mirar(dt) {
   // si andas sin tocar la cámara, se va colocando detrás
   if (e.vel > 1 && !con.mira) { let d = (e.rumbo - con.rumbo) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; if (Math.abs(d) < 2.3) con.rumbo += d * (1 - Math.exp(-0.9 * dt)); }
   const alza = clamp(0.3 - con.alza, -0.12, 1.25), ca = Math.cos(alza), dir = { x: -Math.sin(con.rumbo) * ca, y: Math.sin(alza), z: -Math.cos(con.rumbo) * ca };
-  const golpe = sdk.raycast(ojo, dir, 5.8), quiere = golpe ? clamp(golpe.distancia - 0.4, 1.4, 5.4) : 5.4; dist = quiere < dist ? quiere : damp(dist, quiere, 3, dt);
+  const golpe = sdk.raycast(ojo, dir, 5.8, { sinTroncos: true }), quiere = golpe ? clamp(golpe.distancia - 0.4, 1.4, 5.4) : 5.4; dist = quiere < dist ? quiere : damp(dist, quiere, 3, dt);
   cam.position.set(ojo.x + dir.x * dist, ojo.y + dir.y * dist, ojo.z + dir.z * dist);
   const agua = mundo.E.aguaEn(mundo.esc, cam.position.x, cam.position.z); cam.position.y = Math.max(cam.position.y, mundo.alturaEn(cam.position.x, cam.position.z) + 0.45, agua > -1e8 ? agua + 0.4 : -1e9);
   cam.lookAt(ojo.x, ojo.y + 0.25, ojo.z);
