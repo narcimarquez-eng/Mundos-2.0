@@ -23,10 +23,10 @@ export const CAPAS = [
   { hd: 'musgo' },       // 9 musgo HD
   { atlas: 63 },         // 10 ceniza
   { hd: 'hielo' },       // 11 hielo HD
-  { hd: 'adoquin' },     // 12 baldosa / adoquín HD
-  { hd: 'grava' },       // 13 camino de grava HD
+  { hd: 'camino_adoquin' }, // 12 baldosa / adoquín HD
+  { hd: 'camino_grava' }, // 13 camino de grava HD: guijarros sueltos
   { hd: 'tierra' },      // 14 camino de tierra HD
-  { hd: 'empedrado' },   // 15 empedrado HD
+  { hd: 'camino_losas' }, // 15 empedrado HD: losas grandes e irregulares
   // 16–22: rocas HD con mapa normal PBR (assets/rocas/, las mismas que las rocas 3D): paredes, riscos y cumbres
   { roca: 'granito' }, { roca: 'gris' }, { roca: 'musgo' }, { roca: 'estratos' }, { roca: 'ocre' }, { roca: 'oscura' }, { roca: 'nevada' }
 ];
@@ -35,7 +35,7 @@ const CAPAS_MEZCLA = 6;
 // Material del suelo (id de Escenario.MATERIALES) → capa
 export const CAPA_MATERIAL = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10, 12: 11, 13: 12, 14: 16, 15: 17, 16: 18, 17: 19, 18: 20, 19: 21, 20: 22 };
 // Tipo de camino → capa y metros que ocupa cada repetición de la textura
-export const CAPA_CAMINO = { tierra: [14, 4], grava: [13, 3.2], asfalto: [6, 3], piedra: [15, 3.5], arena: [4, 4], barro: [7, 4], nieve: [5, 4], adoquin: [12, 2.5] };
+export const CAPA_CAMINO = { tierra: [14, 4], grava: [13, 3.2], asfalto: [6, 3], piedra: [15, 3.5], arena: [4, 4], barro: [7, 4], nieve: [5, 4], adoquin: [12, 3.2] };
 const ESCALA_TERRENO = 4; // m por repetición en el terreno
 const GANANCIA_ROCA = { granito: 1.04, gris: 1.06, musgo: 1.08, estratos: 1.04, ocre: 1.06, oscura: 1.18, nevada: 1.04 };
 // Rugosidad física base por capa (0..22): hielo/barro/asfalto más suaves, hierba/arena/tierra/roca más mates
@@ -254,11 +254,12 @@ const GLSL_CAPA = /* glsl */`
     return ruidoSuelo(p) * 0.62 + ruidoSuelo(p * 2.13 + vec2(7.3, 13.1)) * 0.38;
   }
   // Metros reales que abarca cada foto frente a los 4 m de la escala general: sin esto saldrían briznas y piedras gigantes.
-  // 0 hierba 1,5 m · 1 hierba seca 2 m · 2 y 14 tierra 2 m · 8 y 13 grava 3 m · 9 musgo 2 m
+  // 0 hierba 1,5 m · 1 hierba seca 2 m · 2 y 14 tierra 2 m · 8 grava 3 m · 9 musgo 2 m · 12 adoquín 2,5 m · 13 grava de camino 0,95 m
   float escalaCapa(float capa) {
     if (capa < 0.5) return 2.6;
     if (capa < 2.5 || abs(capa - 9.0) < 0.5 || abs(capa - 14.0) < 0.5) return 2.0;
-    return abs(capa - 8.0) < 0.5 || abs(capa - 13.0) < 0.5 ? 1.33 : 1.0;
+    if (abs(capa - 13.0) < 0.5) return 3.4;
+    return abs(capa - 8.0) < 0.5 ? 1.33 : abs(capa - 12.0) < 0.5 ? 1.6 : 1.0;
   }
   // Dos escalas de la misma capa, mezcladas con ruido: dónde se lee la segunda y cuánto pesa
   void rupturaCapa(vec2 uv, out vec2 uv2, out mat2 giro, out float peso) {
@@ -279,6 +280,7 @@ const GLSL_CAPA = /* glsl */`
   // Color + altura y relieve (RG normal, B rugosidad, A oclusión) de una capa: comparten sitio y mezcla, que es lo caro
   void muestraCompleta(float capa, vec2 uv, vec2 dx, vec2 dy, float ruptura, bool conRelieve, out vec4 ch, out vec4 np) {
     float eC = escalaCapa(capa); uv *= eC; dx *= eC; dy *= eC;
+    if (abs(capa - 12.0) < 0.5 || abs(capa - 15.0) < 0.5) ruptura = 0.0; // piedras colocadas: dos escalas mezcladas las emborronan
     // Vistas de refilón, cada lectura con el filtro completo cuesta como cuatro. Se deja en la foto principal; el relieve
     // usa la mitad y la segunda escala, que es borrosa de por sí, uno sencillo
     float lx = length(dx), ly = length(dy), mayor = max(max(lx, ly), 1e-7);
@@ -293,6 +295,7 @@ const GLSL_CAPA = /* glsl */`
       vec2 uv2; mat2 giro; float peso;
       rupturaCapa(uv, uv2, giro, peso);
       float g = max(sqrt(lx * ly), mayor * 0.5) * 0.31;
+      if (abs(capa - 13.0) < 0.5) { uv2 = giro * uv * 0.83 + vec2(0.37, 0.19); g *= 2.7; peso = smoothstep(0.35, 0.65, peso); } // guijarros: girados, del mismo tamaño
       ch = mix(ch, textureGrad(uCapas, vec3(uv2, capa), vec2(g, 0.0), vec2(0.0, g)), peso);
       if (conRelieve) np = mix(np, textureGrad(uCapasNorm, vec3(uv2, capa), vec2(g, 0.0), vec2(0.0, g)), cerca ? peso : 1.0);
     }
@@ -889,6 +892,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           vec2 dxP = dFdx(pP), dyP = dFdy(pP);
           float huellaP = max(length(dxP), length(dyP)), distP = max(0.01, length(cameraPosition - vPosMundo));
           float wPrado = clamp(pesos[0] + pesos[1] + pesos[9], 0.0, 1.0);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(1.42, 1.30, 1.06), pesos[0] * (1.0 - smoothstep(20.0, 90.0, distP))); // de cerca, el césped de la foto a juego con las briznas
           if (wPrado > 0.02) {
             float lejosP = smoothstep(18.0, 110.0, distP);
             vec2 pW = pP + (vec2(ruidoSuelo(pP * 0.021 + 3.7), ruidoSuelo(pP * 0.021 - 8.3)) - 0.5) * 26.0;
@@ -1024,7 +1028,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-27' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
+  m.customProgramCacheKey = () => 'terreno-triplanar-pbr-28' + (baja ? 'b' : '') + (opts && opts.montes ? 'm' : '');
   return m;
 }
 
@@ -1358,7 +1362,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
 }
 
 // --- Caminos: pesos de cada superficie por vértice (aPesosA/aPesosB, en el orden de Escenario.TIPOS_CAMINO, así la
-// transición entre tramos se interpola bien), aExtra.y = línea blanca, aExtra.z = opacidad (borde difuminado)
+// transición entre tramos se interpola bien), aExtra.y = línea blanca, aExtra.z = opacidad (borde difuminado), aExtra.w = ancho en metros
 export function materialCamino(suelos) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, alphaHash: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const capas = E.TIPOS_CAMINO.map(t => capaCamino(t[0])).concat([0]).slice(0, 8);
@@ -1366,27 +1370,29 @@ export function materialCamino(suelos) {
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = `attribute vec4 aPesosA; attribute vec4 aPesosB; attribute vec3 aExtra; varying vec4 vPa; varying vec4 vPb; varying vec3 vExtra; varying vec2 vUvCam; varying vec3 vPosCam;
+    sh.vertexShader = `attribute vec4 aPesosA; attribute vec4 aPesosB; attribute vec4 aExtra; varying vec4 vPa; varying vec4 vPb; varying vec4 vExtra; varying vec2 vUvCam; varying vec3 vPosCam;
     ` + sh.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vPa = aPesosA; vPb = aPesosB; vExtra = aExtra; vUvCam = uv;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosCam = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = `varying vec4 vPa; varying vec4 vPb; varying vec3 vExtra; varying vec2 vUvCam; varying vec3 vPosCam;
+    sh.fragmentShader = `varying vec4 vPa; varying vec4 vPb; varying vec4 vExtra; varying vec2 vUvCam; varying vec3 vPosCam;
       uniform highp float uCapaTipo[8];
       uniform highp float uRuptura;
       vec2 cNormPert;
       float cRoughPbr;
       float cPesoTierra;
+      float cCharco;
       ${GLSL_CAPA}
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
         cNormPert = vec2(0.0);
         cRoughPbr = 0.90;
         cPesoTierra = 0.0;
+        cCharco = 0.0;
         {
           highp float pw[8];
           pw[0] = vPa.x; pw[1] = vPa.y; pw[2] = vPa.z; pw[3] = vPa.w;
           pw[4] = vPb.x; pw[5] = vPb.y; pw[6] = vPb.z; pw[7] = vPb.w;
-          vec3 acc = vec3(0.0); float accH = 0.0; vec2 accN = vec2(0.0); float accR = 0.0; float accAO = 0.0; float tot = 0.0;
+          vec3 acc = vec3(0.0); float accH = 0.0; vec2 accN = vec2(0.0); float accR = 0.0; float accAO = 0.0; float tot = 0.0; float suelto = 0.0, pesoGrava = 0.0;
           vec2 cdx = dFdx(vUvCam), cdy = dFdy(vUvCam);
           for (int i = 0; i < 8; i++) {
             if (pw[i] > 0.01) {
@@ -1399,6 +1405,8 @@ export function materialCamino(suelos) {
               accR += np.b * pw[i];
               accAO += np.a * pw[i];
               if (abs(capI - 14.0) < 0.5 || abs(capI - 2.0) < 0.5) cPesoTierra += pw[i];
+              if (capI > 12.5 && capI < 14.5 || abs(capI - 7.0) < 0.5) suelto += pw[i]; // tierra, grava y barro
+              if (abs(capI - 13.0) < 0.5) pesoGrava += pw[i];
               tot += pw[i];
             }
           }
@@ -1434,12 +1442,33 @@ export function materialCamino(suelos) {
             aoCam = mix(aoCam, aoCam * mix(0.84, 1.06, chGrav.a * 0.55 + granoFino * 0.45), cPesoTierra);
           }
 
+          // Piedra colocada: tono distinto por zonas, para que la foto no se note repetida
+          if (vExtra.x >= 0.0 && suelto < 0.5) colCam *= mix(vec3(0.82, 0.83, 0.84), vec3(1.15, 1.12, 1.06), fbmSuelo(vPosCam.xz * 0.21 + 6.3)) * mix(1.06, 0.88, smoothstep(0.35, 0.95, vExtra.x));
+          // Tierra, grava y barro: dos rodadas hundidas, con charcos a trozos, y hierba en medio donde nadie pisa
+          if (vExtra.x >= 0.0 && suelto > 0.02) {
+            vec2 wr = vPosCam.xz;
+            float nR = fbmSuelo(wr * 0.37 + vec2(8.2, 1.7)), nL = fbmSuelo(wr * 0.13 - vec2(3.9, 6.4));
+            float dEje = vExtra.x * vExtra.w * 0.5 + (nR - 0.5) * 0.34, carro = smoothstep(1.9, 2.6, vExtra.w) * suelto; // metros al eje; por una senda estrecha no pasan carros
+            float rod = (1.0 - smoothstep(0.10, 0.34, abs(dEje - max(0.72, vExtra.w * 0.2)))) * carro * smoothstep(0.10, 0.36, nL);
+            colCam *= mix(vec3(1.0), vec3(0.60, 0.57, 0.54), rod);
+            float charco = smoothstep(0.55, 0.9, rod) * smoothstep(0.71, 0.77, ruidoSuelo(wr * 0.55 + vec2(1.3, 9.6)) - hPiedra * 0.06) * (suelto - pesoGrava); // la grava drena
+            colCam *= mix(1.0, 0.48, charco);
+            cRoughPbr = mix(cRoughPbr, 0.12, charco);
+            cNormPert *= 1.0 - charco * 0.92;
+            cCharco = charco;
+            float medio = (1.0 - smoothstep(0.12, 0.42, dEje + (ruidoSuelo(wr * 3.1) - 0.5) * 0.30)) * carro * smoothstep(0.40, 0.58, nL);
+            if (medio > 0.02) {
+              vec3 hierbaMedio = muestraCapa(0.0, wr * 0.25, dFdx(wr) * 0.25, dFdy(wr) * 0.25, 0.0) * vec3(1.45, 1.30, 1.05);
+              colCam = mix(colCam, hierbaMedio, smoothstep(0.25, 0.75, medio + (0.5 - hPiedra) * 0.35) * 0.9);
+            }
+          }
+
           // Bordes orgánicos e irregulares en caminos naturales (empedrado, adoquín, grava, tierra):
           // las losas sobresalen con ruido y mapa de altura mientras los huecos ceden a la tierra/gravilla inferior
           if (vExtra.x >= 0.0 && vExtra.y < 0.01 && uRuptura > 0.5) {
             float nB = fbmSuelo(vPosCam.xz * 0.72 + vec2(4.1, -7.3));
             float nF = ruidoSuelo(vPosCam.xz * 2.25 + vec2(-2.9, 6.1));
-            float borde = vExtra.x + (nB - 0.5) * 0.36 + (nF - 0.5) * 0.14 - (hPiedra - 0.48) * 0.30;
+            float borde = vExtra.x + (nB - 0.5) * mix(0.36, 0.62, suelto) + (nF - 0.5) * mix(0.14, 0.24, suelto) - (hPiedra - 0.48) * 0.30;
             float polvo = smoothstep(0.66, 1.06, borde) * 0.52;
             vec3 tierraBorde = muestraCapa(2.0, vPosCam.xz * 0.25, cdx * 0.5, cdy * 0.5, uRuptura);
             colCam = mix(colCam, tierraBorde, polvo);
@@ -1459,13 +1488,13 @@ export function materialCamino(suelos) {
           if (cPesoTierra > 0.02) {
             vec2 gp = vPosCam.xz * 5.8;
             vec2 dG = pendienteRuido(gp) * 0.62 + pendienteRuido(gp * 2.6 + vec2(4.3, -2.1)) * 0.988;
-            pertW += vec3(dG.x, 0.0, dG.y) * 0.42 * cPesoTierra;
+            pertW += vec3(dG.x, 0.0, dG.y) * 0.42 * cPesoTierra * (1.0 - cCharco);
           }
           normal = normalize(normal - mat3(viewMatrix) * pertW);
         }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86), clamp(vExtra.y, 0.0, 1.0));');
   };
-  m.customProgramCacheKey = () => 'camino-capas-8';
+  m.customProgramCacheKey = () => 'camino-capas-9';
   return m;
 }
 export const escalaCamino = tipo => (CAPA_CAMINO[tipo] || CAPA_CAMINO.tierra)[1];
