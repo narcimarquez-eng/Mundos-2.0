@@ -31,7 +31,7 @@ export function panelArmeria(G, volver, armero) {
   const b = caja.querySelector('[data-forjar]');
   if (b) b.addEventListener('click', ev => {
     ev.stopPropagation(); const n = forjar(p, c, hechos(p, c), jefesVencidos(p)); if (!n) return;
-    recalcularJugador(G.j, p, heroe); G.audio.sello(); if (G.audio.lugares) G.audio.lugares.sonar('martillo', { x: G.jugador.pos.x, z: G.jugador.pos.z, alcance: 60, volumen: 0.35, eco: 0.25 });
+    recalcularJugador(G.j, p, heroe); G.enemigos.ajustarZonas(); G._vestirHeroe(); G.audio.sello(); if (G.audio.lugares) G.audio.lugares.sonar('martillo', { x: G.jugador.pos.x, z: G.jugador.pos.z, alcance: 60, volumen: 0.35, eco: 0.25 });
     G.guardar(); otra(armero.forja);
   });
   for (const e of caja.querySelectorAll('[data-v]')) e.addEventListener('click', async ev => {
@@ -55,14 +55,16 @@ export function panelMaestro(G, h) {
     G.audio.sello(); G._vestirHeroe(); // alistar() ya la ha puesto
     recalcularJugador(G.j, p, G.personaje);
     pie += `<div class="av-encargo">${sello('D')} <b>${CLASES[c].nombre}</b><br>${textoBonos(c, 'D')}<br><small>Cámbiate cuando quieras en la pausa, en «Armadura». ${M.armero.corto} forja los grados siguientes.</small></div>`;
-  } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${nivelGrado(p, c) < 5 ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; if (hechos(p, c) === 1) { recalcularJugador(G.j, p, G.personaje); pie += `<div class="av-encargo"><b>✦ Dominio de las armas</b><br>Quienes son del gremio hacen un 20 % más de daño con sus habilidades</div>`; } if (r.secreto) pie += `<div class="av-encargo"><b>${r.secreto.icono} ${r.secreto.nombre}</b><br>${r.secreto.efecto}. Y la marca del gremio abre la cúpula de la cumbre.</div>`; }
+  } else if (r.que === 'cobra') { G.audio.sello(); G.hud.ecosListos(false); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ ${r.premio.nombre}</b><br>Recibes ${premio(r.premio)}${hechos(p, c) > 1 && nivelGrado(p, c) <= hechos(p, c) ? `. ${M.armero.corto} ya puede forjarte un grado mejor` : ''}</div>`; if (hechos(p, c) === 1) { recalcularJugador(G.j, p, G.personaje); pie += `<div class="av-encargo"><b>✦ Dominio de las armas</b><br>Quienes son del gremio hacen un 20 % más de daño con sus habilidades</div>`; } if (r.secreto) pie += `<div class="av-encargo"><b>${r.secreto.icono} ${r.secreto.nombre}</b><br>${r.secreto.efecto}. Y la marca del gremio abre la cúpula de la cumbre.</div>`; }
+  if (r.que === 'leccion') { G.audio.sello(); pie += '<div class="av-encargo"><b>❄ El invierno de los Doce</b><br>Cruza la puerta blanca, al oeste del cruce, y busca a Sabina en Sierra Callada. Con esa lección se forja el grado C</div>'; }
+  if (r.que === 'aprendido') { G.audio.sello(); G._ganarEcos(0); pie += `<div class="av-encargo"><b>✓ El invierno de los Doce</b><br>Recibes ${premio(r.premio)}. ${M.armero.corto} ya puede forjarte el grado C</div>`; }
   if (r.contrato) pie += `<div class="av-encargo"><b>📜 ${k.nombre}</b>${k.pide.n > 1 ? ` · ${p.gremios[c].n}/${k.pide.n}` : ''}${r.que === 'alista' ? `<br>${k.texto}` : ''}<br>Recompensa: <b>${premio(k)}</b></div>`;
-  const sigue = r.que === 'cobra' && G._paso(); // adónde sigue la historia
+  const sigue = ['cobra', 'paciencia', 'aprendido'].includes(r.que) && G._paso(); // adónde sigue la historia
   if (sigue && sigue.va === 'puerta') pie += `<div class="av-encargo"><b>⛩ La historia sigue en el reino</b><br>${sigue.texto}</div>`;
   const botones = [];
-  if (r.que === 'cobra') botones.push({ texto: r.siguiente ? '¿Qué más hay?' : '¿Y ahora?', accion: () => panelMaestro(G, h) });
-  if (r.contrato) botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => G.mostrarMapa(() => G.reanudar()) });
-  botones.push({ texto: 'Adiós', secundario: r.que === 'cobra', accion: () => { G.guardar(); G.reanudar(); } });
+  if (r.que === 'cobra' && !(sigue && sigue.va === 'puerta')) botones.push({ texto: '¿Y ahora?', accion: () => panelMaestro(G, h) });
+  if (r.contrato || r.que === 'leccion') botones.push({ texto: 'Ver en el mapa', secundario: true, accion: () => G.mostrarMapa(() => G.reanudar()) });
+  botones.push({ texto: 'Adiós', secundario: botones.length > 0, accion: () => { G.guardar(); G.reanudar(); } });
   G.audio.voz('vecino', r.texto, h.voz, { urgente: true });
   G.hud.panel(h.nombre, `<p class="av-dicho">«${r.texto}»</p>${pie}`, botones, 'av-vitrina');
   G.guardar();

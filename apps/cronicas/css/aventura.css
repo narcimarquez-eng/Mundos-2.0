@@ -346,3 +346,14 @@ body.av-tactil .av-habs { display: none; }
 .av-nueva { animation: av-nueva 1.1s ease-in-out infinite; }
 @keyframes av-nueva { 0%, 100% { box-shadow: 0 0 4px 1px var(--c, #ffd27a); } 50% { box-shadow: 0 0 24px 9px var(--c, #ffd27a); } }
 @media (prefers-reduced-motion: reduce) { .av-nueva { animation: none; box-shadow: 0 0 16px 5px var(--c, #ffd27a); } }
+
+/* Sierra Callada (js/nieve-escena.js): la barra del frío y la escarcha de los bordes */
+.av-frio { position: relative; height: 9px; width: 70%; overflow: visible; }
+.av-frio > i { background: linear-gradient(90deg, #7fc8ff, #f2fbff); box-shadow: 0 0 10px rgba(190,230,255,0.6); }
+.av-frio > em { position: absolute; right: -20px; top: -6px; font-style: normal; font-size: 14px; color: #dff2ff; text-shadow: 0 1px 3px #000; }
+.av-frio.av-llena { animation: av-pulso 0.9s ease-in-out infinite; border-color: #dff2ff; }
+.av-escarcha { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 22vmin 7vmin rgba(225,243,255,0.85); }
+/* Un aviso de peligro dentro de un panel (nivel.js) */
+.av-encargo.av-peligro { border-color: rgba(255,110,80,0.6); }
+.av-encargo.av-peligro b { color: #ffb09a; }
+.av-decide .av-caja { max-width: 640px; }

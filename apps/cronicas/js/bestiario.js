@@ -4,8 +4,9 @@
 //   carga: s que avisa antes de golpear. radio y arco: lo que barre su golpe. salto: s entre salto y salto sobre el jugador
 //   especial: su habilidad. cada: cada cuántos ataques. forma: 'circulo' (a su alrededor), 'cono' o 'linea' (delante) o
 //   'alli' (donde esté el jugador). alcance: radio o largo en metros. manada: cuántos salen juntos
-//   suelta: [material de armaduras.js, cuántos]. ecos: lo que da al caer
+//   suelta: [material de armaduras.js, cuántos]; 'propio': el del gremio del héroe. ecos: lo que da al caer
 //   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos)
+//   o 'ventisca' (hiela a quien no esté junto a una pira encendida: nieve-escena.js)
 import { KIT, urlEnemigo } from '../../../js/enemigos-kit.js';
 
 export const BESTIAS = {
@@ -35,7 +36,18 @@ export const BESTIAS = {
   morgath: { ia: 'lejos', vida: 160, dano: 16, vel: 1.5, velPersigue: 3.4, aggro: 25, rango: 16, radio: 3.4, carga: 0.8, mide: 2, orbes: 2, ecos: 34, suelta: ['eter', 3],
     especial: { cada: 3, forma: 'alli', alcance: 4, dano: 23 } },
   osric: { ia: 'lejos', vida: 850, dano: 18, vel: 1.4, velPersigue: 3.2, aggro: 28, rango: 18, radio: 5, carga: 0.9, mide: 3.6, orbes: 3, ecos: 160, suelta: ['eter', 8], pesado: true,
-    especial: { cada: 3, forma: 'alli', alcance: 5.2, dano: 28 }, jefe: { truco: 'invoca', color: '#c79aff', region: 'Reina sobre los que no pueden desobedecer' } }
+    especial: { cada: 3, forma: 'alli', alcance: 5.2, dano: 28 }, jefe: { truco: 'invoca', color: '#c79aff', region: 'Reina sobre los que no pueden desobedecer' } },
+  // Sierra Callada: lo que aguanta el frío
+  sabrak: { ia: 'cuerpo', vida: 74, dano: 13, vel: 2, velPersigue: 6.4, aggro: 20, rango: 2.9, radio: 3.2, carga: 0.66, mide: 1.5, cuadrupedo: true, salto: 5, ecos: 17, suelta: ['propio', 1], manada: 2,
+    especial: { cada: 5, forma: 'cono', alcance: 6, dano: 17 } },
+  bjornheim: { ia: 'cuerpo', vida: 150, dano: 19, vel: 1.4, velPersigue: 5, aggro: 18, rango: 3.2, radio: 3.8, carga: 0.95, mide: 2, cuadrupedo: true, ecos: 28, suelta: ['propio', 1],
+    especial: { cada: 3, forma: 'circulo', alcance: 5, dano: 22 } },
+  umgorr: { ia: 'cuerpo', vida: 175, dano: 20, vel: 1.5, velPersigue: 4.6, aggro: 20, rango: 3.4, radio: 4, carga: 1, mide: 2.7, ecos: 32, suelta: ['propio', 2], pesado: true,
+    especial: { cada: 3, forma: 'linea', alcance: 8, ancho: 3, dano: 25 } },
+  hollow: { ia: 'cuerpo', vida: 125, dano: 18, vel: 1.8, velPersigue: 6, aggro: 22, rango: 3.3, radio: 3.7, carga: 0.8, mide: 2.9, ecos: 28, suelta: ['propio', 1],
+    especial: { cada: 4, forma: 'alli', alcance: 3.8, dano: 21 } },
+  cryon: { ia: 'cuerpo', vida: 680, dano: 20, vel: 1.3, velPersigue: 3.6, aggro: 26, rango: 4.6, radio: 5.2, carga: 1.1, mide: 3.7, ecos: 140, suelta: ['propio', 6], pesado: true,
+    especial: { cada: 3, forma: 'circulo', alcance: 7.6, dano: 25 }, jefe: { truco: 'ventisca', color: '#8fe0ff', region: 'El último examen de los Doce' } }
 };
 
 // Nombre corto para carteles y encargos

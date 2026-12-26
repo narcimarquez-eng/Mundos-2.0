@@ -319,7 +319,8 @@ export class GestorEnemigos {
     const clave = opts.modelo || MODELO_POR_TIPO[tipo] || tipo;
     if (clave && this.modelos[clave]) opts.datosModelo = this.modelos[clave];
     const e = new Enemigo(tipo, x, z, opts);
-    e.vida = e.vidaMax = Math.round(e.vidaMax * this.multVida);
+    e.zona = this.vidaEn ? this.vidaEn(x, z) : 1; // más duro donde se va con menos armadura de la que toca (nivel.js)
+    e.vida = e.vidaMax = Math.round(e.vidaMax * this.multVida * e.zona);
     e.pos.y = this.alturaEn(x, z) + (tipo === 'acolito' && !e.animado ? 1.2 : 0);
     e.modelo.position.copy(e.pos);
     e.modelo.userData.recorte = e.def.sello ? RECORTE_JEFES : e.def.bestia ? RECORTE_BESTIA(e) : RECORTE[tipo] || RECORTE.normal;
@@ -330,6 +331,11 @@ export class GestorEnemigos {
     if (tipo === 'guardian') this.jefe = e;
     this._crearBarra(e);
     return e;
+  }
+
+  // Ha cambiado la armadura del héroe: cada uno se ajusta donde nació, con la misma proporción de vida
+  ajustarZonas() {
+    for (const e of this.lista) { const z = this.vidaEn(e.home.x, e.home.z), k = z / e.zona; if (k === 1) continue; e.zona = z; e.vidaMax = Math.round(e.vidaMax * k); if (!e.muerto) e.vida = Math.max(1, e.vida * k); }
   }
 
   // Cambio de dificultad en plena partida: conserva la proporción de vida de cada uno

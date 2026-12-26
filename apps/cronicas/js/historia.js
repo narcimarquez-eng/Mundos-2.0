@@ -1,5 +1,6 @@
-// La historia, paso a paso: siete capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos y el
-// Guardián. Lógica pura (sin Three.js ni DOM), probada en test/historia.test.js.
+// La historia, paso a paso: nueve capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos, el
+// entrenamiento de los gremios y el Guardián. Entre prueba y prueba hay un capítulo de `entreno`, que da el grado de armadura que pide la
+// siguiente (nivel.js). Se puede saltar (partida.entreno: { C: 'va' | 'salta' }), y entonces lo que viene es mucho más duro. Lógica pura (sin Three.js ni DOM), probada en test/historia.test.js.
 // Nada de esto se guarda: el capítulo y el paso se deducen de la partida, así que las partidas antiguas siguen valiendo
 // (un capítulo cuyo Sello ya brilla cuenta como hecho, y sus encargos quedan como opcionales).
 import { ENCARGOS, corto } from './encargos.js';
@@ -9,8 +10,10 @@ import { diarioCripta, puertaAlta, LAMPARAS } from './cripta.js';
 import { JEFES, pruebaHecha } from './jefes.js';
 import { RUNAS, FRASCOS_MAX, nivelRuna } from './comercio.js';
 import { habilidadesDe } from './habilidades.js';
-import { armaDe } from './armaduras.js';
+import { armaDe, GRADOS } from './armaduras.js';
 import { capituloPrologo, ORIGENES } from './origenes.js';
+import { nivelHeroe } from './nivel.js';
+import { estadoNieve, PASOS as NIEVE } from './nieve.js';
 import { GREMIOS, SECRETOS, hechos, jefesVencidos, secretos, deGremio, cruzada, conGremio, puertaAbierta } from './gremios.js';
 
 const cobrado = (p, k) => p.encargos[k].estado === 'cobrado';
@@ -31,6 +34,18 @@ const sello = (s, texto) => [
   { texto, destino: { tipo: 'sello', id: s }, hecho: p => !!p.sellos[s] || pruebaHecha(p, s) },
   ...(JEFES[s] ? [{ texto: () => JEFES[s].texto, destino: { tipo: 'guardian', id: s }, hecho: p => !!p.sellos[s] }] : [])
 ];
+
+// Lo que pasa en el valle se ve desde el reino como un solo sitio: su puerta. previo: solo sale si falta (quien no pasó por el capítulo II)
+const valle = (texto, hecho, previo) => ({ texto: typeof texto === 'function' ? texto : () => texto, destino: { tipo: 'puerta', id: 'gremios' }, hecho, previo });
+const PREVIOS = [
+  valle('Cruza la puerta de piedra, junto a la muralla: lleva al Valle de los Gremios', cruzada, true),
+  valle('Alístate en un gremio del valle', deGremio, true),
+  valle('Cumple el primer contrato de tu gremio', p => tope(p) >= 1, true)
+];
+const tope = p => Math.max(...Object.keys(GREMIOS).map(c => hechos(p, c)));
+const grado = (p, g) => nivelHeroe(p) > GRADOS.indexOf(g);
+const salta = (p, g) => !!p.entreno && p.entreno[g] === 'salta';
+const forja = g => valle(`Forja el grado ${g} con quien arma a tu gremio`, p => grado(p, g));
 
 export const CAPITULOS = [
   {
@@ -53,7 +68,7 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'III', nombre: 'La canción del agua', sello: 'cascada', encargos: ['rosario', 'ovejas'],
+    num: 'III', pide: 1, nombre: 'La canción del agua', sello: 'cascada', encargos: ['rosario', 'ovejas'],
     intro: 'Con la armadura de un gremio ya se puede ir más lejos. La cascada sigue muda: solo la familia de la molinera conoce la canción que la despierta.',
     pasos: [
       ...encargo('rosario', 'Habla con Rosario, la molinera'),
@@ -62,7 +77,17 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'IV', nombre: 'El fuego del juramento', sello: 'bastion', encargos: ['ermitano'],
+    num: 'IV', nombre: 'El invierno de los Doce', encargos: [], gremios: true, entreno: 'C',
+    listo: p => p.encargos.ermitano.estado !== 'disponible' || !!p.sellos.bastion,
+    intro: 'La cascada canta otra vez, y el lago casi puede contigo. Lo que guarda el tercer Sello es peor. Los gremios aún tienen algo que enseñarte: el invierno que hizo a los Doce.',
+    pasos: [...PREVIOS,
+      valle('Vuelve al Valle de los Gremios: quien dirige el tuyo te espera', p => estadoNieve(p) !== 'pedir' && estadoNieve(p) !== 'cerrado'),
+      ...NIEVE.map((x, i) => valle(p => (i ? '' : 'Cruza la puerta blanca del valle, sube a Sierra Callada y habla con Sabina') || x.texto(p.nieve), p => x.hecho(p.nieve))),
+      forja('C')
+    ]
+  },
+  {
+    num: 'V', pide: 2, nombre: 'El fuego del juramento', sello: 'bastion', encargos: ['ermitano'],
     intro: 'Queda un Sello, el que Vharek juró guardar. Sus braseros no prenden con fuego corriente, y el último Guardián vivo sabe por qué.',
     pasos: [
       ...encargo('ermitano', 'Visita al Ermitaño, junto al Desfiladero de las Agujas'),
@@ -70,7 +95,17 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'V', nombre: 'El último velador', encargos: [], cripta: true, aparte: true, // aparte: si la historia acabó sin él, espera en el diario
+    num: 'VI', nombre: 'Los que no volvieron', encargos: [], gremios: true, entreno: 'B',
+    listo: p => p.cripta.pedida || p.cripta.visitada || p.cripta.jefe || !!p.jefeDerrotado,
+    intro: 'Tres Sellos encendidos, y bajo el Bastión se ha abierto la Cripta de los Doce. Nadie baja ahí con cualquier cosa. Cada gremio perdió a alguien en aquella guerra, y ese alguien sigue en el valle, sin saber que ha terminado.',
+    pasos: [...PREVIOS,
+      valle('Vuelve al Valle de los Gremios: hay un trabajo que hasta hoy no te habrían dado', p => tope(p) >= 2 || Object.keys(GREMIOS).some(c => hechos(p, c) === 1 && p.gremios[c].activo)),
+      valle('Cumple el segundo contrato de tu gremio: da descanso a quien no volvió', p => tope(p) >= 2),
+      forja('B')
+    ]
+  },
+  {
+    num: 'VII', pide: 3, nombre: 'El último velador', encargos: [], cripta: true, aparte: true, // aparte: si la historia acabó sin él, espera en el diario
     intro: 'Los tres Sellos brillan. Con Gromak ha caído también el velo de la Cripta de los Doce, y el Ermitaño sabe quién sigue de guardia ahí abajo.',
     pasos: [ // el Arco ya está abierto: quien suba antes a la cumbre no se queda atascado, y esto lo espera en el diario
       { texto: () => 'Habla con el Ermitaño: sabe qué hay bajo el Bastión', destino: { tipo: 'vecino', id: 'ermitano' }, hecho: p => p.cripta.pedida || p.cripta.visitada || p.cripta.jefe || !!p.jefeDerrotado },
@@ -81,19 +116,18 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'VI', nombre: 'Lo que callan los gremios', encargos: [], aparte: true, gremios: true,
+    num: 'VIII', nombre: 'Lo que callan los gremios', encargos: [], aparte: true, gremios: true, entreno: 'A', marca: true, // sin la marca de un gremio no se sube: solo se puede saltar la forja
     intro: 'Orvan descansa. Al último Guardián lo cierra una cúpula, y esa cúpula, su coraza y su mirada las hicieron los gremios. Te dieron una armadura, pero eso no te lo contaron. Hay que volver al valle, vencer lo que enterraron y ganarse la marca que abre la cúpula.',
-    pasos: [ // los dos primeros, para quien iba por aquí antes de que existiera el capítulo II
-      { texto: () => 'Cruza la puerta de piedra, junto a la muralla: lleva al Valle de los Gremios', destino: { tipo: 'puerta', id: 'gremios' }, hecho: cruzada },
-      { texto: () => 'Alístate en un gremio del valle', destino: { tipo: 'puerta', id: 'gremios' }, hecho: deGremio },
-      { texto: p => `Vuelve al valle: cumple los tres contratos de un gremio y vence a su señor (${Math.max(...Object.keys(GREMIOS).map(c => hechos(p, c)))}/3)`, destino: { tipo: 'puerta', id: 'gremios' }, hecho: p => jefesVencidos(p) >= 1 }
+    pasos: [...PREVIOS,
+      valle(p => `Vuelve al valle: cumple los tres contratos de un gremio y vence a su señor (${tope(p)}/3)`, p => jefesVencidos(p) >= 1),
+      forja('A')
     ]
   },
   {
-    num: 'VII', nombre: 'El Umbral Roto', encargos: [],
+    num: 'IX', pide: 4, nombre: 'El Umbral Roto', encargos: [],
     intro: 'Con la marca de un gremio, la cúpula de la cumbre se abre. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
     pasos: [
-      { texto: () => 'Cruza el Arco de los Titanes y sube a la cumbre', destino: { tipo: 'cumbre' }, hecho: p => sellos(p) === 3 && p.regiones.includes('cumbre') },
+      { texto: () => 'Cruza el Arco de los Titanes y sube a la cumbre', destino: { tipo: 'cumbre' }, hecho: p => !!p.jefeDerrotado || sellos(p) === 3 && p.regiones.includes('cumbre') },
       { texto: () => 'Derrota al Guardián Colosal del Umbral', destino: { tipo: 'jefe' }, hecho: p => !!p.jefeDerrotado }
     ]
   }
@@ -111,7 +145,18 @@ export const DORMIDO = {
 // ¿Deja pasar la cúpula de la cumbre? Con los tres Sellos y la marca de un gremio
 export const cimaAbierta = p => !!p.jefeDerrotado || (sellos(p) === 3 && jefesVencidos(p) >= 1);
 
-const capHecho = (p, c) => (c.listo ? c.listo(p) : c.sello ? !!p.sellos[c.sello] : c.pasos.every(x => x.hecho(p)));
+const capHecho = (p, c) => (c.entreno ? (!c.marca || jefesVencidos(p) >= 1) && (grado(p, c.entreno) || salta(p, c.entreno)) || !!(c.listo && !(p.entreno && p.entreno[c.entreno]) && c.listo(p)) || (c.marca && !!p.jefeDerrotado && jefesVencidos(p) >= 1) : c.listo ? c.listo(p) : c.sello ? !!p.sellos[c.sello] : c.pasos.every(x => x.hecho(p)));
+
+// ¿Toca elegir entre entrenar y seguir con lo puesto? Devuelve el grado del capítulo en curso, si aún no se ha contestado
+export function hayQueDecidir(p) {
+  const a = !p.libre && pasoActual(p), g = a && a.cap.entreno;
+  return g && !(p.entreno && p.entreno[g]) && (!a.cap.marca || jefesVencidos(p) >= 1) ? g : null;
+}
+export function decidir(p, g, que) { p.entreno = { ...p.entreno, [g]: que === 'salta' ? 'salta' : 'va' }; }
+// Aceptar lo siguiente sin haber entrenado también es una respuesta
+export function seguirSinEntrenar(p) { const a = pasoActual(p); if (a && a.cap.entreno && !a.cap.marca && nivelHeroe(p) <= GRADOS.indexOf(a.cap.entreno)) decidir(p, a.cap.entreno, 'salta'); }
+// El entrenamiento que se dejó pasar y aún se puede retomar: { grado, cap } o null
+export const saltado = p => { const c = CAPITULOS.find(q => q.entreno && salta(p, q.entreno) && !grado(p, q.entreno)); return c && !p.jefeDerrotado ? { grado: c.entreno, cap: c } : null; };
 
 // ¿Se puede ya resolver la prueba de este Sello? Cuando sus encargos están cobrados
 export function selloAbierto(p, s) {
@@ -153,10 +198,11 @@ export function diario(p) {
   const antes = pr ? [{ num: pr.num, nombre: pr.nombre, prologo: true, estado: p.prologo ? 'actual' : 'hecho', intro: pr.intro, pasos: pr.pasos.slice(0, tp + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tp })) }] : [];
   return antes.concat(CAPITULOS.map((c, i) => {
     const estado = capHecho(p, c) ? 'hecho' : (a ? i === a.n : c.aparte) ? 'actual' : 'oculto'; // sin historia pendiente, lo que se dejó atrás
-    const que = { num: c.num, gremios: !!c.gremios, cripta: !!c.cripta, estado };
+    const salto = estado === 'hecho' && c.entreno && salta(p, c.entreno) && !grado(p, c.entreno), que = { num: c.num, gremios: !!c.gremios, cripta: !!c.cripta, estado };
     if (estado === 'oculto') return { ...que, nombre: '¿?', intro: '', pasos: [] };
+    if (salto) return { ...que, nombre: c.nombre, intro: '', pasos: [], saltado: true };
     const tope = estado === 'actual' ? c.pasos.findIndex(x => !x.hecho(p)) : c.pasos.length;
-    return { ...que, nombre: c.nombre, intro: c.intro, pasos: c.pasos.slice(0, tope + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tope })) };
+    return { ...que, nombre: c.nombre, intro: c.intro, pasos: c.pasos.slice(0, tope + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tope, previo: x.previo })).filter(x => !(x.previo && x.hecho)).map(({ previo, ...x }) => x) };
   }));
 }
 
@@ -169,6 +215,7 @@ export function opcionales(p, totalCampeones = 0) {
     ...(n >= 1 ? [{ icono: '🏺', texto: `Frascos del puesto de Samir, en la plaza: +1 vial cada uno (${p.frascos}/${FRASCOS_MAX})`, hecho: p.frascos >= FRASCOS_MAX }] : []),
     ...(n >= 2 ? [{ icono: '⚒️', texto: `Runas grabadas por Bruno, el herrero, con los trofeos de los campeones (${runas}/${Object.keys(RUNAS).length})`, hecho: runas >= Object.keys(RUNAS).length }] : []),
     ...(puertaAbierta(p) ? [{ icono: '⛩', texto: `Valle de los Gremios, por la puerta de piedra: armaduras por grado, contratos (${contratos}/9)${p.jefeDerrotado || !p.cripta.jefe ? '' : ` y secretos del Guardián Colosal (${secretos(p).length}/${Object.keys(SECRETOS).length})`}`, hecho: contratos >= 9 }] : []),
+    ...(['volver', 'ir'].includes(estadoNieve(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '❄️', texto: `Sierra Callada, por la puerta blanca del valle: el invierno de los Doce (almenaras ${p.nieve.almenaras.length}/3)`, hecho: false }] : []),
     { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },
     { icono: '◈', texto: `Cofres con reliquias (${p.cofres.length}/4)`, hecho: p.cofres.length >= 4 },
     { icono: '☠', texto: `Campeones derrotados (${p.campeones.length}/${totalCampeones})`, hecho: p.campeones.length >= totalCampeones }

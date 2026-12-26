@@ -160,6 +160,7 @@ export class VFX {
       if (region === 'bosque') this.emitir(x, y, z, { color: '#c8ff6a', vel: 0.6, vida: 4, tam: 0.12, subida: 0.15 });
       else if (region === 'bastion' || region === 'cumbre') this.emitir(x, y, z, { color: '#ff8a3a', vel: 0.5, vida: 3.5, tam: 0.1, subida: 0.6 });
       else if (region === 'cascada') this.emitir(x, y, z, { color: '#8fe8ff', vel: 0.4, vida: 4, tam: 0.1, subida: 0.2 });
+      else if (region === 'nieve') this.emitir(x, y + 1.5, z, { color: '#f2f8ff', vel: 1.1, vida: 3.2, tam: 0.1, subida: -0.7 });
       else this.emitir(x, y, z, { color: '#ffd98a', vel: 0.35, vida: 5, tam: 0.09, subida: 0.12 });
     }
   }

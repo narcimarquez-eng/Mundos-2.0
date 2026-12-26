@@ -267,6 +267,16 @@
    "rotation": 180
   },
   {
+   "id": "puerta_nieve",
+   "type": "portal",
+   "pos": {
+    "x": -46,
+    "z": 40
+   },
+   "scale": 1,
+   "rotation": 90
+  },
+  {
    "exact": true,
    "id": "hoguera_cruce",
    "type": "campfire",
@@ -479,7 +489,11 @@
     "z": -232
    },
    "scale": 1.1,
-   "rotation": 60
+   "rotation": 60,
+   "props": {
+    "modoApertura": "abierta",
+    "abierta": true
+   }
   },
   {
    "id": "paso_torre",
@@ -1350,6 +1364,25 @@
     {
      "x": 196,
      "z": 200
+    }
+   ]
+  },
+  {
+   "style": "grava",
+   "width": 3,
+   "name": "Senda de la nieve",
+   "points": [
+    {
+     "x": -3,
+     "z": 42
+    },
+    {
+     "x": -22,
+     "z": 42
+    },
+    {
+     "x": -42,
+     "z": 40
     }
    ]
   }

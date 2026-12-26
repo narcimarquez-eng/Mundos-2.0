@@ -13,6 +13,7 @@ import { despertar, pasar } from './jefes-ia.js';
 import { cargarModelo } from './modelos.js';
 import { descansar, recalcularJugador, sellosActivos } from './estado.js';
 import { DIFICULTADES } from './dificultad.js';
+import { PIDE, dureza } from './nivel.js';
 
 const VOTIVO = { llama: [0.6, 0.27, 0.06], brasa: '#ffb83a', chispa: ['#ffd36a', '#fff0b8'] }, E_ = '<span class="av-tecla">E</span> ', TOCA = 2.4;
 const URZOG = { nombre: 'Urzog, Saqueador de Tumbas', vida: 270, escala: 1.18, dano: 23, color: '#ffb04a' };
@@ -41,7 +42,7 @@ export class Cripta {
   }
   fuera(dt) { // al caer Gromak se deshace el velo
     if (!this.el) return;
-    if (this.velo && criptaAbierta(this.A.partida)) { this.A.vfx.disolverBarrera(this.velo, 1); this.velo = null; if (sellosActivos(this.A.partida) < 3) this._aviso = 9; } // con los tres Sellos lo cuenta la escena del capítulo IV
+    if (this.velo && criptaAbierta(this.A.partida)) { this.A.vfx.disolverBarrera(this.velo, 1); this.velo = null; if (sellosActivos(this.A.partida) < 3) this._aviso = 9; } // con los tres Sellos lo cuenta la escena del capítulo VI
     if (this._aviso > 0 && this.A.estado === 'juego' && (this._aviso -= dt) <= 0) { this.A.audio.sello(); this.A.hud.aviso('Con Gromak ha caído el velo de la cripta: su puerta, en el Bastión, está abierta', 5); }
   }
   interactuable(p) {
@@ -143,7 +144,7 @@ export class Cripta {
     this.antes = { enemigos: A.enemigos, E: A.E, near: A.camara.near, altura: A.vfx.alturaEn };
     this.quietos = A.scene.children.filter(o => o.visible && ((/^aventura-/.test(o.name) && o.name !== 'aventura-vfx' && o !== this.G.grupo) || o.name === 'habitantes' || (A.poni && o === A.poni.raiz)));
     for (const o of this.quietos) o.visible = false;
-    A.enemigos = this.G; this.G.grupo.visible = this.grupo.visible = true; this.G.ponerMultVida(DIFICULTADES[A.dificultad].vida);
+    A.enemigos = this.G; this.G.grupo.visible = this.grupo.visible = true; this.G.ponerMultVida(DIFICULTADES[A.dificultad].vida); this.G.vidaEn = () => dureza(A.partida, PIDE.reino.cripta).vida; this.G.ajustarZonas();
     A.E = A.jugador.E = A.camAv.E = this.E; A.vfx.alturaEn = (x, z) => this.E.alturaEn(null, x, z);
     A.camAv.cinematica = null; A.camara.near = 0.1; A.camara.updateProjectionMatrix(); A.escena.setJugador(A.jugador.pos);
     if (A.audio.lugares) A.audio.lugares.silenciar(); A.audio.setAmbiente({ viento: 0.12, cristal: 0, tension: 0 });

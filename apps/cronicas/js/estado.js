@@ -4,6 +4,8 @@
 import { armadurasNuevas, sanearArmaduras, estiloVestido, armaDe, bonos } from './armaduras.js';
 import { recargar } from './habilidades.js';
 import { gremiosNuevos, sanearGremios } from './gremios.js';
+import { nieveNueva, sanearNieve } from './nieve.js';
+import { sanearEntreno } from './nivel.js';
 import { sanearLugar } from './regiones.js';
 import { crearEncargos, sanearEncargos } from './encargos.js';
 import { favoresNuevos, sanearFavores } from './favores.js';
@@ -376,7 +378,9 @@ export function crearPartida(heroe) {
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
     puertaPedida: false, // Curro ya ha contado adónde lleva la puerta de piedra
     llegada: false,      // ya se ha visto dónde está el Valle de los Gremios
-    porVer: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
+    nieve: nieveNueva(), // la lección de Sierra Callada (nieve.js)
+    entreno: {},         // qué se ha contestado al volver a entrenar: { C: 'va' | 'salta', B, A } (historia.js)
+    verCap: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
     lugar: 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
     cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
     notas: [],
@@ -417,8 +421,9 @@ export function deserializarPartida(texto) {
     Object.assign(p, sanearOrigen(o));
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios);
     sanearLugar(p, o);
+    p.nieve = sanearNieve(o.nieve); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
     p.puertaPedida = !!o.puertaPedida; p.llegada = !!o.llegada;
-    p.porVer = Number.isInteger(o.porVer) ? o.porVer : null;
+    p.verCap = Number.isInteger(o.verCap) ? o.verCap : null;
     p.hora = Number.isFinite(o.hora) ? ((o.hora % 24) + 24) % 24 : 14;
     p.marca = o.marca && Number.isFinite(o.marca.x) && Number.isFinite(o.marca.z) ? { x: o.marca.x, z: o.marca.z } : null;
     // las antorchas no se guardan a medias: o está resuelta o empieza de cero

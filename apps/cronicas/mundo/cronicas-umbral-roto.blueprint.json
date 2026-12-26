@@ -93,6 +93,10 @@
       "style": "fortaleza",
       "id": "puerta_sur",
       "type": "gate",
+      "props": {
+        "modoApertura": "abierta",
+        "abierta": true
+      },
       "pos": {
         "x": 0,
         "z": 186

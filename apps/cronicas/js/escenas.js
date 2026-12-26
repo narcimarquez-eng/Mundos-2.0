@@ -24,30 +24,43 @@ export const ESCENAS = {
     { de: [118, 2, 16], a: [134, -14, 9], mira: [179, -63, 12], texto: 'La cascada sigue muda: sus cristales han olvidado la canción.' },
     { de: [39.5, 178, 2.8], a: [43.9, 172.3, 1.75], mira: [47, 169, 2.4], miraA: [46.3, 169.7, 1.5], quien: 'rosario', texto: '«Mi abuela me la enseñó. Si hay alguien ahí fuera que quiera oírla… que venga al molino».' }
   ],
-  // IV · El fuego del juramento
+  // IV · El invierno de los Doce. quien: 'maestro' es quien dirige el gremio del héroe (escenaDe)
   3: [
+    { de: [118, 2, 16], a: [134, -14, 9], mira: [179, -63, 12], texto: 'La cascada canta otra vez. Pero esta vez ha faltado poco.' },
+    { de: [-86, -76, 5], a: [-94, -80, 2.2], mira: [-124, -112, 5], miraA: [-120, -107, 3.5], texto: 'Lo que ronda el tercer Sello no se para con cuero ni con chapa.' },
+    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], quien: 'maestro', texto: '«Así no vas a durar. Vuelve al valle: a los Doce los hizo un invierno, y te falta el tuyo».' }
+  ],
+  // V · El fuego del juramento
+  4: [
     { de: [-86, -76, 5], a: [-94, -80, 2.2], mira: [-124, -112, 5], miraA: [-120, -107, 3.5], texto: 'Queda un Sello, el que Vharek juró guardar. Sus braseros se apagaron con su palabra.' },
     { de: [198, 209, 8], a: [187, 198, 2.8], mira: [178, 188, 2.2], texto: 'Solo prenden con fuego de dragón. Y dragones, en todo el reino, queda una.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Yo también fui Guardián. Ven a mi hoguera: hay un nombre que tengo que contarte».' }
   ],
-  // V · El último velador (empieza con las barreras del Arco deshaciéndose)
-  4: [
-    { de: [30, -10, 20], a: [20, -28, 13], mira: [0, -86, 14], texto: 'Los tres Sellos brillan. El Arco de los Titanes vuelve a abrirse.' },
+  // VI · Los que no volvieron
+  5: [
     { de: [-157, -153, 6], a: [-162.5, -163, 2.8], mira: [-170, -175, 2], texto: 'Con Gromak ha caído otro velo: el de la cripta donde duermen los Doce. Y no todos duermen.' },
+    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], quien: 'maestro', texto: '«Ahí abajo se entra con el grado B, o no se sale. Ven: tengo un trabajo que hasta hoy no te habría dado».' }
+  ],
+  // VII · El último velador
+  6: [
+    { de: [30, -10, 20], a: [20, -28, 13], mira: [0, -86, 14], texto: 'El Arco de los Titanes está abierto. Pero la guardia de los Doce aún no ha terminado.' },
+    { de: [-157, -153, 6], a: [-162.5, -163, 2.8], mira: [-170, -175, 2], texto: 'Bajo el Bastión, alguien sigue haciendo la ronda entre doce tumbas.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Antes de subir, ven a verme. Ahí abajo hay alguien esperando un relevo que nunca llegó».' }
   ],
-  // VI · Lo que callan los gremios
-  5: [
+  // VIII · Lo que callan los gremios
+  7: [
     { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Orvan descansa al fin. De toda la guardia, solo queda uno en su puesto, y una cúpula lo encierra.' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Esa cúpula, su coraza, su mirada… Las hicieron los gremios. Pregúntales por qué no lo cuentan».' },
     { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'Al otro lado de la puerta de piedra guardan ese secreto. Sin él, nadie subirá a la cumbre.' }
   ],
-  // VII · El Umbral Roto (la cúpula se deshace en el primer plano)
-  6: [
+  // IX · El Umbral Roto (la cúpula se deshace en el primer plano)
+  8: [
     { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Un gremio ha recordado lo que hizo. Y la cúpula de la cumbre reconoce su marca.' },
     { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado del Arco aguarda el Guardián Colosal. Cerraba el paso, hasta que la grieta lo volvió loco.' },
     { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Le pedimos que no durmiera nunca. Darle descanso es un favor, y solo puedes hacérselo tú».' }
   ],
+  // El tercer Sello: las barreras del Arco se deshacen. Va delante de la escena del capítulo que empiece
+  arco: [{ de: [30, -10, 20], a: [20, -28, 13], mira: [0, -86, 14], texto: 'Los tres Sellos brillan. El Arco de los Titanes vuelve a abrirse.' }],
   // Los jefes de los Sellos, al resolver su prueba (jefes.js). `jefe`: el plano se encuadra donde esté
   raigon: [
     { de: [-202, 44, 9], a: [-198, 38, 6], mira: [-182, 18, 6], texto: 'El haz llega al santuario. Y algo que dormía debajo lo ha sentido.' },
@@ -72,6 +85,11 @@ export const ESCENAS = {
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Cuando se abrió la grieta, el Sello Mayor saltó en cuatro pedazos. Llevo siglos buscándolos».' },
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«No los encontrasteis: os encontraron ellos. Con uno solo no se cierra el Umbral. Con cuatro, sí».' }
   ],
+  // El Glaciar, al acercarse a Cryon (nieve-escena.js)
+  cryon: [
+    { de: [92, -196, 11], a: [84, -204, 7], mira: [60, -240, 3], texto: 'Los Doce lo tallaron en el hielo para medirse con él. Era el último examen, y nunca hizo daño a nadie.' },
+    { de: [66, -222, 2.4], a: [64, -226, 1.8], mira: [60, -240, 3.2], texto: 'Cryon. La grieta le ha quitado la medida.' }
+  ],
   // Las doce hogueras encendidas (de noche; doce.js)
   doce: [
     { de: [-34, 244, 34], a: [-16, 236, 46], mira: [10, 60, 30], texto: 'Aquella noche, por primera vez en siglos, ardieron las doce.' },
@@ -87,6 +105,10 @@ export const ESCENAS = {
     { de: [10, 154.5, 2.4], a: [14, 156, 7.5], mira: [10, 147, 1.5], miraA: [6.5, 140, 2.6], texto: 'Así se cerró el Umbral Roto. Y así empezó a contarse, en esta misma plaza, su crónica.' }
   ]
 };
+
+// La escena de un capítulo, con la voz de quien dirige el gremio del héroe donde ponga 'maestro'
+export const escenaDe = (n, clase) => ESCENAS[n].map(q => (q.quien === 'maestro' ? { ...q, quien: GREMIO_DE[clase] || GREMIO_DE.pesada } : q));
+const GREMIO_DE = Object.fromEntries(GENTE_VALLE.filter(h => h.oficio === 'maestro').map(h => [h.aldea, h.id]));
 
 // Quienes dirigen los gremios que han dado su marca también bajan a la plaza: dónde se ponen y el plano de cada uno
 export const MAESTROS_FINAL = {
@@ -108,6 +130,11 @@ export const LLEGADAS = {
     { de: [34, 96, 26], a: [18, 80, 14], mira: [0, 48, 4], texto: 'Al otro lado no está el reino: es el valle donde se armó a los Doce Guardianes.' },
     { de: [-196, -140, 30], a: [-208, -152, 20], mira: [-245, -190, 6], texto: 'El Yunque forjó las corazas. El Halcón enseñó a mirar. El Velo tejió los Sellos.' },
     { de: [76, -314, 12], a: [67, -324, 6], mira: [55, -340, 3], texto: 'La grieta ha despertado aquí lo que enterraron.' }
+  ],
+  nieve: [
+    { de: [34, 262, 30], a: [20, 244, 18], mira: [0, 120, 4], texto: 'Sierra Callada. Aquí pasaron los Doce su primer invierno, cuando aún no eran nadie.' },
+    { de: [60, -138, 22], a: [60, -152, 14], mira: [60, -236, 4], texto: 'Tres almenaras marcaban la senda hasta el Glaciar. Se apagaron la noche de la grieta.' },
+    { de: [9.5, 183, 3.4], a: [8, 174.6, 1.75], mira: [7.2, 170, 1.5], quien: 'sabina', texto: '«Quien se para, se hiela. Ven al fuego, y te cuento lo que has venido a aprender».' }
   ]
 };
 

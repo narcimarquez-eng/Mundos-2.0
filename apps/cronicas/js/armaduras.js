@@ -72,6 +72,7 @@ export const CONJUNTOS = {
 };
 
 // Lo que cuesta forjar cada grado. contrato: cuántos contratos del gremio hay que haber cumplido; jefes: jefes de gremio vencidos
+// El grado C pide además el invierno de Sierra Callada (nieve.js)
 export const FORJA = {
   D: { ecos: 0, piezas: 0, contrato: 0 },
   C: { ecos: 150, piezas: 6, contrato: 1 },
@@ -130,6 +131,7 @@ export function faltaForja(p, clase, hechos, jefes) {
   const g = siguienteGrado(p, clase); if (!g) return 'No hay nada mejor que forjar';
   const f = FORJA[g], m = CLASES[clase].material, t = ent(p.materiales && p.materiales[m]);
   if (!nivelGrado(p, clase)) return 'Alístate primero con quien dirige el gremio';
+  if (g === 'C' && hechos < 2 && !(p.nieve && p.nieve.jefe)) return 'El grado C se templa con frío: supera antes el invierno de Sierra Callada';
   if (hechos < f.contrato) return `Cumple antes el contrato ${['', 'primero', 'segundo', 'tercero'][f.contrato]} del gremio`;
   if (f.jefes && jefes < f.jefes) return `Hay que vencer a los tres señores del valle (${jefes} de ${f.jefes})`;
   if (t < f.piezas) return `Te faltan ${f.piezas - t} de ${MATERIALES[m].nombre.toLowerCase()}`;
@@ -140,11 +142,18 @@ export function forjar(p, clase, hechos, jefes) {
   if (faltaForja(p, clase, hechos, jefes)) return null;
   const g = siguienteGrado(p, clase), f = FORJA[g];
   p.ecos -= f.ecos; p.materiales[CLASES[clase].material] -= f.piezas; p.armaduras[clase] = nivelGrado(p, clase) + 1;
+  for (const h of CLASES[clase].heroes) mejorar(p, h, g);
   return g;
 }
 // Al alistarse, todos los héroes de ese gremio se ponen su primera armadura
 export function alistar(p, clase) { if (nivelGrado(p, clase)) return false; p.armaduras[clase] = 1; estrenar(p, CLASES[clase].heroes); return true; }
 function estrenar(p, heroes) { for (const h of heroes) if (!vestido(p, h)) vestir(p, h, conjuntosDe(h)[0]); }
+// Recién forjado se lleva puesto: el de su arma de siempre (o su armadura de leyenda), si lo que llevaba era de un grado menor
+function mejorar(p, h, g) {
+  const v = vestido(p, h); if (v && GRADOS.indexOf(v.grado) >= GRADOS.indexOf(g)) return;
+  const l = conjuntosDe(h).filter(id => CONJUNTOS[id].grado === g), arma = armaDe(p, h), id = l.find(q => CONJUNTOS[q].de === h) || l.find(q => CONJUNTOS[q].arma === arma) || l[0];
+  if (id) vestir(p, h, id);
+}
 export function ganarMaterial(p, id, n) { p.materiales[id] = ent(p.materiales[id] + n, 9999); return p.materiales[id]; }
 
 // Entradas para MODELOS (modelos.js). Los golpes, medidos en cada clip (igual que los de los héroes del mismo estudio)

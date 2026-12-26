@@ -2,12 +2,28 @@
 const test = require('node:test'), assert = require('node:assert'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const cargar = f => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
 const todo = async () => [await cargar('historia.js'), await cargar('encargos.js'), await cargar('estado.js'), await cargar('cripta.js'), await cargar('gremios.js')];
-// Los tres contratos de un gremio, hablando con quien lo dirige
-const gremio = (G, p, c, n = 3) => { for (let i = 0; i < n; i++) { G.hablarMaestro(p, c); const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); } };
-
-test('una partida entera sigue la historia sin atascarse y en orden', async () => {
-  const [H, Q, S, C, G] = await todo(), p = S.crearPartida(), dicho = [];
-  for (let i = 0; i < 40 && !p.jefeDerrotado; i++) {
+// Lo que haría quien sigue la guía en el valle de los gremios, hasta que la historia le mande volver al reino. Devuelve sus pasos
+const valle = ([H, , , , G], p, c, heroe) => {
+  const A = p.armaduras, dicho = []; p.lugar = 'gremios'; delete p.sitios.gremios; p.sitios.reino = {};
+  for (let i = 0; i < 30; i++) {
+    const a = H.pasoActual(p); if (!a || a.paso.destino.tipo !== 'puerta') break;
+    const s = G.pasoValle(p, heroe, a.cap.entreno); assert.ok(s && s.texto.length > 5, a.cap.num); dicho.push(s.va);
+    if (s.va === 'armero' && H.hayQueDecidir(p) && (p.entreno || {}).C === 'salta') break;
+    if (s.va === 'maestro') G.hablarMaestro(p, c);
+    else if (s.va === 'nieve') { Object.assign(p.nieve, { visitada: true, hablada: true, almenaras: ['mudo', 'dientes', 'puerto'], jefe: true }); }
+    else if (s.va === 'armero') assert.ok(ARM.forjar(p, c, G.hechos(p, c), G.jefesVencidos(p)));
+    else if (p.gremios[c].activo) { const { pide } = G.contratoDe(p, c); G.avanzarContratos(p, pide.tipo); }
+    else { p.materiales[ARM.CLASES[c].material] += 8; p.ecos += 200; } // reunir lo que falta
+  }
+  p.lugar = 'reino'; p.sitios = { gremios: {} }; return dicho;
+};
+let ARM = null;
+const gremio = (G, p, c, n = 3) => { const libre = p.libre; p.libre = true; p.nieve.contada = true; for (let i = 0; i < n; i++) { G.hablarMaestro(p, c); const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); } p.libre = libre; };
+// Juega la historia entera por donde lleva la guía. salta: no vuelve a entrenar cuando se le pregunta
+async function jugar(salta) {
+  const T = await todo(), [H, Q, S, C, G] = T, p = S.crearPartida(), dicho = []; ARM = await cargar('armaduras.js');
+  for (let i = 0; i < 60 && !p.jefeDerrotado; i++) {
+    const g = H.hayQueDecidir(p); if (g) { H.decidir(p, g, salta ? 'salta' : 'va'); assert.strictEqual(H.hayQueDecidir(p), null); }
     const { cap, paso } = H.pasoActual(p), { tipo, id } = paso.destino;
     dicho.push(cap.num + ':' + tipo + (id ? '-' + id : ''));
     assert.ok(paso.texto(p).length > 5 && H.objetivo(p).capitulo.startsWith(cap.num));
@@ -19,22 +35,31 @@ test('una partida entera sigue la historia sin atascarse y en orden', async () =
     else if (tipo === 'forja') { p.ecos = 90; assert.ok(S.comprarMejora(p, 'vigor')); }
     else if (tipo === 'sello') { assert.ok(H.selloAbierto(p, id)); if (id === 'bosque') p.totems.resuelto = true; else if (id === 'cascada') p.resonancia.resuelto = true; else p.sellos[id] = true; }
     else if (tipo === 'guardian') p.sellos[id] = true; // vencer a su jefe enciende el Sello
-    else if (tipo === 'puerta') {
-      assert.ok(!H.cimaAbierta(p) && G.puertaAbierta(p));
-      if (p.lugar === 'reino' && !p.sitios.gremios) p.lugar = 'gremios';
-      else if (!p.armaduras.ligera) G.hablarMaestro(p, 'ligera');
-      else if (cap.num === 'II') { gremio(G, p, 'ligera', 1); p.lugar = 'reino'; p.sitios.gremios = {}; assert.strictEqual(G.estadoPuerta(p), 'hecho'); }
-      else { gremio(G, p, 'ligera', 2); assert.ok(H.cimaAbierta(p)); }
-    }
-    else if (tipo === 'cumbre') p.regiones.push('cumbre');
+    else if (tipo === 'puerta') { assert.ok(!H.cimaAbierta(p) && G.puertaAbierta(p)); const v = valle(T, p, 'ligera', 'arquera'); dicho.push(v.filter((x, i) => x !== v[i - 1]).join('>')); assert.ok(H.pasoActual(p).cap !== cap || H.hayQueDecidir(p), cap.num + ' no acaba'); }
+    else if (tipo === 'cumbre') { assert.ok(H.cimaAbierta(p)); p.regiones.push('cumbre'); }
     else p.jefeDerrotado = true;
   }
+  return { H, p, dicho };
+}
+
+test('una partida entera sigue la historia sin atascarse, en orden, y cada capítulo de entrenamiento da su grado', async () => {
+  const { H, p, dicho } = await jugar(false);
   assert.deepStrictEqual(dicho, ['I:vecino-curro', 'I:encargo-curro', 'I:vecino-curro', 'I:forja', 'I:sello-bosque', 'I:guardian-bosque',
-    'II:vecino-curro', 'II:puerta-gremios', 'II:puerta-gremios', 'II:puerta-gremios',
+    'II:vecino-curro', 'II:puerta-gremios', 'maestro>espesura>maestro',
     'III:vecino-rosario', 'III:encargo-rosario', 'III:vecino-rosario', 'III:vecino-rosario', 'III:encargo-ovejas', 'III:vecino-rosario', 'III:sello-cascada', 'III:guardian-cascada',
-    'IV:vecino-ermitano', 'IV:encargo-ermitano', 'IV:vecino-ermitano', 'IV:sello-bastion',
-    'V:vecino-ermitano', 'V:cripta', 'V:cripta', 'V:cripta', 'V:cripta', 'V:cripta', 'V:vecino-ermitano', 'VI:puerta-gremios', 'VII:cumbre', 'VII:jefe']);
-  assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+    'IV:puerta-gremios', 'maestro>nieve>maestro>armero',
+    'V:vecino-ermitano', 'V:encargo-ermitano', 'V:vecino-ermitano', 'V:sello-bastion',
+    'VI:puerta-gremios', 'maestro>claro>maestro>armero',
+    'VII:vecino-ermitano', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:vecino-ermitano',
+    'VIII:puerta-gremios', 'maestro>laberinto>maestro>espesura>armero', 'IX:cumbre', 'IX:jefe']);
+  assert.strictEqual(p.armaduras.ligera, 4); assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+});
+
+test('quien no quiere entrenar llega al final con la primera armadura, pero necesita la marca de un gremio', async () => {
+  const { H, p, dicho } = await jugar(true), N = await cargar('nivel.js');
+  assert.ok(!dicho.some(d => /^(IV|VI):/.test(d))); assert.ok(dicho.includes('VIII:puerta-gremios')); assert.strictEqual(p.armaduras.ligera, 1); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+  p.jefeDerrotado = false; assert.ok(N.dureza(p, 4).dano >= 4); assert.strictEqual(H.saltado(p).grado, 'C'); // y puede echarse atrás
+  H.decidir(p, 'C', 'va'); assert.strictEqual(H.pasoActual(p).cap.num, 'IV');
 });
 
 test('cada prueba duerme hasta que su vecino entrega lo que la despierta', async () => {
@@ -48,21 +73,21 @@ test('cada prueba duerme hasta que su vecino entrega lo que la despierta', async
 test('partidas anteriores a la historia: lo ya hecho cuenta y nada se atasca', async () => {
   const [H, , S, , G] = await todo(), con = f => { const p = S.crearPartida(); f(p); return S.deserializarPartida(S.serializarPartida(p)); };
   // los tres Sellos sin hacer ningún encargo: directo a la cumbre
-  assert.strictEqual(H.pasoActual(con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; })).cap.num, 'V');
+  assert.strictEqual(H.pasoActual(con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; })).cap.num, 'VI');
   // la Cripta ya hecha antes de que la pidiera el Ermitaño: solo queda contárselo
   const c = con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; Object.assign(p.cripta, { visitada: true, lamparas: [0, 1, 2], jefe: true }); });
-  assert.match(H.objetivo(c).texto, /Cuéntale al Ermitaño/); c.cripta.contada = true; assert.strictEqual(H.pasoActual(c).cap.num, 'VI');
-  // un gremio ya hecho antes de que tocara: el capítulo V se da por hecho y la cúpula se abre
-  gremio(G, c, 'mago'); assert.strictEqual(H.pasoActual(c).cap.num, 'VII'); assert.ok(H.cimaAbierta(S.deserializarPartida(S.serializarPartida(c))));
+  assert.match(H.objetivo(c).texto, /Cuéntale al Ermitaño/); c.cripta.contada = true; assert.strictEqual(H.pasoActual(c).cap.num, 'VIII');
+  // un gremio ya hecho antes de que tocara: queda forjar el grado A, o decir que no
+  gremio(G, c, 'mago'); assert.strictEqual(H.hayQueDecidir(c), 'A'); H.decidir(c, 'A', 'salta'); assert.strictEqual(H.pasoActual(c).cap.num, 'IX'); assert.ok(H.cimaAbierta(S.deserializarPartida(S.serializarPartida(c))));
   const s0 = con(p => gremio(G, p, 'mago')); assert.ok(!H.cimaAbierta(s0) && H.pasoActual(s0).cap.num === 'I', 'sin los Sellos no basta');
   // el Guardián vencido sin bajar: la historia acaba igual, y la Cripta espera en el diario
   const f = con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; p.jefeDerrotado = true; });
   assert.ok(H.cimaAbierta(f));
-  assert.strictEqual(H.pasoActual(f), null); assert.deepStrictEqual(H.diario(f).slice(0, 6).map(q => q.estado), ['hecho', 'hecho', 'hecho', 'hecho', 'actual', 'actual']);
+  assert.strictEqual(H.pasoActual(f), null); assert.deepStrictEqual(H.diario(f).map(q => q.estado), ['hecho', 'hecho', 'hecho', 'hecho', 'hecho', 'hecho', 'actual', 'actual', 'hecho']);
   // Sellos en otro orden: falta el del bosque, y el resto no se vuelve a pedir
   const b = con(p => { p.sellos.cascada = p.sellos.bastion = true; p.encargos.rosario = { estado: 'activo', n: 2, hechos: [] }; });
   assert.strictEqual(H.pasoActual(b).cap.num, 'I'); assert.deepStrictEqual(H.encargosAparte(b), ['rosario']);
-  b.sellos.bosque = true; assert.strictEqual(H.pasoActual(b).cap.num, 'V');
+  b.sellos.bosque = true; assert.strictEqual(H.pasoActual(b).cap.num, 'VI');
   // braseros a medias: se pueden terminar sin el ascua
   assert.ok(H.selloAbierto(con(p => { p.braseros.encendidos[0] = true; }), 'bastion'));
   // con la dragona ya vencida y el encargo de los lobos cobrado, solo falta contarlo
@@ -72,7 +97,7 @@ test('partidas anteriores a la historia: lo ya hecho cuenta y nada se atasca', a
 
 test('el diario no desvela lo que falta', async () => {
   const [H, , S] = await todo(), p = S.crearPartida(), l = H.diario(p);
-  assert.deepStrictEqual(l.map(c => c.estado), ['actual', 'oculto', 'oculto', 'oculto', 'oculto', 'oculto', 'oculto']);
+  assert.deepStrictEqual(l.map(c => c.estado), ['actual', ...Array(8).fill('oculto')]);
   assert.ok(l[0].pasos.length === 1 && l[0].pasos[0].actual && l[1].nombre === '¿?' && !l[1].intro);
   assert.ok(H.opcionales(p, 5).every(o => !o.hecho) && !H.opcionales(p, 5).some(o => /Gremios/.test(o.texto)));
 });
@@ -88,5 +113,6 @@ test('la puerta de piedra: apagada hasta el primer Sello, y quien ya la cruzó n
   // quien ya iba por los lobos o por el tercer Sello no vuelve atrás
   assert.strictEqual(H.pasoActual(con(p => { p.sellos.bosque = true; p.encargos.rosario.estado = 'activo'; })).cap.num, 'III');
   assert.strictEqual(H.pasoActual(con(p => { p.sellos.bosque = p.sellos.cascada = true; })).cap.num, 'IV');
+  assert.strictEqual(H.pasoActual(con(p => { p.sellos.bosque = p.sellos.cascada = true; p.encargos.ermitano.estado = 'activo'; })).cap.num, 'V', 'quien ya iba a por la dragona sigue con ella');
   for (const k of [1, 2, 3]) assert.ok(G.DICHOS_PUERTA.sellos[k]);
 });

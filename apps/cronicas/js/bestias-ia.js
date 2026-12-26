@@ -81,6 +81,7 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (otro) break;
       if (J && J.truco === 'carga' && dist > 8 && dist < 22 && !(e.tSalto > 0)) { embestir(G, e, cara, dist); break; }
       if (J && J.truco === 'lluvia' && rabia && !(e.tSalto > 0)) { pasar(e, 'lluvia'); e.rocas = 0; e.tSalto = 13; clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.15, velocidad: 0.9 }); if (G.audio) G.audio.rugido(); break; }
+      if (J && J.truco === 'ventisca' && !(e.tSalto > 0) && e.vida < e.vidaMax * 0.92 && G.al.ventisca) { pasar(e, 'ventisca'); e.tSalto = rabia ? 19 : 26; e.dura = G.al.ventisca(e); clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.2, velocidad: 0.8 }); if (G.audio) G.audio.rugido(); if (G.al.golpeJefe) G.al.golpeJefe('rugido'); break; }
       if (def.salto && !(e.tSalto > 0) && dist > 4.5 && dist < 10) { saltar(G, e, jp, cara); break; }
       if (dist < def.rango * 1.05 || (dist < def.especial.alcance * 0.8 && ((e.turno || 0) + 1) % def.especial.cada === 0)) {
         e.turno = (e.turno || 0) + 1;
@@ -137,6 +138,11 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (e.tEstado > 4.2) descanso(e, 1.2);
       break;
     }
+    case 'ventisca': // quieto mientras sopla: quien se atreva a dejar el fuego, puede pegarle
+      G._girarHacia(e, cara, dt, 2); if (e.tEstado > 3) clip(e, 'Idle', { fundido: 0.4 });
+      if (Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 1.5, e.pos.z, { color: J.color, vel: 5, subida: 1, vida: 1.1, tam: 0.35, dispersion: 2 });
+      if (e.tEstado > e.dura) descanso(e, 1.4);
+      break;
     case 'llama': // a salvo mientras quede en pie alguno de los que ha llamado
       G._girarHacia(e, cara, dt, 3); clip(e, 'Idle', { fundido: 0.4 });
       if (Math.random() < dt * 30) G.vfx.emitir(e.pos.x, e.pos.y + 1.6, e.pos.z, { color: J.color, vel: 0.8, subida: 1.6, vida: 1, tam: 0.3, dispersion: 1.6 });

@@ -116,7 +116,7 @@ export function diarioCripta(p) {
   return { icono: '⚰️', texto: c.jefe ? `${NOMBRE}: Orvan descansa${p.reliquias.includes('caliz') ? '' : '. Su cámara del tesoro sigue cerrada'}` : `${NOMBRE}, abierta en el Bastión tras caer Gromak: lámparas encendidas ${c.lamparas.length}/${LAMPARAS.length}`, hecho: c.jefe && p.reliquias.includes('caliz') };
 }
 
-// --- El Ermitaño y la Cripta (capítulo V de historia.js) -------------------
+// --- El Ermitaño y la Cripta (capítulo VII de historia.js) -------------------
 // 'cerrado' | 'pedir' (te manda bajar) | 'buscar' | 'volver' (Orvan ya descansa) | 'hecho'
 export function estadoCripta(p) {
   const c = p.cripta;

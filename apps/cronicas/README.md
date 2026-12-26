@@ -44,6 +44,8 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 **Directo al Valle de los Gremios:** `apps/cronicas/?gremios`, también con su propia partida.
 
+**Directo a Sierra Callada (la nieve):** `apps/cronicas/?nieve`, igual.
+
 ## Controles
 
 | Tecla | Acción |
@@ -185,7 +187,7 @@ etiquetas `apple-mobile-web-app-*`.
 - **Animales pacíficos**: ciervas, corzos, zorros, conejos, liebres, ardillas, nutrias, rebecos y las ovejas del molino. Son
   POIs `wildlife` del Blueprint (`mundo/cronicas-umbral-roto.blueprint.json`) y los mueve el motor (`js/animales.js` de la raíz):
   para poner más basta con otro POI. Huyen de quien se acerca, antes si corre o va a caballo; las ovejas no. No se les puede herir.
-- **Brasa, la última dragona** (capítulo IV, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
+- **Brasa, la última dragona** (capítulo V, cubil al sureste): duerme hasta que te acercas. En el suelo muerde de cerca y escupe
   fuego de lejos; cada tres ataques despega, vuela en círculos lanzando bolas de fuego (allí solo llega la Lanza) y cae en
   picado, tras lo que queda expuesta casi 3 s. Por debajo de media vida va más deprisa. Si te alejas, vuelve a su cubil y se
   cura. No reaparece, y deja la **Escama de Brasa** (−10 % de daño recibido).
@@ -227,7 +229,7 @@ Los cuatro encuentran una **esquirla** del Sello Mayor y la siguen hasta la Ciud
 - **Los demás se unen con cada Sello:** Aelis en el bosque, Lyra en el lago y Zuri en el Bastión. Donde tocaría el héroe elegido aparece Darian
   (`encuentroEn`), así que con los tres Sellos siempre están los cuatro. Esperan junto a la hoguera de la plaza, comentan cómo va la historia y
   se les puede dar el relevo. No pelean a tu lado.
-- **Se juntan en la hoguera del Ermitaño** al ir a verlo en el capítulo V (escena `cuatro`). Desde entonces las habilidades vuelven un 15 % antes.
+- **Se juntan en la hoguera del Ermitaño** al ir a verlo en el capítulo VII (escena `cuatro`). Desde entonces las habilidades vuelven un 15 % antes.
 - **Las habilidades** las despierta la esquirla: la primera en el prólogo, la segunda con el primer Sello y la tercera con el tercero. Los botones
   de las que faltan no salen, y el de la recién aprendida brilla hasta que se usa. El primer contrato de un gremio da a sus héroes un 20 % más de
   daño con ellas.
@@ -241,17 +243,27 @@ puerta) sigue con la historia sin quedarse atascado.
 
 ## La historia (`js/historia.js`, `js/guia.js`)
 
-Los encargos de los vecinos y la misión principal son una sola historia, en siete capítulos que van en orden:
+Los encargos de los vecinos y la misión principal son una sola historia, en nueve capítulos que van en orden:
 
 | Capítulo | Pasos |
 |---|---|
 | I · El pan del valle | Curro y sus sacos → **Runa de Savia** → primera mejora en la forja → los tótems → **Raigón** → Sello del Bosque |
 | II · La puerta de piedra | Curro cuenta adónde lleva la puerta que ha encendido el Sello → cruzarla → alistarse → **el primer contrato** de un gremio, con su armadura |
 | III · La canción del agua | Rosario: los lobos y después las ovejas (con Trufa) → **Canción del Agua** → los cristales → **Ondina** → Sello de la Cascada |
-| IV · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
-| V · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
-| VI · Lo que callan los gremios | Volver al valle: los tres contratos de un gremio, con su señor → **la marca del gremio**, que abre la cúpula de la cumbre |
-| VII · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+| IV · El invierno de los Doce ⚒️ | De vuelta al valle: el maestro manda a **Sierra Callada** → Sabina, tres almenaras y **Cryon** → se forja el **grado C** |
+| V · El fuego del juramento | El Ermitaño y la dragona Brasa → **Ascua del Juramento** → **Gromak** → Sello del Bastión |
+| VI · Los que no volvieron ⚒️ | El segundo contrato del gremio, para dar descanso a uno de los suyos → el **grado B** |
+| VII · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
+| VIII · Lo que callan los gremios ⚒️ | El tercer contrato, con el señor del gremio → **la marca**, que abre la cúpula de la cumbre → el **grado A** |
+| IX · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+
+**Los capítulos ⚒️ son de entrenamiento** (`entreno` en `CAPITULOS`): cada grado de armadura llega con uno, después de una prueba que ha
+costado. Al empezarlo se pregunta (`_preguntarEntreno` en `js/aventura.js`) si se vuelve al valle o se sigue con lo puesto, y la respuesta se guarda en
+`partida.entreno` (`{ C: 'va' | 'salta' }`). Quien lo salta puede retomarlo desde el diario. Solo la marca del capítulo VIII es obligatoria.
+
+**La dureza por grado** (`js/nivel.js`): `PIDE` dice qué grado pide cada zona de cada mapa. Por debajo, los enemigos aguantan y pegan más: con un
+grado de menos, ×1,6 de vida y ×1,9 de daño; con dos, ×2,2 y ×3; con tres o más, ×3 y ×4,5. Lo avisan el título de la zona (☠), el Ermitaño y lo que se lee al
+caer. Con el grado que toca, el juego es como siempre. En `?cripta` y en la partida `libre` no se aplica.
 
 - La prueba de cada Sello duerme tras una cortina de runas hasta que el vecino entrega lo que la despierta (`selloAbierto`,
   `premio` en `encargos.js`). Al tocarla antes, dice a quién hay que ver. El resto del mapa se puede explorar sin orden.
@@ -260,7 +272,7 @@ Los encargos de los vecinos y la misión principal son una sola historia, en sie
 - El capítulo y el paso **no se guardan**: se deducen de la partida (`pasoActual`). En una partida anterior, un Sello que ya
   brilla da por hecho su capítulo, y los encargos que quedaran son opcionales.
 - El Arco se abre con el tercer Sello, pero la cúpula de la cumbre solo deja pasar con los tres Sellos y la marca de un gremio
-  (`cimaAbierta`): vale cualquiera de los tres, y también si se ganó antes de llegar al capítulo VI. La Cripta no es obligatoria: quien
+  (`cimaAbierta`): vale cualquiera de los tres, y también si se ganó antes de llegar al capítulo VIII. La Cripta no es obligatoria: quien
   venza al Guardián sin bajar la encuentra abierta en el diario (`aparte`). Una partida ya terminada sigue terminada.
 - Cada gremio cuyo señor se vence cuenta un secreto del Guardián Colosal que ayuda en el combate final (`SECRETOS` y `ayudas`, en
   `js/gremios.js`): el Yunque, +20 % de daño; el Halcón, avisos un 25 % más largos; el Velo, dos Cristales de Enlace en vez de tres.
@@ -268,7 +280,7 @@ Los encargos de los vecinos y la misión principal son una sola historia, en sie
   `js/gremios.js`; `sincronizarPuerta` en `js/mundo.js`) y se enciende en la escena del capítulo II. Rosario no pide nada hasta que se lleva la
   armadura de un gremio (`trasGremio`, `conGremio`). Al llegar al valle, una escena dice dónde se está y llama quien dirige el gremio del héroe
   (`escenaLlegada`); allí, en cuanto la historia sigue en el reino, la guía lleva de vuelta a la puerta (`_paso` en `js/expedicion.js`).
-- Los capítulos II y VI acaban en el otro mapa: `partida.porVer` recuerda que la escena del siguiente está por ver, y se ve al volver al reino.
+- Los capítulos II, IV, VI y VIII acaban en el otro mapa: `partida.verCap` recuerda que la escena del siguiente está por ver, y se ve al volver al reino.
 - Para añadir un paso: una entrada `{ texto, destino, hecho }` en `CAPITULOS` y, si el `destino` es de un tipo nuevo, su sitio
   en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
 - Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
@@ -293,7 +305,7 @@ Las pruebas de los tres Sellos despiertan a un jefe, y el Sello brilla al vencer
 
 ## La Cripta de los Doce (`js/cripta.js`, `js/cripta-escena.js`)
 
-Mazmorra de dos pisos, hecha con el generador del motor. Es el capítulo V: el Ermitaño manda bajar, y a él se le cuenta el final
+Mazmorra de dos pisos, hecha con el generador del motor. Es el capítulo VII: el Ermitaño manda bajar, y a él se le cuenta el final
 (`estadoCripta`, `DICHOS_CRIPTA`). Su puerta está en el Bastión, junto a las ruinas, con un velo de runas que se deshace al vencer a
 Gromak.
 
@@ -319,7 +331,7 @@ hace otro con las opciones del POI `cripta_doce`, pero mueve las salas de sitio:
 ## El Valle de los Gremios (`js/regiones.js`, `js/expedicion.js`)
 
 Segundo mapa del juego (896 m), al que se cruza por la puerta que hay fuera de la Ciudadela. Tiene tres aldeas, una para cada manera
-de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer. En la historia son los capítulos II (la primera armadura) y VI: los gremios
+de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer. En la historia son los capítulos II (la primera armadura), IV, VI y VIII (los siguientes grados): los gremios
 armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha despertado lo que enterraron. Se puede volver cuando se quiera desde el primer Sello:
 
 | Aldea | Gremio y héroes | Maestro | Material | Señor |
@@ -329,10 +341,20 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
 - **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D, y todos los héroes de ese gremio se lo ponen; los demás los forja el
-  armero con ecos y material, y cada uno pide un contrato más. El SR pide además los tres señores vencidos. Lo que mejora cada grado
+  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y el C pide además la lección de la nieve. Lo recién forjado se lleva puesto. El SR pide además los tres señores vencidos. Lo que mejora cada grado
   depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.
 - **Viajar recarga la página**: dos mundos a la vez no caben en la memoria de una tableta. `partida.lugar` dice en qué mapa estás y
   `partida.sitios` guarda lo de los demás (posición, hogueras, marca y zonas vistas).
+
+### Sierra Callada (`js/nieve.js`, `js/nieve-escena.js`)
+
+Tercer mapa (640 m), al que se cruza por la puerta blanca del valle cuando el maestro del gremio lo manda. Es la lección del grado C:
+
+- **El frío** (`FRIO` y `enfriar`): sube al raso, más de noche, y baja junto a las hogueras y las almenaras encendidas. Correr y pelear lo frenan y un
+  vial lo quita casi del todo. Con la barra ❄ llena se pierde vida. Vencido Cryon, el héroe queda `curtido` y apenas lo nota.
+- **Tres almenaras** (`ALMENARAS`): cada una se enciende cuando no queda ningún enemigo a menos de 26 m. Con las tres se deshace la cortina del Glaciar.
+- **Cryon** alza una ventisca de la que solo salva una pira encendida, que al acabar queda apagada un rato. Mientras sopla no se mueve, y se le puede pegar.
+- `ModoNieve` hereda de `ModoRegion`. Otro mapa con reglas propias se hace igual y se apunta en `js/main.js`. Pruebas: `test/nieve.test.js`.
 
 ### Ampliarlo
 
@@ -501,7 +523,9 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
-| `historia.js` | Los siete capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `nivel.js` | Qué grado de armadura pide cada zona y cuánto más duro es ir con menos. Lógica pura (`test/nieve.test.js`) |
+| `nieve.js`, `nieve-escena.js` | Sierra Callada: reglas (lógica pura) y escena |
+| `historia.js` | Los nueve capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |
 | `apagadas.js` | Lo que se ve y se toca de esas seis: losas, leña, piedras, fuegos fatuos, oleadas y columnas de luz |

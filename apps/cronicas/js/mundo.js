@@ -54,7 +54,7 @@ export { RELIQUIAS };
 
 const NOTAS_RES = [0, 2, 4];
 
-function matStd(c, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8, metalness: 0.1 }, extra || {})); }
+export function matStd(c, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8, metalness: 0.1 }, extra || {})); }
 
 export class MundoAventura {
   constructor(o) {
@@ -426,13 +426,16 @@ export class MundoAventura {
     return abiertos;
   }
 
+  // El remolino de un portal del mapa: su función para encenderlo o apagarlo
+  _portal(q) { let f = null; this.scene.traverse(o => { if (o.userData.elId === q.el.id) o.traverse(h => { if (h.userData.encender) f = h.userData.encender; }); }); return f; }
+
   // La puerta de piedra (gremios.js): sin remolino y tras una cortina hasta el primer Sello. `espera`: segundos, para que se vea caer en su escena
   sincronizarPuerta(partida, espera = 0) {
     const q = this.poi('puerta_gremios'), abierta = puertaAbierta(partida); if (!q) return;
     if (!abierta && !this.veloPuerta) this.veloPuerta = { b: this.vfx.barreraCilindro(new THREE.Vector3(q.x, q.y - 1.5, q.z), 3.8, 9, '#8fdcff'), x: q.x, z: q.z, r: 3.8 };
     else if (abierta && this.veloPuerta) { this.vfx.disolverBarrera(this.veloPuerta.b, espera); this.veloPuerta = null; }
     if (abierta === this._puertaViva) return;
-    let portal = null; this.scene.traverse(o => { if (o.userData.elId === q.el.id) o.traverse(h => { if (h.userData.encender) portal = h.userData.encender; }); });
+    const portal = this._portal(q);
     if (!portal) return;
     this._puertaViva = abierta; this._enciende = espera > 0 ? { t: espera + 0.6, portal } : null;
     if (!(espera > 0)) portal(abierta, true);

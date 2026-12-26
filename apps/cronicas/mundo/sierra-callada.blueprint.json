@@ -1,0 +1,1017 @@
+{
+ "name": "Sierra Callada",
+ "size": 640,
+ "res": 257,
+ "biome": "nevado",
+ "skyboxPreset": "dynamic_day",
+ "rockStyle": "snowy",
+ "atmosphere": {
+  "timeOfDay": 10.5,
+  "sunAzimuth": 130,
+  "exposure": 1,
+  "sunIntensity": 1.15,
+  "ambientLight": 1.1,
+  "fogDensity": 0.16,
+  "clouds": 0.75,
+  "weather": "snow",
+  "weatherIntensity": 0.45,
+  "wind": 0.4
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 77,
+  "reliefScale": 1.3,
+  "zones": [
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -320,
+      -60,
+      30
+     ],
+     [
+      -300,
+      -210,
+      52
+     ],
+     [
+      -190,
+      -300,
+      60
+     ],
+     [
+      -60,
+      -310,
+      46
+     ]
+    ],
+    "width": 110,
+    "profile": "sharp",
+    "irregular": 0.3
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      190,
+      -310,
+      50
+     ],
+     [
+      290,
+      -230,
+      58
+     ],
+     [
+      310,
+      -90,
+      44
+     ],
+     [
+      315,
+      40,
+      26
+     ]
+    ],
+    "width": 105,
+    "profile": "sharp",
+    "irregular": 0.3
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -315,
+      150,
+      20
+     ],
+     [
+      -240,
+      270,
+      30
+     ],
+     [
+      -110,
+      315,
+      22
+     ]
+    ],
+    "width": 80,
+    "profile": "round",
+    "irregular": 0.3
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      110,
+      315,
+      20
+     ],
+     [
+      230,
+      275,
+      30
+     ],
+     [
+      315,
+      170,
+      22
+     ]
+    ],
+    "width": 80,
+    "profile": "round",
+    "irregular": 0.3
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      2,
+      -196,
+      24
+     ],
+     [
+      -8,
+      -236,
+      36
+     ],
+     [
+      14,
+      -284,
+      42
+     ],
+     [
+      60,
+      -302,
+      46
+     ],
+     [
+      106,
+      -284,
+      42
+     ],
+     [
+      128,
+      -236,
+      36
+     ],
+     [
+      118,
+      -196,
+      24
+     ]
+    ],
+    "width": 44,
+    "profile": "cliff",
+    "irregular": 0.25
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 60,
+     "z": -236
+    },
+    "radius": 38
+   },
+   {
+    "mode": "plateau",
+    "pos": {
+     "x": 205,
+     "z": 10
+    },
+    "radius": 46,
+    "height": 15,
+    "talud": 0.7,
+    "irregular": 0.15
+   },
+   {
+    "mode": "ramp",
+    "pos": {
+     "x": 128,
+     "z": 52
+    },
+    "to": {
+     "x": 186,
+     "z": 20
+    },
+    "width": 15
+   },
+   {
+    "mode": "plateau",
+    "pos": {
+     "x": -165,
+     "z": -160
+    },
+    "radius": 44,
+    "height": 18,
+    "talud": 0.75,
+    "irregular": 0.15
+   },
+   {
+    "mode": "ramp",
+    "pos": {
+     "x": -92,
+     "z": -98
+    },
+    "to": {
+     "x": -155,
+     "z": -150
+    },
+    "width": 17
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -200,
+     "z": 70
+    },
+    "radius": 60,
+    "height": 7
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 80,
+     "z": 170
+    },
+    "radius": 50,
+    "height": 8
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -80,
+     "z": 190
+    },
+    "radius": 48,
+    "height": 7
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 0,
+     "z": 176
+    },
+    "radius": 36
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -200,
+     "z": 66
+    },
+    "radius": 18
+   }
+  ]
+ },
+ "pois": [
+  {
+   "id": "llegada",
+   "type": "spawn",
+   "pos": {
+    "x": 0,
+    "z": 252
+   },
+   "scale": 1,
+   "rotation": 180
+  },
+  {
+   "id": "puerta_valle",
+   "type": "portal",
+   "pos": {
+    "x": 0,
+    "z": 268
+   },
+   "scale": 1,
+   "rotation": 180
+  },
+  {
+   "exact": true,
+   "id": "hoguera_refugio",
+   "type": "campfire",
+   "pos": {
+    "x": 0,
+    "z": 176
+   },
+   "scale": 1,
+   "rotation": -180
+  },
+  {
+   "style": "frontier",
+   "id": "refugio",
+   "type": "house",
+   "pos": {
+    "x": -22,
+    "z": 166
+   },
+   "scale": 1.1,
+   "rotation": 70
+  },
+  {
+   "style": "frontier",
+   "id": "cabana_1",
+   "type": "house",
+   "pos": {
+    "x": 22,
+    "z": 160
+   },
+   "scale": 1,
+   "rotation": -60
+  },
+  {
+   "style": "frontier",
+   "id": "cabana_2",
+   "type": "house",
+   "pos": {
+    "x": 18,
+    "z": 194
+   },
+   "scale": 1,
+   "rotation": -130
+  },
+  {
+   "kind": "empalizada",
+   "length": 18,
+   "id": "empalizada_1",
+   "type": "structure",
+   "pos": {
+    "x": -30,
+    "z": 142
+   },
+   "scale": 1,
+   "rotation": 20,
+   "props": {
+    "estructura": "empalizada",
+    "largo": 18,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 323
+   }
+  },
+  {
+   "kind": "empalizada",
+   "length": 18,
+   "id": "empalizada_2",
+   "type": "structure",
+   "pos": {
+    "x": 32,
+    "z": 138
+   },
+   "scale": 1,
+   "rotation": -20,
+   "props": {
+    "estructura": "empalizada",
+    "largo": 18,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 360
+   }
+  },
+  {
+   "style": "guardian",
+   "id": "refugio_hito",
+   "type": "totem",
+   "pos": {
+    "x": -9,
+    "z": 146
+   },
+   "scale": 0.6,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "waterDepth": 2,
+   "props": {
+    "congelada": true
+   },
+   "id": "espejo",
+   "type": "lake",
+   "pos": {
+    "x": -10,
+    "z": 28
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "id": "hoguera_espejo",
+   "type": "campfire",
+   "pos": {
+    "x": 62,
+    "z": 84
+   },
+   "scale": 1,
+   "rotation": -143.57
+  },
+  {
+   "id": "doce_huellas",
+   "type": "stone_circle",
+   "pos": {
+    "x": -92,
+    "z": 96
+   },
+   "scale": 1.1,
+   "rotation": 136.22
+  },
+  {
+   "style": "granite",
+   "props": {
+    "roca": "granito",
+    "forma": "pared",
+    "piedra": "auto",
+    "tam": 1.6,
+    "derrubio": 0.6,
+    "hundir": 0.25,
+    "semilla": 545
+   },
+   "id": "dientes_1",
+   "type": "outcrop",
+   "pos": {
+    "x": 150,
+    "z": -20
+   },
+   "scale": 1,
+   "rotation": -60
+  },
+  {
+   "style": "granite",
+   "props": {
+    "roca": "granito",
+    "forma": "pared",
+    "piedra": "auto",
+    "tam": 1.1,
+    "derrubio": 0.4,
+    "hundir": 0.25,
+    "semilla": 582
+   },
+   "id": "dientes_2",
+   "type": "outcrop",
+   "pos": {
+    "x": 222,
+    "z": -14
+   },
+   "scale": 1,
+   "rotation": 200
+  },
+  {
+   "style": "arco_roto",
+   "id": "dientes_ruina",
+   "type": "ruin",
+   "pos": {
+    "x": 216.03,
+    "z": 29.63
+   },
+   "scale": 1,
+   "rotation": -60
+  },
+  {
+   "id": "mudo_ruina",
+   "type": "ruin",
+   "pos": {
+    "x": -222,
+    "z": 82
+   },
+   "scale": 1,
+   "rotation": 120
+  },
+  {
+   "style": "granite",
+   "props": {
+    "roca": "granito",
+    "forma": "pared",
+    "piedra": "auto",
+    "tam": 1,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 693
+   },
+   "id": "yeti_roca",
+   "type": "outcrop",
+   "pos": {
+    "x": -150,
+    "z": -186
+   },
+   "scale": 1,
+   "rotation": 10
+  },
+  {
+   "id": "yeti_torre",
+   "type": "watchtower",
+   "pos": {
+    "x": -182,
+    "z": -164
+   },
+   "scale": 1,
+   "rotation": 40
+  },
+  {
+   "id": "hoguera_puerto",
+   "type": "campfire",
+   "pos": {
+    "x": -58,
+    "z": -96
+   },
+   "scale": 1,
+   "rotation": 31.14
+  },
+  {
+   "id": "hoguera_glaciar",
+   "type": "campfire",
+   "pos": {
+    "x": 68,
+    "z": -152
+   },
+   "scale": 1,
+   "rotation": -24.1
+  },
+  {
+   "style": "fortaleza",
+   "id": "glaciar_puerta",
+   "type": "gate",
+   "pos": {
+    "x": 60,
+    "z": -178
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "modoApertura": "abierta",
+    "abierta": true
+   }
+  },
+  {
+   "id": "glaciar_cristal_1",
+   "type": "crystals",
+   "pos": {
+    "x": 26,
+    "z": -262
+   },
+   "scale": 1,
+   "rotation": 30
+  },
+  {
+   "id": "glaciar_cristal_2",
+   "type": "crystals",
+   "pos": {
+    "x": 96,
+    "z": -260
+   },
+   "scale": 1,
+   "rotation": -30
+  },
+  {
+   "id": "glaciar_estatua_1",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 40,
+    "z": -268
+   },
+   "scale": 1,
+   "rotation": 10
+  },
+  {
+   "id": "glaciar_estatua_2",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 80,
+    "z": -268
+   },
+   "scale": 1,
+   "rotation": -10
+  },
+  {
+   "radius": 36,
+   "density": 0.6,
+   "id": "bosque_mudo_1",
+   "type": "forest",
+   "pos": {
+    "x": -172,
+    "z": 104
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 36,
+   "density": 0.6,
+   "id": "bosque_mudo_2",
+   "type": "forest",
+   "pos": {
+    "x": -232,
+    "z": 36
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 30,
+   "density": 0.55,
+   "id": "bosque_mudo_3",
+   "type": "forest",
+   "pos": {
+    "x": -168,
+    "z": 26
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 30,
+   "density": 0.4,
+   "id": "bosque_4",
+   "type": "forest",
+   "pos": {
+    "x": -100,
+    "z": -20
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.45,
+   "id": "bosque_5",
+   "type": "forest",
+   "pos": {
+    "x": 90,
+    "z": -60
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 38,
+   "density": 0.5,
+   "id": "bosque_6",
+   "type": "forest",
+   "pos": {
+    "x": 120,
+    "z": 130
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 36,
+   "density": 0.5,
+   "id": "bosque_7",
+   "type": "forest",
+   "pos": {
+    "x": -70,
+    "z": 232
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.5,
+   "id": "bosque_8",
+   "type": "forest",
+   "pos": {
+    "x": 80,
+    "z": 236
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 28,
+   "density": 0.4,
+   "id": "bosque_9",
+   "type": "forest",
+   "pos": {
+    "x": -40,
+    "z": -170
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 40,
+   "density": 0.5,
+   "id": "bosque_10",
+   "type": "forest",
+   "pos": {
+    "x": -250,
+    "z": 160
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "density": 0.5,
+   "id": "bosque_11",
+   "type": "forest",
+   "pos": {
+    "x": 190,
+    "z": 180
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 42,
+   "density": 0.45,
+   "id": "bosque_12",
+   "type": "forest",
+   "pos": {
+    "x": 170,
+    "z": -150
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 30,
+   "density": 0.45,
+   "id": "bosque_13",
+   "type": "forest",
+   "pos": {
+    "x": -120,
+    "z": -60
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 36,
+   "density": 0.5,
+   "id": "bosque_14",
+   "type": "forest",
+   "pos": {
+    "x": -150,
+    "z": 180
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "species": "ibex",
+   "count": 4,
+   "radius": 14,
+   "id": "cabras",
+   "type": "wildlife",
+   "pos": {
+    "x": 120,
+    "z": 84
+   },
+   "scale": 1,
+   "seed": 1544,
+   "exact": true
+  },
+  {
+   "species": "rabbit",
+   "count": 3,
+   "radius": 9,
+   "id": "liebres",
+   "type": "wildlife",
+   "pos": {
+    "x": -40,
+    "z": 130
+   },
+   "scale": 1,
+   "seed": 1581,
+   "exact": true
+  },
+  {
+   "species": "birds",
+   "id": "aves",
+   "type": "wildlife",
+   "pos": {
+    "x": 0,
+    "z": 60
+   },
+   "scale": 1,
+   "rotation": -180
+  }
+ ],
+ "paint": [
+  {
+   "material": "snow",
+   "vegetation": "none",
+   "area": [
+    [
+     -320,
+     -320
+    ],
+    [
+     320,
+     -320
+    ],
+    [
+     320,
+     320
+    ],
+    [
+     -320,
+     320
+    ]
+   ],
+   "soft": 0
+  },
+  {
+   "material": "gravel",
+   "vegetation": "none",
+   "pos": {
+    "x": 0,
+    "z": 176
+   },
+   "radius": 14,
+   "soft": 6
+  },
+  {
+   "material": "ice",
+   "vegetation": "none",
+   "pos": {
+    "x": 60,
+    "z": -236
+   },
+   "radius": 30,
+   "soft": 10
+  }
+ ],
+ "mapEdge": "mountains",
+ "edgeTrees": 0.5,
+ "grassDensity": 0,
+ "wildPlants": 0,
+ "cameras": {
+  "hero": {
+   "pos": [
+    0,
+    40,
+    300
+   ],
+   "target": [
+    0,
+    6,
+    60
+   ]
+  }
+ },
+ "paths": [
+  {
+   "id": "c_43",
+   "name": "Entrada",
+   "style": "tierra",
+   "width": 4,
+   "points": [
+    {
+     "x": 0,
+     "z": 264
+    },
+    {
+     "x": 0,
+     "z": 225
+    },
+    {
+     "x": 0,
+     "z": 186
+    }
+   ]
+  },
+  {
+   "id": "c_44",
+   "name": "Senda del Espejo",
+   "style": "tierra",
+   "width": 3.4,
+   "points": [
+    {
+     "x": 0,
+     "z": 168
+    },
+    {
+     "x": 50,
+     "z": 72
+    }
+   ]
+  },
+  {
+   "id": "c_45",
+   "name": "Senda de los Dientes",
+   "style": "grava",
+   "width": 3.4,
+   "points": [
+    {
+     "x": 50,
+     "z": 72
+    },
+    {
+     "x": 90,
+     "z": 66
+    },
+    {
+     "x": 128,
+     "z": 52
+    },
+    {
+     "x": 186,
+     "z": 20
+    }
+   ]
+  },
+  {
+   "id": "c_46",
+   "name": "Senda del Bosque Mudo",
+   "style": "tierra",
+   "width": 3.2,
+   "points": [
+    {
+     "x": -6,
+     "z": 170
+    },
+    {
+     "x": -155.5,
+     "z": 94.3
+    },
+    {
+     "x": -190,
+     "z": 70
+    }
+   ]
+  },
+  {
+   "id": "c_47",
+   "name": "Senda del Puerto",
+   "style": "grava",
+   "width": 3.2,
+   "points": [
+    {
+     "x": 50,
+     "z": 72
+    },
+    {
+     "x": 47.4,
+     "z": 41.5
+    },
+    {
+     "x": 35.7,
+     "z": -2.8
+    },
+    {
+     "x": -5,
+     "z": -45.4
+    },
+    {
+     "x": -60,
+     "z": -88
+    }
+   ]
+  },
+  {
+   "id": "c_48",
+   "name": "Subida del Puerto",
+   "style": "grava",
+   "width": 3.4,
+   "points": [
+    {
+     "x": -60,
+     "z": -88
+    },
+    {
+     "x": -98,
+     "z": -104
+    },
+    {
+     "x": -146,
+     "z": -142
+    }
+   ]
+  },
+  {
+   "id": "c_49",
+   "name": "Senda del Glaciar",
+   "style": "grava",
+   "width": 3.6,
+   "points": [
+    {
+     "x": -50,
+     "z": -90
+    },
+    {
+     "x": -4,
+     "z": -126
+    },
+    {
+     "x": 42,
+     "z": -152
+    },
+    {
+     "x": 60,
+     "z": -176
+    },
+    {
+     "x": 60,
+     "z": -206
+    }
+   ]
+  }
+ ]
+}

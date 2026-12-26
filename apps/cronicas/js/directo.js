@@ -1,10 +1,11 @@
-// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce) y ?gremios (al Valle de los Gremios).
+// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce), ?gremios (al Valle de los Gremios) y ?nieve (a Sierra Callada).
 // El juego es el mismo, pero empieza allí con una partida ya avanzada. Se guarda aparte: la partida de verdad del jugador ni se
 // lee ni se toca.
 import { CLAVE_GUARDADO, SELLOS, MEJORAS, crearPartida } from './estado.js';
 import { JEFES } from './jefes.js';
+import { CLASES, alistar } from './armaduras.js';
 
-export const DIRECTOS = { cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios } };
+export const DIRECTOS = { cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios }, nieve: { boton: 'Subir a Sierra Callada', partida: partidaNieve } };
 export const directoDe = consulta => { const q = new URLSearchParams(consulta); return Object.keys(DIRECTOS).find(k => q.has(k)) || null; };
 export const claveGuardado = directo => (directo ? CLAVE_GUARDADO + '.' + directo : CLAVE_GUARDADO);
 
@@ -13,6 +14,13 @@ export function partidaGremios() {
   const p = crearPartida();
   p.lugar = 'gremios'; p.libre = true; // los cuatro héroes, con todo aprendido
   for (const k of Object.keys(MEJORAS)) p.mejoras[k] = 1;
+  return p;
+}
+
+// Con el primer contrato de los tres gremios cumplido, a falta de la lección del frío
+export function partidaNieve() {
+  const p = partidaGremios(); p.lugar = 'nieve'; p.nieve.pedida = true;
+  for (const c of Object.keys(CLASES)) { alistar(p, c); p.gremios[c].hechos = 1; }
   return p;
 }
 

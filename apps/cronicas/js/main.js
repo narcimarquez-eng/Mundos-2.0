@@ -5,6 +5,7 @@ import { ModoAventura } from './aventura.js';
 import { leerPreferencia, resolverCalidad, NIVELES } from './calidad.js';
 import { esTactil } from './tactil.js';
 import { ModoRegion } from './expedicion.js';
+import { ModoNieve } from './nieve-escena.js';
 import { directoDe, claveGuardado, DIRECTOS } from './directo.js';
 import { deserializarPartida } from './estado.js';
 
@@ -20,7 +21,7 @@ async function iniciar() {
   // en qué mapa está la partida (regiones.js): el reino o uno de los demás
   const directo = directoDe(location.search), partida = deserializarPartida(localStorage.getItem(claveGuardado(directo))) || (directo && DIRECTOS[directo].partida());
   const lugar = (partida && partida.lugar) || 'reino';
-  const juego = new (lugar === 'reino' ? ModoAventura : ModoRegion)({
+  const juego = new ({ reino: ModoAventura, nieve: ModoNieve }[lugar] || ModoRegion)({
     lugar,
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,
