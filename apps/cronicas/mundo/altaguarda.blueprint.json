@@ -1,0 +1,1145 @@
+{
+ "name": "Altaguarda",
+ "size": 640,
+ "res": 257,
+ "biome": "otono",
+ "skyboxPreset": "dynamic_day",
+ "rockStyle": "granite",
+ "atmosphere": {
+  "timeOfDay": 16.6,
+  "sunAzimuth": 118,
+  "exposure": 1.06,
+  "sunIntensity": 1.25,
+  "ambientLight": 1.1,
+  "fogDensity": 0.24,
+  "clouds": 0.4,
+  "weather": "despejado"
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 541,
+  "reliefScale": 1.2,
+  "zones": [
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -318,
+      70,
+      24
+     ],
+     [
+      -304,
+      -90,
+      70
+     ],
+     [
+      -262,
+      -206,
+      46
+     ],
+     [
+      -176,
+      -292,
+      88
+     ],
+     [
+      -76,
+      -306,
+      56
+     ],
+     [
+      24,
+      -318,
+      104
+     ],
+     [
+      122,
+      -300,
+      60
+     ],
+     [
+      212,
+      -288,
+      92
+     ],
+     [
+      284,
+      -190,
+      50
+     ],
+     [
+      308,
+      -80,
+      72
+     ],
+     [
+      318,
+      50,
+      24
+     ]
+    ],
+    "width": 170,
+    "profile": "sharp",
+    "irregular": 0.5
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -262,
+     "z": 262
+    },
+    "radius": 70,
+    "height": 18
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 60,
+     "z": 266
+    },
+    "radius": 70,
+    "height": 12
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 196,
+     "z": 74
+    },
+    "radius": 62,
+    "height": 11
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -256,
+     "z": 24
+    },
+    "radius": 56,
+    "height": 12
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -110,
+     "z": -150
+    },
+    "radius": 90,
+    "height": 14
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 180,
+     "z": -170
+    },
+    "radius": 90,
+    "height": 16
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      14,
+      -14,
+      14
+     ],
+     [
+      40,
+      -52,
+      20
+     ],
+     [
+      52,
+      -88,
+      27
+     ],
+     [
+      34,
+      -128,
+      35
+     ],
+     [
+      30,
+      -190,
+      38
+     ],
+     [
+      30,
+      -250,
+      46
+     ]
+    ],
+    "width": 118,
+    "profile": "round",
+    "irregular": 0.16
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -124,
+     "z": 150
+    },
+    "radius": 108,
+    "targetHeight": 15
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 30,
+     "z": -184
+    },
+    "radius": 60,
+    "targetHeight": 37
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 14,
+     "z": 50
+    },
+    "radius": 24,
+    "targetHeight": 14
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 14,
+     "z": -10
+    },
+    "radius": 22,
+    "targetHeight": 14
+   },
+   {
+    "mode": "valley",
+    "points": [
+     [
+      -316,
+      -66,
+      9
+     ],
+     [
+      -220,
+      -34,
+      7.6
+     ],
+     [
+      -120,
+      -8,
+      6.6
+     ],
+     [
+      -40,
+      18,
+      6
+     ],
+     [
+      14,
+      21,
+      5.6
+     ],
+     [
+      70,
+      16,
+      5
+     ],
+     [
+      180,
+      -14,
+      4
+     ],
+     [
+      316,
+      -40,
+      3
+     ]
+    ],
+    "width": 34,
+    "floor": 12,
+    "profile": "cliff",
+    "irregular": 0.2
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 252,
+     "z": 196
+    },
+    "radius": 20
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -42,
+     "z": 92
+    },
+    "radius": 20,
+    "targetHeight": 17
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -15,
+     "z": 97
+    },
+    "radius": 28,
+    "targetHeight": 17
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -9,
+     "z": 71
+    },
+    "radius": 12,
+    "targetHeight": 15.4
+   }
+  ]
+ },
+ "pois": [
+  {
+   "name": "Altaguarda",
+   "props": {
+    "cfg": {
+     "style": "fortified",
+     "terrainType": "hills",
+     "relief": 43,
+     "seed": 41,
+     "size": 2,
+     "houseDensity": 60,
+     "specialCount": 4,
+     "maxFloors": 2,
+     "roadWidth": 6,
+     "trazado": "villa",
+     "curve": 9,
+     "treeDensity": 45,
+     "hasWalls": false,
+     "hasRiver": false,
+     "hasMagic": false,
+     "hasProps": true,
+     "hasLamps": true,
+     "hasFences": true,
+     "hasGardens": true,
+     "time": "day",
+     "rotation": 0,
+     "vida": false,
+     "forma": "ladera"
+    }
+   },
+   "id": "altaguarda",
+   "type": "village_cluster",
+   "pos": {
+    "x": -124,
+    "z": 150
+   },
+   "scale": 1,
+   "rotation": 140.42
+  },
+  {
+   "exact": true,
+   "props": {
+    "seed": 437,
+    "rooms": 7,
+    "floors": 1,
+    "style": "prison"
+   },
+   "id": "guardia_baja",
+   "type": "dungeon",
+   "pos": {
+    "x": 30,
+    "z": -206
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "style": "fortaleza",
+   "exact": true,
+   "props": {
+    "abierta": true
+   },
+   "id": "porton",
+   "type": "gate",
+   "pos": {
+    "x": 30,
+    "z": -146
+   },
+   "scale": 1.15,
+   "rotation": 0
+  },
+  {
+   "style": "muralla",
+   "exact": true,
+   "props": {
+    "ancho": 25,
+    "alto": 9,
+    "semilla": 4
+   },
+   "id": "muro_o",
+   "type": "ruin",
+   "pos": {
+    "x": 11.5,
+    "z": -146
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "style": "muralla",
+   "exact": true,
+   "props": {
+    "ancho": 25,
+    "alto": 9,
+    "semilla": 9
+   },
+   "id": "muro_e",
+   "type": "ruin",
+   "pos": {
+    "x": 48.5,
+    "z": -146
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "exact": true,
+   "id": "torre_o",
+   "type": "watchtower",
+   "pos": {
+    "x": -8,
+    "z": -154
+   },
+   "scale": 1.15,
+   "rotation": 20
+  },
+  {
+   "exact": true,
+   "id": "torre_e",
+   "type": "watchtower",
+   "pos": {
+    "x": 68,
+    "z": -154
+   },
+   "scale": 1.15,
+   "rotation": -20
+  },
+  {
+   "style": "muralla",
+   "exact": true,
+   "props": {
+    "ancho": 26,
+    "alto": 8,
+    "semilla": 12
+   },
+   "id": "muro_o2",
+   "type": "ruin",
+   "pos": {
+    "x": -12,
+    "z": -180
+   },
+   "scale": 1,
+   "rotation": 90
+  },
+  {
+   "style": "muralla",
+   "exact": true,
+   "props": {
+    "ancho": 26,
+    "alto": 8,
+    "semilla": 17
+   },
+   "id": "muro_e2",
+   "type": "ruin",
+   "pos": {
+    "x": 72,
+    "z": -180
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "exact": true,
+   "id": "estatua_1",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 17,
+    "z": -198
+   },
+   "scale": 1.1,
+   "rotation": 20
+  },
+  {
+   "exact": true,
+   "id": "estatua_2",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 43,
+    "z": -198
+   },
+   "scale": 1.1,
+   "rotation": -20
+  },
+  {
+   "exact": true,
+   "id": "hoguera_patio",
+   "type": "campfire",
+   "pos": {
+    "x": 45,
+    "z": -168
+   },
+   "scale": 1,
+   "rotation": -15
+  },
+  {
+   "exact": true,
+   "id": "hoguera_puente",
+   "type": "campfire",
+   "pos": {
+    "x": -14,
+    "z": 58
+   },
+   "scale": 1,
+   "rotation": 166.43
+  },
+  {
+   "color": "#ffb060",
+   "exact": true,
+   "props": {
+    "style": "arcano"
+   },
+   "id": "puerta_reino",
+   "type": "portal",
+   "pos": {
+    "x": 258,
+    "z": 196
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "id": "llegada",
+   "type": "spawn",
+   "pos": {
+    "x": 244,
+    "z": 196
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "kind": "puente_colgante_tablas",
+   "length": 36,
+   "exact": true,
+   "props": {
+    "estructura": "puente_colgante_tablas",
+    "largo": 36,
+    "ancho": 3,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 656
+   },
+   "id": "puente",
+   "type": "structure",
+   "pos": {
+    "x": 14,
+    "z": 21
+   },
+   "scale": 1,
+   "rotation": 90
+  },
+  {
+   "assetId": "wine_barrel_01",
+   "exact": true,
+   "id": "barril_1",
+   "type": "asset",
+   "pos": {
+    "x": 18,
+    "z": -160
+   },
+   "scale": 1,
+   "rotation": -6.42,
+   "source": "polyhaven",
+   "targetHeight": 1.05
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_1",
+   "type": "asset",
+   "pos": {
+    "x": 15,
+    "z": -162.5
+   },
+   "scale": 1,
+   "rotation": 30,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_2",
+   "type": "asset",
+   "pos": {
+    "x": 58,
+    "z": -172
+   },
+   "scale": 1,
+   "rotation": 12,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wine_barrel_01",
+   "exact": true,
+   "id": "barril_2",
+   "type": "asset",
+   "pos": {
+    "x": 56,
+    "z": -168
+   },
+   "scale": 1,
+   "rotation": -18.43,
+   "source": "polyhaven",
+   "targetHeight": 1.05
+  },
+  {
+   "name": "La casa de las afueras",
+   "exact": true,
+   "props": {
+    "modelo": "madera_piedra"
+   },
+   "id": "casa_vharek",
+   "type": "house",
+   "pos": {
+    "x": -27,
+    "z": 104
+   },
+   "scale": 1,
+   "rotation": 110
+  },
+  {
+   "id": "pajar",
+   "type": "windmill",
+   "pos": {
+    "x": -212,
+    "z": 214
+   },
+   "scale": 1,
+   "rotation": 60
+  },
+  {
+   "radius": 12,
+   "props": {
+    "roca": "arenisca",
+    "forma": "pared",
+    "piedra": "granito",
+    "tam": 2,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 915,
+    "radio": 12
+   },
+   "id": "peña_1",
+   "type": "outcrop",
+   "pos": {
+    "x": -96,
+    "z": -96
+   },
+   "scale": 1,
+   "rotation": 45
+  },
+  {
+   "radius": 13,
+   "props": {
+    "roca": "arenisca",
+    "forma": "pared",
+    "piedra": "granito",
+    "tam": 2,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 952,
+    "radio": 13
+   },
+   "id": "peña_2",
+   "type": "outcrop",
+   "pos": {
+    "x": 150,
+    "z": -108
+   },
+   "scale": 1,
+   "rotation": -54.25
+  },
+  {
+   "style": "arco_roto",
+   "id": "ruina_1",
+   "type": "ruin",
+   "pos": {
+    "x": -196,
+    "z": -70
+   },
+   "scale": 1,
+   "rotation": 60
+  },
+  {
+   "id": "ruina_2",
+   "type": "watchtower",
+   "pos": {
+    "x": 204,
+    "z": 62
+   },
+   "scale": 1,
+   "rotation": 220
+  },
+  {
+   "radius": 52,
+   "density": 0.8,
+   "species": "pinsapo",
+   "id": "b1",
+   "type": "forest",
+   "pos": {
+    "x": -196,
+    "z": -116
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.75,
+   "species": "pinsapo",
+   "id": "b2",
+   "type": "forest",
+   "pos": {
+    "x": -70,
+    "z": -170
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 56,
+   "density": 0.75,
+   "species": "pinsapo",
+   "id": "b3",
+   "type": "forest",
+   "pos": {
+    "x": 150,
+    "z": -190
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "density": 0.7,
+   "species": "mixto",
+   "id": "b4",
+   "type": "forest",
+   "pos": {
+    "x": 210,
+    "z": -60
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 32,
+   "density": 0.7,
+   "species": "abedul_real",
+   "id": "b5",
+   "type": "forest",
+   "pos": {
+    "x": 98,
+    "z": -60
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.7,
+   "species": "roble_real",
+   "id": "b6",
+   "type": "forest",
+   "pos": {
+    "x": -60,
+    "z": -50
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 38,
+   "density": 0.7,
+   "species": "roble_real",
+   "id": "b7",
+   "type": "forest",
+   "pos": {
+    "x": 80,
+    "z": 110
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.65,
+   "species": "ptt_haya",
+   "id": "b8",
+   "type": "forest",
+   "pos": {
+    "x": 130,
+    "z": 210
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "density": 0.75,
+   "species": "pinsapo",
+   "id": "b9",
+   "type": "forest",
+   "pos": {
+    "x": -270,
+    "z": 120
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 42,
+   "density": 0.7,
+   "species": "ptt_haya",
+   "id": "b10",
+   "type": "forest",
+   "pos": {
+    "x": -30,
+    "z": 232
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.6,
+   "species": "abedul_real",
+   "id": "b11",
+   "type": "forest",
+   "pos": {
+    "x": 200,
+    "z": 140
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.6,
+   "species": "roble_real",
+   "id": "b12",
+   "type": "forest",
+   "pos": {
+    "x": -232,
+    "z": 70
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "species": "ibex",
+   "count": 3,
+   "radius": 14,
+   "exact": true,
+   "auto": true,
+   "seed": 6120,
+   "id": "wild_1",
+   "type": "wildlife",
+   "pos": {
+    "x": 214,
+    "z": -164
+   },
+   "scale": 1
+  },
+  {
+   "species": "fox",
+   "count": 1,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 6935,
+   "id": "wild_2",
+   "type": "wildlife",
+   "pos": {
+    "x": 59,
+    "z": 133
+   },
+   "scale": 1
+  },
+  {
+   "species": "chamois",
+   "count": 3,
+   "radius": 13,
+   "exact": true,
+   "auto": true,
+   "seed": 4688,
+   "id": "wild_3",
+   "type": "wildlife",
+   "pos": {
+    "x": 17,
+    "z": -263
+   },
+   "scale": 1
+  },
+  {
+   "species": "marmot",
+   "count": 4,
+   "radius": 12,
+   "exact": true,
+   "auto": true,
+   "seed": 9202,
+   "id": "wild_4",
+   "type": "wildlife",
+   "pos": {
+    "x": -299,
+    "z": -225
+   },
+   "scale": 1
+  },
+  {
+   "species": "badger",
+   "count": 1,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 9434,
+   "id": "wild_5",
+   "type": "wildlife",
+   "pos": {
+    "x": 215,
+    "z": -77
+   },
+   "scale": 1
+  },
+  {
+   "species": "ibex",
+   "count": 3,
+   "radius": 14,
+   "exact": true,
+   "auto": true,
+   "seed": 7646,
+   "id": "wild_6",
+   "type": "wildlife",
+   "pos": {
+    "x": 280,
+    "z": -6
+   },
+   "scale": 1
+  },
+  {
+   "species": "chamois",
+   "count": 4,
+   "radius": 14,
+   "exact": true,
+   "auto": true,
+   "seed": 9403,
+   "id": "wild_7",
+   "type": "wildlife",
+   "pos": {
+    "x": -91,
+    "z": -281
+   },
+   "scale": 1
+  }
+ ],
+ "paint": [
+  {
+   "material": "gravel",
+   "vegetation": "none",
+   "pos": {
+    "x": 30,
+    "z": -178
+   },
+   "radius": 33,
+   "soft": 7
+  },
+  {
+   "material": "tiles",
+   "vegetation": "none",
+   "pos": {
+    "x": 30,
+    "z": -176
+   },
+   "radius": 19,
+   "soft": 3
+  },
+  {
+   "material": "dirt",
+   "vegetation": "none",
+   "pos": {
+    "x": -8.5,
+    "z": 89.5
+   },
+   "radius": 8,
+   "soft": 4
+  }
+ ],
+ "mapEdge": "mountains",
+ "edgeTrees": 0.8,
+ "grassDensity": 0.66,
+ "wildPlants": 0.6,
+ "groundDetail": 0.7,
+ "shrubs": 0.45,
+ "cameras": {
+  "hero": {
+   "pos": [
+    -30,
+    44,
+    130
+   ],
+   "lookAt": [
+    20,
+    20,
+    -150
+   ],
+   "relativeToGround": false
+  }
+ },
+ "paths": [
+  {
+   "id": "c_39",
+   "name": "El Foso",
+   "style": "riachuelo",
+   "width": 8,
+   "points": [
+    {
+     "x": -314,
+     "z": -66
+    },
+    {
+     "x": -220,
+     "z": -34
+    },
+    {
+     "x": -120,
+     "z": -8
+    },
+    {
+     "x": -40,
+     "z": 18
+    },
+    {
+     "x": 14,
+     "z": 21
+    },
+    {
+     "x": 70,
+     "z": 16
+    },
+    {
+     "x": 180,
+     "z": -14
+    },
+    {
+     "x": 314,
+     "z": -40
+    }
+   ]
+  },
+  {
+   "id": "c_40",
+   "name": "Camino del Paso",
+   "style": "tierra",
+   "width": 4.6,
+   "points": [
+    {
+     "x": -2.5,
+     "z": 150
+    },
+    {
+     "x": 12.35,
+     "z": 150
+    },
+    {
+     "x": 60,
+     "z": 150
+    },
+    {
+     "x": 110,
+     "z": 164
+    },
+    {
+     "x": 170,
+     "z": 178
+    },
+    {
+     "x": 220,
+     "z": 192
+    },
+    {
+     "x": 250,
+     "z": 196
+    }
+   ]
+  },
+  {
+   "id": "c_41",
+   "name": "Camino del Foso",
+   "style": "adoquin",
+   "width": 4,
+   "points": [
+    {
+     "x": -2.5,
+     "z": 64.29
+    },
+    {
+     "x": 12.35,
+     "z": 53.82
+    },
+    {
+     "x": 14,
+     "z": 39
+    }
+   ]
+  },
+  {
+   "id": "c_42",
+   "name": "La Subida de la Guardia",
+   "style": "adoquin",
+   "width": 4,
+   "points": [
+    {
+     "x": 14,
+     "z": 3
+    },
+    {
+     "x": 16,
+     "z": -12
+    },
+    {
+     "x": 38,
+     "z": -50
+    },
+    {
+     "x": 52,
+     "z": -88
+    },
+    {
+     "x": 36,
+     "z": -124
+    },
+    {
+     "x": 31,
+     "z": -142
+    },
+    {
+     "x": 30,
+     "z": -150
+    }
+   ]
+  }
+ ]
+}

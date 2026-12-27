@@ -100,6 +100,7 @@ export class GestorCripta extends GestorEnemigos {
   }
   // De guardia: unos quietos y otros dando paseos cortos alrededor de su puesto
   _guardia(e, dt) {
+    if (e.firme) { this._posar(e, dt, 0); return; } // en formación, sin moverse (guardia-escena.js)
     let v = 0; const lejos = Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z);
     if (!e._ronda || (e._tRonda -= dt) <= 0) { const a = Math.random() * 6.28, r = 1 + Math.random() * 2; e._ronda = { x: e.home.x + Math.cos(a) * r, z: e.home.z + Math.sin(a) * r }; e._tRonda = 4 + Math.random() * 6; if (!this._pisable(e, e._ronda.x, e._ronda.z)) e._ronda = { x: e.home.x, z: e.home.z }; }
     if (lejos > 4 || e._tRonda > 4) { const q = lejos > 4 ? e.home : e._ronda; if (this._mover(e, dt, q.x, q.z, e.def.vel * 0.7) > 0.3) v = 1; }

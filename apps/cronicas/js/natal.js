@@ -1,20 +1,24 @@
 // Los pueblos donde nacieron los héroes: su gente, su mazmorra y lo que pasa allí. Datos y reglas (sin Three.js ni DOM), probado en
 // test/natal.test.js. Los pasos de la historia de cada uno están en origenes.js; el mapa, en regiones.js; lo que se ve, en
-// natal-escena.js (el pueblo) y raices-escena.js (la mazmorra).
+// natal-escena.js (el pueblo); lo común a sus mazmorras, en mazmorra-natal.js, y lo de cada una, en raices-escena.js y guardia-escena.js.
 //
 // Un héroe con pueblo empieza en él (ORIGENES[heroe].lugar) y su prólogo se juega allí. Con el prólogo acabado, o con otro héroe, el
 // pueblo está en paz y se puede visitar por su puerta del reino.
-// En la partida: natal = { cantalba: { visitada, vistas, cofres, llave, reja (de la mazmorra), visto (la escena del jefe), llegado (la del pueblo) } }.
+// En la partida, por pueblo: natal = { cantalba: { visitada, vistas, cofres, llave, reja (de la mazmorra), visto (la escena del jefe), llegado (la del pueblo) } }.
 import { ORIGENES, pasoPrologo, unidos } from './origenes.js';
 
+// tipos: los de la mazmorra y los del prólogo, además de los que rondan el mapa. paz: el paso que deja el pueblo tranquilo. arca: la
+// reliquia de su cofre rico. aviso: qué dice la guía de la mazmorra cuando ya no hay historia
 export const NATALES = {
   cantalba: {
-    heroe: 'arquera', de: 'Cantalba',
-    tipos: ['silvan', 'strigor', 'sthenos', 'dionae', 'sporul'], // los de la mazmorra y los del prólogo, además de los que rondan el mapa
-    mazmorra: { id: 'raices_hondas', nombre: 'Las Raíces Hondas', lema: 'El bosque también crece hacia abajo' }
+    heroe: 'arquera', de: 'Cantalba', paz: 'rescate', arca: 'reclamo', tipos: ['silvan', 'strigor', 'sthenos', 'dionae', 'sporul'],
+    mazmorra: { id: 'raices_hondas', nombre: 'Las Raíces Hondas', lema: 'El bosque también crece hacia abajo', icono: '🌳', aviso: 'bajo el Árbol Madre' }
+  },
+  altaguarda: {
+    heroe: 'draconico', de: 'Altaguarda', paz: 'relevo', arca: 'cuerno_guardia', tipos: ['sir_malrec', 'leonid', 'demonio_labrador', 'mordek'],
+    mazmorra: { id: 'guardia_baja', nombre: 'La Guardia Baja', lema: 'Nadie ha venido a relevarlos', icono: '🏰', aviso: 'bajo la fortaleza' }
   }
 };
-export const NOMBRE_RAICES = NATALES.cantalba.mazmorra.nombre;
 
 // ---- Cómo va su historia ----
 const indice = (k, f) => ORIGENES[k].pasos.findIndex(f);
@@ -22,43 +26,57 @@ const indice = (k, f) => ORIGENES[k].pasos.findIndex(f);
 export const pasoNatal = (p, mapa) => (p.prologo && NATALES[mapa] && p.heroe === NATALES[mapa].heroe ? pasoPrologo(p) : null);
 // ¿Ha pasado ya el paso de ese tipo? (con el prólogo acabado, o con otro héroe, todos)
 export function pasado(p, mapa, tipo) { const k = NATALES[mapa].heroe; return !pasoNatal(p, mapa) || p.prologo.paso > indice(k, x => x.tipo === tipo); }
-// Los pájaros vuelven con quien se los llevó
-export const callado = (p, mapa) => !pasado(p, mapa, 'rescate');
+// Mientras dura lo que le pasa al pueblo: los pájaros no han vuelto, la guardia no ha sido relevada
+export const callado = (p, mapa) => !pasado(p, mapa, NATALES[mapa].paz);
 // La puerta del reino, para quien puede tener algo que hacer allí: quien nació en él, o si ya va con el grupo
 export const puertaNatal = mapa => p => p.lugar === mapa || p.heroe === NATALES[mapa].heroe || unidos(p).includes(NATALES[mapa].heroe);
 // La de vuelta: a medias del prólogo nadie se va del pueblo
 export const puertaSalida = mapa => p => { const x = pasoNatal(p, mapa); return !x || x.tipo === 'puerta' || x.tipo === 'llegar'; };
-// La boca de la mazmorra: cerrada por las raíces hasta que la historia lleva hasta ella
+// La boca de la mazmorra: cerrada hasta que la historia lleva hasta ella
 export const bocaAbierta = (p, mapa) => { const x = pasoNatal(p, mapa); return !x || p.prologo.paso >= indice(NATALES[mapa].heroe, q => q.tipo === 'bajar'); };
 
-// ---- La mazmorra ----
+// ---- Las mazmorras ----
+export const ECOS_COFRE = 25, ECOS_RICO = 70;
 export const CAMPANA = { muda: 13, duelo: 15, aturde: 3, alto: 3.4, toca: 1.05 }; // s que tarda en volver a sonar (y con Silvan), s que aturde, m de alto y m a los que acierta un tiro
-export const ECOS_COFRE = 25, ECOS_RICO = 70, ARCA = 'reclamo';
 export const natalNuevo = () => Object.fromEntries(Object.keys(NATALES).map(k => [k, { visitada: false, vistas: [], cofres: [], llave: false, reja: false, visto: false, llegado: false }]));
 export function sanearNatal(o) {
   const n = natalNuevo(); if (!o || typeof o !== 'object') return n;
   for (const [k, v] of Object.entries(n)) { const q = o[k]; if (!q) continue; for (const c of ['visitada', 'llave', 'reja', 'visto', 'llegado']) v[c] = !!q[c]; v.vistas = Array.isArray(q.vistas) ? q.vistas.filter(Number.isInteger) : []; v.cofres = Array.isArray(q.cofres) ? q.cofres.filter(t => typeof t === 'string') : []; }
   return n;
 }
-export function abrirCofreNatal(c, cofre) {
+export function abrirCofreNatal(c, cofre, mapa) {
   if (c.cofres.includes(cofre.id)) return null; c.cofres.push(cofre.id);
   if (cofre.llave) { c.llave = true; return { llave: true, ecos: 10 }; }
-  return cofre.rico ? { reliquia: ARCA, ecos: ECOS_RICO } : { ecos: ECOS_COFRE };
+  return cofre.rico ? { reliquia: NATALES[mapa].arca, ecos: ECOS_RICO } : { ecos: ECOS_COFRE };
 }
 const salaDe = (plano, rol) => plano.espacios.find(e => e.rol === rol);
 export const centroDe = e => { const r = e.rects[0]; return { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2, piso: e.piso, e: e.id }; };
-// Las tres salas con campana, en el orden de sus nombres; la sima (donde está la esquirla) y la del músico
+// Las tres salas con campana (o con cadena), en el orden de sus nombres; la sima (donde está la esquirla) y la del jefe
 export const CAMPANAS = ['La campana del alba', 'La campana del mediodía', 'La campana del relevo'];
-export const salasCampana = plano => plano.espacios.filter(e => e.tipo === 'sala' && !['inicio', 'pozo', 'jefe', 'tesoro'].includes(e.rol)).slice(0, CAMPANAS.length);
+export const CADENAS = ['La cadena de la prima', 'La cadena de la modorra', 'La cadena del alba'];
+export const salasToque = plano => plano.espacios.filter(e => e.tipo === 'sala' && !['inicio', 'pozo', 'jefe', 'tesoro'].includes(e.rol)).slice(0, 3);
 export const sima = plano => salaDe(plano, 'pozo');
 export const sala = plano => salaDe(plano, 'jefe');
-// Quién espera en cada sala: [tipo, …]. Con su historia en marcha, donde ya ha sonado la campana no vuelve nadie
-const RONDA = [['sporul', 'dionae'], ['sthenos', 'dionae', 'dionae'], ['sthenos', 'sthenos']];
-export function poblacion(plano, hechas = []) {
-  const l = []; salasCampana(plano).forEach((e, i) => { if (hechas.includes(i)) return; const q = plano.puntos.enemigos.filter(o => o.e === e.id), c = centroDe(e); RONDA[i].forEach((tipo, k) => { const s = q[k] || { x: c.x + (k - 1) * 2.2, z: c.z + 1.6, piso: e.piso, e: e.id }; l.push({ tipo, x: s.x, z: s.z, piso: s.piso, e: e.id }); }); });
+// Quién espera en cada sala: [tipo, …]. Con la historia en marcha, donde ya ha sonado la campana (o ha caído la cadena) no vuelve nadie.
+// `luego`: quien ronda cuando ya está todo contado; sin él, los de siempre
+const RONDAS = {
+  cantalba: { sala: [['sporul', 'dionae'], ['sthenos', 'dionae', 'dionae'], ['sthenos', 'sthenos']], oleada: ['strigor', 'strigor', 'strigor'] },
+  altaguarda: { sala: [['leonid', 'leonid'], ['leonid', 'demonio_labrador', 'leonid'], ['leonid', 'leonid', 'leonid']], luego: [['mordek'], ['mordek', 'mordek'], ['mordek', 'mordek']], oleada: ['leonid', 'leonid', 'leonid'] }
+};
+export const oleada = mapa => RONDAS[mapa].oleada;
+export function poblacion(plano, mapa, hechas = [], paz = false) {
+  const R = RONDAS[mapa], l = []; salasToque(plano).forEach((e, i) => { if (hechas.includes(i)) return; const q = plano.puntos.enemigos.filter(o => o.e === e.id), c = centroDe(e); ((paz && R.luego) || R.sala)[i].forEach((tipo, k) => { const s = q[k] || { x: c.x + (k - 1) * 2.2, z: c.z + 1.6, piso: e.piso, e: e.id }; l.push({ tipo, n: i, k, x: s.x, z: s.z, piso: s.piso, e: e.id }); }); });
   return l;
 }
-export const OLEADA = ['strigor', 'strigor', 'strigor'];
+// La guardia de Altaguarda, en formación: hombro con hombro detrás de su cadena, mirando a la puerta por la que se entra. e: su sala
+export function formacion(e, puertas, cuantos) {
+  const c = centroDe(e), r = e.rects[0], q = puertas.map(p => ({ x: Math.max(r[0], Math.min(r[2], p.x)), z: Math.max(r[1], Math.min(r[3], p.z)) })).sort((a, b) => Math.hypot(b.x - c.x, b.z - c.z) - Math.hypot(a.x - c.x, a.z - c.z))[0] || { x: c.x, z: r[3] };
+  const yaw = Math.abs(q.x - c.x) > Math.abs(q.z - c.z) ? Math.sign(q.x - c.x) * Math.PI / 2 : q.z > c.z ? 0 : Math.PI, s = Math.sin(yaw), k = Math.cos(yaw);
+  return Array.from({ length: cuantos }, (_, i) => { const a = (i - (cuantos - 1) / 2) * 2.1; return { x: c.x - s * 1.9 + k * a, z: c.z - k * 1.9 - s * a, piso: e.piso, yaw }; });
+}
+// Malrec: su coraza deja pasar parte del daño, salvo mientras está aturdido. Las lámparas cuelgan sobre un círculo; se sueltan desde su
+// contrapeso o de un tiro, caen a los `cae` s y se vuelven a izar a los `iza` s
+export const LAMPARA = { alto: 5.6, radio: 2.5, cae: 0.5, iza: 15, dano: 34, suya: 14, lejos: 3.4 };
 
 // ---- La gente de Cantalba. frases: con el bosque callado, con los pájaros de vuelta y cuando la grieta ya se ha cerrado ----
 export const GENTE_CANTALBA = [
@@ -77,5 +95,24 @@ export const GENTE_CANTALBA = [
   { id: 'uxia', nombre: 'Uxía, hortelana', modelo: 'hortelana', falda: true, casa: { x: -163.3, z: 102.4 }, sitios: [{ x: -146.5, z: 134.8, mira: [-150, 120] }, { x: -136, z: 124, mira: [-150, 120] }], voz: { tono: 188, garganta: 1.12 }, frases: [
     ['Las raíces se mueven de noche. Por la mañana mis coles están en otra fila.', 'A mis gorriones los seguí hasta el Árbol Madre. Entraron andando. ¡Andando!'], ['Gorriones en el huerto. Hoy les dejo comer lo que quieran. Hoy.'], ['Dicen que en el reino vuelve a crecer hierba donde la grieta. Me gustaría verlo.']] }
 ];
-export const momentoNatal = p => (callado(p, 'cantalba') ? 0 : p.jefeDerrotado ? 2 : 1);
-export const fraseNatal = (h, p, i = 0) => { const l = (h.frases && h.frases[momentoNatal(p)]) || []; return l.length ? l[i % l.length] : ''; };
+
+// ---- La gente de Altaguarda. frases: con la guardia en su puesto, con el relevo hecho y cuando la grieta ya se ha cerrado ----
+export const GENTE_ALTAGUARDA = [
+  { id: 'rodrigo', nombre: 'Rodrigo, padre de Darian', corto: 'Rodrigo', modelo: 'carretero', papel: 'quieto', trasnocha: true, x: -12.2, z: 94.6, mira: [-8.5, 88], pelo: [150, 148, 142], voz: { tono: 98, garganta: 0.92, ritmo: 0.84 }, frases: [
+    ['Vivimos aquí fuera por no dar conversación. Cinco generaciones sin dar conversación.', 'De noche se ven luces en la Guarda. Todo el pueblo lo sabe y nadie lo dice.'],
+    ['Esta mañana Justa me ha dado los buenos días. No supe qué contestar.', 'La espada pesa menos de lo que yo decía. Lo que pesaba era lo otro.'],
+    ['He subido al portón y he mirado a la cumbre. Es bonita. No lo sabía.', 'Ahora me preguntan por ti en la taberna. Y yo exagero, claro.']] },
+  { id: 'justa', nombre: 'Justa, panadera', modelo: 'panadera', falda: true, casa: { x: -130.3, z: 186.8 }, sitios: [{ x: -119, z: 163, mira: [-124, 150] }, { x: -127, z: 164.5, mira: [-124, 150] }], voz: { tono: 204, garganta: 1.12, ritmo: 1.06 }, frases: [
+    ['Tu familia compra el pan al cerrar, cuando ya no hay nadie. No es que yo quiera saberlo.', 'No es por ti, Darian. Es por el apellido. Bueno, es por ti también.'],
+    ['Le he llevado una hogaza a tu padre. Caliente. Ya iba siendo hora.', 'Anoche dormí con la ventana abierta. No hay luces arriba. Ni una.'], ['Este pan se llama ahora relevo. Se lo ha puesto el pueblo, no yo.']] },
+  { id: 'sancho', nombre: 'Sancho, guarda del puente', modelo: 'guardia', papel: 'guardia', trasnocha: true, x: 3.5, z: 55, mira: [-30, 90], voz: { tono: 122, garganta: 0.95 }, frases: [
+    ['Yo guardo el puente de este lado. Del otro… del otro ya hay quien guarda.', 'Si oyes pasos arriba, no corras. No corren. Solo dan la vuelta y siguen.'],
+    ['Dicen que apagaste las luces firmando un libro. Yo firmé uno para entrar aquí.', 'Ahora la guardia de arriba también es cosa mía. A ver quién me releva a mí.'], ['Ha subido gente a ver la Guarda. Con cesta y todo. ¡A merendar!']] },
+  { id: 'blas', nombre: 'Blas, aprendiz', modelo: 'mozo', alto: 0.94, sitios: [{ x: -112, z: 144, mira: [-124, 150] }, { x: -128, z: 137.5, mira: [-124, 150] }], casa: { x: -143.1, z: 158.5 }, voz: { tono: 248, garganta: 1.26, ritmo: 1.14 }, frases: [
+    ['Mi abuela dice que no hable contigo. Hola.', 'Una vez llegué hasta el portón. Había uno de pie. Le dije hola y no me miró.'], ['¿Es verdad que saludaron? ¿Con la mano o con la espada?'], ['De mayor quiero ser guardia. Pero con vacaciones.']] },
+  { id: 'brianda', nombre: 'Brianda, tejedora', modelo: 'tejedora', falda: true, casa: { x: -115.7, z: 130.5 }, sitios: [{ x: -110, z: 155, mira: [-124, 150] }, { x: -138, z: 146, mira: [-124, 150] }], pelo: [96, 84, 74], voz: { tono: 172, garganta: 1.08, ritmo: 0.92 }, frases: [
+    ['Un tatarabuelo mío subió con los de Vharek. No bajó. Por eso no os miro.', 'Desde la grieta se mueven hasta las estatuas del patio. Lo que faltaba.'],
+    ['En el libro estaba su nombre, ¿verdad? Mateo. Dime que estaba.', 'He tejido un paño para cada nombre del libro. Me quedan ocho.'], ['Hemos puesto los nombres en la plaza. Todos. El vuestro también.']] }
+];
+export const momentoNatal = (p, mapa) => (callado(p, mapa) ? 0 : p.jefeDerrotado ? 2 : 1);
+export const fraseNatal = (h, p, mapa, i = 0) => { const l = (h.frases && h.frases[momentoNatal(p, mapa)]) || []; return l.length ? l[i % l.length] : ''; };

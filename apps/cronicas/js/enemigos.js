@@ -29,7 +29,7 @@ import { JEFES } from './jefes.js';
 import { tiposBestias } from './bestiario.js';
 import { iaColoso, filtroColoso, clavar } from './colosos-ia.js';
 import { filtroRojo, templar, enfriarRojo } from './rojo.js';
-import { iaBestia, golpeBestia, cortar as cortarBestia, RECORTE_BESTIA, efectosBestias } from './bestias-ia.js';
+import { iaBestia, golpeBestia, filtroCoraza, cortar as cortarBestia, RECORTE_BESTIA, efectosBestias } from './bestias-ia.js';
 export { efectosBestias };
 
 const mats = {};
@@ -427,6 +427,7 @@ export class GestorEnemigos {
     if (e.def.sello && !(dano = filtroJefe(this, e, dano))) return false;
     if (e.def.coloso) dano = filtroColoso(this, e, dano, fuente);
     if (e.def.rojo && !(dano = filtroRojo(this, e, dano, fuente))) return false;
+    if (e.def.coraza) dano = filtroCoraza(this, e, dano, fuente);
     if (e.tipo === 'guardian') dano *= this.ayuda.dano;
     if (e.def.reflejo && !(dano = golpeReflejo(this, e, dano, fuente))) return false;
     if (e.marca > 0 && fuente !== 'guardia') dano = Math.round(dano * MARCA);

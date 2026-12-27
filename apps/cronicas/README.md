@@ -50,7 +50,7 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 **Directo a la Fragua Honda (el volcán):** `apps/cronicas/?volcan`, igual.
 
-**Directo a Cantalba (el pueblo de Aelis):** `apps/cronicas/?cantalba`, con Aelis desde el principio de su historia.
+**Directo a los pueblos natales, desde el principio de su historia:** `apps/cronicas/?cantalba` (Aelis) y `apps/cronicas/?altaguarda` (Darian).
 
 **Directo al Corro de los Doce (el examen del grado SR):** `apps/cronicas/?corro`, igual.
 
@@ -94,7 +94,7 @@ Al empezar una partida se elige entre los cuatro héroes que se ponen las armadu
 
 | Héroe | Gremio | Arma | Estilo |
 |---|---|---|---|
-| Darian, de la Linde | Yunque | Espada (y mandoble, con las armaduras de grado A y SR) | Golpes equilibrados y +10 de vida. Con mandoble: +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
+| Darian, de Altaguarda | Yunque | Espada (y mandoble, con las armaduras de grado A y SR) | Golpes equilibrados y +10 de vida. Con mandoble: +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
 | Aelis, del Bosque | Halcón | Arco | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
 | Zuri, del Bastión | Halcón | Hojas gemelas | Un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
 | Lyra, de la Vega | Velo | Bastón | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y golpes −15 % |
@@ -231,12 +231,12 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 
 ## Las cuatro historias (`js/origenes.js`, `js/prologo.js`, `js/companeros.js`)
 
-Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable. Los de Darian, Zuri y Lyra pasan en el reino y duran
+Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable. Los de Zuri y Lyra pasan en el reino y duran
 dos o tres minutos:
 
 | Héroe | Prólogo | Dónde empieza | Qué hace |
 |---|---|---|---|
-| Darian | La última guardia | Linde del Sur, entre las tumbas de la familia de Vharek | Leer las estelas y echar a los saqueadores |
+| Darian | La última guardia | Altaguarda, su pueblo, en otro mapa | Subir a la fortaleza, relevar a la guardia de Vharek en una mazmorra, y cruzar al reino (ver abajo) |
 | Aelis | El bosque callado | Cantalba, su pueblo, en otro mapa | Buscar a los pájaros y a Ivo en una mazmorra, y cruzar al reino (unos diez minutos; ver abajo) |
 | Zuri | El último encargo | Un campamento orco, al oeste de la Ciudadela | Salir de una emboscada por la espalda y registrar los bultos |
 | Lyra | El color que falta | Vega de Levante | Recoger tres colores y defenderlos de los acólitos |
@@ -270,11 +270,33 @@ Las partidas de Aelis de antes siguen donde estaban, en el reino.
 
 - El mapa es `mundo/cantalba.blueprint.json`. El plano de la mazmorra está guardado en `mundo/raices-hondas.plano.json`
   (`herramientas/raices/plano.mjs --nueva`): no lo rehagas sin querer otra distinta, porque cambiaría la de las partidas guardadas.
+
+### Altaguarda, el pueblo de Darian (`js/guardia-escena.js`)
+
+Un pueblo de montaña que vive de espaldas a la fortaleza de Vharek. Su familia vive en las afueras y nadie pronuncia su nombre. Una noche
+suena arriba el toque de relevo. Darian habla con Rodrigo, su padre, cruza el puente leyendo las tres estelas de los suyos, se defiende de las
+gárgolas del patio y baja a **La Guardia Baja**: la guarnición sigue en su puesto, siglos después, porque nadie fue a relevarla.
+
+1. **Tres cadenas** sostienen la jaula de la esquirla. La guardia de cada sala está en formación, quieta, hasta que cae su cadena o alguien
+   les pega. Se cortan al lado o con la Lanza Arcana.
+2. **La esquirla.** Al cogerla se aprende el Corte Relámpago, y los guardias vienen en fila para probarlo.
+3. **Malrec, capitán de la Guardia.** Su coraza deja pasar cuatro de cada diez puntos de daño. Hay que llevarlo bajo una de las cuatro
+   lámparas (el círculo del suelo) y soltar su cadena, al lado o con la Lanza: queda aturdido y le entra todo. A media vida llama a su guardia.
+4. **El relevo:** firmar el libro de guardia. Las luces de la Guarda se apagan y el pueblo vuelve a hablar a la familia.
+
+El arco del reino está en la Linde del Sur. Con el relevo hecho solo rondan gárgolas, y quedan cinco cofres y el *Cuerno de la Guardia* (+15 de
+vida). Las partidas de Darian de antes siguen en el reino. El mapa es `mundo/altaguarda.blueprint.json` y el plano,
+`mundo/guardia-baja.plano.json` (`herramientas/guardia/plano.mjs --nueva`; tampoco se rehace sin querer).
+
+### Cómo están hechos, y cómo añadir otro
+
 - `natal.js` tiene las reglas, sin Three.js (con `test/natal.test.js`); `natal-escena.js`, el mapa (`ModoNatal`, una región más);
-  `raices-escena.js`, lo de abajo.
+  `mazmorra-natal.js` (`MazmorraNatal`), lo común de las mazmorras: boca cerrada, tres toques, esquirla, oleada, jefe, cofres y guía;
+  `raices-escena.js` y `guardia-escena.js`, lo propio de cada una.
 - **Otro pueblo natal:** una entrada en `NATALES`, su mapa en `MAPAS` (`regiones.js`), `lugar`, `inicio`, `llega` y `pasos` en
-  `ORIGENES`, y su puerta en el reino con `abierta: puertaNatal(…)`. Pasos que ya existen: `habla`, `marcas`, `pelea`, `bajar`, `campanas`,
-  `esquirla`, `jefe`, `rescate`, `puerta` y `llegar`; los que llevan `dentro` ocurren en la mazmorra.
+  `ORIGENES`, la clase de su mazmorra en `MAZMORRAS` (`natal-escena.js`), su modo en `main.js` y su puerta en el reino con
+  `abierta: puertaNatal(…)`. Pasos que ya existen: `habla`, `marcas`, `pelea`, `bajar`, `campanas` o `cadenas` (los tres toques), `esquirla`,
+  `jefe`, `rescate` o `relevo` (lo que deja el pueblo en paz), `puerta` y `llegar`; los que llevan `dentro` ocurren en la mazmorra.
 
 Para cambiar un prólogo basta con sus datos en `ORIGENES`: `pasos` (`marcas`, `pelea`, `esquirla`, `llegar`), lo que lo rodea (`decorado`) y sus
 escenas. Los planos con `en` se encuadran solos donde esté ese héroe (`encuadre`). Mientras dura, las fieras del reino no salen a menos de 45 m de sus sitios
@@ -637,7 +659,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `ayuda.js` | Qué hace cada botón y cada habilidad, con sus números (`test/ayuda.test.js`) |
 | `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
-| `natal.js`, `natal-escena.js`, `raices-escena.js` | Los pueblos natales: reglas (lógica pura), el mapa de Cantalba y su mazmorra |
+| `natal.js`, `natal-escena.js`, `mazmorra-natal.js`, `raices-escena.js`, `guardia-escena.js` | Los pueblos natales: reglas (lógica pura), su mapa, y sus mazmorras (lo común, la de Cantalba y la de Altaguarda) |
 | `mazmorra-escena.js` | Clase `Mazmorra`: lo común a las mazmorras del juego. La usan la Cripta y Las Raíces Hondas |
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |

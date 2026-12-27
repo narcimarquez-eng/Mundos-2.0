@@ -1,24 +1,27 @@
 // El pueblo donde nació un héroe (natal.js: su gente y sus reglas; origenes.js: los pasos de su historia). ModoNatal hereda de ModoRegion
-// (expedicion.js) y añade el prólogo, la mazmorra y lo que cambia cuando el pueblo queda en paz (en Cantalba, los pájaros).
+// (expedicion.js) y añade el prólogo, la mazmorra y lo que cambia cuando el pueblo queda en paz (en Cantalba, los pájaros). Un pueblo nuevo:
+// sus datos en NATALES, su mapa en regiones.js y la clase de su mazmorra en MAZMORRAS.
 import { ModoRegion } from './expedicion.js';
 import { Prologo } from './prologo.js';
 import { Raices } from './raices-escena.js';
+import { Guardia } from './guardia-escena.js';
 import { NATALES, pasoNatal, callado, fraseNatal } from './natal.js';
 import { inicioPrologo, escenaPrologo } from './origenes.js';
 import { pasoActual, diario } from './historia.js';
 import { LLEGADAS } from './escenas.js';
 import { Bandada } from '../../../js/bandada.js';
 
+const MAZMORRAS = { cantalba: Raices, altaguarda: Guardia };
 const VUELOS = { cantalba: [{ x: -146, z: 112, sube: 27, radio: 34, n: 44 }, { x: -20, z: -208, sube: 40, radio: 26, n: 40 }] };
 
 export class ModoNatal extends ModoRegion {
   constructor(ctx) { super(ctx); this.N = NATALES[ctx.lugar]; this._listaTipos = [...new Set([...this._listaTipos, ...this.N.tipos])]; this.bandadas = []; }
-  _piezas() { return { ...super._piezas(), Prologo, Cripta: Raices }; }
+  _piezas() { return { ...super._piezas(), Prologo, Cripta: MAZMORRAS[this.ctx.lugar] }; }
   get paso() { return pasoNatal(this.partida, this.ctx.lugar); } // el de su historia aquí, o null
   get callado() { return callado(this.partida, this.ctx.lugar); }
 
   _muestras(g) {
-    super._muestras(g); this.enemigos.al.flauta = (e, empieza) => this.cripta.flauta(e, empieza);
+    super._muestras(g); this.enemigos.al.flauta = (e, empieza) => this.cripta.flauta && this.cripta.flauta(e, empieza); this.enemigos.al.llama = e => { if (e.tipo === 'sir_malrec') this.hud.aviso('«¡Guardia, a mí!» No se le puede tocar mientras quede uno en pie', 3); };
     for (const v of VUELOS[this.ctx.lugar] || []) { const b = new Bandada({ ...v, y: this.E.alturaEn(this.esc, v.x, v.z) + v.sube }); this.scene.add(b.malla); this.bandadas.push(b); }
   }
   _saludo() {
@@ -31,9 +34,9 @@ export class ModoNatal extends ModoRegion {
 
   // ---- Gente: algunos solo están según cómo vaya la historia ----
   _poblarCiudad() { super._poblarCiudad(); for (const h of this.R.gente) if (h.cuando && !h.cuando(this.partida)) this.gente.quitar(h.id); }
-  _decir(h, parar) { const s = this._dichos[h.id] || (this._dichos[h.id] = { n: 0 }), t = fraseNatal(h, this.partida, s.n++); if (t) this._dice(h, t, parar); else s.t = this.gente.t; }
-  // Ivo, en casa: los pájaros salen del Árbol Madre detrás de los dos. Devuelve dónde aparece el héroe
-  trasRescate() {
+  _decir(h, parar) { const s = this._dichos[h.id] || (this._dichos[h.id] = { n: 0 }), t = fraseNatal(h, this.partida, this.ctx.lugar, s.n++); if (t) this._dice(h, t, parar); else s.t = this.gente.t; }
+  // El pueblo, en paz, a la mañana siguiente (en Cantalba, los pájaros salen del Árbol Madre). Devuelve dónde aparece el héroe: junto a los suyos
+  enPaz() {
     this._poblarCiudad(); for (const b of this.bandadas) b.soltar(9); this.ciclo.ponerHora(7.6); this.partida.hora = 7.6; this._nocheAntes = false;
     const o = this.R.gente[0], x = o.x + 2.1, z = o.z - 1.9; return { x, z, yaw: Math.atan2(o.x - x, o.z - z) };
   }
@@ -59,11 +62,11 @@ export class ModoNatal extends ModoRegion {
   }
   _objetivo() {
     const s = this._paso(), M = this.N.mazmorra, n = this.partida.natal[this.ctx.lugar].cofres.length;
-    return [s ? `${s.cap.num} · ${s.cap.nombre}` : this.R.nombre, s ? s.texto : `${this.R.nombre} está en paz`, this.paso ? '' : `Si quieres: ${M.nombre}, bajo el Árbol Madre${n ? ` (cofres ${n}/5)` : ''}`];
+    return [s ? `${s.cap.num} · ${s.cap.nombre}` : this.R.nombre, s ? s.texto : `${this.R.nombre} está en paz`, this.paso ? '' : `Si quieres: ${M.nombre}, ${M.aviso}${n ? ` (cofres ${n}/5)` : ''}`];
   }
   _marcas(add, p, dg) { super._marcas(add, p, dg); const c = this.cripta.marca(); if (c && !(dg && Math.hypot(dg.x - c.x, dg.z - c.z) < 6) && Math.hypot(c.x - p.x, c.z - p.z) < 130) add('raices', c.icono, c.x, c.z, true); }
   _enMapa(l) { const c = this.cripta.marca(); if (c) l.push({ ...c, tipo: 'saco' }); }
-  _filasMapa() { const n = this.partida.natal[this.ctx.lugar]; return `<li><span>🌳</span> ${this.N.mazmorra.nombre} <b>${n.visitada ? `◈ ${n.cofres.length}/5` : 'sin explorar'}</b></li>`; }
+  _filasMapa() { const n = this.partida.natal[this.ctx.lugar]; return `<li><span>${this.N.mazmorra.icono}</span> ${this.N.mazmorra.nombre} <b>${n.visitada ? `◈ ${n.cofres.length}/5` : 'sin explorar'}</b></li>`; }
   mostrarMapa(volver, hoguera) { if (this.cripta.dentro) this.cripta.plano(volver); else super.mostrarMapa(volver, hoguera); }
   mostrarDiario(volver) {
     this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();

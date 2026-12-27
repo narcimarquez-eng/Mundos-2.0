@@ -95,6 +95,11 @@ export const ESCENAS = {
     { jefe: true, lejos: true, texto: 'Tocaba sin mirar a nadie. A sus pies, un chico con los bolsillos llenos de plumas.' },
     { jefe: true, texto: 'Silvan guardó este bosque mil años, y nadie le dio las gracias. Ahora todos se paran a oírlo.' }
   ],
+  // Malrec, en La Guardia Baja (guardia-escena.js)
+  malrec: [
+    { jefe: true, lejos: true, texto: 'Doscientos años de pie, delante de un libro abierto. No preguntó quién era: preguntó de quién.' },
+    { jefe: true, texto: 'Vharek les había dicho que volvería. Quien llevara su sangre tendría que demostrarlo.' }
+  ],
   // Los cuatro, por primera vez juntos en la hoguera del Ermitaño (companeros.js; los suyos salen de ORIGENES[…].junto)
   cuatro: [
     { de: [90, 134, 9], a: [96, 131, 5], mira: [105, 124, 1.2], texto: 'Cuatro caminos distintos, y los cuatro han acabado en la misma hoguera.' },
@@ -152,6 +157,10 @@ export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), .
 
 // La primera vez que se entra en otro mapa (regiones.js). En el Valle, después llama quien dirige el gremio del héroe
 export const LLEGADAS = {
+  altaguarda: [ // para quien no nació aquí, o vuelve de visita
+    { de: [120, 150, 40], a: [70, 132, 30], mira: [-60, 60, 8], texto: 'Altaguarda, al pie de su fortaleza. Durante siglos nadie quiso decir quién la dejó sola.' },
+    { de: [70, -84, 26], a: [50, -104, 18], mira: [30, -170, 6], texto: 'De noche ya no hay luces arriba. La guardia de Vharek duerme, por fin.' }
+  ],
   cantalba: [ // para quien no nació aquí, o vuelve de visita
     { de: [214, 128, 46], a: [150, 122, 34], mira: [-60, 40, 6], texto: 'Cantalba, donde acaba el bosque del reino. Aquí cada familia cuida un pájaro.' },
     { de: [30, -120, 30], a: [14, -140, 20], mira: [-20, -206, 12], texto: 'Bajo el Árbol Madre están Las Raíces Hondas. Ahora los niños vuelven a jugar cerca.' }

@@ -641,6 +641,10 @@ test('village_cluster: estilo, tamaño y forma desde el Blueprint; los caminos s
   const g = JSON.parse(JSON.stringify(api.getCurrentBlueprint()));
   assert.ok(api.loadBlueprint(g).ok);
   const d = pu().props.cfg; assert.deepStrictEqual([d.style, d.size, d.forma, d.seed, d.vida], ['andaluz', 2, 'calle_mayor', 77, false]);
+  // los caminos siguen enganchados a sus calles, por los mismos sitios, aunque se guarde y se abra varias veces
+  const angulos = () => pu().props.cfg.exits.map(e => Math.round(e.angle)).sort((x, y) => x - y), antes = angulos(), n = ctx.esc.caminos[1].puntos.length; assert.strictEqual(antes.length, 2);
+  for (let k = 0; k < 2; k++) assert.ok(api.loadBlueprint(JSON.parse(JSON.stringify(api.getCurrentBlueprint()))).ok);
+  assert.deepStrictEqual(angulos(), antes); assert.strictEqual(ctx.esc.caminos[1].puntos.length, n, 'y sin puntos de más');
 });
 
 test('village_cluster: la IA dispone de todas las opciones del creador y un patch solo cambia lo que nombra', async () => {

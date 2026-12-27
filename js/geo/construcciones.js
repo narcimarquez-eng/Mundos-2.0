@@ -97,6 +97,12 @@ export function construirModelo(K, el, esc, baseY) {
   if (terreno.waterAt) intentos.push([op, seco], [base, seco]);
   intentos.push([{ seed: semilla }, terreno]);
   if (terreno.waterAt) intentos.push([{ seed: semilla }, seco]);
+  // El puente colgante apoya en las orillas: la biblioteca deja el tablero a más de un metro del suelo y no se podría subir andando.
+  // Se prueba lo más bajo que admitan el agua y el terreno
+  if (def.kind === 'suspensionBridge') {
+    const w = (op.width || 1.25) / 2, orilla = x => Math.max(...[-w, 0, w].map(z => alturaLocal(x, z)));
+    intentos.unshift(...[0.2, 0.32, 0.44].map(d => [{ ...op, startY: orilla(-largo / 2) + d, endY: orilla(largo / 2) + d }, terreno]));
+  }
   let ultimoError = null;
   for (const [o, t] of intentos) {
     try { return { modelo: K.buildStructure(def.kind, puntos, o, t), terreno: t, kind: def.kind, opciones: o, seco: t === seco && !!terreno.waterAt }; }

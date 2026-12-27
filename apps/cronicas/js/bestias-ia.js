@@ -53,7 +53,7 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
     case 'ruge': G._girarHacia(e, cara, dt, 5); if (e.tEstado > 1.5) { pasar(e, 'persigue'); e.espera = 0.4; } break;
     case 'persigue': {
       if (dist > def.aggro * 2.2 || casa > (J ? 34 : 45)) { pasar(e, 'patrulla'); e.objPatrulla = null; break; }
-      if (J && J.truco === 'invoca' && (e.llamadas || 0) < 2 && e.vida < e.vidaMax * [0.66, 0.33][e.llamadas || 0]) { invocar(G, e); break; }
+      if (J && J.truco === 'invoca' && e.vida < e.vidaMax * ((J.llama || [0.66, 0.33])[e.llamadas || 0] || 0)) { invocar(G, e); break; }
       if (def.ia === 'lejos') {
         const nx = dx / (dist || 1), nz = dz / (dist || 1), lado = Math.sin(e.t * 0.45 + e.home.x) > 0 ? 1 : -1; let mx = -nz * lado * 0.5, mz = nx * lado * 0.5;
         if (dist < 7) { mx -= nx; mz -= nz; } else if (dist > def.rango) { mx += nx; mz += nz; }
@@ -200,6 +200,12 @@ function brotar(G, e, dt, jugador) {
   for (const b of e.brotes) if ((b.t -= dt) <= 0) { G.vfx.quitar(b.m); if (jugador) { G._golpeZona(e, jugador, b.x, b.z, FLAUTA.radio, null, FLAUTA.dano, 'aplastar'); const y = G.alturaEn(b.x, b.z); G.vfx.emitir(b.x, y + 0.2, b.z, { n: 26, color: '#6a4a2a', vel: 3, subida: 3.4, vida: 0.7, tam: 0.34, gravedad: 9 }); G.vfx.emitir(b.x, y + 0.4, b.z, { n: 14, color: e.def.jefe.color, vel: 1.6, subida: 2.6, vida: 0.8, tam: 0.22 }); if (G.audio) G.audio.impactoMetal(false); } }
   e.brotes = e.brotes.filter(b => b.t > 0);
 }
+// Una coraza que lo para casi todo mientras quien la lleva está entero (def.coraza: la parte que pasa). Aturdido, entra más
+export function filtroCoraza(G, e, dano, fuente) {
+  if (e.estado === 'mareado') return Math.round(dano * 1.25);
+  if (fuente !== 'quema') { G.vfx.chispas({ x: e.pos.x, y: e.pos.y + e.modelo.userData.altura * 0.6, z: e.pos.z }, '#ffe0b0', 6); if (G.audio) G.audio.impactoMetal(false); }
+  return Math.max(1, Math.round(dano * e.def.coraza));
+}
 // Deja a cualquiera sin saber dónde está unos segundos: una campana, un golpe contra la piedra…
 export function marear(G, e) {
   if (e.muerto || e.invulnerable) return; const tocaba = e.estado === 'flauta'; cortar(G, e); e.ataqueActual = null; e.vuelo = 0; if (e.brotes) { for (const b of e.brotes) G.vfx.quitar(b.m); e.brotes = []; }
@@ -248,5 +254,10 @@ function embestir(G, e, cara, dist) {
 
 function invocar(G, e) {
   e.llamadas = (e.llamadas || 0) + 1; e.invulnerable = true; pasar(e, 'llama'); if (G.audio) G.audio.rugido(); if (G.al.golpeJefe) G.al.golpeJefe('rugido'); if (G.al.llama) G.al.llama(e);
-  for (let k = 0; k < 3; k++) { const a = e.yaw + (k - 1) * 0.9, x = e.pos.x + Math.sin(a) * 6, z = e.pos.z + Math.cos(a) * 6; if (!G._pisable(e, e.pos.x + Math.sin(a) * 2, e.pos.z + Math.cos(a) * 2) && k !== 1) continue; const q = G.crear(e.def.siervo || 'sorrel', x, z, {}); q.secuaz = e; q.estado = 'persigue'; q.vida = q.vidaMax = Math.round(q.vidaMax * 0.7); G.vfx.onda(x, z, { radio: 3, dur: 0.5, color: e.def.jefe.color }); }
+  for (let k = 0; k < 3; k++) {
+    const a = e.yaw + (k - 1) * 0.9, r = G.situar ? [6, 4, 2.4].find(d => G._pisable(e, e.pos.x + Math.sin(a) * d, e.pos.z + Math.cos(a) * d)) : 6, x = e.pos.x + Math.sin(a) * r, z = e.pos.z + Math.cos(a) * r;
+    if (!r || (!G._pisable(e, e.pos.x + Math.sin(a) * 2, e.pos.z + Math.cos(a) * 2) && k !== 1)) continue;
+    const q = G.crear(e.def.siervo || 'sorrel', x, z, {}); q.secuaz = e; if (G.situar) { G.situar(q, { x, y: e.ySuelo ?? e.pos.y, z }); q.dormita = false; } // en una mazmorra
+     q.estado = 'persigue'; q.vida = q.vidaMax = Math.round(q.vidaMax * 0.7); G.vfx.onda(x, z, { radio: 3, dur: 0.5, color: e.def.jefe.color });
+  }
 }

@@ -100,7 +100,7 @@ export function crearEstadoJugador(guardado, heroe) {
   const g = guardado || {};
   const est = estiloVestido(ESTILOS[heroe] || {}, g, heroe), plato = comidaDe(g) || {}; // lo que ha comido en el puesto de Samir
   const rel = g.reliquias || [];
-  const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
+  const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (rel.includes('cuerno_guardia') ? 15 : 0) + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
   const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (rel.includes('reclamo') ? 15 : 0) + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
   const esenciaMax = AJUSTES.esenciaBase, arma = armaDe(g, heroe), suyo = bonos(g, heroe), mago = arma === 'baston';
   const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (rel.includes('caliz') ? 1 : 0) + (g.frascos || 0);

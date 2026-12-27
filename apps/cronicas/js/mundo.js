@@ -35,6 +35,7 @@ const HOGUERAS = [
 
 const RELIQUIAS = {
   reclamo: { nombre: 'Reclamo de Cantalba', desc: '+15 de estamina máxima' },
+  cuerno_guardia: { nombre: 'Cuerno de la Guardia', desc: '+15 de vida máxima' },
   corazon: { nombre: 'Corazón de Granito', desc: '+25 de vida máxima' },
   aliento: { nombre: 'Aliento del Viento', desc: '+25 de estamina máxima' },
   filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' },

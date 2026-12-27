@@ -11,12 +11,13 @@ import { GENTE_VALLE } from './valle.js';
 import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
 import { GENTE_VOLCAN, puertaVolcan, FRAGUAS, CALDERA, calderaAbierta } from './volcan.js';
 import { GENTE_CORRO, CORRO, puertaCorro } from './corro.js';
-import { GENTE_CANTALBA, puertaNatal, puertaSalida } from './natal.js';
+import { GENTE_CANTALBA, GENTE_ALTAGUARDA, puertaNatal, puertaSalida } from './natal.js';
 import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
   reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' },
-    { poi: 'puerta_cantalba', a: 'cantalba', texto: 'Cruzar el arco de ramas, a Cantalba', nombre: 'Arco de ramas', abierta: puertaNatal('cantalba'), dormida: 'Un arco de ramas trenzadas, dormido. Se abrirá para quien venga de su bosque, o vaya con quien nació en él' }] },
+    { poi: 'puerta_cantalba', a: 'cantalba', texto: 'Cruzar el arco de ramas, a Cantalba', nombre: 'Arco de ramas', abierta: puertaNatal('cantalba'), dormida: 'Un arco de ramas trenzadas, dormido. Se abrirá para quien venga de su bosque, o vaya con quien nació en él' },
+    { poi: 'puerta_altaguarda', a: 'altaguarda', texto: 'Cruzar el arco de la linde, a Altaguarda', nombre: 'Arco de la linde', abierta: puertaNatal('altaguarda'), dormida: 'Un arco sin escudo: alguien lo ha borrado a golpes. Se abrirá para quien lleve esa sangre, o vaya con quien la lleva' }] },
   gremios: {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
@@ -174,6 +175,26 @@ export const MAPAS = {
     bestias: [['sporul', -120, -150, 1], ['velkara', 176, -78, 2], ['dionae', 96, -120, 2], ['sthenos', 130, 176, 1], ['velkara', -190, -70, 2]],
     cofres: [{ id: 'c_cofre_torre', x: 186, z: -62, material: 'propio', n: 2, ecos: 40 }, { id: 'c_cofre_ruina', x: -126, z: -184, material: 'propio', n: 2, ecos: 40 }],
     poni: { x: 14, z: 112 }, gente: GENTE_CANTALBA
+  },
+
+  // El pueblo de Darian (natal.js; js/natal-escena.js): el paso que guardaba la fortaleza de Vharek. La mazmorra es de js/guardia-escena.js
+  altaguarda: {
+    nombre: 'Altaguarda', sub: 'El pueblo que no mira arriba', blueprint: '../mundo/altaguarda.blueprint.json', nivel: 'Donde nació Darian',
+    llega: 'El Camino del Paso lleva hasta el pueblo', centro: [-124, 150], vista: { x: -90, z: 118, r: 128, alto: 42 },
+    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Cruzar el arco del paso, al reino del Umbral', nombre: 'Arco del paso', abierta: puertaSalida('altaguarda'), dormida: 'Al otro lado está el reino. Pero la guardia sigue esperando: aún no puedes irte' }],
+    hogueras: [['hoguera_puente', 'Hoguera del Puente'], ['hoguera_patio', 'Hoguera del Patio de Armas']],
+    zonas: [
+      { id: 'a_guarda', nombre: 'La Guarda', sub: 'Vharek la dejó llena y no volvió', x: 30, z: -176, r: 52, aire: 'bastion' },
+      { id: 'a_familia', nombre: 'Las Tumbas de los Sin Nombre', sub: 'La familia que vive fuera', x: -13, z: 95, r: 20, aire: 'valle' },
+      { id: 'a_puente', nombre: 'El Puente del Foso', sub: 'Nadie lo cruza de noche', x: 14, z: 24, r: 32, aire: 'cascada' },
+      { id: 'a_subida', nombre: 'La Subida de la Guardia', sub: 'Doscientos años sin un relevo', x: 38, z: -72, r: 52, aire: 'bastion' },
+      { id: 'a_arco', nombre: 'El Arco del Paso', sub: 'Al otro lado, el reino', x: 252, z: 196, r: 32, aire: 'valle' },
+      { id: 'altaguarda', nombre: 'Altaguarda', sub: 'El pueblo que no mira arriba', x: -124, z: 150, r: 78, aire: 'valle' }
+    ],
+    sitios: {},
+    bestias: [['mordek', 104, -94, 2], ['mordek', -92, -120, 1], ['sthenos', 176, 96, 1], ['velkara', -214, 24, 2], ['velkara', 140, 238, 2]],
+    cofres: [{ id: 'a_cofre_atalaya', x: 210, z: 54, material: 'propio', n: 2, ecos: 40 }, { id: 'a_cofre_ruina', x: -190, z: -62, material: 'propio', n: 2, ecos: 40 }],
+    poni: { x: -38, z: 112 }, gente: GENTE_ALTAGUARDA
   }
 };
 

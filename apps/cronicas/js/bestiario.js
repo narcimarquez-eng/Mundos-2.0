@@ -1,11 +1,12 @@
 // Bestiario: los enemigos del kit del motor (js/enemigos-kit.js) que salen en Crónicas y cómo pelean. Solo datos.
 // Uno nuevo: se trae con tools/enemigos/traer.mjs, se le da una entrada aquí y un sitio en su región (regiones.js).
-//   mide: metros en el juego (sin él, los del kit). ia: 'cuerpo' (persigue y golpea) o 'lejos' (guarda distancia y lanza orbes)
+//   nombre: el de aquí (sin él, el del kit). mide: metros en el juego (sin él, los del kit). ia: 'cuerpo' (persigue y golpea) o 'lejos' (guarda distancia y lanza orbes)
 //   carga: s que avisa antes de golpear. radio y arco: lo que barre su golpe. salto: s entre salto y salto sobre el jugador
 //   especial: su habilidad. cada: cada cuántos ataques. forma: 'circulo' (a su alrededor), 'cono' o 'linea' (delante) o
 //   'alli' (donde esté el jugador). alcance: radio o largo en metros. manada: cuántos salen juntos
 //   suelta: [material de armaduras.js, cuántos]; 'propio': el del gremio del héroe. ecos: lo que da al caer
-//   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos)
+//   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos: `siervo`; llama: con qué partes
+//   de su vida). coraza: la parte del daño que pasa mientras no está aturdido
 //   coloso: enorme, con su propia manera de pelear (colosos.js, colosos-ia.js); lomo: dónde lleva clavada el arma (y, z y largo, en partes de su
 //   altura; x: inclinación). rojo: { frio, vat }: está al rojo y quema a quien le pega de cerca; se enfría `frio` s al soltar su habilidad (rojo.js)
 //   o 'flauta' (toca: se cura y las raíces brotan bajo el jugador; lo calla una campana, raices-escena.js)
@@ -40,6 +41,15 @@ export const BESTIAS = {
     especial: { cada: 4, forma: 'cono', alcance: 6, dano: 12 } },
   silvan: { ia: 'cuerpo', vida: 430, dano: 13, vel: 1.6, velPersigue: 4, aggro: 30, rango: 3.6, radio: 4.2, carga: 0.95, mide: 2.9, ecos: 90, suelta: ['cuero', 4], pesado: true,
     especial: { cada: 4, forma: 'circulo', alcance: 5.6, dano: 17 }, jefe: { truco: 'flauta', color: '#8ee05a', region: 'Toca, y todo lo que respira baja a escuchar' } },
+  // Altaguarda (natal.js): la guarnición de Vharek, que sigue en su puesto, y las estatuas que ha despertado la grieta
+  mordek: { nombre: 'Gárgola de la Guarda', ia: 'cuerpo', vida: 56, dano: 10, vel: 1.4, velPersigue: 4.2, aggro: 17, rango: 2.8, radio: 3.2, carga: 0.95, mide: 2.1, ecos: 11, suelta: ['hierro', 1],
+    especial: { cada: 4, forma: 'circulo', alcance: 3.8, dano: 13 } },
+  leonid: { nombre: 'Guardia firme', ia: 'cuerpo', vida: 50, dano: 10, vel: 1.5, velPersigue: 4, aggro: 18, rango: 3, radio: 3.3, carga: 0.9, mide: 2, ecos: 11, suelta: ['hierro', 1],
+    especial: { cada: 4, forma: 'linea', alcance: 6, ancho: 2.4, dano: 13 } },
+  demonio_labrador: { nombre: 'Can de la Guardia', ia: 'cuerpo', vida: 46, dano: 9, vel: 2, velPersigue: 5.6, aggro: 18, rango: 2.7, radio: 3, carga: 0.72, mide: 1.8, salto: 6, ecos: 11, suelta: ['hierro', 1],
+    especial: { cada: 5, forma: 'cono', alcance: 5.4, dano: 12 } },
+  sir_malrec: { nombre: 'Malrec, capitán de la Guardia', ia: 'cuerpo', vida: 400, dano: 14, vel: 1.4, velPersigue: 3.5, aggro: 30, rango: 3.6, radio: 4.2, carga: 1.05, mide: 2.7, ecos: 90, suelta: ['hierro', 4], pesado: true, coraza: 0.4, siervo: 'leonid',
+    especial: { cada: 3, forma: 'linea', alcance: 9, ancho: 3, dano: 18 }, jefe: { truco: 'invoca', llama: [0.5], color: '#ffb45a', region: 'Juró no moverse hasta que vinieran a relevarlo' } },
   // Torrevela: lo que despertó en el lago
   sorrel: { ia: 'cuerpo', vida: 80, dano: 15, vel: 1.6, velPersigue: 5.2, aggro: 18, rango: 2.8, radio: 3.3, carga: 0.8, mide: 2, ecos: 16, suelta: ['eter', 1], manada: 2,
     especial: { cada: 5, forma: 'alli', alcance: 3, dano: 17 } },
@@ -94,13 +104,13 @@ export const BESTIAS = {
 };
 
 // Nombre corto para carteles y encargos
-export const nombreBestia = id => (KIT[id] ? KIT[id].nombre : id);
+export const nombreBestia = id => (BESTIAS[id] && BESTIAS[id].nombre) || (KIT[id] ? KIT[id].nombre : id);
 
 // Entradas para MODELOS (modelos.js), con la clave del enemigo
 export function modelosBestias() {
   return Object.fromEntries(Object.entries(BESTIAS).map(([id, b]) => [id, {
     url: urlEnemigo(id), altura: b.mide || KIT[id].alto, mide: KIT[id].alto, ataque: 'Attack', golpe: b.cuadrupedo ? 0.53 : 0.36,
-    cuadrupedo: b.cuadrupedo, nombre: KIT[id].nombre, aparte: true, kit: true
+    cuadrupedo: b.cuadrupedo, nombre: nombreBestia(id), aparte: true, kit: true
   }]));
 }
 // Entradas para TIPOS (enemigos.js): ahí `radio` es lo que ocupa el cuerpo y `radioTajo` lo que barre su golpe

@@ -2690,10 +2690,25 @@ export function crearWorldAPI(ctx) {
         if (c.realista) out.realistic = true;
         if (c.cerrado) out.closed = true;
         if (c._bpFrom && c._bpTo) { out.from = c._bpFrom; out.to = c._bpTo; }
-        if (!(c._bpFrom && c._bpTo) || c._bpPuntos) out.points = (c.puntos || []).map(p => ({ x: round2(p.x), z: round2(p.z) }));
+        if (!(c._bpFrom && c._bpTo) || c._bpPuntos) out.points = puntosHastaPueblos(esc, c).map(p => ({ x: round2(p.x), z: round2(p.z) }));
         return out;
       })
     };
+  }
+
+  // Un camino enganchado a un pueblo empieza en el borde de su terreno (conectarCaminosPueblo). Al guardarlo se alarga hacia dentro:
+  // así, al volver a abrir el Blueprint, el pueblo lo reconoce y saca su calle hasta él
+  function puntosHastaPueblos(esc, c) {
+    let l = (c.puntos || []).slice(); if (l.length < 2 || typeof E.puntoSalidaPueblo !== 'function') return l;
+    for (const el of esc.elementos) for (const s of (el.tipo === 'pueblo' && el.props.cfg && el.props.cfg.exits) || []) {
+      if (s.roadId !== c.id) continue; const q = E.puntoSalidaPueblo(el, s.angle);
+      for (const fin of [0, 1]) {
+        const p = fin ? l[l.length - 1] : l[0]; if (Math.hypot(p.x - q.x, p.z - q.z) > 1) continue;
+        const en = k => ({ x: el.x + (q.x - el.x) * k, z: el.z + (q.z - el.z) * k }), n = [en(0.9), en(1.01)]; // justo por dentro y justo por fuera
+        const resto = (fin ? l.slice(0, -1).reverse() : l.slice(1)).filter((r, i) => i || Math.hypot(r.x - n[1].x, r.z - n[1].z) > 1); l = n.concat(resto); if (fin) l.reverse();
+      }
+    }
+    return l;
   }
 
   function escenarioActivo(metodo) {

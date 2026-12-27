@@ -67,7 +67,7 @@ export class Prologo {
   destino(J) {
     const p = this.G.partida, x = pasoPrologo(p); if (!x) return null;
     if (x.tipo === 'habla') { const h = this._quien(x.a); return h && { x: h.x, z: h.z, icono: x.icono }; }
-    if (x.tipo === 'bajar' || x.dentro) return this.G.cripta.el ? { ...this.G.cripta.frente(2), icono: '🌳' } : null; // lo de dentro lo lleva la mazmorra
+    if (x.tipo === 'bajar' || x.dentro) return this.G.cripta.el ? { ...this.G.cripta.frente(2), icono: this.G.cripta.icono } : null; // lo de dentro lo lleva la mazmorra
     const poi = x.tipo === 'puerta' ? x.poi : x.tipo === 'llegar' && this.G.R && this.G.R.puertas[0].poi; // con la historia ya en el reino, de vuelta a él
     if (poi) { const q = this.G.mundo.poi(poi); return q && { x: q.x, z: q.z, icono: '⛩' }; }
     if (x.tipo === 'llegar') return { x: PUERTA.x, z: PUERTA.z, icono: x.icono };

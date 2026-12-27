@@ -21,6 +21,7 @@ export const SUELTA = {
   gruben: ['huesos', 1], sorrel: ['huesos', 1], aldric: ['huesos', 4], morgath: ['huesos', 4], osric: ['huesos', 8],
   cerbax: ['colmillos', 1], velkara: ['colmillos', 1], hrodulf: ['colmillos', 4], asteron: ['colmillos', 8],
   dionae: ['colmillos', 1], sthenos: ['colmillos', 1], strigor: ['colmillos', 1], silvan: ['umbral', 4],
+  mordek: ['huesos', 1], leonid: ['huesos', 1], demonio_labrador: ['colmillos', 1], sir_malrec: ['huesos', 4],
   sporul: ['umbral', 2], nivareth: ['umbral', 2], magmor: ['ascua', 6],
   sabrak: ['colmillos', 1], bjornheim: ['escarcha', 2], umgorr: ['escarcha', 3], hollow: ['escarcha', 2], cryon: ['escarcha', 8],
   ankrath: ['arena', 1], zahrakan: ['arena', 1], horakh: ['arena', 2], anhur: ['arena', 3], nekhemet: ['arena', 8],

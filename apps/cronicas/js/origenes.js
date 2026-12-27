@@ -16,7 +16,7 @@ export const NOMBRE = { draconico: 'Darian', arquera: 'Aelis', sombra: 'Zuri', v
 export const VOZ_HEROE = { draconico: { tono: 108, ritmo: 0.95 }, arquera: { tono: 208, garganta: 1.16 }, sombra: { tono: 186, garganta: 1.12, ritmo: 1.12 }, vitral: { tono: 226, garganta: 1.18, ritmo: 0.94 } };
 
 // Pasos del prólogo: marcas (sitios que se tocan), pelea (enemigos: [tipo, dx, dz, modelo] alrededor de `en`), esquirla y llegar.
-// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas, jefe, rescate y puerta (al reino).
+// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas o cadenas, jefe, rescate o relevo, y puerta (al reino).
 // Los planos con `en` se encuadran donde esté ese héroe, o ese vecino (encuadre); con `quien`, habla él
 const GOLPEA = 'Defiéndete con tu nueva habilidad: ';
 export const PUERTA = { x: 1, z: 212, r: 17 };
@@ -24,34 +24,58 @@ const LLEGAR = { tipo: 'llegar', icono: '🏰', texto: 'Sigue la esquirla hasta 
 export const CUANTAS = x => (x ? x.n || (x.sitios ? x.sitios.length : 0) : 0); // lo que hay que tocar en un paso
 export const ORIGENES = {
   draconico: {
-    titulo: 'La última guardia', hora: 15, inicio: { x: -170, z: 208, yaw: 1.9 },
-    resumen: 'Desciende del Guardián que rompió el juramento. Empieza en la Linde del Sur, entre las tumbas de su familia.',
-    intro: 'La familia de Vharek vive donde acaban los caminos, y nadie pronuncia su nombre. Darian ha decidido dejar de esconderse.',
+    // Con pueblo propio (natal.js): su historia pasa en Altaguarda y en La Guardia Baja (guardia-escena.js)
+    titulo: 'La última guardia', hora: 15, lugar: 'altaguarda', inicio: { x: -18, z: 101, yaw: 2.4 }, llega: { x: -169.2, z: 209.5, yaw: 1.75 }, despeja: [[-170, 209], [-162, 212], [-158, 202]],
+    resumen: 'Nació en Altaguarda, al pie de la fortaleza que su antepasado dejó sola. Empieza en casa, la noche en que alguien llama desde arriba.',
+    intro: 'La familia de Vharek vive en las afueras de Altaguarda, y nadie pronuncia su nombre. Arriba, en la fortaleza vacía, de noche se ven luces.',
     pasos: [
-      { tipo: 'marcas', clase: 'estela', icono: '🪦', accion: 'Leer la estela', texto: 'Lee las estelas de tu familia', sitios: [[-161, 214], [-150, 209], [-156, 197]],
-        dichos: ['«Vharek, Guardián. Juró, y no cumplió»', '«Su hijo, que cambió de nombre y no de sangre»', 'La última no tiene nombre. Alguien ha cavado debajo'] },
-      { tipo: 'pelea', texto: 'Echa a los saqueadores de las tumbas', dicho: '¡Orcos! Vienen a por lo que hay enterrado', en: [-150, 202], enemigos: [['centinela', 4, 5, 'orco'], ['centinela', 6, -4, 'orco']] },
-      { tipo: 'esquirla', icono: '✧', accion: 'Recoger la esquirla', texto: 'Mira qué brilla bajo la última estela', sitios: [[-154.4, 197.6]] },
-      { tipo: 'pelea', texto: GOLPEA, usa: true, dicho: 'El brillo ha atraído a más', en: [-148, 200], enemigos: [['centinela', 6, 3, 'orco'], ['centinela', 5, -3, 'orco'], ['centinela', 8, 0, 'orco']] },
+      { tipo: 'habla', a: 'rodrigo', icono: '📜', texto: 'Habla con Rodrigo, tu padre', escena: [
+        { en: 'rodrigo', cuadro: 'cara', quien: 'rodrigo', texto: '«Anoche volvieron a tocar el cuerno, arriba. Tres veces. Es el toque de relevo, Darian».' },
+        { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«En la Guarda no queda nadie, padre. Vharek se los llevó a todos».' },
+        { en: 'rodrigo', cuadro: 'perfil', quien: 'rodrigo', texto: '«Eso contamos. Hay tres estelas en la subida, de los nuestros que quisieron ir a ver. Léelas antes de juzgarme».' }] },
+      { tipo: 'marcas', clase: 'estela', icono: '🪦', accion: 'Leer la estela', texto: 'Sube a la Guarda leyendo las estelas de tu familia', orden: true, sitios: [[-2, 72], [30, -30], [38, -133]],
+        dichos: ['«Vharek, Guardián. Bajó a cerrar la grieta y mandó esperar aquí»', '«Su hijo. Llegó a media cuesta. Oyó pasos y se volvió»', '«Su nieta. Llegó al portón. Dentro formaban, y no se atrevió a hablarles»'] },
+      { tipo: 'pelea', texto: 'Las estatuas del patio se mueven: defiéndete', dicho: '¡Gárgolas! La grieta ha despertado hasta la piedra', en: [30, -172], enemigos: [['mordek', -8, -4], ['mordek', 8, -6]] },
+      { tipo: 'bajar', icono: '🏰', texto: 'Baja a La Guardia Baja, bajo la fortaleza' },
+      { tipo: 'cadenas', dentro: true, n: 3, icono: '⛓', texto: 'Corta las cadenas que sostienen la jaula',
+        dichos: ['Llevan el escudo de Vharek. No defienden la cadena: cumplen una orden', 'En la pared han ido apuntando los días. Son más de setenta mil', 'La última. En el foso, la jaula sube, y algo brilla debajo'] },
+      { tipo: 'esquirla', dentro: true, icono: '✧', texto: 'Coge lo que guardaba la jaula' },
+      { tipo: 'pelea', dentro: true, usa: true, texto: GOLPEA },
+      { tipo: 'jefe', dentro: true, icono: '⚔', texto: 'Preséntate ante el capitán de la guardia' },
+      { tipo: 'relevo', dentro: true, icono: '📖', texto: 'Firma el relevo en el libro de guardia', escena: [
+        { en: 'draconico', cuadro: 'perfil', texto: 'El libro estaba abierto por el día en que Vharek se marchó. Debajo, una sola palabra repetida: «Esperamos».' },
+        { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Darian, de la sangre de Vharek. Relevo hecho. Podéis descansar».' },
+        { en: 'draconico', cuadro: 'lejos', texto: 'Se oyó una orden, muy bajo, y luego nada. Una a una, las luces de la Guarda se apagaron.' }] },
+      { tipo: 'habla', a: 'rodrigo', icono: '📜', texto: 'Cuéntale a tu padre lo que has visto', escena: [
+        { en: 'rodrigo', cuadro: 'lejos', texto: 'Aquella noche no hubo luces arriba. Por la mañana, medio pueblo esperaba a la puerta de los Vharek.' },
+        { en: 'rodrigo', cuadro: 'cara', quien: 'rodrigo', texto: '«Doscientos años pensando que se los llevó. Y los dejó cuidando eso que traes».' },
+        { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Es del Sello que él rompió. Vharek no volvió, padre. Voy a ir yo a terminar su guardia».' },
+        { en: 'rodrigo', cuadro: 'perfil', quien: 'rodrigo', texto: '«Entonces la espada ya no es prestada: es tuya. Ve por el arco del paso, y mira a la cumbre por mí».' }] },
+      { tipo: 'puerta', poi: 'puerta_reino', icono: '⛩', texto: 'Cruza el arco del paso, al reino de la grieta' },
       LLEGAR
     ],
-    decorado: [['tumba', -166, 215, 0.2], ['tumba', -157, 209, -0.3], ['tumba', -164, 203, 0.5], ['tumba', -151, 214, 0.1], ['tumba', -145, 205, -0.4], ['tumba', -150, 198, 0.3], ['tumba', -160, 194, -0.2], ['tumba', -147, 194, 0.6]],
+    decorado: [['tumba', -11.1, 89.6, 0.2], ['tumba', -8.5, 88.8, -0.1], ['tumba', -5.9, 89.4, -0.3], ['tumba', -9.9, 86.4, 0.1], ['tumba', -7.1, 86.0, -0.2], ['tumba', -3.9, 87.4, -0.4]],
     inicioEscena: [
-      { en: 'draconico', cuadro: 'lejos', texto: 'Al sur del reino, donde acaban los caminos, vive la familia de un traidor.' },
-      { en: 'draconico', cuadro: 'espalda', texto: 'Hace siglos, Vharek rompió su juramento y la grieta se abrió. Darian lleva su sangre.' },
-      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Mi padre decía que no era culpa nuestra. Pero nunca se atrevía a mirar a la cumbre».' }
+      { de: [-20, 66, 34], a: [-46, 84, 26], mira: [-124, 150, 6], texto: 'Altaguarda vive de espaldas a su montaña. A quien pregunta, le hablan del tiempo.' },
+      { de: [74, -96, 24], a: [54, -114, 16], mira: [30, -160, 6], texto: 'Hace doscientos años, el Guardián Vharek salió de esa fortaleza. Dejó dicho que volvería.' },
+      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Mi padre decía que no era culpa nuestra. Pero nunca se atrevía a mirar arriba».' }
+    ],
+    llegaEscena: [
+      { en: 'draconico', cuadro: 'lejos', texto: 'El arco daba a la Linde del Sur, donde acaban los caminos del reino.' },
+      { en: 'draconico', cuadro: 'espalda', texto: 'Sobre la cumbre, el cielo seguía abierto. La herida tenía la edad de su apellido.' },
+      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Ahí la tienes, Vharek. La esquirla tira hacia esas murallas. Vamos a terminar esto».' }
     ],
     esquirla: [
-      { en: 'draconico', cuadro: 'lejos', texto: 'Bajo la estela ardía un trozo de cristal, como si alguien lo hubiera guardado para él.' },
-      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Está caliente. Y late… ¿Qué escondías aquí, Vharek?».' }
+      { en: 'draconico', cuadro: 'perfil', texto: 'Bajo la jaula ardía un trozo de cristal. En el suelo, una orden grabada: «Para uno de mi sangre».' },
+      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Está caliente. Y late… No los dejaste olvidados, Vharek. Los dejaste guardando esto».' }
     ],
     encuentro: [
       { en: 'draconico', cuadro: 'lejos', texto: 'Alguien más ha seguido la luz hasta aquí, con una camisa remendada y la espada de su padre.' },
-      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Soy Darian. Un antepasado mío abrió esa grieta, y yo vengo a cerrarla».' },
+      { en: 'draconico', cuadro: 'cara', quien: 'draconico', texto: '«Soy Darian, de Altaguarda. Un antepasado mío abrió esa grieta, y yo vengo a cerrarla».' },
       { en: 'draconico', cuadro: 'perfil', quien: 'draconico', texto: '«Mi esquirla late igual que la tuya. Te espero en la Ciudadela: si me necesitas, iré yo».' }
     ],
-    junto: '«Uno estaba bajo la tumba de mi familia. Vharek lo escondió para que alguien lo devolviera».',
-    dichos: ['La gente me mira la cara, y luego mira al suelo. Ya se acostumbrarán.', 'Cuando subamos, déjame ir delante. Es lo único que pido.', 'Orvan se quedó cuando todos se fueron. Ojalá Vharek lo hubiera tenido más cerca.', 'Mi padre ha vuelto a mirar a la cumbre. Dice que es bonita.']
+    junto: '«Uno lo guardaba la guardia de Vharek. Doscientos años en su puesto, para que alguien lo devolviera».',
+    dichos: ['La gente me mira la cara, y luego mira al suelo. Ya se acostumbrarán.', 'Cuando subamos, déjame ir delante. Es lo único que pido.', 'Orvan se quedó cuando todos se fueron. Como los de mi casa. Alguien tenía que ir a decirles que ya estaba.', 'Mi padre ha subido al portón y ha mirado a la cumbre. Dice que es bonita.']
   },
   arquera: {
     // Con pueblo propio (natal.js): su historia pasa en Cantalba y en Las Raíces Hondas. Los pasos con `dentro` son de la mazmorra
@@ -246,7 +270,7 @@ export function capituloPrologo(p, hab) {
   return {
     num: 'Prólogo', nombre: O.titulo, intro: O.intro, encargos: [], prologo: true,
     pasos: O.pasos.map((x, i) => ({
-      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
+      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas', 'cadenas'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
       destino: { tipo: 'prologo' }, hecho: () => i < n
     }))
   };
