@@ -11,10 +11,12 @@ import { GENTE_VALLE } from './valle.js';
 import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
 import { GENTE_VOLCAN, puertaVolcan, FRAGUAS, CALDERA, calderaAbierta } from './volcan.js';
 import { GENTE_CORRO, CORRO, puertaCorro } from './corro.js';
+import { GENTE_CANTALBA, puertaNatal, puertaSalida } from './natal.js';
 import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
-  reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' }] },
+  reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' },
+    { poi: 'puerta_cantalba', a: 'cantalba', texto: 'Cruzar el arco de ramas, a Cantalba', nombre: 'Arco de ramas', abierta: puertaNatal('cantalba'), dormida: 'Un arco de ramas trenzadas, dormido. Se abrirá para quien venga de su bosque, o vaya con quien nació en él' }] },
   gremios: {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
@@ -151,6 +153,27 @@ export const MAPAS = {
     sitios: { corro: [CORRO.x, CORRO.z], espejo: [CORRO.x, CORRO.z] },
     bestias: [], cofres: [{ id: 'k_cofre_ruina', x: 60, z: 101, material: 'propio', n: 4, ecos: 90 }, { id: 'k_cofre_pinos', x: -61, z: 66, material: 'propio', n: 4, ecos: 90 }],
     poni: { x: -9, z: 112 }, gente: GENTE_CORRO
+  },
+
+  // El pueblo de Aelis (natal.js; lo enseña js/natal-escena.js): aquí empieza su historia. La mazmorra es de js/raices-escena.js
+  cantalba: {
+    nombre: 'Cantalba', sub: 'El pueblo de los pájaros', blueprint: '../mundo/cantalba.blueprint.json', nivel: 'Donde nació Aelis',
+    llega: 'El Camino del Este baja hasta el pueblo', centro: [-131, 96], vista: { x: -110, z: 84, r: 132, alto: 42 },
+    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Cruzar el arco del este, al reino del Umbral', nombre: 'Arco del este', abierta: puertaSalida('cantalba'), dormida: 'Al otro lado está el reino. Pero Ivo sigue ahí abajo: no te vas sin él' }],
+    hogueras: [['hoguera_vado', 'Hoguera del Vado'], ['hoguera_arbol', 'Hoguera del Árbol Madre']],
+    zonas: [
+      { id: 'c_arbol', nombre: 'El Árbol Madre', sub: 'De una rama suya nació el pueblo', x: -16, z: -198, r: 36, aire: 'bosque' },
+      { id: 'c_monolitos', nombre: 'Las Piedras de Escuchar', sub: 'Quien se sienta en medio oye el doble', x: -74, z: -50, r: 24, aire: 'bosque' },
+      { id: 'c_torre', nombre: 'La Atalaya Caída', sub: 'Vigilaba el arco', x: 176, z: -52, r: 34, aire: 'bosque' },
+      { id: 'c_arco', nombre: 'El Arco del Este', sub: 'Al otro lado, el reino', x: 262, z: 92, r: 34, aire: 'valle' },
+      { id: 'c_vado', nombre: 'El Vado del Callado', sub: 'Un río que no hace ruido', x: 60, z: 92, r: 48, aire: 'valle' },
+      { id: 'cantalba', nombre: 'Cantalba', sub: 'El pueblo de los pájaros', x: -146, z: 116, r: 82, aire: 'bosque' },
+      { id: 'c_senda', nombre: 'La Senda de los Nidales', sub: 'Un nido en cada árbol', x: -20, z: -84, r: 84, aire: 'bosque' }
+    ],
+    sitios: {},
+    bestias: [['sporul', -120, -150, 1], ['velkara', 176, -78, 2], ['dionae', 96, -120, 2], ['sthenos', 130, 176, 1], ['velkara', -190, -70, 2]],
+    cofres: [{ id: 'c_cofre_torre', x: 186, z: -62, material: 'propio', n: 2, ecos: 40 }, { id: 'c_cofre_ruina', x: -126, z: -184, material: 'propio', n: 2, ecos: 40 }],
+    poni: { x: 14, z: 112 }, gente: GENTE_CANTALBA
   }
 };
 

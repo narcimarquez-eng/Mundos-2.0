@@ -3,35 +3,36 @@ const test = require('node:test'), assert = require('node:assert'), path = requi
 const js = f => import(pathToFileURL(path.join(__dirname, '..', 'js', f)).href);
 
 test('cada héroe tiene su prólogo completo: textos, sitios y escenas', async () => {
-  const { ORIGENES, NOMBRE, VOZ_HEROE, PUERTA, encuadre } = await js('origenes.js'), { PERSONAJES } = await js('personajes.js'), { duracion } = await js('escenas.js');
+  const { ORIGENES, NOMBRE, VOZ_HEROE, PUERTA, CUANTAS, encuadre } = await js('origenes.js'), { PERSONAJES } = await js('personajes.js'), { duracion } = await js('escenas.js');
   assert.deepStrictEqual(Object.keys(ORIGENES).sort(), Object.keys(PERSONAJES).sort());
-  const inicios = Object.values(ORIGENES).map(o => o.inicio);
+  const inicios = Object.values(ORIGENES).filter(o => !o.lugar).map(o => o.inicio); // quien nació en otro mapa (natal.js) no estorba a nadie
   for (const [k, o] of Object.entries(ORIGENES)) {
     assert.ok(NOMBRE[k] && VOZ_HEROE[k] && PERSONAJES[k].nombre.startsWith(NOMBRE[k])); assert.strictEqual(o.dichos.length, 4);
     assert.ok(inicios.every(q => q === o.inicio || Math.hypot(q.x - o.inicio.x, q.z - o.inicio.z) > 80), 'cada uno empieza en su sitio');
     assert.strictEqual(o.pasos.filter(x => x.tipo === 'esquirla').length, 1); assert.strictEqual(o.pasos.at(-1).tipo, 'llegar');
     const e = o.pasos.findIndex(x => x.tipo === 'esquirla'); assert.ok(o.pasos.slice(e + 1).some(x => x.tipo === 'pelea' && x.usa), 'tras aprender, dónde probarla'); assert.ok(o.pasos.slice(0, e).some(x => x.tipo === 'pelea'));
-    let q = [o.inicio.x, o.inicio.z];
+    let q = [o.inicio.x, o.inicio.z]; const cerca = o.lugar ? 125 : 45; // en su pueblo se anda por caminos
     for (const x of o.pasos) {
-      for (const s of x.sitios || (x.en ? [x.en] : [])) { assert.ok(Math.abs(s[0]) < 250 && Math.abs(s[1]) < 250); assert.ok(Math.hypot(s[0] - q[0], s[1] - q[1]) < 45, `${k}: ${x.tipo} queda lejos`); q = s; }
-      if (x.dichos) assert.strictEqual(x.dichos.length, x.sitios.length); assert.ok(x.texto && x.texto.length < 75, x.texto);
+      for (const s of x.sitios || (x.en ? [x.en] : [])) { assert.ok(Math.abs(s[0]) < 250 && Math.abs(s[1]) < 250); assert.ok(Math.hypot(s[0] - q[0], s[1] - q[1]) < cerca, `${k}: ${x.tipo} queda lejos`); q = s; }
+      if (x.dichos) assert.strictEqual(x.dichos.length, CUANTAS(x)); assert.ok(x.texto && x.texto.length < 75, x.texto);
     }
+    if (o.lugar) q = [o.llega.x, o.llega.z];
     assert.ok(Math.hypot(q[0] - PUERTA.x, q[1] - PUERTA.z) < 330);
-    for (const n of ['inicioEscena', 'esquirla', 'encuentro']) { assert.ok(o[n].reduce((s, p) => s + duracion(p.texto), 0) < 24); for (const p of o[n]) { assert.ok(p.texto.length <= 110, p.texto); assert.strictEqual(p.en, k); assert.strictEqual(!!p.quien, p.texto.startsWith('«')); const c = encuadre(p.cuadro, { x: 0, z: 0, yaw: 1 }); assert.ok([c.de, c.a, c.mira].every(v => v.length === 3 && v.every(Number.isFinite))); } }
+    for (const n of ['inicioEscena', 'esquirla', 'encuentro', ...(o.lugar ? ['llegaEscena'] : [])]) { assert.ok(o[n].reduce((s, p) => s + duracion(p.texto), 0) < 24); for (const p of o[n]) { assert.ok(p.texto.length <= 110, p.texto); assert.strictEqual(!!p.quien, p.texto.startsWith('«')); if (o.lugar && !p.en) { assert.ok(p.de && p.a && p.mira); continue; } assert.strictEqual(p.en, k); const c = encuadre(p.cuadro, { x: 0, z: 0, yaw: 1 }); assert.ok([c.de, c.a, c.mira].every(v => v.length === 3 && v.every(Number.isFinite))); } }
     assert.ok(o.junto.startsWith('«') && o.junto.length <= 110);
   }
 });
 
 test('el prólogo avanza paso a paso y se puede dejar a medias', async () => {
-  const { ORIGENES, tocarMarca, marcasVivas, avanzarPrologo, cerrarPrologo, aprendidas, despejado } = await js('origenes.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js'), { pasoActual, objetivo, diario } = await js('historia.js');
+  const { ORIGENES, tocarMarca, marcasVivas, avanzarPrologo, cerrarPrologo, aprendidas, despejado, CUANTAS } = await js('origenes.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js'), { pasoActual, objetivo, diario } = await js('historia.js');
   for (const k of Object.keys(ORIGENES)) {
     let p = crearPartida(k); assert.strictEqual(p.hora, ORIGENES[k].hora); assert.strictEqual(pasoActual(p).n, -1); assert.match(objetivo(p).capitulo, /^Prólogo · /); assert.strictEqual(diario(p)[0].estado, 'actual');
     for (const x of ORIGENES[k].pasos) {
       assert.strictEqual(pasoActual(p).paso.texto(p).startsWith(x.texto), true); assert.strictEqual(aprendidas(p), ORIGENES[k].pasos.indexOf(x) > ORIGENES[k].pasos.findIndex(q => q.tipo === 'esquirla') ? 1 : 0);
-      if (x.sitios) { if (x.orden) assert.ok(!tocarMarca(p, 2) && marcasVivas(p).length === 1); x.sitios.forEach((_, i) => { p = deserializarPartida(serializarPartida(p)); assert.strictEqual(tocarMarca(p, i), i === x.sitios.length - 1); }); } else avanzarPrologo(p);
+      if (CUANTAS(x)) { if (x.orden) assert.ok(!tocarMarca(p, 2) && marcasVivas(p).length === 1); Array.from({ length: CUANTAS(x) }, (_, i) => i).forEach(i => { p = deserializarPartida(serializarPartida(p)); assert.strictEqual(tocarMarca(p, i), i === CUANTAS(x) - 1); }); } else avanzarPrologo(p);
     }
     assert.strictEqual(p.prologo, null); assert.strictEqual(pasoActual(p).n, 0); assert.strictEqual(diario(p)[0].estado, 'hecho'); assert.strictEqual(aprendidas(p), 1);
-    const q = crearPartida(k), i = ORIGENES[k].inicio; assert.ok(despejado(q, i.x + 10, i.z) && !despejado(q, 0, 0), 'sin fieras donde se empieza'); assert.ok(cerrarPrologo(q)); assert.ok(!despejado(q, i.x, i.z)); assert.strictEqual(pasoActual(q).n, 0); assert.strictEqual(aprendidas(q), 1);
+    const q = crearPartida(k), i = ORIGENES[k].llega || ORIGENES[k].inicio; assert.ok(despejado(q, i.x + 10, i.z) && !despejado(q, 0, 0), 'sin fieras donde se empieza'); assert.ok(cerrarPrologo(q)); assert.ok(!despejado(q, i.x, i.z)); assert.strictEqual(pasoActual(q).n, 0); assert.strictEqual(aprendidas(q), 1);
   }
 });
 

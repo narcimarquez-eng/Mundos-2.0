@@ -1,6 +1,7 @@
 // Mundo del Modo Aventura: localiza los POIs del Blueprint «Crónicas del Umbral Roto» y añade la capa jugable
 // (puzles de los 3 Sellos, hogueras, cofres, barreras rúnicas, arena del jefe y cristales de enlace).
 // Todo lo que crea vive en un grupo propio y se libera en destruir().
+import { MAPAS } from './regiones.js';
 import * as THREE from 'three';
 import {
   girarTotem, cadenaTotems, iniciarResonancia, golpearCristal, actualizarResonancia, encenderBrasero, ganarEsencia,
@@ -33,6 +34,7 @@ const HOGUERAS = [
 ];
 
 const RELIQUIAS = {
+  reclamo: { nombre: 'Reclamo de Cantalba', desc: '+15 de estamina máxima' },
   corazon: { nombre: 'Corazón de Granito', desc: '+25 de vida máxima' },
   aliento: { nombre: 'Aliento del Viento', desc: '+25 de estamina máxima' },
   filo: { nombre: 'Filo del Alba', desc: '+20 % de daño' },
@@ -431,6 +433,7 @@ export class MundoAventura {
 
   // La puerta de piedra (gremios.js): sin remolino y tras una cortina hasta el primer Sello. `espera`: segundos, para que se vea caer en su escena
   sincronizarPuerta(partida, espera = 0) {
+    this._otrasPuertas(partida);
     const q = this.poi('puerta_gremios'), abierta = puertaAbierta(partida); if (!q) return;
     if (!abierta && !this.veloPuerta) this.veloPuerta = { b: this.vfx.barreraCilindro(new THREE.Vector3(q.x, q.y - 1.5, q.z), 3.8, 9, '#8fdcff'), x: q.x, z: q.z, r: 3.8 };
     else if (abierta && this.veloPuerta) { this.vfx.disolverBarrera(this.veloPuerta.b, espera); this.veloPuerta = null; }
@@ -439,6 +442,12 @@ export class MundoAventura {
     if (!portal) return;
     this._puertaViva = abierta; this._enciende = espera > 0 ? { t: espera + 0.6, portal } : null;
     if (!(espera > 0)) portal(abierta, true);
+  }
+
+  // Las demás puertas del reino (regiones.js, `abierta`): apagadas hasta que tocan
+  _otrasPuertas(partida) {
+    const V = this._vivas || (this._vivas = {});
+    for (const d of MAPAS.reino.puertas) { const q = d.abierta && this.poi(d.poi), si = q && d.abierta(partida); if (!q || V[d.a] === si) continue; const portal = this._portal(q); if (portal) { portal(si, V[d.a] === undefined); V[d.a] = si; } }
   }
 
   // cima: también la cúpula de la cumbre (historia.js, cimaAbierta)

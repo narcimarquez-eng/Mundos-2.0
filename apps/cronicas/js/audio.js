@@ -279,6 +279,25 @@ export class AudioAventura {
     const gs = this._salida(true); this._env(gs, t, 0.005, 0.3, 0.5); s.connect(lp); lp.connect(gs); s.start(t, 0, 0.6);
   }
 
+  // Una frase de flauta de caña, con su soplo
+  flauta(fuerza = 0.3) {
+    if (!this.ctx) return;
+    const c = this.ctx, F = [[0, 2, 3, 7, 5, 3], [7, 8, 7, 3, 2, 0], [3, 5, 7, 10, 8, 7], [0, 3, 2, -2, 0]][Math.floor(Math.random() * 4)]; let t = c.currentTime + 0.02;
+    F.forEach((s, i) => {
+      const d = i === F.length - 1 ? 1.25 : [0.24, 0.36, 0.5][Math.floor(Math.random() * 3)], f = 440 * 2 ** (s / 12), o = c.createOscillator(), o2 = c.createOscillator(), vi = c.createOscillator(), vg = c.createGain(), g2 = c.createGain(), g = this._salida(true);
+      o.type = 'triangle'; o2.type = 'sine'; o.frequency.setValueAtTime(f * 0.97, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); o2.frequency.value = f * 2; g2.gain.value = 0.18; vi.frequency.value = 5.2; vg.gain.value = f * 0.007; vi.connect(vg); vg.connect(o.frequency);
+      this._env(g, t, 0.05, fuerza * 0.5, d * 1.05); o.connect(g); o2.connect(g2); g2.connect(g);
+      const r = this._fuenteRuido(false), b = c.createBiquadFilter(), gr = this._salida(true); b.type = 'bandpass'; b.frequency.value = f * 2.5; b.Q.value = 2.5; this._env(gr, t, 0.03, fuerza * 0.11, d * 0.7); r.connect(b); b.connect(gr); r.start(t, Math.random(), d);
+      for (const q of [o, o2, vi]) { q.start(t); q.stop(t + d * 1.1 + 0.1); } t += d * 0.94;
+    });
+  }
+  // Campana de bronce. tono: 1, la grande
+  campanada(tono = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    for (const [r, v, s] of [[0.5, 0.2, 3.4], [1, 0.26, 2.6], [1.19, 0.16, 1.8], [2, 0.18, 1.3], [2.51, 0.08, 0.7], [3.01, 0.07, 0.5]]) { const o = c.createOscillator(), g = this._salida(true); o.frequency.value = 330 * tono * r; this._env(g, t, 0.004, v, s); o.connect(g); o.start(t); o.stop(t + s + 0.1); }
+  }
+
   cristal(nota) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;

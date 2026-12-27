@@ -84,6 +84,7 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (J && J.truco === 'carga' && dist > 8 && dist < 22 && !(e.tSalto > 0)) { embestir(G, e, cara, dist); break; }
       if (J && J.truco === 'lluvia' && rabia && !(e.tSalto > 0)) { pasar(e, 'lluvia'); e.rocas = 0; e.tSalto = 13; clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.15, velocidad: 0.9 }); if (G.audio) G.audio.rugido(); break; }
       if (J && J.truco === 'ventisca' && !(e.tSalto > 0) && e.vida < e.vidaMax * 0.92 && G.al.ventisca) { pasar(e, 'ventisca'); e.tSalto = rabia ? 19 : 26; e.dura = G.al.ventisca(e); clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.2, velocidad: 0.8 }); if (G.audio) G.audio.rugido(); if (G.al.golpeJefe) G.al.golpeJefe('rugido'); break; }
+      if (J && J.truco === 'flauta' && !(e.tSalto > 0) && e.vida < e.vidaMax * 0.9) { pasar(e, 'flauta'); e.tSalto = rabia ? FLAUTA.rabia : FLAUTA.cada; e.brotes = []; e.tBrote = 0.9; clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.25, velocidad: 0.7 }); if (G.al.flauta) G.al.flauta(e, true); break; }
       if (J && J.truco === 'arena' && !(e.tSalto > 0) && e.vida < e.vidaMax * 0.94) { hundirse(G, e); break; }
       if (def.salto && !(e.tSalto > 0) && dist > 4.5 && dist < 10) { saltar(G, e, jp, cara); break; }
       if (dist < def.rango * 1.05 || (dist < def.especial.alcance * 0.8 && ((e.turno || 0) + 1) % def.especial.cada === 0)) {
@@ -148,6 +149,18 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (Math.random() < dt * 40) G.vfx.emitir(e.pos.x, e.pos.y + 1.5, e.pos.z, { color: J.color, vel: 5, subida: 1, vida: 1.1, tam: 0.35, dispersion: 2 });
       if (e.tEstado > e.dura) descanso(e, 1.4);
       break;
+    case 'flauta': { // quieto, tocando: se cura, y las raíces brotan donde pisa el jugador. Se le puede pegar, pero no se calla
+      G._girarHacia(e, cara, dt, 3); e.vida = Math.min(e.vidaMax, e.vida + e.vidaMax * FLAUTA.cura * dt);
+      if (!e._baila || (e._baila -= dt) <= 0) { e._baila = 3.4; if (e.tEstado > 1) clip(e, 'SpecialSkill', { unaVez: true, reiniciar: true, fundido: 0.3, velocidad: 0.7 }); }
+      if (Math.random() < dt * 22) { const a = Math.random() * 6.283; G.vfx.emitir(e.pos.x + Math.cos(a) * 1.4, e.pos.y + 1.6, e.pos.z + Math.sin(a) * 1.4, { color: J.color, vel: 1.2, subida: 1.1, vida: 1.5, tam: 0.24 }); }
+      if ((e.tBrote -= dt) <= 0 && e.tEstado < FLAUTA.dura - FLAUTA.avisa) {
+        e.tBrote = rabia ? 0.72 : 0.95; const x = jp.x + (jugador.vel ? jugador.vel.x * 0.25 : 0), z = jp.z + (jugador.vel ? jugador.vel.z * 0.25 : 0);
+        e.brotes.push({ x, z, t: FLAUTA.avisa, m: G.vfx.telegrafo(x, z, { radio: FLAUTA.radio, dur: FLAUTA.avisa, color: J.color }) });
+      }
+      brotar(G, e, dt, jugador);
+      if (e.tEstado > FLAUTA.dura) { if (G.al.flauta) G.al.flauta(e, false); descanso(e, 1.2); }
+      break;
+    }
     case 'arena': { // se deshace, sigue al jugador por debajo y sale donde esté. Solo lo para la piedra (al.emerge: desierto-escena.js)
       const a = e.ataqueActual, hondo = -1.25 * e.modelo.userData.altura, polvo = n => G.vfx.emitir(e.pos.x + (Math.random() - 0.5) * 2, G.alturaEn(e.pos.x, e.pos.z) + 0.2, e.pos.z + (Math.random() - 0.5) * 2, { n, color: '#c9a878', vel: 2.6, subida: 1.8, vida: 0.8, tam: 0.42, gravedad: 5 });
       if (e.tEstado < ARENA.baja) { e.vuelo = hondo * (e.tEstado / ARENA.baja) ** 2; if (Math.random() < dt * 40) polvo(2); break; }
@@ -179,6 +192,18 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
     default: pasar(e, 'persigue');
   }
   G._posar(e, dt, 0);
+}
+
+// Silvan: s que toca, lo que se cura por segundo, s de aviso de cada brote, y su golpe
+export const FLAUTA = { dura: 6.6, cura: 0.022, avisa: 0.85, radio: 2.1, dano: 11, cada: 15, rabia: 11 };
+function brotar(G, e, dt, jugador) {
+  for (const b of e.brotes) if ((b.t -= dt) <= 0) { G.vfx.quitar(b.m); if (jugador) { G._golpeZona(e, jugador, b.x, b.z, FLAUTA.radio, null, FLAUTA.dano, 'aplastar'); const y = G.alturaEn(b.x, b.z); G.vfx.emitir(b.x, y + 0.2, b.z, { n: 26, color: '#6a4a2a', vel: 3, subida: 3.4, vida: 0.7, tam: 0.34, gravedad: 9 }); G.vfx.emitir(b.x, y + 0.4, b.z, { n: 14, color: e.def.jefe.color, vel: 1.6, subida: 2.6, vida: 0.8, tam: 0.22 }); if (G.audio) G.audio.impactoMetal(false); } }
+  e.brotes = e.brotes.filter(b => b.t > 0);
+}
+// Deja a cualquiera sin saber dónde está unos segundos: una campana, un golpe contra la piedra…
+export function marear(G, e) {
+  if (e.muerto || e.invulnerable) return; const tocaba = e.estado === 'flauta'; cortar(G, e); e.ataqueActual = null; e.vuelo = 0; if (e.brotes) { for (const b of e.brotes) G.vfx.quitar(b.m); e.brotes = []; }
+  pasar(e, 'mareado'); clip(e, 'Hit', { unaVez: true, reiniciar: true, fundido: 0.08, velocidad: 0.5 }); if (tocaba && G.al.flauta) G.al.flauta(e, false, true); return tocaba;
 }
 
 // Nekhemet: s que tarda en hundirse, s que persigue por debajo (a vel m/s), s de aviso antes de salir, y su golpe

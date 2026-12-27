@@ -16,7 +16,7 @@
 // Cada habitante: papel 'paseo' (va de un sitio a otro) | 'quieto' | 'guardia' (con lanza; con `sitios` hace la ronda),
 // Un sitio con oficio: 'yunque' pone allí un yunque y quien va se queda un rato dándole al martillo.
 // al: { golpe(h), charla(h) } (opción del constructor) avisa de cada martillazo y de cuándo toma la palabra: para el sonido.
-// casa: a dónde se recoge de noche o si hay peligro (sin casa, se queda; con trasnocha: true solo huye a ella); si no tiene x y z, empieza en el primero de sus sitios, falda: true (pasos más cortos), alto: 0,95–1,05.
+// casa: a dónde se recoge de noche o si hay peligro (sin casa, se queda; con trasnocha: true solo huye a ella); si no tiene x y z, empieza en el primero de sus sitios, pelo: [r, g, b] multiplica el color de su pelo, falda: true (pasos más cortos), alto: 0,95–1,05.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
@@ -98,6 +98,7 @@ export class Habitantes {
     h.cerca3d = []; h.lejos3d = [];
     obj.traverse(m => { if (!m.isMesh) return; m.frustumCulled = false; let q = m, lejos = false; while (q && q !== obj) { if (q.name === 'Lejos') lejos = true; q = q.parent; } (lejos ? h.lejos3d : h.cerca3d).push(m); });
     for (const m of h.lejos3d) m.visible = false;
+    if (h.pelo) for (const m of [...h.cerca3d, ...h.lejos3d]) if (m.material.name === 'Pelo') { m.material = m.material.clone(); m.material.color.setRGB(...h.pelo); } // canas, por ejemplo: multiplica la foto del pelo
     h.raiz.add(obj);
     if (h.papel === 'guardia') { h.lanza = lanza(); h.raiz.add(h.lanza); }
     for (const s of h.sitios) if (s.oficio === 'yunque') {
