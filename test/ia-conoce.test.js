@@ -73,3 +73,14 @@ test('toda opción documentada en la raíz del esquema es una clave conocida, y 
     assert.deepStrictEqual(q.report.warnings.map(w => w.message).filter(t => /no existe/.test(t)), [], f);
   }
 });
+
+test('outcrop: una forma sola toma su roca, el farallón se queda en el mar y se recarga igual', async () => {
+  const { api, ctx } = await nueva(), agua = { water: { active: true, level: 30 } };
+  const r = api.loadBlueprint({ ...BASE, ...agua, pois: [
+    { id: 'f', type: 'outcrop', form: 'sea_stack', pos: [30, 30] }, { id: 'z', type: 'outcrop', form: 'sea_stack', zone: 'south' }, { id: 'c', type: 'outcrop', style: 'basalt', pos: [-40, 40] } ] });
+  assert.ok(r.ok, r.error); const f = el(ctx, 'f');
+  assert.deepStrictEqual([f.x, f.z, f.props.roca, f.props.forma, el(ctx, 'c').props.forma], [30, 30, 'basalto', 'farallon', 'columnas']);
+  assert.ok(!r.report.warnings.some(w => w.code === 'UNDERWATER_POI' && w.poiId !== 'c'));
+  assert.ok(api.patch({ updatePois: [{ id: 'c', form: 'tor' }] }).ok); assert.deepStrictEqual([el(ctx, 'c').props.roca, el(ctx, 'c').props.forma], ['granito', 'torre']);
+  assert.ok(api.loadBlueprint(api.getCurrentBlueprint()).ok); assert.deepStrictEqual([el(ctx, 'f').props.roca, el(ctx, 'f').props.forma], ['basalto', 'farallon']);
+});

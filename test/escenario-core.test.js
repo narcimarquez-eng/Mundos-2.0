@@ -360,10 +360,10 @@ test('afloramiento GeoloJS: tipo registrado, combinaciones válidas y se guarda 
   const A = E.AFLORAMIENTOS;
   // Cada roca y forma válida tiene caja medida, y las combinaciones no soportadas caen en pared
   for (const [roca, formas] of Object.entries(A.validas)) {
-    for (const forma of formas) assert.ok(A.caja[roca + '/' + forma], `caja de ${roca}/${forma}`);
+    for (const forma of formas) assert.ok(A.nuevas[forma] || A.caja[roca + '/' + forma], `caja de ${roca}/${forma}`);
   }
   assert.strictEqual(A.resolver({ roca: 'caliza', forma: 'pilar' }).forma, 'pared');
-  assert.strictEqual(A.resolver({ roca: 'basalto' }).roca, 'arenisca');
+  assert.strictEqual(A.resolver({ roca: 'inventada' }).roca, 'arenisca');
   const opRoca = def.campos.find(c => c.k === 'roca').op.map(o => o[0]).sort();
   assert.deepStrictEqual(opRoca, Object.keys(A.rocas).sort());
   // El radio crece con el tamaño (lo usan la colocación y las colisiones)

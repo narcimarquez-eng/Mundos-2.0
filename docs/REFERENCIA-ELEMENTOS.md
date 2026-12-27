@@ -182,13 +182,14 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `viento` (`0.6`, 0–2), `borde` (`0.35`, borde difuso), `orientacion` (`0`°, surcos), `holgura` (`0` m), `semilla` (`1`)
 
 ### `afloramiento` — Afloramiento rocoso (GeoloJS)
-- **Forma**: `punto`. `rotY` orienta la cara libre (en local mira a `+Z`, donde caen las piedras); `escala` y `tam` lo agrandan. En `WorldAPI`: `outcrop` (`style`: `sandstone` | `limestone` | `granite` | `gohrisch`; `form`: `wall` | `shelf` | `pillar` | `alcove`).
+- **Forma**: `punto`. `rotY` orienta la cara libre (en local mira a `+Z`, donde caen las piedras); `escala` y `tam` lo agrandan. En `WorldAPI`: `outcrop` (`style`: `sandstone` | `limestone` | `granite` | `gohrisch`; `form`: `wall` | `shelf` | `pillar` | `alcove`; y las formaciones `sea_stack`, `tor`, `columns`, `causeway` y `mesa`, con `style` `basalt` además).
 - **Geometría**: pared generada por GeoloJS (copia local en `js/vendor/geolojs/`) en un worker de módulo, con caché por roca/forma/semilla. Dos niveles de detalle (~12 000 triángulos de cerca, ~1 500 a partir de `60 × tam` m). Las piedras caídas se calculan en el hilo principal y cada una se asienta en la altura real del terreno.
 - **Material**: fotos PBR de `js/rocas.js` proyectadas en 3 ejes; los colores de GeoloJS (estratos, pátina) solo modulan su luminosidad.
 - **Colocación**: se hunde hasta la cota más baja de su huella menos `hundir × tam`. Colisión: caja orientada transitable por encima.
 - **Propiedades**:
   - `roca`: `'arenisca'` (estratos horizontales) | `'caliza'` (agujas) | `'granito'` (bolos) | `'gohrisch'` (arenisca en bancos)
   - `forma`: `'pared'` | `'repisa'` y `'pilar'` (solo arenisca) | `'abrigo'` (solo gohrisch); una combinación no válida usa `'pared'`
+  - Formaciones (GeoloJS 0.9, `js/geo/formaciones.js`; ancho × alto a `tam` 1): `'farallon'` (basalto, caliza, granito o arenisca; 10,5 × 6,6 m; se apoya en el nivel del agua y baja hasta el fondo), `'torre'` (granito; 9,5 × 5,5), `'columnas'` y `'calzada'` (basalto; 10,3 × 5,6 y 8,8 × 2,1) y `'mesa'` (arenisca o caliza; 17 × 4,9). `roca: 'basalto'` solo tiene estas. De 6 000 a 13 000 triángulos de cerca. Chocan con cajas que siguen su silueta
   - `piedra` (`'auto'` = la de la roca, o una piedra local), `tam` (`2`, 0.5–8; 1 ≈ 12 m de ancho en pared), `derrubio` (`0.5`, 0–1), `hundir` (`0.25`, 0–1), `semilla` (`1`)
 
 ### `roca` — Roca suelta

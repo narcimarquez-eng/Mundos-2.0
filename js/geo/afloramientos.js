@@ -1,4 +1,5 @@
 // Afloramientos rocosos con GeoloJS (núcleo + adaptador de Three copiados en js/vendor/geolojs; MIT, Max Liebscher).
+// Las formas nuevas (farallón, torre, columnas, calzada y mesa) salen de js/geo/formaciones.js y se dibujan aquí igual.
 // Tipo 'afloramiento': pared estratificada de arenisca, caliza con agujas, granito en bolos o arenisca de Gohrisch
 // (también repisa, pilar y abrigo bajo roca) con piedras caídas al pie.
 // - La pared (150–650 ms de cálculo) se genera en un worker de módulo, en cola y con caché por roca/forma/semilla/LOD:
@@ -13,6 +14,7 @@ import { GeologyWorker } from '../vendor/geolojs/client.js';
 import { geometry as geometriaGeolo } from '../vendor/geolojs/three.js';
 import { materialRoca } from '../rocas.js';
 import { E, clamp, crearRnd } from './comun.js';
+import { pedirFormacion, registrarChoques } from './formaciones.js';
 
 const DEG = Math.PI / 180;
 const METROS_POR_FOTO = 2.6;
@@ -96,7 +98,8 @@ const MEZCLA_PIEZAS = {
   arenisca: [['slab', 4], ['talus', 4], ['boulder', 2], ['pebble', 2]],
   caliza: [['talus', 5], ['chip', 3], ['slab', 2], ['pebble', 2]],
   granito: [['boulder', 5], ['talus', 3], ['pebble', 2]],
-  gohrisch: [['slab', 3], ['talus', 4], ['boulder', 2], ['pebble', 2]]
+  gohrisch: [['slab', 3], ['talus', 4], ['boulder', 2], ['pebble', 2]],
+  basalto: [['talus', 5], ['chip', 3], ['pebble', 2]]
 };
 function tamPieza(kind, r) {
   const k = 0.75 + r() * 0.5;
@@ -132,8 +135,8 @@ export function crearAfloramiento(el, ctx) {
   const g = new THREE.Group();
   g.name = 'Afloramiento';
   if (!A) return g;
-  const { roca, forma, caja } = A.resolver(p);
-  const rocaGeo = A.rocas[roca], formaGeo = A.formas[forma];
+  const { roca, forma, caja, nueva } = A.resolver(p);
+  const rocaGeo = nueva && roca === 'basalto' ? 'granite' : A.rocas[roca], formaGeo = A.formas[forma];
   const semilla = Math.max(1, Math.round(Number(p.semilla) || 1));
   const tam = clamp(Number(p.tam) || 2, 0.5, 8);
   const hundir = clamp(p.hundir == null ? 0.25 : Number(p.hundir) || 0, 0, 1);
@@ -153,28 +156,36 @@ export function crearAfloramiento(el, ctx) {
   lod.addLevel(nivelCerca, 0);
   lod.addLevel(nivelLejos, 60 * tam);
   const escena = ctx && ctx.escena;
-  const pendientes = { n: 0 };
+  let raiz = 0.7, cajas = null, vivo = true;
   const cargar = (lodGeo, destino) => {
-    pendientes.n++;
+    const r = raiz;
     if (escena) escena._cargando = (escena._cargando || 0) + 1;
-    geometriaPared(rocaGeo, formaGeo, semilla, lodGeo).then(geo => {
+    (nueva ? pedirFormacion(nueva, semilla, lodGeo, r, modularColores) : geometriaPared(rocaGeo, formaGeo, semilla, lodGeo).then(geo => ({ geo }))).then(({ geo, cajas: c }) => {
+      if (!vivo || r !== raiz) return; // se quitó, o al moverlo hace falta otra profundidad
+      if (nueva) destino.clear();
+      if (c) { cajas = c; chocar(); }
       const m = new THREE.Mesh(geo, material);
       m.castShadow = true; m.receiveShadow = true; m.name = 'Pared_' + lodGeo;
       destino.add(m);
       // Si aún no hay nivel cercano, el lejano también se ve de cerca
       if (lodGeo === 'far' && !nivelCerca.children.length) nivelCerca.add(Object.assign(new THREE.Mesh(geo, material), { castShadow: true, receiveShadow: true, name: 'Pared_provisional' }));
-      if (lodGeo === 'near') nivelCerca.children.filter(o => o.name === 'Pared_provisional').forEach(o => nivelCerca.remove(o));
+      if (lodGeo !== 'far') nivelCerca.children.filter(o => o.name === 'Pared_provisional').forEach(o => nivelCerca.remove(o));
     }).catch(e => console.error('[afloramientos] No se pudo generar la pared', e)).finally(() => {
-      pendientes.n--;
       if (escena) escena._cargando = Math.max(0, (escena._cargando || 1) - 1);
     });
   };
-  cargar('far', nivelLejos);
-  cargar('near', nivelCerca);
+  const chocar = () => {
+    if (!nueva || !cajas || !escena || !ctx.esc) return;
+    const a = A.asiento(ctx.esc, el);
+    registrarChoques(escena, el, cajas, a, a.k);
+  };
+  const cargarTodo = () => { cargar('far', nivelLejos); cargar(nueva ? 'mid' : 'near', nivelCerca); }; // las nuevas pesan más: les basta el nivel medio
+  if (nueva && ctx && ctx.esc) raiz = A.asiento(ctx.esc, el).raiz;
+  cargarTodo();
 
   // Piedras caídas (una malla; cada piedra se asienta en el terreno al colocar)
   let piezasMesh = null, rangos = [], yOriginal = null;
-  const planP = planPiezas(roca, caja, Number(p.derrubio == null ? 0.5 : p.derrubio), semilla);
+  const planP = forma === 'farallon' ? [] : planPiezas(roca, caja, Number(p.derrubio == null ? 0.5 : p.derrubio), semilla); // el farallón trae las suyas
   if (planP.length) {
     const res = compile({ seed: semilla, rock: rocaGeo, lod: 'near', pieces: planP.map(({ rad, ...q }) => q) });
     const geo = geometriaDeCeldas(res.cells);
@@ -208,6 +219,11 @@ export function crearAfloramiento(el, ctx) {
     }
     if (!isFinite(hMin)) hMin = baseY;
     interior.position.y = (hMin - baseY) / s - hundir * tam;
+    if (nueva) {
+      const a = A.asiento(esc, el);
+      interior.position.y = (a.y - baseY) / s;
+      if (a.raiz !== raiz) { raiz = a.raiz; cajas = null; cargarTodo(); } else chocar();
+    }
     if (piezasMesh) {
       const pos = piezasMesh.geometry.attributes.position, arr = pos.array;
       for (const r of rangos) {
@@ -221,6 +237,7 @@ export function crearAfloramiento(el, ctx) {
     }
   };
   g.userData.alColocar = asentar;
+  if (nueva) g.userData.alQuitar = () => { vivo = false; if (escena && escena.construccionesVivas) escena.construccionesVivas.delete(el.id); };
   asentar();
   return g;
 }

@@ -4025,6 +4025,7 @@ export class Escena3D {
     const esc = this.esc, a = esc.terreno.agua;
     if (hayMontes(esc) || this.montes) this._montesSucios = true;
     this._riosAlDia();
+    for (const el of esc.elementos) if (el.tipo === 'afloramiento' && (el.props.forma === 'farallon' || el.props.forma === 'calzada') && this.objetos.has(el.id)) this.colocar(el); // se apoyan en el nivel del agua
     if (this.agua) { this.gTerreno.remove(this.agua); if (!this.agua.userData.marOceanico) this.agua.geometry.dispose(); this.agua = null; }
     if (!a.activa) return;
     const B = E.BIOMAS[esc.terreno.bioma] || E.BIOMAS.templado;

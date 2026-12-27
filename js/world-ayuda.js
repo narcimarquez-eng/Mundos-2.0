@@ -65,6 +65,28 @@ export function corregirValores(E, tipo, props, base, quien) {
   return avisos;
 }
 
+// Formas de un outcrop en inglés → las del motor (AFLORAMIENTOS en js/escenario-core.js)
+export const FORMAS_ROCA = {
+  wall: 'pared', cliff: 'pared', shelf: 'repisa', ledge: 'repisa', pillar: 'pilar', alcove: 'abrigo', overhang: 'abrigo',
+  sea_stack: 'farallon', seastack: 'farallon', stack: 'farallon', tor: 'torre', granite_tor: 'torre', columns: 'columnas', basalt_columns: 'columnas', organ: 'columnas', organ_pipes: 'columnas',
+  causeway: 'calzada', giants_causeway: 'calzada', mesa: 'mesa', butte: 'mesa'
+};
+for (const f of new Set(Object.values(FORMAS_ROCA))) FORMAS_ROCA[f] = f;
+export const esForma = (q, forma) => !!q && [q, q.props || {}].some(o => [o.form, o.forma, o.shape].some(f => typeof f === 'string' && FORMAS_ROCA[norma(f)] === forma));
+// Una forma nueva manda sobre la roca: si no se dijo roca, toma la suya; si se dijo una que no la tiene, se cambia y se avisa
+export function ajustarRoca(E, props, pedido, quien) {
+  const A = E.AFLORAMIENTOS, avisos = [];
+  if (!A || !A.rocas[props.roca]) return avisos;
+  const dicha = !!pedido && ['style', 'estilo', 'roca', 'rock'].some(k => pedido[k] != null), conForma = !!pedido && ['form', 'forma', 'shape'].some(k => pedido[k] != null);
+  if (props.forma === 'farallon' && conForma && !dicha) props.roca = 'basalto';
+  if (A.nuevas[props.forma] && !A.validas[props.roca].includes(props.forma)) {
+    const valen = Object.keys(A.validas).filter(r => A.validas[r].includes(props.forma)), antes = props.roca;
+    props.roca = props.forma === 'farallon' ? 'basalto' : valen[0];
+    if (dicha) avisos.push(`${quien}: la forma "${props.forma}" no existe en ${antes}; se usa ${props.roca}. Rocas que la tienen: ${valen.map(r => A.rocas[r]).join(' | ')}.`);
+  } else if (props.roca === 'basalto' && !A.validas.basalto.includes(props.forma)) props.forma = 'columnas';
+  return avisos;
+}
+
 // Ayuda de cada tipo de POI: { stone_arch: 'span 4..60 (16) · …', … }
 export function ayudaPois(E, specs, tipos, fuera) {
   const sal = {};
