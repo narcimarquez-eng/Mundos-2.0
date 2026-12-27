@@ -288,14 +288,16 @@ export class MundoSDK {
           // Pared de GeoloJS: caja medida de cada roca/forma (a tam = 1), escalada y algo encogida para no chocar en el aire
           const A = this.E && this.E.AFLORAMIENTOS;
           if (!A) break;
-          const { caja } = A.resolver(p);
+          const { caja, nueva } = A.resolver(p);
+          if (nueva && this.escena3D) break; // sus cajas, con la silueta de la roca, llegan por escena3D.construccionesVivas
+          const as = nueva && A.asiento(this.esc, el);
           const k = clamp(p.tam || 2, 0.5, 8) * s;
           const hundir = clamp(p.hundir == null ? 0.25 : Number(p.hundir) || 0, 0, 1);
           const cx = (caja[0][0] + caja[1][0]) * 0.5 * k, cz = (caja[0][2] + caja[1][2]) * 0.5 * k;
           const w = aMundoXZ(cx, cz, cos, sin);
           this._agregarColisionador({
             id: el.id, tipo: el.tipo, forma: 'obb',
-            x: el.x + w.x, z: el.z + w.z, yMin: baseY - 1, yMax: baseY + (caja[1][1] * 0.9 - hundir) * k,
+            x: el.x + w.x, z: el.z + w.z, yMin: (as ? as.suelo : baseY) - 1, yMax: as ? as.y + caja[1][1] * 0.9 * k : baseY + (caja[1][1] * 0.9 - hundir) * k,
             hx: (caja[1][0] - caja[0][0]) * 0.5 * k * 0.86, hz: (caja[1][2] - caja[0][2]) * 0.5 * k * 0.8,
             cos, sin, rotY: ang, transitable: true, superficie: 'piedra'
           });
@@ -882,7 +884,7 @@ export class MundoSDK {
     for (const [id, cv] of vivas.entries()) {
       for (const c of cv.colisionadores || []) {
         this._agregarColisionador(Object.assign({}, c, {
-          origen: 'construccion', tipo: 'construccion', elementoId: id, forma: 'obb',
+          origen: 'construccion', tipo: cv.tipo || 'construccion', elementoId: id, forma: 'obb',
           transitable: true, superficie: c.material === 'stone' ? 'piedra' : 'madera'
         }));
       }

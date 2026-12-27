@@ -304,21 +304,49 @@
 
   // GeoloJS: formas válidas por roca y caja de cada afloramiento (min/max locales a tam = 1)
   const AFLORAMIENTOS = {
-    rocas: { arenisca: 'sandstone', caliza: 'limestone', granito: 'granite', gohrisch: 'gohrisch' },
+    rocas: { arenisca: 'sandstone', caliza: 'limestone', granito: 'granite', gohrisch: 'gohrisch', basalto: 'basalt' },
     formas: { pared: 'wall', repisa: 'shelf', pilar: 'pillar', abrigo: 'alcove' },
-    validas: { arenisca: ['pared', 'repisa', 'pilar'], caliza: ['pared'], granito: ['pared'], gohrisch: ['pared', 'abrigo'] },
-    textura: { arenisca: 'ocre', caliza: 'gris', granito: 'granito', gohrisch: 'estratos' },
+    validas: { arenisca: ['pared', 'repisa', 'pilar', 'mesa', 'farallon'], caliza: ['pared', 'mesa', 'farallon'], granito: ['pared', 'torre', 'farallon'], gohrisch: ['pared', 'abrigo'], basalto: ['columnas', 'calzada', 'farallon'] },
+    // Formaciones de GeoloJS 0.9 (js/geo/formaciones.js): su dibujo se prolonga hacia abajo (raiz) hasta el suelo o el fondo del mar
+    // cala: puede estar en el agua, y cuánto se sumerge su base (en unidades de tam)
+    nuevas: {
+      farallon: { kind: 'landform', form: 'seaStack', cala: 0.12, caja: [[-4.98, -0.55, -2.6], [5.5, 6.6, 2.65]] },
+      torre: { kind: 'landform', form: 'graniteTor', caja: [[-4.9, -0.55, -2.5], [4.65, 5.55, 2.8]] },
+      columnas: { kind: 'basalt', form: 'organ', caja: [[-4.9, -0.55, -2.3], [5.4, 5.6, 2.1]] },
+      calzada: { kind: 'basalt', form: 'causeway', cala: 0.7, caja: [[-4.4, -0.55, -3.4], [4.4, 2.1, 3.4]] },
+      mesa: { kind: 'landform', form: 'mesa', caja: [[-8.1, -0.55, -5.3], [8.8, 4.9, 5.3]] }
+    },
+    textura: { arenisca: 'ocre', caliza: 'gris', granito: 'granito', gohrisch: 'estratos', basalto: 'oscura' },
     caja: {
       'arenisca/pared': [[-6.08, -0.55, -2.07], [6.18, 4.66, 1.81]], 'arenisca/repisa': [[-3.03, -0.55, -0.72], [3.04, 2.06, 1.31]],
       'arenisca/pilar': [[-1.78, -0.55, -0.83], [1.46, 4.43, 1.62]], 'caliza/pared': [[-6.1, -0.55, -2.07], [6.18, 4.45, 1.97]],
       'granito/pared': [[-6.44, -0.52, -2.61], [6.72, 4.08, 1.61]], 'gohrisch/pared': [[-3.18, -0.46, -1.29], [3.34, 2.06, 1.53]],
       'gohrisch/abrigo': [[-1.97, -0.46, -1.71], [2.06, 4.42, 2.09]]
     },
-    // Roca y forma efectivas (una forma no disponible para esa roca pasa a «pared»)
+    // Roca y forma efectivas (una forma no disponible para esa roca pasa a la primera que tenga: «pared», o «columnas» en basalto)
     resolver(props) {
       const roca = this.rocas[props && props.roca] ? props.roca : 'arenisca';
-      const forma = this.validas[roca].includes(props && props.forma) ? props.forma : 'pared';
-      return { roca, forma, caja: this.caja[roca + '/' + forma] };
+      const forma = this.validas[roca].includes(props && props.forma) ? props.forma : this.validas[roca][0], nueva = this.nuevas[forma] || null;
+      return { roca, forma, nueva, caja: nueva ? nueva.caja : this.caja[roca + '/' + forma] };
+    },
+    // Dónde se apoya una formación nueva: y de su base, suelo más bajo que pisa y cuánto ha de prolongarse (en unidades de tam).
+    // El farallón y la calzada se apoyan en la superficie del agua, asomando, y bajan hasta el fondo
+    asiento(esc, el) {
+      const p = el.props || {}, { forma, caja: [mn, mx] } = this.resolver(p), a = (el.rotY || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+      const k = Math.min(8, Math.max(0.5, Number(p.tam) || 2)) * (el.escala || 1), hundir = p.hundir == null ? 0.25 : Math.min(1, Math.max(0, Number(p.hundir) || 0));
+      let suelo = Infinity, suma = 0, n = 0;
+      for (const fx of [0, 0.25, 0.5, 0.75, 1]) for (const fz of [0, 0.5, 1]) {
+        const lx = (mn[0] + (mx[0] - mn[0]) * fx) * k, lz = (mn[2] + (mx[2] - mn[2]) * fz) * k, x = el.x + lx * cs + lz * sn, z = el.z - lx * sn + lz * cs;
+        if (!dentro(esc, x, z)) continue;
+        const h = alturaEn(esc, x, z); suelo = Math.min(suelo, h); suma += h; n++;
+      }
+      if (!n) { suelo = suma = alturaEn(esc, el.x, el.z); n = 1; }
+      let y = suelo + (suma / n - suelo) * 0.5 - hundir * k;
+      const cala = this.nuevas[forma].cala, agua = cala != null ? aguaEn(esc, el.x, el.z) : -Infinity;
+      if (agua > suelo) y = Math.max(y, agua - cala * k);
+      y += el.y || 0;
+      const falta = (y - suelo) / k + 0.4;
+      return { y, suelo: Math.min(suelo, y), k, raiz: [0.7, 1.5, 3, 6, 12, 24].find(r => r >= falta) || 24 };
     }
   };
   // KonstruktJS (js/geo/construcciones.js): estructuras que se adaptan al terreno y al agua. modo 'tramo': de -largo/2 a
@@ -464,8 +492,8 @@
   registrarTipo({ id: 'afloramiento', nombre: 'Afloramiento rocoso', icono: '⛰', grupo: 'naturaleza',
     props: { roca: 'arenisca', forma: 'pared', piedra: 'auto', tam: 2, derrubio: 0.5, hundir: 0.25, semilla: 1 },
     campos: [
-      { k: 'roca', n: 'Roca', t: 'sel', op: [['arenisca', 'Arenisca roja en estratos'], ['caliza', 'Caliza con agujas y bolsas'], ['granito', 'Granito en bolos'], ['gohrisch', 'Arenisca oscura con aleros (Gohrisch)']] },
-      { k: 'forma', n: 'Forma (repisa y pilar: arenisca; abrigo: Gohrisch)', t: 'sel', op: [['pared', 'Pared'], ['repisa', 'Repisa baja'], ['pilar', 'Pilar'], ['abrigo', 'Abrigo bajo roca']] },
+      { k: 'roca', n: 'Roca', t: 'sel', op: [['arenisca', 'Arenisca roja en estratos'], ['caliza', 'Caliza con agujas y bolsas'], ['granito', 'Granito en bolos'], ['gohrisch', 'Arenisca oscura con aleros (Gohrisch)'], ['basalto', 'Basalto en columnas']] },
+      { k: 'forma', n: 'Forma (según la roca)', t: 'sel', op: [['pared', 'Pared'], ['repisa', 'Repisa baja (arenisca)'], ['pilar', 'Pilar (arenisca)'], ['abrigo', 'Abrigo bajo roca (Gohrisch)'], ['farallon', 'Farallón en el mar (menos Gohrisch)'], ['torre', 'Torre de bloques (granito)'], ['columnas', 'Columnas (basalto)'], ['calzada', 'Calzada de columnas bajas (basalto)'], ['mesa', 'Mesa de desierto (arenisca, caliza)']] },
       { k: 'piedra', n: 'Textura', t: 'sel', op: [['auto', 'Según la roca']].concat(PIEDRAS_AFLORAMIENTO) },
       NUM('tam', 'Tamaño (× ~4.5 m de alto)', 0.5, 8, 0.1),
       NUM('derrubio', 'Piedras caídas al pie', 0, 1, 0.05),

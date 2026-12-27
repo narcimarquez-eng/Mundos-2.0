@@ -1,0 +1,18 @@
+{
+  "name": "Formaciones rocosas: costa de basalto",
+  "size": 320, "res": 193, "biome": "templado",
+  "atmosphere": { "timeOfDay": 16.5, "sunAzimuth": 215, "fogDensity": 0.08 },
+  "terrain": { "preset": "plains", "seed": 6, "zones": [
+    { "type": "coast", "points": [[-160, 20], [-90, 34], [-30, 22], [30, 36], [90, 24], [160, 30]], "sea": "south" }
+  ] },
+  "water": { "active": true, "level": 0 },
+  "pois": [
+    { "id": "farallon_mayor", "type": "outcrop", "form": "sea_stack", "x": -34, "z": 74, "rotation": 20, "props": { "size": 2.4, "seed": 3 } },
+    { "id": "farallon_medio", "type": "outcrop", "form": "sea_stack", "x": 4, "z": 88, "rotation": 75, "props": { "size": 1.6, "seed": 9 } },
+    { "id": "farallon_claro", "type": "outcrop", "style": "limestone", "form": "sea_stack", "x": 62, "z": 78, "rotation": -30, "props": { "size": 1.9, "seed": 14 } },
+    { "id": "calzada", "type": "outcrop", "form": "causeway", "x": 26, "z": 47, "rotation": 0, "props": { "size": 1.6, "seed": 5 } },
+    { "id": "organo", "type": "outcrop", "form": "columns", "x": -50, "z": -8, "rotation": 10, "props": { "size": 1.8, "seed": 4 } },
+    { "id": "torre", "type": "outcrop", "form": "tor", "x": 0, "z": -26, "rotation": 0, "props": { "size": 1.7, "seed": 42 } },
+    { "id": "mesa", "type": "outcrop", "form": "mesa", "x": 62, "z": -40, "rotation": -15, "props": { "size": 1.8, "seed": 8 } }
+  ]
+}
