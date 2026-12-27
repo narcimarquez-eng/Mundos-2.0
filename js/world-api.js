@@ -1,7 +1,7 @@
 // Capa programática global (window.WorldAPI) para generación rápida de mundos mediante JSON semántico,
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
-import { ALIAS, propsDirectas, corregirValores, ayudaPois } from './world-ayuda.js';
+import { ALIAS, propsDirectas, corregirValores, ayudaPois, FORMAS_ROCA, esForma, ajustarRoca } from './world-ayuda.js';
 import { animalDePoi, ajustarManada, manadaABlueprint, repartirAnimales, nombresAnimales } from './world-fauna.js';
 import { assetRegistry } from './asset-registry.js';
 import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATERIALS, PAINT_VEGETATION, PAINT_HEIGHT, SITE_KINDS } from './world-medicion.js';
@@ -906,6 +906,8 @@ function searchBestZoneSpot(E, esc, anchorX, anchorZ, searchR, prefer, isAquatic
       score += h * 1.4 + Math.min(slope, 2.0) * 28 + downhillToCenter * 18;
     } else if (prefer === 'high') {
       score += h * 1.15 - Math.max(0, slope - 0.55) * 30;
+    } else if (prefer === 'offshore' && waterActive) { // en el mar, con unos 4 m de fondo
+      score += 24 - Math.abs(h - (waterLvl - 4)) * 5.5 - slope * 10;
     } else if (prefer === 'coast') {
       const distWater = Math.abs(h - (waterActive ? waterLvl + 2.2 : 3.0));
       score += 24 - distWater * 5.5 - slope * 18;
@@ -968,7 +970,7 @@ function resolvePoiSpec(E, rawType, poi) {
     if (animal.error) return { error: animal.error };
     return { semanticType: 'wildlife', nativeType: animal.tipo, levelGround: false, isArea: animal.tipo === 'animales', isFlying: animal.tipo === 'fauna', focalWeight: 10, especie: animal.especie, defaults: seed => Object.assign({}, animal.props, { semilla: seed }) };
   }
-  if (POI_SPECS[key]) return Object.assign({ semanticType: key }, POI_SPECS[key]);
+  if (POI_SPECS[key]) return Object.assign({ semanticType: key }, POI_SPECS[key], key !== 'outcrop' ? null : esForma(poi, 'farallon') ? { aquatic: true, prefer: 'offshore' } : esForma(poi, 'calzada') ? { aquatic: true, prefer: 'coast' } : null); // van en el mar o en su orilla
   if (E.TIPOS && E.TIPOS[rawType]) {
     const def = E.TIPOS[rawType];
     return {
@@ -1081,8 +1083,8 @@ function translatePoiProps(semanticType, userProps, baseProps) {
   }
   // Afloramientos GeoloJS: roca y forma en inglés (style = roca, form = forma)
   if (semanticType === 'outcrop' || semanticType === 'afloramiento') {
-    const rocas = { sandstone: 'arenisca', limestone: 'caliza', granite: 'granito', gohrisch: 'gohrisch', arenisca: 'arenisca', caliza: 'caliza', granito: 'granito' };
-    const formas = { wall: 'pared', cliff: 'pared', shelf: 'repisa', ledge: 'repisa', pillar: 'pilar', alcove: 'abrigo', overhang: 'abrigo', pared: 'pared', repisa: 'repisa', pilar: 'pilar', abrigo: 'abrigo' };
+    const rocas = { basalt: 'basalto', basalto: 'basalto', sandstone: 'arenisca', limestone: 'caliza', granite: 'granito', gohrisch: 'gohrisch', arenisca: 'arenisca', caliza: 'caliza', granito: 'granito' };
+    const formas = FORMAS_ROCA;
     for (const k of ['estilo', 'roca', 'rock']) if (typeof out[k] === 'string' && rocas[normalizeKey(out[k])]) { out.roca = rocas[normalizeKey(out[k])]; if (k !== 'roca') delete out[k]; }
     for (const k of ['form', 'forma']) if (typeof out[k] === 'string' && formas[normalizeKey(out[k])]) { out.forma = formas[normalizeKey(out[k])]; if (k !== 'forma') delete out[k]; }
     if (out.escombros != null) { out.derrubio = Number(out.escombros); delete out.escombros; }
@@ -1303,7 +1305,7 @@ function resolvePoiPosition(E, esc, poi, spec, radius, idx, placedById, placedSo
     const anchor = ZONE_ANCHORS[zKey] || ZONE_ANCHORS.center;
     x = anchor.fx * half;
     z = anchor.fz * half;
-    prefer = prefersCliff ? 'cliff' : anchor.prefer;
+    prefer = prefersCliff ? 'cliff' : spec.prefer || anchor.prefer;
     searchR = prefersCliff ? tam * 0.24 : tam * 0.16;
   }
 
@@ -1396,6 +1398,7 @@ function placeSinglePoi(E, esc, rawPoi, idx, placedById, placedSolids, rng) {
   if (spec.especie) { mergedProps.especie = spec.especie; if (spec.nativeType === 'animales') ajustarManada(mergedProps); }
 
   const avisosValor = spec.especie ? [] : corregirValores(E, spec.nativeType, mergedProps, baseProps, `POI "${poi.id || poi.type}"`);
+  if (spec.nativeType === 'afloramiento') avisosValor.push(...ajustarRoca(E, mergedProps, directUserProps, `POI "${poi.id || poi.type}"`));
 
   const scale = Number.isFinite(Number(poi.scale)) ? clamp(Number(poi.scale), 0.25, 4) : 1;
   const radius = estimatePoiRadius(E, spec.nativeType, mergedProps, scale);
@@ -2332,7 +2335,8 @@ export function getBlueprintSchema(E) {
           treeSpecies: arbolesParaIA(E),
           poiProps: Object.assign({ note: 'opciones de cada type con su valor normal entre paréntesis; se escriben en el propio POI o en props. Un valor que no existe se cambia por el normal y sale en warnings' }, ayudaPois(E, POI_SPECS, TIPOS_BP, new Set(['village_cluster', 'dungeon', 'garden', 'flower_meadow', 'outcrop', 'structure', 'wildlife', 'asset', 'spawn', 'lake']))),
           nativeTypes: 'también valen como type los elementos de juego del editor: ' + Object.keys(E && E.TIPOS || {}).filter(k => NATIVOS_JUEGO.has(k)).join(' | '),
-          outcropStyle: 'style para outcrop (afloramiento rocoso GeoloJS): sandstone | limestone | granite | gohrisch; props: form wall | shelf | pillar | alcove (shelf/pillar solo sandstone, alcove solo gohrisch), size (escala, 2 ≈ 25 m de ancho), rubble 0..1 (piedras caídas al pie, en +z local), sink 0..1. Gira con rotation para orientar la cara libre',
+          outcropStyle: 'outcrop (afloramiento rocoso GeoloJS): style = roca, form = forma. sandstone: wall | shelf | pillar | mesa | sea_stack · limestone: wall | mesa | sea_stack · granite: wall | tor | sea_stack · gohrisch: wall | alcove · basalt: columns | causeway | sea_stack. Sin style, cada forma toma su roca normal (sea_stack y columns basalto, tor granito, mesa arenisca). props: size (escala), rubble 0..1 (piedras caídas al pie, en +z local; no en sea_stack), sink 0..1. rotation orienta la cara libre',
+          outcropForms: { sea_stack: 'farallón con piedras alrededor: ponlo DENTRO del mar o de un lago, cerca de la costa (se apoya solo en el fondo y asoma; no da aviso de sumergido). Con size 2 mide 21 m de ancho y 13 de alto; 2 o 3 de tamaños distintos quedan mejor que uno', tor: 'torre de bloques redondeados de granito, para cimas, páramos y dehesas; size 2 ≈ 19 m de ancho y 11 de alto', columns: 'pared de columnas de basalto (órgano), para volcán, costa o cascada; size 2 ≈ 20 × 11 m, cara libre hacia +z', causeway: 'calzada de columnas bajas que se puede pisar, para la orilla del mar: ponla a medias en el agua (asoma sola); size 2 ≈ 17 m de ancho y 4 de alto', mesa: 'mesa de cima plana, para desierto y cañones; size 2 ≈ 34 m de ancho y 10 de alto, size 4 para que mande en el horizonte', note: 'pesan más que una pared (de 6.000 a 13.000 triángulos de cerca): de 3 a 6 por mapa' },
           waterfallRealistic: 'realistic: true en un waterfall = un solo salto, sin escalones, con la poza de WateryJS (refracción y reflejos). Luce más en una pared casi vertical. Solo lleva esa poza la cascada realista más cercana a la cámara y si no toca un río, un lago o el mar (entonces sigue el agua de estos).',
           dungeon: 'type "dungeon" = entrada de piedra a una mazmorra enorme bajo el mapa, aparte del relieve (no necesita acantilado): salas, pasillos, puertas, escaleras entre pisos, llave, cofres y salón final. props: { rooms: 4..240 (30), floors: 1..6 (2), seed, style: crypt | mine | marble_temple | prison | volcanic | mossy_ruin, roomSize: small | normal | large | huge (o un número 0.7..2.2), ceilingHeight: low | normal | high, cathedrals: 0..3 (naves de ~34 m de alto, 79 m de largo, con vidrieras: se entra por una tribuna y se baja por una escalinata; la del último piso es el salón final; úsala si piden algo grandioso), wall, floor, ceiling, corridorWall, corridorFloor, corridorCeiling (ver dungeonMaterials), fire: natural | golden | red | blue | green | violet, roomTypes: { boss | crypt | columns | chapel | ossuary | storeroom | statues | pit | treasure | entrance: { width: [min, max], length: [min, max], height (hasta 10.8), weight (cuántas salen; 0 = ninguna) } } }. Deja libres unos metros delante de la puerta (mira hacia rotation) y lleva hasta ahí un path',
           dungeonMaterials: 'para wall/floor/ceiling/corridor* de un dungeon: ' + Object.keys(MAZMORRA_EN.materiales).join(' | '),
@@ -3156,6 +3160,7 @@ export function crearWorldAPI(ctx) {
               const previas = Object.assign({}, existing.props);
               Object.assign(existing.props, translatePoiProps(existing.props._bpType || existing.tipo, directUpdates, existing.props));
               if (!deAnimales) patchWarnings.push(...corregirValores(E, existing.tipo, existing.props, previas, `POI "${poi.id}"`));
+              if (existing.tipo === 'afloramiento') patchWarnings.push(...ajustarRoca(E, existing.props, directUpdates, `POI "${poi.id}"`));
               if (existing.tipo === 'animales') ajustarManada(existing.props);
               if (existing.tipo === 'pueblo' && directUpdates.size != null && existing.props.cfg) existing.props.radio = E.radioPueblo(existing.props.cfg.size);
             }
@@ -3556,7 +3561,7 @@ export function crearWorldAPI(ctx) {
         const radius = E.radioElemento(el);
         const def = E.TIPOS && E.TIPOS[el.tipo];
         const isArea = !!(def && def.forma === 'area');
-        const isAquatic = AQUATIC_TYPES_NATIVE.has(el.tipo) || (el.tipo === 'molino' && p.estilo === 'noria') || (el.tipo === 'fauna' && p.especie === 'peces');
+        const isAquatic = AQUATIC_TYPES_NATIVE.has(el.tipo) || (el.tipo === 'molino' && p.estilo === 'noria') || (el.tipo === 'fauna' && p.especie === 'peces') || (el.tipo === 'afloramiento' && (p.forma === 'farallon' || p.forma === 'calzada'));
         const underwater = waterActive && groundY < waterLvl - 0.25;
         const bpId = p._bpId || el.id;
 
