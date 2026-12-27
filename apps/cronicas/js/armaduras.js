@@ -72,13 +72,13 @@ export const CONJUNTOS = {
 };
 
 // Lo que cuesta forjar cada grado. contrato: cuántos contratos del gremio hay que haber cumplido; jefes: jefes de gremio vencidos
-// El grado C pide además el invierno de Sierra Callada (nieve.js), el B, las arenas de Nahir (desierto.js), y el A, la Fragua Honda (volcan.js)
+// El grado C pide además el invierno de Sierra Callada (nieve.js), el B, las arenas de Nahir (desierto.js), el A, la Fragua Honda (volcan.js), y el SR, el examen de los Doce (corro.js)
 export const FORJA = {
   D: { ecos: 0, piezas: 0, contrato: 0 },
   C: { ecos: 150, piezas: 6, contrato: 1 },
   B: { ecos: 350, piezas: 12, contrato: 2 },
   A: { ecos: 700, piezas: 20, contrato: 3 },
-  SR: { ecos: 1200, piezas: 30, contrato: 3, jefes: 3 }
+  SR: { ecos: 1000, piezas: 24, contrato: 3 }
 };
 
 const ent = (v, max = 1e6) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
@@ -135,7 +135,7 @@ export function faltaForja(p, clase, hechos, jefes) {
   if (hechos < f.contrato) return `Cumple antes el contrato ${['', 'primero', 'segundo', 'tercero'][f.contrato]} del gremio`;
   if (g === 'B' && hechos < 3 && !(p.desierto && p.desierto.jefe)) return 'El grado B se gana aguantando: supera antes las Arenas de Nahir';
   if (g === 'A' && !p.jefeDerrotado && !(p.volcan && p.volcan.jefe)) return 'El grado A pide fuego de verdad: supera antes la Fragua Honda';
-  if (f.jefes && jefes < f.jefes) return `Hay que vencer a los tres señores del valle (${jefes} de ${f.jefes})`;
+  if (g === 'SR' && !(p.corro && p.corro.jefe) && !(p.jefeDerrotado && jefes >= 3)) return 'El grado SR lo dan los Doce: supera antes su examen, en el Corro';
   if (t < f.piezas) return `Te faltan ${f.piezas - t} de ${MATERIALES[m].nombre.toLowerCase()}`;
   if (!(p.ecos >= f.ecos)) return `Te faltan ${f.ecos - (p.ecos || 0)} ecos`;
   return null;

@@ -10,7 +10,7 @@ const GRAV = 22, BLANCO = new THREE.Color('#ffffff');
 
 // Clips de los héroes para cada acción (cada uno cambia los suyos en MODELOS, modelos.js). impacto: segundo del clip en que la espada golpea
 // (medido sobre el clip); el golpe se reproduce desde impacto − adelanto para que coincida con la ventana de daño.
-const CLIPS_HEROE = {
+export const CLIPS_HEROE = {
   golpes: [
     { clip: 'normal_slash', impacto: 0.24, adelanto: 0.13 },
     { clip: 'normal_heavy', impacto: 0.43, adelanto: 0.13 },

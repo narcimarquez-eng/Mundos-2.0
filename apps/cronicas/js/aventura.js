@@ -29,11 +29,14 @@ import { Habitantes } from '../../../js/habitantes.js';
 import { CIUDADANOS, PUBLICO, VOCES, CHARLAS, SONIDOS, CAMPANARIO, gentio, frase, presentes, tramo } from './ciudadanos.js';
 import { COMIDAS, DURA_COMIDA, FRASCOS_MAX, COSTE_RUMOR, RUNAS, NIVEL_RUNA_MAX, EFECTO, comidaDe, costeFrasco, comprarFrasco, comprarComida, digerir, rumorNuevo, comprarRumor, nivelRuna, costeRuna, tieneTrofeo, grabarRuna, ponerRuna, runaPuesta, trofeoDe } from './comercio.js';
 import { VECINOS, ENCARGOS, encargoDe, encargoAbierto, encargoListo, aceptarEncargo, avanzarEncargo, cobrarEncargo, sacosPendientes, textoEncargos, corto, CORRAL } from './encargos.js';
-import { seguirSinEntrenar, hayQueDecidir, decidir, saltado, CAPITULOS, rotulo, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto, cimaAbierta, DORMIDO } from './historia.js';
+import { trasEntreno, seguirSinEntrenar, hayQueDecidir, decidir, saltado, CAPITULOS, rotulo, pasoActual, objetivo, diario, opcionales, encargosAparte, selloAbierto, cimaAbierta, DORMIDO } from './historia.js';
 import { PIDE, pideEn, dureza, avisoGrado, consejoCaida, nivelHeroe } from './nivel.js';
 import { GENTE_NIEVE } from './nieve.js';
 import { GENTE_DESIERTO } from './desierto.js';
 import { GENTE_VOLCAN } from './volcan.js';
+import { GENTE_CORRO, acompanan } from './corro.js';
+import { Aliados } from './aliados.js';
+import { AMPARO, CIMA } from './auxilios.js';
 import { ESCENAS, escenaDe, PLAZA, MAESTROS_FINAL, escenaFinal, duracion } from './escenas.js';
 import { GREMIOS, SECRETOS, ayudas, secretos, estadoPuerta, dichoPuerta, cruzada, puertaAbierta, conGremio } from './gremios.js';
 import { GENTE_VALLE } from './valle.js';
@@ -103,9 +106,11 @@ const AL_CRUZAR = {
   desierto: { sabe: p => p.desierto.visitada, titulo: 'La puerta dorada', dicho: 'Del umbral cae un hilo de arena que no se acaba nunca. Al otro lado está Nahir. Los gremios mandaron a cuarenta, y volvieron doce.', que: '⌛ La lección de la arena',
     como: 'Hay tres relojes de sol. Al tocarlos, vendrán a por ti: aguanta dentro del círculo hasta que el sol dé la vuelta. Si sales, retrocede' },
   volcan: { sabe: p => p.volcan.visitada, titulo: 'La puerta roja', dicho: 'La piedra está tibia, y al otro lado se oye un martillo. Es la Fragua Honda, donde los tres gremios forjaron la coraza del Guardián Colosal.', que: '🔥 La lección del fuego',
-    como: 'Lo que está al rojo te quema si le pegas. Llévalo junto a una cuba de agua y vuélcala, o espera a que suelte el fuego. Y no pises la lava' }
+    como: 'Lo que está al rojo te quema si le pegas. Llévalo junto a una cuba de agua y vuélcala, o espera a que suelte el fuego. Y no pises la lava' },
+  corro: { sabe: p => p.corro.visitada, titulo: 'La puerta violeta', dicho: 'No sale aire, ni calor, ni frío. Solo se oye hablar bajo a mucha gente, y al acercarte se callan. Es el Corro, donde los Doce votaban quién subía a la cumbre.', que: '✦ El examen de los Doce',
+    como: 'Tres rondas con los otros tres héroes a tu lado, y un duelo a solas. Cada ronda da tres votos: con los doce se forja el grado SR, y tus compañeros subirán contigo a la cumbre' }
 };
-const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN].find(h => h.id === id); // quien habla en una escena y no es del reino
+const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN, ...GENTE_CORRO].find(h => h.id === id); // quien habla en una escena y no es del reino
 const cap0 = a => (a ? a.n : CAPITULOS.length);
 export class ModoAventura {
   constructor(ctx) {
@@ -240,7 +245,8 @@ export class ModoAventura {
     this.enemigos = new GestorEnemigos({ sdk: this.sdk, fauna: this.escena.animales, vedado: (x, z) => pueblos.some(p => Math.hypot(p.x - x, p.z - z) < p.r),
       scene: this.scene, E: this.E, esc: this.esc, vfx: this.vfx, audio: this.audio, modelos,
       callbacks: {
-        danarJugador: (d, desde, tipo) => this.danarJugador(d, desde, tipo),
+        danarJugador: (d, desde, tipo) => (this.enemigos.contra ? this.aliados.golpeado(this.enemigos.contra) : this.danarJugador(d, desde, tipo)),
+        reflejo: (que, h) => this._sucesoReflejo && this._sucesoReflejo(que, h),
         meta: e => this.favores.golpeMeta(e),
         muerte: e => this.alMorirEnemigo(e),
         salvada: (presa, lobo) => { const n = this._ganarEcos('presa'); this._numero(lobo, `+${n} ❖`, 'av-eco'); this.hud.aviso(`Has espantado la caza: ${['cierva', 'liebre'].includes(presa.especie) ? 'la' : 'el'} ${presa.m.C.n.toLowerCase()} escapa`, 2.6); },
@@ -274,7 +280,7 @@ export class ModoAventura {
     this.camAv = new CamaraAventura(this.camara, this.E, this.esc);
     this.tecnicas = new HabilidadesHeroe(this);
     this.cripta = new Cripta(this);
-    this.prologo = new Prologo(this); this.compas = new Companeros(this);
+    this.prologo = new Prologo(this); this.compas = new Companeros(this); this.aliados = new Aliados(this);
     // uno de cada criatura, solo mientras se preparan los materiales: así no hay tirón al empezar
     const muestra = new THREE.Group();
     for (const d of Object.values(modelos)) { const o = d.scene.clone(); o.position.set(0, -500, 0); muestra.add(o); }
@@ -519,7 +525,7 @@ export class ModoAventura {
     if (this.gente) this.gente.destruir();
     if (this.vecinos) this.vecinos.destruir();
     if (this.prologo) this.prologo.destruir();
-    if (this.compas) this.compas.quitarTodos();
+    if (this.compas) this.compas.quitarTodos(); if (this.aliados) this.aliados.quitar();
     if (this.guia) this.guia.destruir();
     if (this.pastoreo) this.pastoreo.destruir();
     if (this.poni) this.poni.destruir();
@@ -849,11 +855,11 @@ export class ModoAventura {
 
   // Empieza un capítulo de entrenamiento: volver al valle a por el grado que toca, o seguir con lo puesto
   _preguntarEntreno(g) {
-    const p = this.partida, cap = pasoActual(p).cap, sig = CAPITULOS[CAPITULOS.indexOf(cap) + 1], n = nivelHeroe(p), que = q => { decidir(p, g, q); this._tDecidir = 3; this.guardar(); this.reanudar(); if (q === 'va') this.hud.destelloObjetivo(); };
+    const p = this.partida, cap = pasoActual(p).cap, sig = trasEntreno(cap), n = nivelHeroe(p), que = q => { decidir(p, g, q); this._tDecidir = 3; this.guardar(); this.reanudar(); if (q === 'va') this.hud.destelloObjetivo(); };
     this._desmontar(); this.estado = 'pausa'; this._soltarPuntero(); this.audio.ui();
     this.hud.panel(`Capítulo ${cap.num} · ${cap.nombre}`, `<p>${cap.marca ? 'Llevas la marca de un gremio: la cúpula de la cumbre se abrirá. Pero lo que hay dentro es lo más duro de todo el reino.' : cap.intro}</p>
       <div class="av-encargo"><b>⚒️ Lo que viene pide armadura de grado ${g}</b><br>${n ? `Llevas el grado ${GRADOS[n - 1]}` : 'No llevas armadura de gremio'}. ${cap.marca ? 'Vuelve al valle y que te forjen algo mejor' : 'Vuelve al valle: tu gremio aún tiene algo que enseñarte'}</div>
-      <div class="av-encargo av-peligro"><b>☠ Seguir así</b><br>Con lo puesto, los enemigos de «${sig.nombre}» aguantarán ${dureza(p, sig.pide).vida.toLocaleString('es')} veces más y sus golpes harán ${dureza(p, sig.pide).dano.toLocaleString('es')} veces más daño. Podrás volver a entrenar cuando quieras, desde el diario</div>`, [
+      <div class="av-encargo av-peligro"><b>☠ Seguir así</b><br>Con lo puesto, los enemigos de «${sig.nombre}» aguantarán ${dureza(p, sig.pide).vida.toLocaleString('es')} veces más y sus golpes harán ${dureza(p, sig.pide).dano.toLocaleString('es')} veces más daño.${g === 'SR' ? ' Y subirás a solas: sin los doce votos, los demás no te acompañan.' : ''} Podrás volver a entrenar cuando quieras, desde el diario</div>`, [
       { texto: 'Volver a entrenar', accion: () => que('va') }, { texto: 'Seguir como estoy ☠', secundario: true, accion: () => que('salta') }], 'av-decide');
   }
 
@@ -1042,6 +1048,7 @@ export class ModoAventura {
     this._actualizarLanzas(dtJ);
     if (enCine) this.j.iframes = Math.max(this.j.iframes, 0.2);
     this.enemigos.activo = this.estado === 'juego';
+    this.aliados.actualizar(dtM);
     this.enemigos.actualizar(dtM, { pos: this.jugador.pos, vel: this.jugador.vel, enAire: !this.jugador.enSuelo, esquiva: this.tEsquiva > 0 ? this.posEsquiva : null }, this.camara);
     // La hierba se tumba al paso del jugador, de los animales y de los enemigos cercanos
     if (this.poni && !this.jugador.montado) this.escena.pisarHierba(this.poni, this.poni.pos, { radio: 0.7 });
@@ -1443,7 +1450,7 @@ export class ModoAventura {
 
   danarJugador(d, desde, tipo) {
     if (this.estado !== 'juego' || this.j.muerto) return;
-    const ef = recibirDano(this.j, d * DIFICULTADES[this.dificultad].dano * (tipo === 'lava' ? 1 : dureza(this.partida, this._pide()).dano)); // la lava quema igual con cualquier armadura
+    const ef = recibirDano(this.j, d * DIFICULTADES[this.dificultad].dano * (this.aliados && this.aliados.ampara() ? AMPARO : 1) * (tipo === 'lava' ? 1 : dureza(this.partida, this._pide()).dano)); // la lava quema igual con cualquier armadura
     if (ef <= 0) {
       if (this.tEsquiva > 0) this._esquivaPerfecta();
       return;
@@ -1659,12 +1666,22 @@ export class ModoAventura {
       this.audio.setAmbiente({ tension: 1 });
       this.camAv.sacudir(1);
       this.hud.region('Guardián Colosal del Umbral', 'Custodio de la grieta');
-      this._cargarMaestros();
+      this._cargarMaestros(); this._subirAliados(a);
       const s = secretos(this.partida); // lo que contaron los gremios
       if (s.length) setTimeout(() => { if (this.activo && this.fase === 'jefe') this.hud.aviso('Los gremios pelean contigo: ' + s.map(c => `${SECRETOS[c].icono} ${SECRETOS[c].corto}`).join(' · '), 5.5); }, 4200);
       this.guardar();
     }
     if (this.fase) this.hud.jefe('Guardián Colosal del Umbral', e.vida / e.vidaMax, e.invulnerable);
+  }
+
+  // Con los doce votos (corro.js), los otros tres dejan la plaza y pelean a tu lado
+  async _subirAliados(a) {
+    if (!acompanan(this.partida)) return; const l = await this.aliados.traer(); if (!this.activo || !this.fase || !this.jefe || this.jefe.muerto) return;
+    const J = this.jugador.pos, b = Math.atan2(J.x - a.x, J.z - a.z), A = this.aliados; this.compas.quitarTodos(); A.pega = CIMA; A.sinNav = true;
+    A.limite = p => { const dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz), R = a.r - 1; if (d > R) { p.x = a.x + dx / d * R; p.z = a.z + dz / d * R; } };
+    A.poner(l, [-0.22, 0.22, 0.42].map(k => ({ x: a.x + Math.sin(b + k) * (a.r - 3), z: a.z + Math.cos(b + k) * (a.r - 3), mira: [a.x, a.z] }))); A.pelear(true);
+    for (const c of A.lista) this.vfx.emitir(c.pos.x, c.pos.y + 1, c.pos.z, { n: 30, color: c.color, vel: 2.4, subida: 1.6, vida: 0.9, tam: 0.28, dispersion: 0.8 });
+    setTimeout(() => { if (this.activo && this.fase) { const t = 'Dijeron doce que sí. Nosotros también.'; this.hud.aviso(`${NOMBRE[l[0].id]}: «${t}»`, 3.4); this.audio.voz('aliado', t, VOZ_HEROE[l[0].id], { volumen: 0.45 }); } }, 1800);
   }
 
   faseJefe(n) {
@@ -1692,6 +1709,7 @@ export class ModoAventura {
   }
 
   _reiniciarJefe() {
+    if (this.aliados.lista.length) { this.aliados.quitar(); this.compas.sincronizar(); }
     this.mundo.quitarEnlaces();
     this.mundo.cerrarArena(false);
     this.hud.jefe(null);
@@ -1702,6 +1720,7 @@ export class ModoAventura {
 
   _victoria() {
     this.partida.jefeDerrotado = true;
+    if (this.aliados.lista.length) { const l = this.aliados.lista.map(c => ({ x: c.pos.x, z: c.pos.z, mira: [this.mundo.arena.x, this.mundo.arena.z] })); this.aliados.pelear(false, l); this.compas.sincronizar(); } // vuelven a la plaza para el final
     this.fase = null;
     this.mundo.quitarEnlaces();
     this.mundo.cerrarArena(false);
@@ -1723,6 +1742,7 @@ export class ModoAventura {
 
   // El final: la plaza al amanecer, con todos. Se queda uno allí, y desde allí sigue explorando.
   _epilogo() {
+    this.aliados.quitar();
     const h = PLAZA.heroe;
     this.jugador.colocar(h.x, h.z, h.yaw); this.camAv.yaw = h.yaw + Math.PI; this.camAv.pitch = 0.2;
     this._poblarCiudad(); this.vecinos.reunir(PLAZA); this.gente.reunir(PUBLICO); this.ciclo.ponerHora(ATM_ALBA.atmosphere.timeOfDay);

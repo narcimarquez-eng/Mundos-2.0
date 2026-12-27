@@ -1,4 +1,4 @@
-// La historia, paso a paso: nueve capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos, el
+// La historia, paso a paso: diez capítulos en orden que enlazan los encargos de los vecinos con los tres Sellos, el
 // entrenamiento de los gremios y el Guardián. Entre prueba y prueba hay un capítulo de `entreno`, que da el grado de armadura que pide la
 // siguiente (nivel.js). Se puede saltar (partida.entreno: { C: 'va' | 'salta' }), y entonces lo que viene es mucho más duro. Lógica pura (sin Three.js ni DOM), probada en test/historia.test.js.
 // Nada de esto se guarda: el capítulo y el paso se deducen de la partida, así que las partidas antiguas siguen valiendo
@@ -16,6 +16,7 @@ import { nivelHeroe } from './nivel.js';
 import { estadoNieve, PASOS as NIEVE } from './nieve.js';
 import { estadoDesierto, PASOS as DESIERTO } from './desierto.js';
 import { estadoVolcan, PASOS as VOLCAN } from './volcan.js';
+import { estadoCorro, PASOS as CORRO } from './corro.js';
 import { armaDeGrado, resumenArsenal } from './arsenal.js';
 import { GREMIOS, SECRETOS, hechos, jefesVencidos, secretos, deGremio, cruzada, conGremio, puertaAbierta } from './gremios.js';
 
@@ -133,7 +134,16 @@ export const CAPITULOS = [
     ]
   },
   {
-    num: 'IX', pide: 4, nombre: 'El Umbral Roto', encargos: [],
+    num: 'IX', nombre: 'Los doce votos', encargos: [], gremios: true, entreno: 'SR', tras: 'A', listo: p => !!p.jefeDerrotado, // quien no quiso el grado A tampoco oye hablar del SR
+    intro: 'La marca abre la cúpula, y ya podrías subir. Vharek también pudo, y subió sin preguntar a nadie. Los Doce tenían una costumbre: antes de mandar a alguien a la cumbre se sentaban en corro y votaban. El Corro sigue en pie, y el Ermitaño ha subido a esperarte.',
+    pasos: [
+      valle('Vuelve al valle: a quien dirige tu gremio le queda una última cosa que decirte', p => !['pedir', 'cerrado'].includes(estadoCorro(p)) || grado(p, 'SR')),
+      ...CORRO.map((x, i) => valle(p => (i ? '' : 'Cruza la puerta violeta del valle, al Corro de los Doce. ') + x.texto(p.corro), p => x.hecho(p.corro) || grado(p, 'SR'))),
+      forja('SR')
+    ]
+  },
+  {
+    num: 'X', pide: 5, nombre: 'El Umbral Roto', encargos: [],
     intro: 'Con la marca de un gremio, la cúpula de la cumbre se abre. Arriba espera el Guardián Colosal: darle descanso es cerrar la grieta.',
     pasos: [
       { texto: () => 'Cruza el Arco de los Titanes y sube a la cumbre', destino: { tipo: 'cumbre' }, hecho: p => !!p.jefeDerrotado || sellos(p) === 3 && p.regiones.includes('cumbre') },
@@ -154,7 +164,8 @@ export const DORMIDO = {
 // ¿Deja pasar la cúpula de la cumbre? Con los tres Sellos y la marca de un gremio
 export const cimaAbierta = p => !!p.jefeDerrotado || (sellos(p) === 3 && jefesVencidos(p) >= 1);
 
-const capHecho = (p, c) => (c.entreno ? (!c.marca || jefesVencidos(p) >= 1) && (grado(p, c.entreno) || salta(p, c.entreno)) || !!(c.listo && !(p.entreno && p.entreno[c.entreno]) && c.listo(p)) || (c.marca && !!p.jefeDerrotado && jefesVencidos(p) >= 1) : c.listo ? c.listo(p) : c.sello ? !!p.sellos[c.sello] : c.pasos.every(x => x.hecho(p)));
+const sinAntes = (p, c) => !!c.tras && !grado(p, c.tras) && salta(p, c.tras); // no se llega a ofrecer: se saltó el grado anterior
+const capHecho = (p, c) => sinAntes(p, c) || (c.entreno ? (!c.marca || jefesVencidos(p) >= 1) && (grado(p, c.entreno) || salta(p, c.entreno)) || !!(c.listo && !(p.entreno && p.entreno[c.entreno]) && c.listo(p)) || (c.marca && !!p.jefeDerrotado && jefesVencidos(p) >= 1) : c.listo ? c.listo(p) : c.sello ? !!p.sellos[c.sello] : c.pasos.every(x => x.hecho(p)));
 
 // ¿Toca elegir entre entrenar y seguir con lo puesto? Devuelve el grado del capítulo en curso, si aún no se ha contestado
 export function hayQueDecidir(p) {
@@ -190,6 +201,8 @@ export function encargosAparte(p) {
   return Object.keys(ENCARGOS).filter(k => p.encargos[k].estado === 'activo' && !suyos.includes(k));
 }
 
+// Lo que espera después de un capítulo de entrenamiento: el siguiente que pide un grado
+export const trasEntreno = cap => CAPITULOS.slice(CAPITULOS.indexOf(cap) + 1).find(c => c.pide);
 const ULTIMO = `${CAPITULOS[CAPITULOS.length - 1].num} · ${CAPITULOS[CAPITULOS.length - 1].nombre}`;
 // Texto para el HUD: { capitulo, texto }
 export function objetivo(p, fase) {
@@ -207,7 +220,7 @@ export function diario(p) {
   const antes = pr ? [{ num: pr.num, nombre: pr.nombre, prologo: true, estado: p.prologo ? 'actual' : 'hecho', intro: pr.intro, pasos: pr.pasos.slice(0, tp + 1).map((x, k) => ({ texto: x.texto(p), hecho: x.hecho(p), actual: k === tp })) }] : [];
   return antes.concat(CAPITULOS.map((c, i) => {
     const estado = capHecho(p, c) ? 'hecho' : (a ? i === a.n : c.aparte) ? 'actual' : 'oculto'; // sin historia pendiente, lo que se dejó atrás
-    const salto = estado === 'hecho' && c.entreno && salta(p, c.entreno) && !grado(p, c.entreno), que = { num: c.num, gremios: !!c.gremios, cripta: !!c.cripta, estado };
+    const salto = estado === 'hecho' && c.entreno && (salta(p, c.entreno) || sinAntes(p, c)) && !grado(p, c.entreno), que = { num: c.num, gremios: !!c.gremios, cripta: !!c.cripta, estado };
     if (estado === 'oculto') return { ...que, nombre: '¿?', intro: '', pasos: [] };
     if (salto) return { ...que, nombre: c.nombre, intro: '', pasos: [], saltado: true };
     const tope = estado === 'actual' ? c.pasos.findIndex(x => !x.hecho(p)) : c.pasos.length;
@@ -227,6 +240,7 @@ export function opcionales(p, totalCampeones = 0) {
     ...(['volver', 'ir'].includes(estadoNieve(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '❄️', texto: `Sierra Callada, por la puerta blanca del valle: el invierno de los Doce (almenaras ${p.nieve.almenaras.length}/3)`, hecho: false }] : []),
     ...(['volver', 'ir'].includes(estadoDesierto(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '⌛', texto: `Arenas de Nahir, por la puerta dorada del valle: los cuarenta (relojes ${p.desierto.relojes.length}/3)`, hecho: false }] : []),
     ...(['volver', 'ir'].includes(estadoVolcan(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '🔥', texto: `Fragua Honda, por la puerta roja del valle: lo que no dejó de arder (fraguas ${p.volcan.fraguas.length}/3)`, hecho: false }] : []),
+    ...(['volver', 'ir'].includes(estadoCorro(p)) && !(pasoActual(p) || { cap: {} }).cap.entreno ? [{ icono: '✦', texto: `Corro de los Doce, por la puerta violeta del valle: los doce votos (rondas ${p.corro.rondas.length}/3)`, hecho: false }] : []),
     ...(cruzada(p) ? [{ icono: '🗿', texto: `Los cuatro Ensayos: colosos dormidos en el valle, la nieve, la arena y el fuego, cada uno con un arma clavada en el lomo (${resumenArsenal(p).colosos}/4)`, hecho: resumenArsenal(p).colosos >= 4 }] : []),
     ...(cruzada(p) ? [{ icono: '⚔️', texto: `Armas forjadas (${resumenArsenal(p).tiene}/${resumenArsenal(p).total})`, hecho: resumenArsenal(p).tiene >= resumenArsenal(p).total }] : []),
     { icono: '🌀', texto: 'Antorchas del Viento, en el Desfiladero de las Agujas: abren un cofre con +1 vial', hecho: p.agujas.resuelto && p.cofres.includes('cofre_agujas') },

@@ -202,6 +202,7 @@ body.av-tactil .av-sellos .av-cont { font-size: 14px; }
 body.av-tactil .av-brujula { width: min(420px, 36vw); }
 body.av-tactil .av-objetivo { font-size: 14px; top: 54px; width: 38vw; pointer-events: auto; padding: 4px 10px; box-sizing: border-box; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(10,8,5,0.5) 18%, rgba(10,8,5,0.5) 82%, transparent); }
 body.av-tactil .av-jefe { bottom: auto; top: 96px; width: min(560px, 50vw); }
+body.av-tactil :has(> .av-jefe:not(.av-oculto)) > .av-objetivo small { display: none; } /* con un jefe delante, los trofeos dejan sitio a su nombre */
 body.av-tactil .av-prompt { top: 58%; }
 body.av-tactil .av-mini { padding: 8px 12px; font-size: 14px; }
 body.av-tactil .av-fps { left: max(14px, env(safe-area-inset-left)); }

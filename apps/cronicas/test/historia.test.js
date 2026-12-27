@@ -12,8 +12,9 @@ const valle = ([H, , , , G], p, c, heroe) => {
     const r = a.cap.entreno && W.mejorReceta(p, ARM.siguienteGrado(p, c) || 'A'), arma = !W.armaDeGrado(p, ARM.siguienteGrado(p, c) || 'A'); // antes de cada armadura, su arma
     if (s.va === 'maestro') G.hablarMaestro(p, c);
     else if (/^Un arma de grado/.test(s.texto)) p.arsenal.trofeos[r.caza] += 8; // cazar
-    else if (s.va === 'armero' && arma && ARM.siguienteGrado(p, c) !== 'D') { p.ecos += 500; assert.ok(W.forjarArma(p, r.t), s.texto); }
+    else if (s.va === 'armero' && arma && ARM.siguienteGrado(p, c) !== 'D' && /las armas/.test(s.texto)) { p.ecos += 500; assert.ok(W.forjarArma(p, r.t), s.texto); }
     else if (s.va === 'volcan') { Object.assign(p.volcan, { visitada: true, hablada: true, fraguas: ['fuelle', 'ciega', 'colada'], jefe: true }); }
+    else if (s.va === 'corro') { Object.assign(p.corro, { visitada: true, hablada: true, rondas: ['frio', 'arena', 'fuego'], jefe: true }); }
     else if (s.va === 'nieve') { Object.assign(p.nieve, { visitada: true, hablada: true, almenaras: ['mudo', 'dientes', 'puerto'], jefe: true }); }
     else if (s.va === 'desierto') { Object.assign(p.desierto, { visitada: true, hablada: true, relojes: ['dunas', 'garganta', 'colosos'], jefe: true }); }
     else if (s.va === 'armero') assert.ok(ARM.forjar(p, c, G.hechos(p, c), G.jefesVencidos(p)));
@@ -23,7 +24,7 @@ const valle = ([H, , , , G], p, c, heroe) => {
   p.lugar = 'reino'; p.sitios = { gremios: {} }; return dicho;
 };
 let ARM = null, W = null;
-const gremio = (G, p, c, n = 3) => { const libre = p.libre; p.libre = true; p.nieve.contada = p.desierto.contada = p.volcan.contada = true; for (let i = 0; i < n; i++) { G.hablarMaestro(p, c); const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); } p.libre = libre; };
+const gremio = (G, p, c, n = 3) => { const libre = p.libre; p.libre = true; p.nieve.contada = p.desierto.contada = p.volcan.contada = p.corro.contada = true; for (let i = 0; i < n; i++) { G.hablarMaestro(p, c); const { pide } = G.contratoDe(p, c); for (let n = 0; n < pide.n; n++) G.avanzarContratos(p, pide.tipo); assert.strictEqual(G.hablarMaestro(p, c).que, 'cobra'); } p.libre = libre; };
 // Juega la historia entera por donde lleva la guía. salta: no vuelve a entrenar cuando se le pregunta
 async function jugar(salta) {
   const T = await todo(), [H, Q, S, C, G] = T, p = S.crearPartida(), dicho = []; ARM = await cargar('armaduras.js'); W = await cargar('arsenal.js');
@@ -56,14 +57,14 @@ test('una partida entera sigue la historia sin atascarse, en orden, y cada capí
     'V:vecino-ermitano', 'V:encargo-ermitano', 'V:vecino-ermitano', 'V:sello-bastion',
     'VI:puerta-gremios', 'maestro>claro>maestro>desierto>maestro>g_umbral>g_colmillos>armero',
     'VII:vecino-ermitano', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:cripta', 'VII:vecino-ermitano',
-    'VIII:puerta-gremios', 'maestro>laberinto>maestro>volcan>maestro>volcan>armero', 'IX:cumbre', 'IX:jefe']);
-  assert.strictEqual(p.armaduras.ligera, 4); assert.strictEqual(W.nivelArma(p), 4); assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+    'VIII:puerta-gremios', 'maestro>laberinto>maestro>volcan>maestro>volcan>armero>maestro>corro>maestro>armero', 'X:cumbre', 'X:jefe']); // VIII y IX, sin salir del valle
+  assert.strictEqual(p.armaduras.ligera, 5); assert.strictEqual(W.nivelArma(p), 4); assert.strictEqual(H.pasoActual(p), null); assert.match(H.objetivo(p).capitulo, /Epílogo/); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
 });
 
 test('quien no quiere entrenar llega al final con la primera armadura, pero necesita la marca de un gremio', async () => {
   const { H, p, dicho } = await jugar(true), N = await cargar('nivel.js');
-  assert.ok(!dicho.some(d => /^(IV|VI):/.test(d))); assert.ok(dicho.includes('VIII:puerta-gremios')); assert.strictEqual(p.armaduras.ligera, 1); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
-  p.jefeDerrotado = false; assert.ok(N.dureza(p, 4).dano >= 4); assert.strictEqual(H.saltado(p).grado, 'C'); // y puede echarse atrás
+  assert.ok(!dicho.some(d => /^(IV|VI|IX):/.test(d))); assert.ok(dicho.includes('VIII:puerta-gremios')); assert.strictEqual(p.armaduras.ligera, 1); assert.ok(H.diario(p).every(c => c.estado === 'hecho'));
+  p.jefeDerrotado = false; assert.ok(N.dureza(p, 5).dano >= 4); assert.strictEqual(H.saltado(p).grado, 'C'); // y puede echarse atrás
   H.decidir(p, 'C', 'va'); assert.strictEqual(H.pasoActual(p).cap.num, 'IV');
 });
 
@@ -83,12 +84,12 @@ test('partidas anteriores a la historia: lo ya hecho cuenta y nada se atasca', a
   const c = con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; Object.assign(p.cripta, { visitada: true, lamparas: [0, 1, 2], jefe: true }); });
   assert.match(H.objetivo(c).texto, /Cuéntale al Ermitaño/); c.cripta.contada = true; assert.strictEqual(H.pasoActual(c).cap.num, 'VIII');
   // un gremio ya hecho antes de que tocara: queda forjar el grado A, o decir que no
-  gremio(G, c, 'mago'); assert.strictEqual(H.hayQueDecidir(c), 'A'); H.decidir(c, 'A', 'salta'); assert.strictEqual(H.pasoActual(c).cap.num, 'IX'); assert.ok(H.cimaAbierta(S.deserializarPartida(S.serializarPartida(c))));
+  gremio(G, c, 'mago'); assert.strictEqual(H.hayQueDecidir(c), 'A'); H.decidir(c, 'A', 'salta'); assert.strictEqual(H.pasoActual(c).cap.num, 'X', 'sin el grado A no se habla del SR'); assert.ok(H.cimaAbierta(S.deserializarPartida(S.serializarPartida(c))));
   const s0 = con(p => gremio(G, p, 'mago')); assert.ok(!H.cimaAbierta(s0) && H.pasoActual(s0).cap.num === 'I', 'sin los Sellos no basta');
   // el Guardián vencido sin bajar: la historia acaba igual, y la Cripta espera en el diario
   const f = con(p => { p.sellos = { bosque: true, cascada: true, bastion: true }; p.jefeDerrotado = true; });
   assert.ok(H.cimaAbierta(f));
-  assert.strictEqual(H.pasoActual(f), null); assert.deepStrictEqual(H.diario(f).map(q => q.estado), ['hecho', 'hecho', 'hecho', 'hecho', 'hecho', 'hecho', 'actual', 'actual', 'hecho']);
+  assert.strictEqual(H.pasoActual(f), null); assert.deepStrictEqual(H.diario(f).map(q => q.estado), ['hecho', 'hecho', 'hecho', 'hecho', 'hecho', 'hecho', 'actual', 'actual', 'hecho', 'hecho']);
   // Sellos en otro orden: falta el del bosque, y el resto no se vuelve a pedir
   const b = con(p => { p.sellos.cascada = p.sellos.bastion = true; p.encargos.rosario = { estado: 'activo', n: 2, hechos: [] }; });
   assert.strictEqual(H.pasoActual(b).cap.num, 'I'); assert.deepStrictEqual(H.encargosAparte(b), ['rosario']);
@@ -102,7 +103,7 @@ test('partidas anteriores a la historia: lo ya hecho cuenta y nada se atasca', a
 
 test('el diario no desvela lo que falta', async () => {
   const [H, , S] = await todo(), p = S.crearPartida(), l = H.diario(p);
-  assert.deepStrictEqual(l.map(c => c.estado), ['actual', ...Array(8).fill('oculto')]);
+  assert.deepStrictEqual(l.map(c => c.estado), ['actual', ...Array(9).fill('oculto')]);
   assert.ok(l[0].pasos.length === 1 && l[0].pasos[0].actual && l[1].nombre === '¿?' && !l[1].intro);
   assert.ok(H.opcionales(p, 5).every(o => !o.hecho) && !H.opcionales(p, 5).some(o => /Gremios/.test(o.texto)));
 });
@@ -120,4 +121,9 @@ test('la puerta de piedra: apagada hasta el primer Sello, y quien ya la cruzó n
   assert.strictEqual(H.pasoActual(con(p => { p.sellos.bosque = p.sellos.cascada = true; })).cap.num, 'IV');
   assert.strictEqual(H.pasoActual(con(p => { p.sellos.bosque = p.sellos.cascada = true; p.encargos.ermitano.estado = 'activo'; })).cap.num, 'V', 'quien ya iba a por la dragona sigue con ella');
   for (const k of [1, 2, 3]) assert.ok(G.DICHOS_PUERTA.sellos[k]);
+});
+
+test('saltarse un entrenamiento: siempre se sabe qué viene después y cuánto cuesta', async () => {
+  const [H, , S] = await todo(), N = await cargar('nivel.js'), p = S.crearPartida(), l = H.CAPITULOS.filter(c => c.entreno); assert.deepStrictEqual(l.map(c => c.entreno), ['C', 'B', 'A', 'SR']);
+  assert.deepStrictEqual(l.map(c => H.trasEntreno(c).num), ['V', 'VII', 'X', 'X']); for (const c of l) assert.ok(N.dureza(p, H.trasEntreno(c).pide).vida > 1);
 });

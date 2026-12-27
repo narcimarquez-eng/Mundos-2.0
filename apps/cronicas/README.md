@@ -49,6 +49,7 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 **Directo a las Arenas de Nahir (el desierto):** `apps/cronicas/?desierto`, igual.
 
 **Directo a la Fragua Honda (el volcán):** `apps/cronicas/?volcan`, igual.
+**Directo al Corro de los Doce (el examen del grado SR):** `apps/cronicas/?corro`, igual.
 
 ## Controles
 
@@ -247,7 +248,7 @@ puerta) sigue con la historia sin quedarse atascado.
 
 ## La historia (`js/historia.js`, `js/guia.js`)
 
-Los encargos de los vecinos y la misión principal son una sola historia, en nueve capítulos que van en orden:
+Los encargos de los vecinos y la misión principal son una sola historia, en diez capítulos que van en orden:
 
 | Capítulo | Pasos |
 |---|---|
@@ -259,7 +260,8 @@ Los encargos de los vecinos y la misión principal son una sola historia, en nue
 | VI · Los que no volvieron ⚒️ | El segundo contrato del gremio, para dar descanso a uno de los suyos → **las Arenas de Nahir**: Zulema, tres relojes de sol y **Nekhemet** → un arma y la armadura de **grado B** |
 | VII · El último velador | El Ermitaño → la Cripta de los Doce: tres lámparas y **Orvan** → contárselo al Ermitaño |
 | VIII · Lo que callan los gremios ⚒️ | El tercer contrato, con el señor del gremio → **la marca**, que abre la cúpula de la cumbre → **la Fragua Honda**: Candela, tres fraguas y **Brontes** → un arma y la armadura de **grado A** |
-| IX · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal |
+| IX · Los doce votos ⚒️ | La puerta violeta → **el Corro de los Doce**: el Ermitaño, tres rondas con los otros tres héroes al lado y un duelo a solas con **tu reflejo** → la armadura de **grado SR**, y los tres suben contigo a la cumbre |
+| X · El Umbral Roto | El Arco de los Titanes → la cumbre → el Guardián Colosal, que pide grado SR |
 
 **Los capítulos ⚒️ son de entrenamiento** (`entreno` en `CAPITULOS`): cada grado de armadura llega con uno, después de una prueba que ha
 costado. Al empezarlo se pregunta (`_preguntarEntreno` en `js/aventura.js`) si se vuelve al valle o se sigue con lo puesto, y la respuesta se guarda en
@@ -284,7 +286,7 @@ caer. Con el grado que toca, el juego es como siempre. En `?cripta` y en la part
   `js/gremios.js`; `sincronizarPuerta` en `js/mundo.js`) y se enciende en la escena del capítulo II. Rosario no pide nada hasta que se lleva la
   armadura de un gremio (`trasGremio`, `conGremio`). Al llegar al valle, una escena dice dónde se está y llama quien dirige el gremio del héroe
   (`escenaLlegada`); allí, en cuanto la historia sigue en el reino, la guía lleva de vuelta a la puerta (`_paso` en `js/expedicion.js`).
-- Los capítulos II, IV, VI y VIII acaban en el otro mapa: `partida.verCap` recuerda que la escena del siguiente está por ver, y se ve al volver al reino.
+- Los capítulos II, IV, VI, VIII y IX acaban en el otro mapa: `partida.verCap` recuerda que la escena del siguiente está por ver, y se ve al volver al reino.
 - Para añadir un paso: una entrada `{ texto, destino, hecho }` en `CAPITULOS` y, si el `destino` es de un tipo nuevo, su sitio
   en `_destino()` de `js/aventura.js`. `test/historia.test.js` recorre la historia entera.
 - Por tu cuenta quedan las Antorchas del Viento, los cofres y los campeones.
@@ -335,7 +337,7 @@ hace otro con las opciones del POI `cripta_doce`, pero mueve las salas de sitio:
 ## El Valle de los Gremios (`js/regiones.js`, `js/expedicion.js`)
 
 Segundo mapa del juego (896 m), al que se cruza por la puerta que hay fuera de la Ciudadela. Tiene tres aldeas, una para cada manera
-de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer. En la historia son los capítulos II (la primera armadura), IV, VI y VIII (los siguientes grados): los gremios
+de pelear, y en cada una un maestro con tres contratos, un armero y un señor que vencer. En la historia son los capítulos II (la primera armadura), IV, VI, VIII y IX (los siguientes grados): los gremios
 armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha despertado lo que enterraron. Se puede volver cuando se quiera desde el primer Sello:
 
 | Aldea | Gremio y héroes | Maestro | Material | Señor |
@@ -345,7 +347,7 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
 - **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D, y todos los héroes de ese gremio se lo ponen; los demás los forja el
-  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y además el C pide la lección de la nieve, el B, la de la arena, y el A, la del fuego (`LECCIONES` en `js/gremios.js`). Lo recién forjado se lleva puesto. El SR pide además los tres señores vencidos. Lo que mejora cada grado
+  armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y además el C pide la lección de la nieve, el B, la de la arena, el A, la del fuego, y el SR, los doce votos del Corro (`LECCIONES` en `js/gremios.js`). Lo recién forjado se lleva puesto. Quien ya hubiera acabado la historia y vencido a los tres señores puede forjar el SR sin pasar por el Corro. Lo que mejora cada grado
   depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.
 - **Viajar recarga la página**: dos mundos a la vez no caben en la memoria de una tableta. `partida.lugar` dice en qué mapa estás y
   `partida.sitios` guarda lo de los demás (posición, hogueras, marca y zonas vistas).
@@ -384,6 +386,25 @@ Guardián Colosal. La nieve enseña a no pararse, la arena a no ceder el sitio y
   Pronto no se mueve; tarde, se pasa y hay que volver a calentarlo. Con las tres se queda sin aire la caldera.
 - **Brontes** pelea al rojo: hay que llevarlo hasta las cubas. La **lava** quita un poco de vida, igual con cualquier armadura, y devuelve al último sitio seguro.
 - `ModoVolcan` hereda de `ModoRegion`. Pruebas: `test/volcan.test.js`.
+
+### El Corro de los Doce (`js/corro.js`, `js/corro-escena.js`)
+
+El examen del grado SR, antes de la cumbre. Se entra por la puerta violeta del valle, al norte del cruce, con el grado A y los tres contratos de un
+gremio. Doce estatuas en corro: cada una es un voto y se enciende al ganarlo. Las rondas se empiezan tocando el espejo del centro.
+
+- **Tres rondas** (`RONDAS`), con los otros tres héroes peleando al lado. Cada una da tres votos y repasa una lección: en la del frío cae hielo donde
+  estés (`HIELO`); en la de la arena hay que aguantar en el círculo del centro (`SITIO`); en la del fuego los enemigos van al rojo y se apagan con cada
+  campanada (`CAMPANA`). Quien cae repite solo esa ronda. `avanzarRonda` lleva la cuenta, sin Three.js.
+- **El duelo** (`js/reflejo.js`): tu armadura, tu arma y tus tres habilidades, en penumbra. Si repites el mismo golpe más de `aprende` veces, lo para;
+  otro distinto, o una pausa, se lo hace olvidar. Tras su tercera habilidad queda sin aliento (`rendido`). Una habilidad nueva del héroe la sabe hacer sola,
+  por su `tipo` (`golpesDe`).
+- **Compañeros que pelean** (`js/aliados.js`; reglas en `js/auxilios.js`): `new Aliados(G)`, `traer()`, `poner(datos, sitios)` y `pelear(true)`. Cada uno busca
+  enemigo, los de cuerpo a cuerpo se llevan a alguno (`e.rival`: ese enemigo pelea igual, pero contra el compañero) y cada tanto dan su ayuda: Darian cubre,
+  Aelis entumece, Zuri marca y Lyra cura. Hincan la rodilla, pero no caen.
+- **En la cumbre**: con los doce votos (`acompanan`), los tres pelean también contra el Guardián Colosal (`_subirAliados` en `js/aventura.js`). Pegan poco
+  (`CIMA`): lo que cuenta son sus ayudas.
+- Quien salta el examen puede subir igual, pero a solas y con la cumbre más dura (`PIDE.reino.cumbre` es 5).
+- `ModoCorro` hereda de `ModoRegion`. Pruebas: `test/corro.test.js`.
 
 ### Las armas (`js/arsenal.js`, `js/arsenal-escena.js`)
 
@@ -589,7 +610,9 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `volcan.js`, `volcan-escena.js`, `rojo.js` | La Fragua Honda: reglas (lógica pura), escena y enemigos al rojo |
 | `arsenal.js`, `arsenal-escena.js` | Armas por grado: trofeos, recetas y lo que cambia cada una (lógica pura), y el arma en la mano |
 | `colosos.js`, `colosos-ia.js` | Colosos: reglas (lógica pura) y comportamiento |
-| `historia.js` | Los nueve capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
+| `corro.js`, `corro-escena.js`, `reflejo.js` | El Corro de los Doce: reglas (lógica pura), escena y duelo con el reflejo |
+| `aliados.js`, `auxilios.js` | Los otros tres héroes peleando a tu lado, y sus ayudas (`auxilios.js`, lógica pura) |
+| `historia.js` | Los diez capítulos: paso actual, pruebas cerradas y diario. Lógica pura (`test/historia.test.js`) |
 | `dificultad.js` | Historia, Aventura y Leyenda: multiplicadores y preferencia (`test/dificultad.test.js`) |
 | `doce.js` | Las doce hogueras: datos de las seis apagadas, sus pruebas y sus reglas. Lógica pura (`test/doce.test.js`) |
 | `apagadas.js` | Lo que se ve y se toca de esas seis: losas, leña, piedras, fuegos fatuos, oleadas y columnas de luz |

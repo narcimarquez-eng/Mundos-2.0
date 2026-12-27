@@ -18,6 +18,35 @@ export function texturaSenal(txt, color) {
 }
 
 const SENAL = { pedir: '!', volver: '?' };
+// La vida de quien no trae clips: respira, sigue con la mirada, saluda y mueve las manos al hablar. v: { id, raiz, n: sus huesos, yaw, yaw0, giro, fase };
+// (dx, dz): dónde está el jugador respecto a él. La usa también el Ermitaño del Corro (corro-escena.js)
+export const HUESOS = ['Cuerpo', 'Cabeza', 'BrazoD', 'BrazoI', 'AntebrazoD', 'AntebrazoI'];
+export function gesticular(v, t, dt, dx, dz) {
+  const d = Math.hypot(dx, dz);
+  const atento = d < 9, ang = Math.atan2(dx, dz), dif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), k = 1 - Math.exp(-4 * dt);
+  // de cerca se vuelve entero; de algo más lejos solo sigue con la cabeza
+  v.yaw += dif(d < 5 ? ang : v.yaw0, v.yaw) * k;
+  const mira = atento ? THREE.MathUtils.clamp(dif(ang, v.yaw), -1, 1) : Math.sin(t * 0.35 + v.fase) * 0.45;
+  v.giro += (mira - v.giro) * k;
+  v.raiz.rotation.y = v.yaw;
+  const { Cuerpo, Cabeza, BrazoD, BrazoI, AntebrazoD, AntebrazoI } = v.n;
+  if (!Cuerpo) return;
+  const s = Math.sin(t * 1.5 + v.fase);
+  Cuerpo.rotation.z = Math.sin(t * 0.7 + v.fase) * 0.012; Cuerpo.scale.y = 1 + s * 0.006;
+  Cabeza.rotation.y = v.giro; Cabeza.rotation.x = s * 0.02; Cabeza.position.y = Cabeza.userData.y0 == null ? (Cabeza.userData.y0 = Cabeza.position.y) : Cabeza.userData.y0 + s * 0.008;
+  // el brazo libre saluda cuando te acercas y acompaña lo que dice; el Ermitaño no suelta el bastón
+  const izq = v.id !== 'curro', baston = v.id === 'ermitano', libre = izq ? BrazoI : BrazoD, codo = izq ? AntebrazoI : AntebrazoD, otro = izq ? BrazoD : BrazoI, codo2 = izq ? AntebrazoD : AntebrazoI, lado = izq ? 1 : -1;
+  v.saludo = Math.max(0, (v.saludo || 0) - dt);
+  if (atento && !v.visto) { v.visto = true; v.saludo = 2.4; } else if (d > 16) v.visto = false;
+  const alza = v.saludo > 0 ? THREE.MathUtils.smoothstep(Math.min(1, v.saludo * 2.2, (2.4 - v.saludo) * 3), 0, 1) : 0;
+  v.habla = (v.habla || 0) + ((d < 4.5 && !alza ? 1 : 0) - (v.habla || 0)) * (1 - Math.exp(-3 * dt));
+  const g = v.habla * (0.55 + 0.3 * Math.sin(t * 1.9 + v.fase) + 0.15 * Math.sin(t * 4.3));
+  libre.rotation.set(-alza * 0.25 - g * 0.12, 0, lado * (alza * 0.95 - (1 - alza) * 0.13 + s * 0.012));
+  codo.rotation.set(-0.16 * (1 - alza) - g * 0.75, 0, lado * alza * (1.45 + Math.sin(t * 9) * 0.28));
+  if (baston) otro.rotation.set(0, -0.4, 0); // el bastón, a un lado de la cara
+  else { otro.rotation.set(s * 0.015, 0, -lado * (-0.13 + s * 0.012)); codo2.rotation.x = -0.18 - s * 0.02; }
+}
+
 export class Vecinos {
   constructor({ scene, modelos, alturaEn }) {
     this.scene = scene; this.alturaEn = alturaEn; this.t = 0; this.enEscena = false; // sin señales mientras los enseña una escena
@@ -29,7 +58,7 @@ export class Vecinos {
       if (datos) {
         const obj = SkeletonUtils.clone(datos.scene);
         obj.scale.setScalar(datos.escala); obj.position.y = datos.ySuelo * datos.escala;
-        for (const k of ['Cuerpo', 'Cabeza', 'BrazoD', 'BrazoI', 'AntebrazoD', 'AntebrazoI']) n[k] = obj.getObjectByName(k);
+        for (const k of HUESOS) n[k] = obj.getObjectByName(k);
         raiz.add(obj);
       } else { // sin modelo: una figura sencilla, para que el encargo no se pierda
         const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.1, 4, 10), new THREE.MeshStandardMaterial({ color: '#8a6a4a' }));
@@ -83,28 +112,7 @@ export class Vecinos {
       const id = encargoDe(partida, v.id), signo = encargoListo(partida, id) ? '?' : partida.encargos[id].estado === 'disponible' && encargoAbierto(partida, id) ? '!' : v.id === 'ermitano' ? SENAL[estadoCripta(partida)] || SENAL[estadoDoce(partida)] || null : null;
       v.senal.visible = !!signo && !this.enEscena;
       if (signo) { v.senal.material.map = this.tex[signo]; v.senal.position.y = 2.25 + Math.sin(this.t * 2.4 + v.fase) * 0.07; }
-      const atento = d < 9, ang = Math.atan2(dx, dz), dif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), k = 1 - Math.exp(-4 * dt);
-      // de cerca se vuelve entero; de algo más lejos solo sigue con la cabeza
-      v.yaw += dif(d < 5 ? ang : v.yaw0, v.yaw) * k;
-      const mira = atento ? THREE.MathUtils.clamp(dif(ang, v.yaw), -1, 1) : Math.sin(this.t * 0.35 + v.fase) * 0.45;
-      v.giro += (mira - v.giro) * k;
-      v.raiz.rotation.y = v.yaw;
-      const { Cuerpo, Cabeza, BrazoD, BrazoI, AntebrazoD, AntebrazoI } = v.n;
-      if (!Cuerpo) continue;
-      const s = Math.sin(this.t * 1.5 + v.fase);
-      Cuerpo.rotation.z = Math.sin(this.t * 0.7 + v.fase) * 0.012; Cuerpo.scale.y = 1 + s * 0.006;
-      Cabeza.rotation.y = v.giro; Cabeza.rotation.x = s * 0.02; Cabeza.position.y = Cabeza.userData.y0 == null ? (Cabeza.userData.y0 = Cabeza.position.y) : Cabeza.userData.y0 + s * 0.008;
-      // el brazo libre saluda cuando te acercas y acompaña lo que dice; el Ermitaño no suelta el bastón
-      const izq = v.id !== 'curro', baston = v.id === 'ermitano', libre = izq ? BrazoI : BrazoD, codo = izq ? AntebrazoI : AntebrazoD, otro = izq ? BrazoD : BrazoI, codo2 = izq ? AntebrazoD : AntebrazoI, lado = izq ? 1 : -1;
-      v.saludo = Math.max(0, (v.saludo || 0) - dt);
-      if (atento && !v.visto) { v.visto = true; v.saludo = 2.4; } else if (d > 16) v.visto = false;
-      const alza = v.saludo > 0 ? THREE.MathUtils.smoothstep(Math.min(1, v.saludo * 2.2, (2.4 - v.saludo) * 3), 0, 1) : 0;
-      v.habla = (v.habla || 0) + ((d < 4.5 && !alza ? 1 : 0) - (v.habla || 0)) * (1 - Math.exp(-3 * dt));
-      const g = v.habla * (0.55 + 0.3 * Math.sin(this.t * 1.9 + v.fase) + 0.15 * Math.sin(this.t * 4.3));
-      libre.rotation.set(-alza * 0.25 - g * 0.12, 0, lado * (alza * 0.95 - (1 - alza) * 0.13 + s * 0.012));
-      codo.rotation.set(-0.16 * (1 - alza) - g * 0.75, 0, lado * alza * (1.45 + Math.sin(this.t * 9) * 0.28));
-      if (baston) otro.rotation.set(0, -0.4, 0); // el bastón, a un lado de la cara
-      else { otro.rotation.set(s * 0.015, 0, -lado * (-0.13 + s * 0.012)); codo2.rotation.x = -0.18 - s * 0.02; }
+      gesticular(v, this.t, dt, dx, dz);
     }
   }
 

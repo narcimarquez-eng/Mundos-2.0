@@ -10,6 +10,7 @@
 import { GENTE_VALLE } from './valle.js';
 import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
 import { GENTE_VOLCAN, puertaVolcan, FRAGUAS, CALDERA, calderaAbierta } from './volcan.js';
+import { GENTE_CORRO, CORRO, puertaCorro } from './corro.js';
 import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
@@ -19,7 +20,8 @@ export const MAPAS = {
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
     puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Volver al reino, a la Ciudadela' }, { poi: 'puerta_nieve', a: 'nieve', texto: 'Cruzar la puerta blanca, a Sierra Callada', nombre: 'Puerta blanca', abierta: puertaNieve, dormida: 'La puerta blanca está helada. Solo se abre para quien envía un gremio' },
       { poi: 'puerta_arena', a: 'desierto', texto: 'Cruzar la puerta dorada, a las Arenas de Nahir', nombre: 'Puerta dorada', abierta: puertaDesierto, dormida: 'La puerta dorada está cegada de arena. Solo se abre para quien envía un gremio' },
-      { poi: 'puerta_fuego', a: 'volcan', texto: 'Cruzar la puerta roja, a la Fragua Honda', nombre: 'Puerta roja', abierta: puertaVolcan, dormida: 'La puerta roja quema. Solo se abre para quien envía un gremio' }],
+      { poi: 'puerta_fuego', a: 'volcan', texto: 'Cruzar la puerta roja, a la Fragua Honda', nombre: 'Puerta roja', abierta: puertaVolcan, dormida: 'La puerta roja quema. Solo se abre para quien envía un gremio' },
+      { poi: 'puerta_doce', a: 'corro', texto: 'Cruzar la puerta violeta, al Corro de los Doce', nombre: 'Puerta violeta', abierta: puertaCorro, dormida: 'La puerta violeta no se abre para cualquiera. Los Doce solo reciben a quien ya lleva el grado A' }],
     hogueras: [['hoguera_cruce', 'Hoguera del Cruce'], ['hoguera_mina', 'Hoguera de la Bocamina'], ['hoguera_crater', 'Hoguera del Cráter'], ['hoguera_bosque', 'Hoguera del Bosque'], ['hoguera_salon', 'Hoguera del Salón']],
     zonas: [
       { id: 'g_ensayo', nombre: 'El Robledal Mudo', sub: 'Aquí no anidan los pájaros', x: 64, z: 208, r: 34, aire: 'bosque' },
@@ -134,6 +136,21 @@ export const MAPAS = {
       { id: 'v_cofre_naves', x: 190, z: 12, material: 'propio', n: 5, ecos: 110 }, { id: 'v_cofre_caldera', x: 226, z: -214, material: 'propio', n: 6, ecos: 140 }
     ],
     poni: { x: -170, z: 30 }, gente: GENTE_VOLCAN
+  },
+
+  // El examen del grado SR (corro.js; lo enseña js/corro-escena.js). Aquí no ronda nadie: los enemigos los trae cada ronda
+  corro: {
+    nombre: 'El Corro de los Doce', sub: 'Aquí votaban quién subía', blueprint: '../mundo/el-corro-de-los-doce.blueprint.json', nivel: 'Los doce votos',
+    llega: 'El Ermitaño te espera junto a la hoguera', centro: [0, 110], vista: { x: 0, z: 0, r: 96, alto: 34 },
+    puertas: [{ poi: 'puerta_valle', a: 'gremios', texto: 'Volver al Valle de los Gremios' }],
+    hogueras: [['hoguera_corro', 'Hoguera del Corro']],
+    zonas: [
+      { id: 'k_corro', nombre: 'El Corro', sub: 'Doce piedras, doce votos', x: CORRO.x, z: CORRO.z, r: 44, aire: 'cumbre' },
+      { id: 'k_prado', nombre: 'El Prado de la Espera', sub: 'Aquí se sentaban los que aún no habían subido', x: 0, z: 80, r: 62, aire: 'valle' }
+    ],
+    sitios: { corro: [CORRO.x, CORRO.z], espejo: [CORRO.x, CORRO.z] },
+    bestias: [], cofres: [{ id: 'k_cofre_ruina', x: 60, z: 101, material: 'propio', n: 4, ecos: 90 }, { id: 'k_cofre_pinos', x: -61, z: 66, material: 'propio', n: 4, ecos: 90 }],
+    poni: { x: -9, z: 112 }, gente: GENTE_CORRO
   }
 };
 

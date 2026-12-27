@@ -20,6 +20,8 @@
 // Los enemigos comunes usan modelos animados de Salón 3D (modelos.js) cuando están cargados; si no, su versión
 // procedural de este archivo.
 import * as THREE from 'three';
+import { REFLEJO, iaReflejo, golpeReflejo } from './reflejo.js';
+import { MARCA } from './auxilios.js';
 import { ModeloAnimado } from './modelos.js';
 import { FIERAS, iaFiera, golpeFiera } from './fieras.js';
 import { TIPOS_JEFES, RECORTE_JEFES, prepararJefes, actualizarEfectos, limpiarEfectos, iaJefe, filtroJefe, morirJefe } from './jefes-ia.js';
@@ -185,6 +187,7 @@ const TIPOS = {
   ...Object.fromEntries(Object.entries(FIERAS).map(([k, f]) => [k, Object.assign({ fiera: true, crear: crearCentinela }, f)])),
   ...TIPOS_JEFES,
   ...Object.fromEntries(Object.entries(tiposBestias()).map(([k, b]) => [k, Object.assign({ crear: crearCentinela }, b)])),
+  reflejo: { vida: REFLEJO.vida, radio: 0.6, vel: 2, velPersigue: 5.6, aggro: 60, rango: 3, dano: REFLEJO.dano, reflejo: true, crear: crearCentinela },
   guardian: { vida: 1500, radio: 3.6, vel: 1.8, velPersigue: 3.6, aggro: 40, rango: 7.5, crear: crearGuardian }
 };
 
@@ -279,7 +282,7 @@ export class Enemigo {
 }
 
 // El Guardián no sale de su arena y la dragona vuela: se mueven a su manera
-const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon' || !!e.def.sello || !!e.def.coloso;
+const sinNav = e => e.tipo === 'guardian' || e.tipo === 'dragon' || !!e.def.sello || !!e.def.coloso || !!e.def.reflejo;
 
 export class GestorEnemigos {
   constructor(opts) {
@@ -349,7 +352,7 @@ export class GestorEnemigos {
 
   _crearBarra(e) {
     const g = new THREE.Group();
-    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello || e.def.jefe ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
+    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello || e.def.jefe || e.def.reflejo ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
     if (!ancho) { this._barras.set(e, null); return; }
     const fondo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.12), new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: 0.75, depthTest: false, toneMapped: false }));
     const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' || e.def.ia === 'lejos' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));
@@ -425,6 +428,8 @@ export class GestorEnemigos {
     if (e.def.coloso) dano = filtroColoso(this, e, dano, fuente);
     if (e.def.rojo && !(dano = filtroRojo(this, e, dano, fuente))) return false;
     if (e.tipo === 'guardian') dano *= this.ayuda.dano;
+    if (e.def.reflejo && !(dano = golpeReflejo(this, e, dano, fuente))) return false;
+    if (e.marca > 0 && fuente !== 'guardia') dano = Math.round(dano * MARCA);
     e.vida -= dano;
     if (this.al.golpe) this.al.golpe(e, dano, !!critico, fuente);
     const alto = e.modelo.userData.altura;
@@ -459,16 +464,22 @@ export class GestorEnemigos {
     if (e.def.bestia) golpeBestia(this, e, dano, fuente);
     if (e.tipo === 'dragon' && e.estado === 'dormido') e.tDormido = 99; // una lanzada la despierta
     // empuje
-    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && !e.def.sello && !e.def.pesado && e.estado !== 'embiste') {
+    if (desde && !['guardian', 'dragon', 'oso'].includes(e.tipo) && !e.def.sello && !e.def.pesado && !e.def.reflejo && e.estado !== 'embiste') {
       const dx = e.pos.x - desde.x, dz = e.pos.z - desde.z, d = Math.hypot(dx, dz) || 1;
       e.pos.x += dx / d * 0.5; e.pos.z += dz / d * 0.5;
     }
     if ((e.estado === 'patrulla' && !e.def.jefe) || e.estado === 'caza') { e.estado = 'persigue'; e.tEstado = 0; }
     const an = e.modelo.userData.anim;
-    if (an && e.vida > 0 && e.tipo !== 'dragon' && !e.def.bestia && !e.def.sello && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
+    if (an && e.vida > 0 && e.tipo !== 'dragon' && !e.def.bestia && !e.def.sello && !e.def.reflejo && (!e.def.fiera || e.estado === 'persigue') && e.estado !== 'prepara' && e.estado !== 'ataca' && !(e.campeon && e.estado !== 'aturdido')) {
       an.reproducir('Hit', { unaVez: true, reiniciar: true, fundido: 0.06, velocidad: 1.3 });
       e._animBloqueo = 0.42; e._animEstado = null;
     }
+  }
+
+  // e.rival: el compañero que se lo ha llevado (aliados.js). Pelea igual, pero contra él: `contra` dice quién recibe los golpes
+  _contra(e, dt, cam) {
+    const r = e.rival, dx = r.pos.x - e.pos.x, dz = r.pos.z - e.pos.z, d = Math.hypot(dx, dz); this.contra = r;
+    iaBestia(this, e, dt, { pos: r.pos, vel: { x: 0, y: 0, z: 0 }, enAire: false, esquiva: null }, d, dx, dz); this.contra = null; this._barra(e, cam, Math.hypot(this.heroe.pos.x - e.pos.x, this.heroe.pos.z - e.pos.z));
   }
 
   // Enemigos que no vienen a por ti: e.meta = { x, z, r } (vivo: puede moverse) es lo que quieren destrozar. Avisan con
@@ -689,12 +700,12 @@ export class GestorEnemigos {
   // jugador: { pos, iframes(), enAire }
   actualizar(dt, jugador, cam) {
     const jp = jugador.pos;
-    this._reloj = (this._reloj || 0) + dt;
+    this._reloj = (this._reloj || 0) + dt; this.heroe = jugador;
     const dtReal = dt;
     for (const e of this.lista) {
       dt = !e.muerto && (e.quema || e.frio) ? dtReal * this._efectos(e, dtReal) : dtReal; // entumecido, su tiempo corre más despacio
       e.t += dt; e.tEstado += dt;
-      if (e.flash > 0) e.flash -= dt;
+      if (e.flash > 0) e.flash -= dt; if (e.marca > 0) e.marca -= dt;
       if (e.muerto) {
         e.tMuerto += dt;
         if (e.vuelo > 0) { e.vuelo = Math.max(0, e.vuelo - dt * 9); e.pos.y = this.alturaEn(e.pos.x, e.pos.z) + e.vuelo; } // abatida en el aire
@@ -721,6 +732,8 @@ export class GestorEnemigos {
       const dist = Math.hypot(dx, dz);
       // Sin actualizar la IA lejos del jugador (rendimiento)
       const enFoco = this.foco && Math.hypot(e.pos.x - this.foco.x, e.pos.z - this.foco.z) < 70; // lo enseña una escena
+      if (e.rival && e.def.bestia) { this._contra(e, dt, cam); continue; }
+      if (e.def.reflejo) { iaReflejo(this, e, dt, jugador, dist, dx, dz); continue; }
       if (e.def.sello) { iaJefe(this, e, dt, jugador, dist, dx, dz); continue; }
       if (e.def.coloso && (dist <= 90 || e.estado !== 'dormido')) { iaColoso(this, e, dt, jugador, dist, dx, dz); continue; }
       if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
@@ -842,7 +855,7 @@ export class GestorEnemigos {
     if (e._px != null && dt > 0) { const v = Math.hypot(e.pos.x - e._px, e.pos.z - e._pz) / dt; e._vel = (e._vel || 0) + (Math.min(v, 12) - (e._vel || 0)) * Math.min(1, dt * 8); }
     e._px = e.pos.x; e._pz = e.pos.z;
     if (lejos) return; // fuera de la vista: sin coste de esqueleto
-    if (e.tipo === 'dragon' || e.def.fiera || e.def.sello || e.def.bestia) { an.actualizar(dt); return; } // sus clips los elige su IA
+    if (e.tipo === 'dragon' || e.def.fiera || e.def.sello || e.def.bestia || e.def.reflejo) { an.actualizar(dt); return; } // sus clips los elige su IA
     if (e._animBloqueo > 0) e._animBloqueo -= dt;
     const def = an.def;
     const nuevo = e._animEstado !== e.estado;
@@ -1179,6 +1192,7 @@ export class GestorEnemigos {
       const d = Math.atan2(p.x - x, p.z - z) - e.yaw;
       return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < arco;
     };
+    const C = this.contra; if (C) { this.contra = null; this._golpeZona(e, this.heroe, x, z, radio, arco, dano, tipo); this.contra = C; } // también a ti, si estás en medio
     if (dentro(jugador.pos)) this.al.danarJugador(dano, e.pos, tipo);
     else if (jugador.esquiva && this.al.esquivado && dentro(jugador.esquiva)) this.al.esquivado();
   }

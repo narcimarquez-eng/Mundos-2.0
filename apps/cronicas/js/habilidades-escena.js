@@ -98,7 +98,8 @@ export class HabilidadesHeroe {
   _dar(e, dano, h, o = {}) {
     const G = this.G; if (e.muerto || (!o.lejos && !G._alcanza(e))) return false;
     const ju = G.jugador, detras = G.j.espalda > 1 && !o.lejos && (h.tipo === 'sombra' || porLaEspalda(e.yaw, e.pos.x - ju.pos.x, e.pos.z - ju.pos.z)), d = Math.max(1, Math.round(danoHabilidad(G.j, dano) * (detras ? G.j.espalda : 1) * G.cripta.mult(e)));
-    if (!G.enemigos.golpear(e, d, G.j.arma === 'baston' ? 'lanza' : 'espada', o.desde || ju.pos, detras)) return false;
+    G.enemigos.clave = h.id; const ok = G.enemigos.golpear(e, d, G.j.arma === 'baston' ? 'lanza' : 'espada', o.desde || ju.pos, detras); G.enemigos.clave = null; // con qué habilidad (reflejo.js)
+    if (!ok) return false;
     ganarEsencia(G.j, 2);
     if (h.quema) G.enemigos.quemar(e, d * h.quema, DURA_QUEMA);
     if (h.frio) G.enemigos.enfriar(e, h.frio, h.dura);

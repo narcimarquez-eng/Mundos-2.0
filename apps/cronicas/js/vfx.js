@@ -364,7 +364,8 @@ export class VFX {
     // con esqueleto, SkeletonUtils.clone liga la copia a huesos propios: queda congelada en la pose de la esquiva
     let conPiel = false;
     obj.traverse(o => { if (o.isSkinnedMesh) conPiel = true; });
-    const clon = conPiel ? SkeletonUtils.clone(obj) : obj.clone(true);
+    const ud = obj.userData; obj.userData = {}; // el de un enemigo lleva dentro su animación, y copiarlo falla
+    const clon = conPiel ? SkeletonUtils.clone(obj) : obj.clone(true); obj.userData = ud;
     clon.traverse(o => {
       if (o.isMesh) o.userData.geoCompartida = true;
       if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: tinte ? new THREE.Color(tinte).multiplyScalar(1.6) : new THREE.Color(0.5, 1.2, 2.0), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });

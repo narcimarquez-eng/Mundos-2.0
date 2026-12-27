@@ -53,11 +53,22 @@ export const ESCENAS = {
     { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Esa cúpula, su coraza, su mirada… Las hicieron los gremios. Pregúntales por qué no lo cuentan».' },
     { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'Al otro lado de la puerta de piedra guardan ese secreto. Sin él, nadie subirá a la cumbre.' }
   ],
-  // IX · El Umbral Roto (la cúpula se deshace en el primer plano)
+  // IX · Los doce votos (se cuenta al volver al reino antes de tener el grado SR; la cúpula se deshace en el primer plano)
   8: [
-    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Un gremio ha recordado lo que hizo. Y la cúpula de la cumbre reconoce su marca.' },
+    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'La cúpula ha reconocido la marca de un gremio. De quienes subieron sin preguntar no ha bajado nadie.' },
+    { de: [101.5, 128.5, 3], a: [105.8, 121.9, 1.75], mira: [108, 120, 1.5], quien: 'ermitano', texto: '«Antes de mandar a alguien ahí arriba, votábamos. Los doce. Yo ya he votado, pero me faltan once».' },
+    { de: [-9, 219, 7], a: [1, 210.5, 3], mira: [15, 206, 4], miraA: [15, 206, 3], texto: 'En el valle hay una puerta violeta que acaba de encenderse.' }
+  ],
+  // X · El Umbral Roto (la cúpula se deshace en el primer plano, si no lo hizo en la anterior)
+  9: [
+    { de: [46, -118, 34], a: [30, -124, 27], mira: [0, -195, 14], texto: 'Un gremio ha recordado lo que hizo, y ya nada cierra la cumbre.' },
     { de: [22, -156, 7], a: [10, -167, 3.5], mira: [0, -188, 8], miraA: [0, -188, 6], texto: 'Al otro lado del Arco aguarda el Guardián Colosal. Cerraba el paso, hasta que la grieta lo volvió loco.' },
     { de: [-15, -171, 3], a: [-7.5, -177, 2], mira: [0, -188, 7], miraA: [0, -188, 8.5], quien: 'ermitano', texto: '«No es malo. Le pedimos que no durmiera nunca. Darle descanso es un favor, y solo puedes hacérselo tú».' }
+  ],
+  // El duelo del Corro (corro-escena.js)
+  reflejo: [
+    { de: [4.5, -9, 1.6], a: [2.2, -13, 1.7], mira: [0, -20, 2.2], texto: 'El espejo no devuelve lo que tiene delante. Devuelve a quien ha llegado hasta aquí.' },
+    { de: [-5, -15.5, 1.5], a: [-3.4, -14, 1.6], mira: [0, -17.5, 1.3], texto: 'Tu armadura. Tu arma. Todo lo que has aprendido. Y ninguna de las razones.' }
   ],
   // El tercer Sello: las barreras del Arco se deshacen. Va delante de la escena del capítulo que empiece
   arco: [{ de: [30, -10, 20], a: [20, -28, 13], mira: [0, -86, 14], texto: 'Los tres Sellos brillan. El Arco de los Titanes vuelve a abrirse.' }],
@@ -136,6 +147,11 @@ export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), .
 
 // La primera vez que se entra en otro mapa (regiones.js). En el Valle, después llama quien dirige el gremio del héroe
 export const LLEGADAS = {
+  corro: [
+    { de: [20, 64, 22], a: [13, 46, 15], mira: [0, -20, 4], texto: 'Doce piedras en corro, sobre todas las nubes. Aquí se sentaban a decidir quién subía.' },
+    { de: [5, -4, 3], a: [2.5, -9, 2.2], mira: [0, -20, 2.2], texto: 'En medio dejaron un espejo. Decían que era el único que nunca votaba que sí.' },
+    { de: [3.5, 81.5, 2.4], a: [6.3, 78.3, 1.75], mira: [9.6, 74.2, 1.5], quien: 'ermitano', texto: '«Tú arriba, y yo aquí sentado. Hacía mucho que no se llenaba esto. Ven, que te explico».' }
+  ],
   gremios: [
     { de: [34, 96, 26], a: [18, 80, 14], mira: [0, 48, 4], texto: 'Al otro lado no está el reino: es el valle donde se armó a los Doce Guardianes.' },
     { de: [-196, -140, 30], a: [-208, -152, 20], mira: [-245, -190, 6], texto: 'El Yunque forjó las corazas. El Halcón enseñó a mirar. El Velo tejió los Sellos.' },

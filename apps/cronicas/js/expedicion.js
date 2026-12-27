@@ -219,7 +219,7 @@ export class ModoRegion extends ModoAventura {
     if (g && n && a.cap.marca && (!s || s.va === 'maestro') && !Object.values(p.gremios).some(d => d.activo)) return { clase: '', va: 'puerta', cap: a.cap, texto: 'Vuelve al reino por la puerta: con la marca, la cúpula se abrirá', aparte: 'Sin el grado A será durísimo: el diario te deja volver a entrenar' };
     if (g && jefesVencidos(p) && a.cap.marca && s && !Object.values(p.gremios).some(d => d.activo)) return { ...s, cap: a.cap, aparte: 'O vuelve ya al reino: con la marca, la cúpula se abrirá (☠ sin el grado A)' };
     if (!a || p.libre || a.paso.destino.tipo === 'puerta' || Object.values(p.gremios).some(d => d.activo)) return s && { ...s, cap: a && a.cap.gremios && !p.libre ? a.cap : null };
-    if (a.n === CAPITULOS.length - 1) return { clase: '', va: 'puerta', cap: a.cap, texto: 'Vuelve al reino por la puerta: la cúpula de la cumbre se abrirá', aparte: n < 3 ? `Si quieres: los otros gremios también saben algo del Guardián Colosal (${n}/3)` : '' };
+    if (a.n === CAPITULOS.length - 1) return { clase: '', va: 'puerta', cap: a.cap, texto: 'Vuelve al reino por la puerta: la cúpula de la cumbre se abrirá', aparte: n < 3 ? `Si quieres: los otros gremios también saben algo del Guardián Colosal (${n}/3)` : !p.corro.jefe && s && s.va === 'corro' ? `Si quieres: ${s.texto[0].toLowerCase()}${s.texto.slice(1)}` : '' };
     const q = a.paso.texto(p);
     return { clase: '', va: 'puerta', cap: a.cap, texto: `Vuelve al reino por la puerta de piedra. ${q}`, aparte: s ? `Si quieres: ${s.texto[0].toLowerCase()}${s.texto.slice(1)}` : '' };
   }

@@ -9,6 +9,7 @@ import { FAMILIAS, TROFEOS, armaDeGrado, conseguir, mejorReceta } from './arsena
 import { estadoNieve, contarNieve } from './nieve.js';
 import { estadoDesierto, contarDesierto } from './desierto.js';
 import { estadoVolcan, contarVolcan } from './volcan.js';
+import { estadoCorro, contarCorro } from './corro.js';
 
 export const GREMIOS = {
   pesada: { aldea: 'penahierro', nombre: 'Peñahierro', maestro: { id: 'brunilda', nombre: 'Brunilda, maestra del Yunque', corto: 'Brunilda' }, armero: { id: 'tello', nombre: 'Tello, el armero', corto: 'Tello' },
@@ -85,7 +86,9 @@ export const LECCIONES = [
   { id: 'desierto', grado: 3, contrato: 2, estado: estadoDesierto, contar: contarDesierto, icono: '⌛', nombre: 'Los cuarenta de Nahir', camino: 'Cruza la puerta dorada, al este del cruce, y busca a Zulema en el Pozo de Nahir. Con esa lección se forja el grado B',
     ir: 'Cruza la puerta dorada, al este del cruce: lleva a las Arenas de Nahir', pasado: 'lo que ha pasado en las arenas' },
   { id: 'volcan', grado: 4, contrato: 3, estado: estadoVolcan, contar: contarVolcan, icono: '🔥', nombre: 'Lo que no dejó de arder', camino: 'Cruza la puerta roja, al sur del cruce, y busca a Candela en el Yunque Frío. Con esa lección se forja el grado A',
-    ir: 'Cruza la puerta roja, al sur del cruce: lleva a la Fragua Honda', pasado: 'lo que ha pasado en la fragua' }
+    ir: 'Cruza la puerta roja, al sur del cruce: lleva a la Fragua Honda', pasado: 'lo que ha pasado en la fragua' },
+  { id: 'corro', grado: 5, contrato: 3, estado: estadoCorro, contar: contarCorro, icono: '✦', nombre: 'Los doce votos', camino: 'Cruza la puerta violeta, al norte del cruce, y busca al Ermitaño junto a la hoguera. Con ese examen se forja el grado SR',
+    ir: 'Cruza la puerta violeta, al norte del cruce: lleva al Corro de los Doce', pasado: 'que tienes los doce votos' }
 ];
 // Cómo las manda cada gremio y qué dice al volver
 export const LECCION = { nieve: {
@@ -109,6 +112,13 @@ export const LECCION = { nieve: {
     vuelve: 'Has esperado el momento, y no una vez: todas. Eso no se lo he sabido enseñar a nadie. Nuño ya tiene tus medidas, no te las va a pedir.' },
   mago: { manda: 'La voz del Guardián la echamos en el molde con el metal. La mía iba dentro. Fue en la Fragua Honda, y desde entonces no enciendo una vela sin pensarlo. Al sur del cruce está la puerta roja. Candela te enseñará a leer el color del hierro. Un hechizo a destiempo solo es calor. Cuando lo entiendas, Fermín tejerá el grado A.',
     vuelve: 'Dices que ya no se oye el fuelle. Yo lo he oído cada noche, desde aquí, con la puerta cerrada. Hoy voy a dormir. Fermín tiene el grado A en el telar.' }
+}, corro: {
+  pesada: { manda: 'Ya llevas lo mejor que sabemos hacer los vivos. Queda lo que llevaban los Doce, y eso no lo decido yo. Al norte del cruce hay una puerta violeta que no se abre desde antes de que yo naciera. Da al Corro, donde se sentaban a votar quién subía. Esta mañana ha amanecido encendida. Sube. Y no vayas a hacerte valer: ve a que te conozcan.',
+    vuelve: 'Los doce. ¿Los doce? Espera, que me siento. Tello lleva toda la vida guardando un lingote sin saber para quién. Anda, ve a decírselo tú.' },
+  ligera: { manda: 'No me queda nada que enseñarte. Me ha costado decirlo. Pero hay una puerta al norte del cruce, la violeta, y detrás está el Corro de los Doce. Se sentaban allí a decidir quién subía a la cumbre. A quien iba a solas le decían que no. Ha amanecido encendida, y no la ha tocado nadie. Creo que es por ti.',
+    vuelve: 'Se han encendido las doce, ¿verdad? Lo he sabido porque los pájaros del bosque han callado a la vez, y luego han cantado a la vez. Ve con Nuño. Él también los ha oído.' },
+  mago: { manda: 'Tejí un hilo violeta para una puerta cuando era aprendiz, y me dijeron que no la vería abierta. Está al norte del cruce, y esta noche se ha encendido. Al otro lado está el Corro, donde los Doce votaban. No miran cuánto puedes: miran qué haces cuando a quien tienes al lado le va mal. Sube. Y mírate bien en el espejo.',
+    vuelve: 'Entonces ha votado hasta Vharek. Dame un momento. He pasado media vida enfadada con una piedra. Fermín tiene un hilo que no es de este mundo, y ya no hay motivo para guardarlo.' }
 } };
 const PACIENCIA = p => (p.sellos.bastion ? 'Baja a la Cripta y dale descanso a quien la vela. Cuando vuelvas hablaremos de lo que enterramos aquí. Antes, no.' : p.sellos.cascada ? 'Ya tienes con qué ir a por el tercer Sello. Cuando brille, vuelve: lo que sigue es cosa nuestra, y no es bonita.' : 'Con esa armadura llegas al segundo Sello. Cuando brille, vuelve: te falta lo más importante.');
 
@@ -130,7 +140,7 @@ export function hablarMaestro(p, c) {
   if (alistar(p, c)) { const k = contratoDe(p, c); d.activo = true; d.n = 0; conseguir(p, 'recluta'); return { que: 'alista', texto: `${G.saluda} ${G.alista}`, contrato: k }; }
   const k = contratoDe(p, c);
   const lec = !k && leccionDe(p, c); if (lec) return lec;
-  if (!k) return { que: 'fin', texto: jefesVencidos(p) >= 3 ? (p.jefeDerrotado ? '' : 'Ve a la cumbre: ya sabes del Guardián Colosal todo lo que sabíamos los tres gremios. ') + 'Los tres señores han caído. Si quieres el grado SR, el armero te espera.' : 'Aquí ya no queda nada que mandarte. ' + (p.jefeDerrotado ? '' : 'La marca abre la cumbre cuando quieras, aunque los otros gremios también saben algo del Guardián Colosal. ') + 'Del grado SR se habla cuando caigan los tres.' };
+  if (!k) return { que: 'fin', texto: jefesVencidos(p) >= 3 ? 'Los tres señores han caído. ' + (p.jefeDerrotado ? 'Si quieres el grado SR, el armero te espera.' : 'Ve a la cumbre: ya sabes del Guardián Colosal todo lo que sabíamos los tres gremios.') : 'Aquí ya no queda nada que mandarte. ' + (p.jefeDerrotado ? '' : 'La marca abre la cumbre cuando quieras, aunque los otros gremios también saben algo del Guardián Colosal. ') + (p.corro.jefe || nivelGrado(p, c) > 4 ? '' : 'Del grado SR deciden los Doce, y solo escuchan a quien ya lleva el A.') };
   if (!d.activo) {
     const lec = leccionDe(p, c); if (lec) return lec;
     if (!ofrece(p, c)) return { que: 'paciencia', texto: PACIENCIA(p) };

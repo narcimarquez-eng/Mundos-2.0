@@ -1,4 +1,4 @@
-// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce), ?gremios (al Valle de los Gremios), ?nieve (a Sierra Callada), ?desierto (a las Arenas de Nahir) y ?volcan (a la Fragua Honda).
+// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce), ?gremios (al Valle de los Gremios), ?nieve (a Sierra Callada), ?desierto (a las Arenas de Nahir), ?volcan (a la Fragua Honda) y ?corro (al Corro de los Doce).
 // El juego es el mismo, pero empieza allí con una partida ya avanzada. Se guarda aparte: la partida de verdad del jugador ni se
 // lee ni se toca.
 import { CLAVE_GUARDADO, SELLOS, MEJORAS, crearPartida } from './estado.js';
@@ -6,7 +6,7 @@ import { JEFES } from './jefes.js';
 import { CLASES, alistar, mejorar } from './armaduras.js';
 import { conseguir } from './arsenal.js';
 
-export const DIRECTOS = { cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios }, nieve: { boton: 'Subir a Sierra Callada', partida: partidaNieve }, desierto: { boton: 'Cruzar a las Arenas de Nahir', partida: partidaDesierto }, volcan: { boton: 'Bajar a la Fragua Honda', partida: partidaVolcan } };
+export const DIRECTOS = { cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios }, nieve: { boton: 'Subir a Sierra Callada', partida: partidaNieve }, desierto: { boton: 'Cruzar a las Arenas de Nahir', partida: partidaDesierto }, volcan: { boton: 'Bajar a la Fragua Honda', partida: partidaVolcan }, corro: { boton: 'Subir al Corro', partida: partidaCorro } };
 export const directoDe = consulta => { const q = new URLSearchParams(consulta); return Object.keys(DIRECTOS).find(k => q.has(k)) || null; };
 export const claveGuardado = directo => (directo ? CLAVE_GUARDADO + '.' + directo : CLAVE_GUARDADO);
 
@@ -40,6 +40,15 @@ export function partidaVolcan() {
   const p = partidaDesierto(); p.lugar = 'volcan'; p.desierto.jefe = p.desierto.contada = p.volcan.pedida = true;
   for (const c of Object.keys(CLASES)) { p.gremios[c].hechos = 3; p.armaduras[c] = 3; for (const h of CLASES[c].heroes) mejorar(p, h, 'B'); }
   conseguir(p, 'glaciar');
+  return p;
+}
+
+// Con el grado A, a falta de los doce votos
+export function partidaCorro() {
+  const p = partidaVolcan(); p.lugar = 'corro'; p.volcan.jefe = p.volcan.contada = p.corro.pedida = true;
+  for (const c of Object.keys(CLASES)) { p.armaduras[c] = 4; for (const h of CLASES[c].heroes) mejorar(p, h, 'A'); }
+  for (const k of Object.keys(MEJORAS)) p.mejoras[k] = 3;
+  conseguir(p, 'tormenta');
   return p;
 }
 

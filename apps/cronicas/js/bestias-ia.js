@@ -30,7 +30,7 @@ function andar(e) {
 
 function rectangulo(e, a) { return q => { const dx = q.x - a.x, dz = q.z - a.z, s = Math.sin(a.yaw), c = Math.cos(a.yaw), l = dx * s + dz * c, w = Math.abs(dx * c - dz * s); return l > -0.6 && l < a.alcance && w < a.ancho / 2 + 0.3; }; }
 function golpeLinea(G, e, jugador, a, dano, tipo) {
-  const dentro = rectangulo(e, a);
+  const dentro = rectangulo(e, a), C = G.contra; if (C) { G.contra = null; golpeLinea(G, e, G.heroe, a, dano, tipo); G.contra = C; }
   if (dentro(jugador.pos)) G.al.danarJugador(dano, e.pos, tipo); else if (jugador.esquiva && G.al.esquivado && dentro(jugador.esquiva)) G.al.esquivado();
 }
 

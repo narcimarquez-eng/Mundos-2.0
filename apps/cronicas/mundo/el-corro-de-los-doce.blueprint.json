@@ -1,0 +1,661 @@
+{
+ "name": "El Corro de los Doce",
+ "size": 384,
+ "res": 257,
+ "biome": "otono",
+ "skyboxPreset": "pandora_golden",
+ "rockStyle": "limestone",
+ "atmosphere": {
+  "timeOfDay": 17.2,
+  "sunAzimuth": 250,
+  "exposure": 1.02,
+  "sunIntensity": 1.2,
+  "ambientLight": 1.05,
+  "fogDensity": 0.3,
+  "clouds": 0.5,
+  "weather": "despejado"
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 1212,
+  "reliefScale": 0.7,
+  "zones": [
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -190,
+      60,
+      20
+     ],
+     [
+      -175,
+      -60,
+      38
+     ],
+     [
+      -110,
+      -160,
+      52
+     ],
+     [
+      0,
+      -186,
+      58
+     ],
+     [
+      110,
+      -160,
+      50
+     ],
+     [
+      178,
+      -55,
+      36
+     ],
+     [
+      190,
+      70,
+      18
+     ]
+    ],
+    "width": 84,
+    "profile": "sharp",
+    "irregular": 0.3
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -180,
+      130,
+      12
+     ],
+     [
+      -110,
+      176,
+      18
+     ],
+     [
+      -50,
+      186,
+      10
+     ]
+    ],
+    "width": 60,
+    "profile": "round",
+    "irregular": 0.3
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      50,
+      186,
+      10
+     ],
+     [
+      115,
+      172,
+      18
+     ],
+     [
+      182,
+      125,
+      12
+     ]
+    ],
+    "width": 60,
+    "profile": "round",
+    "irregular": 0.3
+   },
+   {
+    "mode": "plateau",
+    "pos": {
+     "x": 0,
+     "z": -20
+    },
+    "radius": 44,
+    "height": 5,
+    "talud": 0.34,
+    "irregular": 0.08
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 0,
+     "z": -20
+    },
+    "radius": 37
+   },
+   {
+    "mode": "ramp",
+    "pos": {
+     "x": 0,
+     "z": 62
+    },
+    "to": {
+     "x": 0,
+     "z": 14
+    },
+    "width": 15
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 0,
+     "z": 78
+    },
+    "radius": 15
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 0,
+     "z": 128
+    },
+    "radius": 14
+   }
+  ]
+ },
+ "pois": [
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_1",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 6.99,
+    "z": 6.08
+   },
+   "scale": 0.82,
+   "rotation": -165
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_2",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 19.09,
+    "z": -0.91
+   },
+   "scale": 0.82,
+   "rotation": -135
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_3",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 26.08,
+    "z": -13.01
+   },
+   "scale": 0.82,
+   "rotation": -105
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_4",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 26.08,
+    "z": -26.99
+   },
+   "scale": 0.82,
+   "rotation": -75
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_5",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 19.09,
+    "z": -39.09
+   },
+   "scale": 0.82,
+   "rotation": -45
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_6",
+   "type": "guardian_statue",
+   "pos": {
+    "x": 6.99,
+    "z": -46.08
+   },
+   "scale": 0.82,
+   "rotation": -15
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_7",
+   "type": "guardian_statue",
+   "pos": {
+    "x": -6.99,
+    "z": -46.08
+   },
+   "scale": 0.82,
+   "rotation": 15
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_8",
+   "type": "guardian_statue",
+   "pos": {
+    "x": -19.09,
+    "z": -39.09
+   },
+   "scale": 0.82,
+   "rotation": 45
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_9",
+   "type": "guardian_statue",
+   "pos": {
+    "x": -26.08,
+    "z": -26.99
+   },
+   "scale": 0.82,
+   "rotation": 75
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_10",
+   "type": "guardian_statue",
+   "pos": {
+    "x": -26.08,
+    "z": -13.01
+   },
+   "scale": 0.82,
+   "rotation": 105
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_11",
+   "type": "guardian_statue",
+   "pos": {
+    "x": -19.09,
+    "z": -0.91
+   },
+   "scale": 0.82,
+   "rotation": 135
+  },
+  {
+   "exact": true,
+   "props": {
+    "colorRunas": "#3a3550",
+    "musgo": 0.45,
+    "luz": false
+   },
+   "id": "piedra_12",
+   "type": "guardian_statue",
+   "pos": {
+    "x": -6.99,
+    "z": 6.08
+   },
+   "scale": 0.82,
+   "rotation": 165
+  },
+  {
+   "id": "llegada",
+   "type": "spawn",
+   "pos": {
+    "x": 0,
+    "z": 122
+   },
+   "scale": 1,
+   "rotation": 180
+  },
+  {
+   "exact": true,
+   "id": "puerta_valle",
+   "type": "portal",
+   "pos": {
+    "x": 0,
+    "z": 136
+   },
+   "scale": 1,
+   "rotation": 180
+  },
+  {
+   "exact": true,
+   "id": "hoguera_corro",
+   "type": "campfire",
+   "pos": {
+    "x": 6.5,
+    "z": 76
+   },
+   "scale": 1,
+   "rotation": -175.11
+  },
+  {
+   "exact": true,
+   "id": "arco_corro",
+   "type": "stone_arch",
+   "pos": {
+    "x": 0,
+    "z": 40
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 32,
+   "density": 0.5,
+   "id": "pinos_oeste",
+   "type": "forest",
+   "pos": {
+    "x": -92,
+    "z": 58
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 30,
+   "density": 0.5,
+   "id": "pinos_este",
+   "type": "forest",
+   "pos": {
+    "x": 95,
+    "z": 42
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 26,
+   "density": 0.45,
+   "id": "pinos_norte",
+   "type": "forest",
+   "pos": {
+    "x": -60,
+    "z": -112
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "style": "muralla",
+   "id": "ruina_1",
+   "type": "ruin",
+   "pos": {
+    "x": -52,
+    "z": 98
+   },
+   "scale": 1,
+   "rotation": 60
+  },
+  {
+   "style": "arco_roto",
+   "id": "ruina_2",
+   "type": "ruin",
+   "pos": {
+    "x": 56,
+    "z": 92
+   },
+   "scale": 1,
+   "rotation": -60
+  },
+  {
+   "radius": 9,
+   "id": "flores_1",
+   "type": "flower_meadow",
+   "pos": {
+    "x": -24,
+    "z": 88
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 9,
+    "estilo": "pradera_flores",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 878
+   }
+  },
+  {
+   "radius": 8,
+   "id": "flores_2",
+   "type": "flower_meadow",
+   "pos": {
+    "x": 27,
+    "z": 62
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 8,
+    "estilo": "pradera_flores",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 915
+   }
+  },
+  {
+   "species": "rabbit",
+   "count": 5,
+   "radius": 12,
+   "exact": true,
+   "auto": true,
+   "seed": 673,
+   "id": "wild_1",
+   "type": "wildlife",
+   "pos": {
+    "x": -18,
+    "z": 159
+   },
+   "scale": 1
+  },
+  {
+   "species": "marmot",
+   "count": 3,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 9878,
+   "id": "wild_2",
+   "type": "wildlife",
+   "pos": {
+    "x": -157,
+    "z": -61
+   },
+   "scale": 1
+  },
+  {
+   "species": "deer",
+   "count": 5,
+   "radius": 17,
+   "exact": true,
+   "auto": true,
+   "seed": 4417,
+   "id": "wild_3",
+   "type": "wildlife",
+   "pos": {
+    "x": -102,
+    "z": 0
+   },
+   "scale": 1
+  },
+  {
+   "species": "chamois",
+   "count": 3,
+   "radius": 13,
+   "exact": true,
+   "auto": true,
+   "seed": 924,
+   "id": "wild_4",
+   "type": "wildlife",
+   "pos": {
+    "x": -113,
+    "z": -106
+   },
+   "scale": 1
+  },
+  {
+   "species": "birds",
+   "count": 12,
+   "radius": 46,
+   "exact": true,
+   "auto": true,
+   "id": "wild_birds",
+   "type": "wildlife",
+   "pos": {
+    "x": -50,
+    "z": -55
+   },
+   "scale": 1,
+   "rotation": 42.27
+  }
+ ],
+ "paint": [
+  {
+   "material": "tiles",
+   "vegetation": "none",
+   "pos": {
+    "x": 0,
+    "z": -20
+   },
+   "radius": 22,
+   "soft": 3
+  },
+  {
+   "material": "gravel",
+   "vegetation": "none",
+   "pos": {
+    "x": 5,
+    "z": 77
+   },
+   "radius": 8,
+   "soft": 5
+  },
+  {
+   "vegetation": "none",
+   "points": [
+    [
+     0,
+     126
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "width": 7,
+   "soft": 2
+  }
+ ],
+ "mapEdge": "mountains",
+ "edgeTrees": 0.35,
+ "grassDensity": 0.8,
+ "shrubs": 0.35,
+ "cameras": {
+  "hero": {
+   "pos": [
+    26,
+    20,
+    62
+   ],
+   "lookAt": [
+    0,
+    4,
+    -20
+   ],
+   "relativeToGround": true
+  }
+ },
+ "paths": [
+  {
+   "id": "c_24",
+   "name": "Subida al Corro",
+   "style": "grava",
+   "width": 4,
+   "points": [
+    {
+     "x": 0,
+     "z": 132
+    },
+    {
+     "x": 0,
+     "z": 86
+    },
+    {
+     "x": 0,
+     "z": 62
+    },
+    {
+     "x": 0,
+     "z": 30
+    },
+    {
+     "x": 0,
+     "z": 6
+    }
+   ]
+  }
+ ]
+}

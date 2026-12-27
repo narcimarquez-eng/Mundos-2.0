@@ -19,7 +19,8 @@ test('armaduras: el grado se gana por orden, protege a toda la clase y el conjun
     if (g === 'C') { assert.match(A.faltaForja(p, 'pesada', 1, 0), /Sierra Callada/); assert.strictEqual(A.faltaForja(p, 'pesada', 2, 0), null, 'quien iba más allá no lo necesita'); p.nieve.jefe = true; }
     if (g === 'B') { assert.match(A.faltaForja(p, 'pesada', 2, 0), /Arenas de Nahir/); assert.strictEqual(A.faltaForja(p, 'pesada', 3, 0), null, 'quien iba más allá no lo necesita'); p.desierto.jefe = true; }
     if (g === 'A') { assert.match(A.faltaForja(p, 'pesada', 3, 0), /Fragua Honda/); p.volcan.jefe = true; }
-    assert.ok(A.faltaForja(p, 'pesada', hechos - 1, jefes) || g === 'SR'); assert.strictEqual(A.forjar(p, 'pesada', hechos, jefes), g); assert.strictEqual(p.ecos + p.materiales.hierro, 0);
+    if (g === 'SR') { assert.match(A.faltaForja(p, 'pesada', 3, 3), /los Doce/); p.jefeDerrotado = true; assert.strictEqual(A.faltaForja(p, 'pesada', 3, 3), null, 'quien ya acabó la historia y venció a los tres señores'); p.jefeDerrotado = false; p.corro.jefe = true; }
+    assert.ok(A.faltaForja(p, 'pesada', hechos - 1, jefes)); assert.strictEqual(A.forjar(p, 'pesada', hechos, jefes), g); assert.strictEqual(p.ecos + p.materiales.hierro, 0);
   }
   assert.strictEqual(A.siguienteGrado(p, 'pesada'), null); assert.strictEqual(p.viste.draconico, 'dragon', 'lo recién forjado se lleva puesto');
   const j = S.crearEstadoJugador(p, 'draconico'); assert.ok(j.armadura < antes.armadura && j.vidaMax > antes.vidaMax);
@@ -50,7 +51,7 @@ test('armaduras: cada conjunto tiene su modelo, su foto y su arma, y cada clase,
 });
 
 test('gremios: tres contratos por aldea, y con los tres señores vencidos se abre el SR', async () => {
-  const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida(); p.libre = true; p.nieve.jefe = p.nieve.contada = p.desierto.jefe = p.desierto.contada = p.volcan.jefe = p.volcan.contada = true;
+  const G = await js('gremios.js'), A = await js('armaduras.js'), S = await js('estado.js'), p = S.crearPartida(); p.libre = true; p.nieve.jefe = p.nieve.contada = p.desierto.jefe = p.desierto.contada = p.volcan.jefe = p.volcan.contada = p.corro.jefe = p.corro.contada = true;
   assert.match(G.pasoValle(p, 'arquera').texto, /Leandra/); assert.match(G.pasoValle(p, 'vitral').texto, /Isaura/);
   for (const c of Object.keys(G.GREMIOS)) {
     assert.strictEqual(G.hablarMaestro(p, c).que, 'alista');
@@ -116,7 +117,7 @@ test('mapas: lo que nombran los datos existe en su Blueprint, en el bestiario y 
     for (const q of M.puertas) assert.ok(MAPAS[q.a]);
     for (const [t, x, z] of M.bestias) { assert.ok(BESTIAS[t], t); assert.ok(!(zonaDe(id, x, z) || {}).gremio, t + ' dentro de una aldea'); }
     for (const c of M.cofres) assert.ok((MATERIALES[c.material] || c.material === 'propio') && c.n > 0, c.id);
-    for (const h of M.gente) { assert.ok(h.x != null || h.sitios.length, h.id); assert.ok(h.modelo || CONJUNTOS[h.viste], h.id); }
+    for (const h of M.gente) { assert.ok(h.x != null || h.sitios.length, h.id); assert.ok(h.modelo || h.cuerpo || CONJUNTOS[h.viste], h.id); }
   }
   // cada contrato se puede cumplir: su enemigo ronda su sitio, y hay bastantes de una vez
   for (const [c, G] of Object.entries(GREMIOS)) {

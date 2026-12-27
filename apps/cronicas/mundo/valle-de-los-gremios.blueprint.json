@@ -302,6 +302,20 @@
    }
   },
   {
+   "id": "puerta_doce",
+   "type": "portal",
+   "pos": {
+    "x": 32,
+    "z": 4
+   },
+   "scale": 1,
+   "rotation": -42,
+   "color": "#8a5cff",
+   "props": {
+    "opaco": true
+   }
+  },
+  {
    "exact": true,
    "id": "hoguera_cruce",
    "type": "campfire",
@@ -1449,6 +1463,26 @@
     }
    ],
    "id": "c_63"
+  },
+  {
+   "style": "grava",
+   "width": 3,
+   "name": "Senda de la puerta violeta",
+   "points": [
+    {
+     "x": 5,
+     "z": 34
+    },
+    {
+     "x": 17,
+     "z": 21
+    },
+    {
+     "x": 29,
+     "z": 7.5
+    }
+   ],
+   "id": "c_doce"
   }
  ]
 }
