@@ -22,7 +22,7 @@ import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
 import { GestorEnemigos, CAMPEONES, crearFlecha } from './enemigos.js';
 import { HUD } from './hud.js';
 import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
-import { ControlesTactiles, CONTROLES_TACTILES, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
+import { ControlesTactiles, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { Navegacion } from '../../../js/navegacion.js';
 import { Habitantes } from '../../../js/habitantes.js';
@@ -47,6 +47,7 @@ import { FAVORES, TINTES, favorDe, favorListo, aceptarFavor, avanzarFavor, cobra
 import { Favores } from './favores-escena.js';
 import { Cripta } from './cripta-escena.js';
 import { claveGuardado, DIRECTOS } from './directo.js';
+import { htmlAyuda, htmlBasico, htmlHabilidad } from './ayuda.js';
 import { MAPAS, cambiarMundo } from './regiones.js';
 import { CLASES, CONJUNTOS, GRADOS, COLOR_GRADO, claseDe, gradoDe, modeloDe, armaDe, leyendaDe, fotoConjunto } from './armaduras.js';
 import { panelArmeria, panelArmas } from './gremios-escena.js';
@@ -113,6 +114,7 @@ const AL_CRUZAR = {
 };
 const delMapa = id => [...GENTE_CANTALBA, ...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN, ...GENTE_CORRO].find(h => h.id === id); // quien habla en una escena y no es del reino
 const cap0 = a => (a ? a.n : CAPITULOS.length);
+const CLAVE_BASICO = 'cronicas-umbral-roto.basico', leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 export class ModoAventura {
   constructor(ctx) {
     this.ctx = ctx;
@@ -370,7 +372,7 @@ export class ModoAventura {
       if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
       botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.mostrarElegir(() => this.mostrarDificultad(() => this._empezar(null))) });
     }
-    botones.push({ texto: 'Controles', secundario: true, accion: () => this.mostrarControles() });
+    botones.push({ texto: 'Botones y habilidades', secundario: true, accion: () => this.mostrarControles() });
     botones.push({ texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() });
     if (this.ctx.directo) botones.push({ texto: 'Ir al juego completo', secundario: true, accion: () => { location.href = location.pathname; } });
     else if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
@@ -586,13 +588,15 @@ export class ModoAventura {
     this.hud.silencio(this.silencio);
   }
 
-  mostrarControles() {
-    const volver = this.estado === 'titulo' ? () => this.hud.cerrarPanel() : () => this.pausa();
-    this._soltarPuntero();
-    if (this.estado === 'juego') this.estado = 'pausa';
-    const t = this.tactil && this.tactil.activo;
+  // Qué hace cada botón y cada habilidad (ayuda.js). desdePausa: al cerrar, vuelve al menú de pausa
+  mostrarControles(desdePausa) {
+    const titulo = this.estado === 'titulo', volver = titulo ? () => this.hud.cerrarPanel() : desdePausa ? () => this.pausa() : () => this.reanudar();
+    if (!titulo && this.estado !== 'juego' && this.estado !== 'pausa') return;
+    this._soltarPuntero(); if (!titulo) this.estado = 'pausa';
+    const t = !!(this.tactil && this.tactil.activo), p = titulo ? this.guardado : this.partida;
     const nota = t && !pantallaCompletaDisponible() ? 'En iPhone, para jugar a pantalla completa: Compartir → «Añadir a pantalla de inicio» y abre el juego desde ese icono.' : '';
-    this.hud.panel('Controles', this.hud.htmlControles(t ? CONTROLES_TACTILES : null, nota), [{ texto: 'Volver', accion: volver }]);
+    const html = htmlAyuda({ j: titulo ? crearEstadoJugador(p, this.personaje) : this.j, tactil: t, n: p ? aprendidas(p) : 3, como: COMO_SE_APRENDE });
+    this.hud.panel('Qué hace cada botón', html + (nota ? `<p class="av-datos">${nota}</p>` : ''), [{ texto: titulo || desdePausa ? 'Volver' : 'Seguir jugando', accion: volver }], 'av-p-ayuda'); this.hud.$.caja.scrollTop = 0;
   }
 
   // Menú de calidad gráfica: Automática / Baja / Media / Alta. Lo que no exige recrear el mundo se aplica al momento.
@@ -717,7 +721,7 @@ export class ModoAventura {
       ...(grado ? [{ texto: `Armadura · grado ${grado}`, secundario: true, accion: () => panelArmeria(this, () => this.pausa()) }] : []),
       ...(resumenArsenal(this.partida).tiene || Object.values(this.partida.arsenal.trofeos).some(Boolean) ? [{ texto: 'Armas y trofeos', secundario: true, accion: () => panelArmas(this, () => this.pausa()) }] : []),
       { texto: 'Dificultad: ' + DIFICULTADES[this.dificultad].nombre, secundario: true, accion: () => this.mostrarDificultad() },
-      { texto: 'Controles', secundario: true, accion: () => this.mostrarControles() },
+      { texto: 'Botones y habilidades', secundario: true, accion: () => this.mostrarControles(true) },
       { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() },
       { texto: this.audio.conMusica ? 'Música: sí' : 'Música: no', secundario: true, accion: () => { this.audio.alternarMusica(); this.pausa(); } },
       { texto: this.audio.conVoces ? 'Voces: sí' : 'Voces: no', secundario: true, accion: () => { this.audio.alternarVoces(); this.pausa(); } },
@@ -873,6 +877,7 @@ export class ModoAventura {
     return [q.de, q.a].reduce((n, w) => { const d = alto(w).sub(m), l = d.length(), r = rayo.raycast(m, d.normalize(), l + 0.4); return n - (r && r.distancia < l + 0.4 ? LIBRE * 0.45 : 0); }, LIBRE);
   }
   _escena(planos, alFin) {
+    this._huboEscena = true;
     // los planos con `en` se encuadran donde esté ese héroe, lo lleves tú o no
     const veg = this.escena.vegetacion, arboles = veg && planos.some(p => p.en) ? [...veg.registros.values()].flat() : [];
     planos = planos.map(p => { if (!p.en) return p; const J = this.jugador, c = p.en === this.personaje ? null : this.compas.lista.find(q => q.id === p.en) || this._persona(p.en); return { ...p, ...encuadreLibre(p.cuadro, c || { x: J.pos.x, z: J.pos.z, yaw: J.yaw }, arboles, q => this._seVe(q)) }; });
@@ -946,6 +951,11 @@ export class ModoAventura {
       if (e.code === 'KeyJ' && !e.repeat) {
         if (this.estado === 'juego') this.mostrarDiario(() => this.reanudar());
         else if (this.estado === 'pausa' && this.hud.$.panel.classList.contains('av-p-diario')) this.hud.$.caja.querySelector('.av-acciones button').click();
+        return;
+      }
+      if (e.code === 'KeyK' && !e.repeat) {
+        if (this.estado === 'juego') this.mostrarControles();
+        else if (this.estado === 'pausa' && this.hud.$.panel.classList.contains('av-p-ayuda')) this.hud.$.caja.querySelector('.av-acciones button').click();
         return;
       }
       if (e.code === 'KeyF' && !e.repeat) { pantallaCompleta(); return; }
@@ -1088,22 +1098,33 @@ export class ModoAventura {
     if (this.tGuardado > 25 && this.estado === 'juego' && !this.fase) this.guardar();
   }
 
-  // Una habilidad más despierta: se dice cuál y su botón brilla hasta que se usa. Con un Sello recién recuperado, espera a que
+  // La primera vez que se juega en este dispositivo, lo justo para empezar, tras la escena de apertura
+  _basico(dt) {
+    const p = this.partida, x = p.prologo; if (this._basicoVisto || !this._huboEscena || this.estado !== 'juego') return;
+    if (!x || x.paso || x.hechas.length || leer(CLAVE_BASICO)) { this._basicoVisto = true; return; }
+    if ((this._tBasico = (this._tBasico ?? 0.7) - dt) > 0) return;
+    this._basicoVisto = true; try { localStorage.setItem(CLAVE_BASICO, '1'); } catch (e) { /* sin almacenamiento */ }
+    this._soltarPuntero(); this.estado = 'pausa'; this.audio.ui();
+    this.hud.panel('Lo básico', htmlBasico(this.j, !!(this.tactil && this.tactil.activo)), [{ texto: '¡A jugar!', accion: () => { this.reanudar(); this.hud.destelloObjetivo(); } }], 'av-p-ayuda');
+  }
+
+  // Una habilidad más despierta: el juego se para para contar qué hace, y su botón brilla hasta que se usa. Con un Sello recién recuperado, espera a que
   // se hayan visto su aviso y el encuentro
   aprenderYa() { this._tAprende = 0.5; }
   _aprender(dt) {
     const p = this.partida, n = aprendidas(p); if (n <= p.habVistas || this.estado !== 'juego' || this.fase || this.compas.enMarcha) return;
     if (!(this._tAprende > 0)) this._tAprende = 5.5;
     if ((this._tAprende -= dt) > 0 || (this._tPelea > 0 && !p.prologo)) return;
-    const h = habilidadesDe(this.j.arma)[n - 1]; p.habVistas = n; this._practica = n - 1; this.audio.cristal(4); this.hud.region(h.nombre, `${h.icono} Tu esquirla despierta: ${h.texto.charAt(0).toLowerCase() + h.texto.slice(1)}`);
+    const h = habilidadesDe(this.j.arma)[n - 1]; p.habVistas = n; this._practica = n - 1; this.audio.cristal(4);
     const P = this.jugador.pos; this.vfx.emitir(P.x, P.y + 1.2, P.z, { n: 60, color: h.color, vel: 3, subida: 2.4, vida: 1.3, tam: 0.3 });
-    setTimeout(() => { if (this.activo && this.estado === 'juego' && this._practica === n - 1) this.hud.aviso(this.tactil && this.tactil.activo ? `Pruébala: toca ${h.icono}` : `Pruébala: tecla ${n}`, 4); }, 4300);
-    this.guardar();
+    const t = !!(this.tactil && this.tactil.activo); this.guardar(); this._soltarPuntero(); this.estado = 'pausa';
+    this.hud.panel('Tu esquirla despierta', `<div class="av-ayuda">${htmlHabilidad(h, this.j, n - 1, t)}</div><p class="av-datos">Puedes volver a leerlo cuando quieras en ❔</p>`,
+      [{ texto: 'Probarla', accion: () => { this.reanudar(); this.hud.aviso(t ? `Toca ${h.icono}` : `Pulsa la tecla ${n}`, 4); } }], 'av-p-ayuda');
   }
 
   // Aliento, comida, Sobrecarga y recarga de las habilidades
   _estadoHeroe(dt, dtJ, r) {
-    this.tecnicas.mandos(); this.prologo.actualizar(dt); this.compas.actualizar(dt); this._aprender(dt);
+    this.tecnicas.mandos(); this.prologo.actualizar(dt); this.compas.actualizar(dt); this._basico(dt); this._aprender(dt);
     actualizarJugador(this.j, dtJ, { corriendo: r.corriendo });
     if (digerir(this.partida, dtJ)) { recalcularJugador(this.j, this.partida, this.personaje); this.hud.aviso('Se te ha pasado el efecto de la comida', 2.4); }
     if (this.j.sobrecarga <= 0 && this.jugador._sobrecarga) this.jugador.setSobrecarga(false);

@@ -75,8 +75,16 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 | N | Mapa del reino |
 | J | Diario: capítulos, pasos y lo que hay por tu cuenta (también tocando el objetivo) |
 | M | Silenciar el audio |
+| K / botón ❔ | Qué hace cada botón y cada habilidad |
 | F / botón ⛶ | Pantalla completa |
 | Esc | Pausa |
+
+### Ayuda dentro del juego (`js/ayuda.js`)
+
+El botón ❔ (o «Botones y habilidades» en el título y en la pausa) cuenta qué hace cada botón y cada habilidad del arma que se lleva: daño, si ralentiza o quema,
+alcance, lo que tarda en volver, lo que gasta y cuándo conviene. Al aprender una habilidad el juego se detiene y enseña su ficha, y la primera vez que se juega en un dispositivo
+sale «Lo básico». Los números se sacan de los datos del juego y del héroe con lo que lleva puesto, así que no hay que tocarlos al equilibrar. **Una habilidad nueva
+necesita su `CONSEJO`; un efecto nuevo, su línea en `efectos`, y un botón nuevo, su entrada en `botones`** (lo comprueba `test/ayuda.test.js`).
 
 ### Personaje (`js/personajes.js`)
 
@@ -626,6 +634,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `prologo.js` | El prólogo en marcha: marcas, peleas y decorado |
 | `companeros.js` | Los otros héroes en el reino: encuentros, la plaza y la reunión de los cuatro |
 | `personajes.js` | Los cuatro héroes jugables y el último que se llevó (`localStorage`). El estilo de combate está en `ESTILOS` (`estado.js`) |
+| `ayuda.js` | Qué hace cada botón y cada habilidad, con sus números (`test/ayuda.test.js`) |
 | `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
 | `natal.js`, `natal-escena.js`, `raices-escena.js` | Los pueblos natales: reglas (lógica pura), el mapa de Cantalba y su mazmorra |

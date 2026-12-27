@@ -21,13 +21,6 @@ const BOTONES = [
   { acc: 'montar', ico: '🐴', txt: 'Poni', clase: 'av-t-montar' }
 ];
 
-export const CONTROLES_TACTILES = [
-  ['Joystick (izquierda)', 'Moverse · al borde, correr'], ['Arrastrar (derecha)', 'Girar la cámara'],
-  ['⚔', 'Espada rúnica (mantén pulsado para el combo)'], ['💨', 'Esquiva; justo a tiempo, contraataque'], ['⤒', 'Saltar'],
-  ['✦', 'Lanza Arcana (activa puzles)'], ['Los tres de color', 'Habilidades de tu arma; el número es lo que tardan en volver'], ['◎', 'Fijar objetivo'], ['✴', 'Sobrecarga Rúnica (esencia llena)'],
-  ['⚗', 'Vial de Éter'], ['✋', 'Interactuar · hablar · hogueras · cofres'], ['🐴', 'Llamar al poni · montar y desmontar'], ['🗺', 'Mapa del reino'], ['⛶', 'Pantalla completa'], ['☰ Menú', 'Pausa · volver al título']
-];
-
 export function esTactil() {
   if (typeof window === 'undefined') return false;
   if (/[?&]tactil=1/.test(location.search)) return true;

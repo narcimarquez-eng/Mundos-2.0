@@ -1,7 +1,7 @@
 // Ejecuta en la escena las habilidades del héroe (reglas y números en habilidades.js): busca a quién van, mueve al héroe, reparte
 // el daño y dibuja los efectos. G: el juego (ModoAventura o ModoRegion); sirve igual en el reino, en el valle y en la Cripta.
 import * as THREE from 'three';
-import { habilidadesDe, faltaHabilidad, usarHabilidad, duracion, momento, ICONO_ARMA } from './habilidades.js';
+import { habilidadesDe, faltaHabilidad, usarHabilidad, duracion, momento, ICONO_ARMA, DURA_QUEMA } from './habilidades.js';
 import { danoHabilidad, ganarEsencia, porLaEspalda } from './estado.js';
 import { crearFlecha } from './enemigos.js';
 import { aprendidas, COMO_SE_APRENDE } from './origenes.js';
@@ -10,7 +10,7 @@ const giro = a => Math.atan2(Math.sin(a), Math.cos(a));
 // El mismo color más hondo: los efectos suman luz y, con el del icono, sobre la hierba salen blancos o amarillos
 const HONDO = {}, _c = new THREE.Color(), _hsl = {};
 const hondo = c => HONDO[c] || (HONDO[c] = (_c.set(c).getHSL(_hsl), '#' + _c.setHSL(_hsl.h, 1, 0.4).getHexString()));
-const DURA_QUEMA = 3, VEL_MAX = 34;
+const VEL_MAX = 34;
 
 export class HabilidadesHeroe {
   constructor(G) { this.G = G; this.ondas = []; this.lluvias = []; this.rayo = null; this._v = new THREE.Vector3(); this._visto = null; this.espera = null; }

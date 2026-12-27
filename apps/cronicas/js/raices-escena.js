@@ -72,11 +72,11 @@ export class Raices extends Mazmorra {
     if (e.id === this.sima.id) this.A.hud.region('La Sima', 'Las raíces no tocan fondo');
     else if (e.id === this.sala.id && !this._es('jefe')) this.A.hud.region('La Sala de la Savia', 'Aquí se estaba quieto hasta el aire');
   }
-  _alEntrar() { for (const b of this.campanas) b.t = 0; this._tFlauta = 2; this._visto = false; }
+  _alEntrar() { for (const b of this.campanas) b.t = 0; this._tFlauta = 2; }
   revivir() { this.poblar(); this._velos(true); this.A.hud.jefe(null); this.A.audio.setAmbiente({ tension: 0 }); this._alInicio(); return this._es('jefe') ? 'La flauta te ha llevado hasta la entrada. Allí abajo sigue tocando' : 'Despiertas entre las raíces, a la entrada'; }
 
   poblar() {
-    const G = this.G, x = this.x; G.quitarTodos(); G.duelo = null; this.jefe = null; this.oleada = null; this.A.fijado = null; for (const b of this.campanas) b.t = 0;
+    const G = this.G, x = this.x; G.quitarTodos(); G.duelo = null; this.jefe = null; this.oleada = null; this._visto = false; this.A.fijado = null; for (const b of this.campanas) b.t = 0;
     const hechas = !x ? [] : pasado(this.A.partida, this.mapa, 'campanas') ? [0, 1, 2] : x.tipo === 'campanas' ? this.A.partida.prologo.hechas : [];
     for (const q of poblacion(this.maz.plano, hechas)) G.poner(q.tipo, q, {});
     if (x && !pasado(this.A.partida, this.mapa, 'jefe')) {

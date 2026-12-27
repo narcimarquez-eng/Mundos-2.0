@@ -10,14 +10,6 @@ function el(tag, clase, html) {
   return e;
 }
 
-export const CONTROLES = [
-  ['W A S D', 'Moverse'], ['Shift', 'Correr'], ['Espacio', 'Saltar'], ['Alt / Ctrl', 'Esquiva; justo a tiempo, contraataque'],
-  ['Clic izq.', 'Ataque normal (combo de 3 golpes)'], ['Clic der.', 'Lanza Arcana (activa puzles)'], ['1 · 2 · 3', 'Habilidades de tu arma'],
-  ['Tab / Clic central', 'Fijar objetivo'], ['Q', 'Sobrecarga Rúnica (esencia llena)'], ['R', 'Vial de Éter'],
-  ['E', 'Interactuar · hablar · hogueras · cofres'], ['H', 'Llamar al poni · montar y desmontar'], ['V', 'Primera / tercera persona'], ['Rueda', 'Distancia de cámara'],
-  ['N', 'Mapa del reino'], ['J', 'Diario: la historia y el paso actual'], ['M', 'Silenciar'], ['F', 'Pantalla completa'], ['Esc', 'Pausa · volver al título']
-];
-
 export class HUD {
   constructor(opts) {
     this.al = opts || {};
@@ -56,7 +48,7 @@ export class HUD {
         <button class="av-mini av-b-mapa av-oculto" title="Mapa del reino (N)">🗺</button>
         <button class="av-mini av-b-pantalla" title="Pantalla completa (F)">⛶</button>
         <button class="av-mini av-b-mute" title="Silenciar (M)">🔊</button>
-        <button class="av-mini av-b-ayuda" title="Controles">⌨</button>
+        <button class="av-mini av-b-ayuda" title="Qué hace cada botón (K)">❔</button>
         <button class="av-mini av-b-salir" title="Pausa / volver al título">☰ Menú</button>
       </div>
       <div class="av-fps"></div>
@@ -292,12 +284,6 @@ export class HUD {
   }
   cerrarPanel() { this.$.panel.classList.add('av-oculto'); }
   get panelAbierto() { return !this.$.panel.classList.contains('av-oculto'); }
-
-  // lista: pares [tecla o icono, descripción]; nota: texto opcional bajo la tabla
-  htmlControles(lista, nota) {
-    return '<div class="av-controles">' + (lista || CONTROLES).map(([k, t]) => `<span class="av-tecla">${k}</span><span>${t}</span>`).join('') + '</div>' +
-      (nota ? `<p style="text-align:center;font-size:13px;opacity:.85">${nota}</p>` : '');
-  }
 
   // Botón de pantalla completa: ⛶ para entrar, ⤡ para salir
   pantallaCompleta(activa) {

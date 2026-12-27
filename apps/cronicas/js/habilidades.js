@@ -39,6 +39,7 @@ export const HABILIDADES = {
     { id: 'supernova', nombre: 'Supernova Astral', icono: '✨', color: '#c084fc', tipo: 'nova', recarga: 24, aliento: 28, dano: 84, radio: 7.5, desde: 0.35, hasta: 1.65, vel: 1.3, golpes: [1.22], texto: 'Te elevas y estallas en luz: daña a todos los que te rodean' }
   ]
 };
+export const DURA_QUEMA = 3; // s que arde a quien le prenden
 export const ICONO_ARMA = { espada: '⚔', mandoble: '⚔', arco: '🏹', hojas: '🗡', baston: '🪄' };
 
 export const habilidadesDe = arma => HABILIDADES[arma] || HABILIDADES.espada;
