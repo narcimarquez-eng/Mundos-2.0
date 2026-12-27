@@ -80,7 +80,9 @@ export class ModoCorro extends ModoRegion {
   _saludo() { super._saludo(); const n = this.partida.corro; this._primera = !n.visitada && !this.partida.libre; n.visitada = true; this._juntar(); }
   // Quienes esperan en el Corro: los tres que no llevas. Se rehace si cambias de héroe o de armadura
   _claveGrupo() { const p = this.partida || this.guardado; return this.aliados.quienes().map(k => modeloDe(p, k) + (p.arsenal && p.arsenal.lleva ? p.arsenal.lleva[k] || '' : '')).join(); }
-  async _juntar() { if (!this.partida && !this.guardado) return; const k = this._claveGrupo(); if (k === this._grupo) return; this._grupo = k; const l = await this.aliados.traer(); if (this.activo && this._grupo === k && !this.ronda && !this.duelo) this.aliados.poner(l, ESPERAN); }
+  async _juntar() { if (!this.partida && !this.guardado) return; const k = this._claveGrupo(); if (k === this._grupo) return; this._grupo = k; const l = await this.aliados.traer(); if (!this.activo || this._grupo !== k) return; if (this.ronda || this.duelo) this._grupo = null; else this.aliados.poner(l, ESPERAN); }
+  // Al cambiar de héroe cambia también quién acompaña, antes de que se pueda empezar nada. En mitad de una prueba no se cambia
+  async relevar(k, p) { if (this.ronda || this.duelo) { this.hud.aviso('En plena prueba no', 1.6); return false; } const ok = await super.relevar(k, p); if (ok) await this._juntar(); return ok; }
 
   // ---- Gente ----
   _ponerMaestros() {
