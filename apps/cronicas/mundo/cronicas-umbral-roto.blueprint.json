@@ -467,6 +467,21 @@
       "rotation": 90
     },
     {
+      "id": "puerta_cantalba",
+      "type": "portal",
+      "exact": true,
+      "pos": {
+        "x": -200,
+        "z": 106
+      },
+      "scale": 0.9,
+      "rotation": 60,
+      "color": "#8ff0b0",
+      "props": {
+        "style": "feerico"
+      }
+    },
+    {
       "id": "puerta_gremios",
       "type": "portal",
       "exact": true,

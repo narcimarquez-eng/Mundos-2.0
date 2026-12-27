@@ -90,6 +90,11 @@ export const ESCENAS = {
     { jefe: true, lejos: true, texto: 'Doce tumbas y ningún nombre en la decimotercera. Alguien las ha velado todos estos siglos.' },
     { jefe: true, texto: 'Orvan juró guardar a los Doce. Nadie vino a relevarlo, y nadie se acordó de él.' }
   ],
+  // Silvan, en Las Raíces Hondas (raices-escena.js)
+  silvan: [
+    { jefe: true, lejos: true, texto: 'Tocaba sin mirar a nadie. A sus pies, un chico con los bolsillos llenos de plumas.' },
+    { jefe: true, texto: 'Silvan guardó este bosque mil años, y nadie le dio las gracias. Ahora todos se paran a oírlo.' }
+  ],
   // Los cuatro, por primera vez juntos en la hoguera del Ermitaño (companeros.js; los suyos salen de ORIGENES[…].junto)
   cuatro: [
     { de: [90, 134, 9], a: [96, 131, 5], mira: [105, 124, 1.2], texto: 'Cuatro caminos distintos, y los cuatro han acabado en la misma hoguera.' },
@@ -147,6 +152,10 @@ export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), .
 
 // La primera vez que se entra en otro mapa (regiones.js). En el Valle, después llama quien dirige el gremio del héroe
 export const LLEGADAS = {
+  cantalba: [ // para quien no nació aquí, o vuelve de visita
+    { de: [214, 128, 46], a: [150, 122, 34], mira: [-60, 40, 6], texto: 'Cantalba, donde acaba el bosque del reino. Aquí cada familia cuida un pájaro.' },
+    { de: [30, -120, 30], a: [14, -140, 20], mira: [-20, -206, 12], texto: 'Bajo el Árbol Madre están Las Raíces Hondas. Ahora los niños vuelven a jugar cerca.' }
+  ],
   corro: [
     { de: [20, 64, 22], a: [13, 46, 15], mira: [0, -20, 4], texto: 'Doce piedras en corro, sobre todas las nubes. Aquí se sentaban a decidir quién subía.' },
     { de: [5, -4, 3], a: [2.5, -9, 2.2], mira: [0, -20, 2.2], texto: 'En medio dejaron un espejo. Decían que era el único que nunca votaba que sí.' },

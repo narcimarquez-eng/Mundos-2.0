@@ -10,7 +10,7 @@ export const PIDE = {
   nieve: { n_ensayo: 2, n_dientes: 1, n_mudo: 1, n_puerto: 1, n_glaciar: 1, n_espejo: 1 },
   desierto: { d_ensayo: 3, d_dunas: 2, d_garganta: 2, d_colosos: 2, d_nahir: 2, d_tumba: 2 },
   volcan: { v_ensayo: 4, v_caldera: 3, v_fuelle: 3, v_ciega: 3, v_colada: 3, v_naves: 3, v_rio: 3 },
-  corro: { k_corro: 4, k_prado: 0 }
+  corro: { k_corro: 4, k_prado: 0 }, cantalba: {} // en casa se empieza con lo puesto
 };
 export const pideEn = (lugar, zona) => (PIDE[lugar] && PIDE[lugar][zona]) || 0;
 export const nivelHeroe = p => Math.max(0, ...Object.keys(CLASES).map(c => nivelGrado(p, c)));

@@ -739,7 +739,7 @@ export class GestorEnemigos {
       if (dist > 90 && e.tipo !== 'guardian' && !(this.foco && e.tipo === 'dragon' && e.estado === 'dormido')) { // (la dragona ha de estar ya dormida cuando la enseñen)
         this._posar(e, dt, 0, dist > 140 && !enFoco); continue;
       }
-      if (this.duelo && e.tipo !== 'dragon' && !e.secuaz && this._apartarse(e, dt, dist)) { /* no se mete en el duelo */ }
+      if (this.duelo && e !== this.duelo && e.tipo !== 'dragon' && !e.secuaz && this._apartarse(e, dt, dist)) { /* no se mete en el duelo */ }
       else if (e.meta && this._aMeta(e, dt, dist)) { /* a por su objetivo */ }
       else if (e.tipo === 'centinela' || e.def.ia === 'centinela') this._iaCentinela(e, dt, jugador, dist, dx, dz);
       else if (e.tipo === 'acolito') this._iaAcolito(e, dt, jugador, dist, dx, dz);

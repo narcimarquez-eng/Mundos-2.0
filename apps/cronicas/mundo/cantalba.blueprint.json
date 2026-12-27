@@ -1,0 +1,881 @@
+{
+ "name": "Cantalba",
+ "size": 640,
+ "res": 257,
+ "biome": "templado",
+ "skyboxPreset": "dynamic_day",
+ "rockStyle": "mossy",
+ "atmosphere": {
+  "timeOfDay": 8.4,
+  "sunAzimuth": 110,
+  "exposure": 1.05,
+  "sunIntensity": 1.25,
+  "ambientLight": 1.1,
+  "fogDensity": 0.26,
+  "clouds": 0.45,
+  "weather": "despejado"
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 317,
+  "reliefScale": 1.2,
+  "zones": [
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -310,
+      -40,
+      20
+     ],
+     [
+      -300,
+      -180,
+      40
+     ],
+     [
+      -220,
+      -290,
+      46
+     ],
+     [
+      -90,
+      -312,
+      40
+     ],
+     [
+      60,
+      -312,
+      44
+     ],
+     [
+      190,
+      -300,
+      40
+     ],
+     [
+      300,
+      -210,
+      38
+     ],
+     [
+      312,
+      -60,
+      22
+     ]
+    ],
+    "width": 92,
+    "profile": "round",
+    "irregular": 0.3
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -190,
+     "z": -110
+    },
+    "radius": 60,
+    "height": 12
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 180,
+     "z": -60
+    },
+    "radius": 70,
+    "height": 13
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 200,
+     "z": 230
+    },
+    "radius": 70,
+    "height": 12
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -20,
+     "z": 270
+    },
+    "radius": 46,
+    "height": 8
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -150,
+     "z": 120
+    },
+    "radius": 126
+   },
+   {
+    "mode": "plateau",
+    "pos": {
+     "x": -20,
+     "z": -196
+    },
+    "radius": 40,
+    "height": 6,
+    "talud": 0.4,
+    "irregular": 0.1
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -20,
+     "z": -196
+    },
+    "radius": 26
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 262,
+     "z": 92
+    },
+    "radius": 18
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -74,
+     "z": -50
+    },
+    "radius": 16
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 30,
+     "z": -96
+    },
+    "radius": 18
+   }
+  ]
+ },
+ "pois": [
+  {
+   "name": "Cantalba",
+   "props": {
+    "cfg": {
+     "style": "elven",
+     "terrainType": "hills",
+     "relief": 32,
+     "seed": 88,
+     "size": 2,
+     "houseDensity": 52,
+     "specialCount": 4,
+     "maxFloors": 2,
+     "roadWidth": 6,
+     "trazado": "villa",
+     "curve": 9,
+     "treeDensity": 75,
+     "hasWalls": false,
+     "hasRiver": false,
+     "hasMagic": false,
+     "hasProps": true,
+     "hasLamps": true,
+     "hasFences": true,
+     "hasGardens": true,
+     "time": "day",
+     "rotation": 0,
+     "vida": false,
+     "forma": "radial"
+    }
+   },
+   "id": "cantalba",
+   "type": "village_cluster",
+   "pos": {
+    "x": -150,
+    "z": 120
+   },
+   "scale": 1,
+   "rotation": 128.66
+  },
+  {
+   "species": "ptt_baniano",
+   "height": 40,
+   "exact": true,
+   "id": "arbol_madre",
+   "type": "tree",
+   "pos": {
+    "x": -20,
+    "z": -208
+   },
+   "scale": 1,
+   "rotation": 5.49
+  },
+  {
+   "exact": true,
+   "props": {
+    "seed": 23,
+    "rooms": 7,
+    "floors": 1,
+    "style": "mossy_ruin"
+   },
+   "id": "raices_hondas",
+   "type": "dungeon",
+   "pos": {
+    "x": -20,
+    "z": -195
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "exact": true,
+   "id": "hoguera_arbol",
+   "type": "campfire",
+   "pos": {
+    "x": -7,
+    "z": -176
+   },
+   "scale": 1,
+   "rotation": 2.28
+  },
+  {
+   "color": "#8ff0b0",
+   "exact": true,
+   "props": {
+    "style": "feerico"
+   },
+   "id": "puerta_reino",
+   "type": "portal",
+   "pos": {
+    "x": 268,
+    "z": 92
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "id": "llegada",
+   "type": "spawn",
+   "pos": {
+    "x": 254,
+    "z": 92
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "exact": true,
+   "id": "hoguera_vado",
+   "type": "campfire",
+   "pos": {
+    "x": 24,
+    "z": 106
+   },
+   "scale": 1,
+   "rotation": -167.24
+  },
+  {
+   "props": {
+    "colorRunas": "#9dffb0",
+    "light": false
+   },
+   "id": "mono_1",
+   "type": "stone_circle",
+   "pos": {
+    "x": -74,
+    "z": -50
+   },
+   "scale": 0.8,
+   "rotation": 55.95
+  },
+  {
+   "style": "menhir_circulo",
+   "props": {
+    "colorRunas": "#9dffb0",
+    "light": false
+   },
+   "id": "mono_2",
+   "type": "totem",
+   "pos": {
+    "x": 36,
+    "z": -104
+   },
+   "scale": 1,
+   "rotation": -19.09
+  },
+  {
+   "style": "arco_roto",
+   "id": "ruina_1",
+   "type": "ruin",
+   "pos": {
+    "x": -118,
+    "z": -176
+   },
+   "scale": 1,
+   "rotation": 70
+  },
+  {
+   "id": "ruina_2",
+   "type": "watchtower",
+   "pos": {
+    "x": 176,
+    "z": -52
+   },
+   "scale": 1,
+   "rotation": 200
+  },
+  {
+   "radius": 16,
+   "id": "flores_1",
+   "type": "flower_meadow",
+   "pos": {
+    "x": 112,
+    "z": 122
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 16,
+    "estilo": "pradera_flores",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 508
+   }
+  },
+  {
+   "radius": 11,
+   "id": "flores_2",
+   "type": "flower_meadow",
+   "pos": {
+    "x": -52,
+    "z": -6
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 11,
+    "estilo": "pradera_flores",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 545
+   }
+  },
+  {
+   "radius": 48,
+   "density": 0.85,
+   "species": "roble_real",
+   "id": "b1",
+   "type": "forest",
+   "pos": {
+    "x": -172,
+    "z": -66
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 42,
+   "density": 0.9,
+   "species": "ptt_haya",
+   "id": "b2",
+   "type": "forest",
+   "pos": {
+    "x": -104,
+    "z": -116
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 30,
+   "density": 0.85,
+   "species": "abedul_real",
+   "id": "b3",
+   "type": "forest",
+   "pos": {
+    "x": -34,
+    "z": -98
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 42,
+   "density": 0.9,
+   "species": "ptt_haya",
+   "id": "b4",
+   "type": "forest",
+   "pos": {
+    "x": -92,
+    "z": -232
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 36,
+   "density": 0.85,
+   "species": "roble_real",
+   "id": "b5",
+   "type": "forest",
+   "pos": {
+    "x": 44,
+    "z": -196
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 26,
+   "density": 0.8,
+   "species": "abedul_real",
+   "id": "b6",
+   "type": "forest",
+   "pos": {
+    "x": 52,
+    "z": -44
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 52,
+   "density": 0.8,
+   "species": "pinsapo",
+   "id": "b7",
+   "type": "forest",
+   "pos": {
+    "x": -200,
+    "z": -190
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 58,
+   "density": 0.7,
+   "species": "pinsapo",
+   "id": "b8",
+   "type": "forest",
+   "pos": {
+    "x": 160,
+    "z": -150
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.7,
+   "species": "roble_real",
+   "id": "b9",
+   "type": "forest",
+   "pos": {
+    "x": 160,
+    "z": 20
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.6,
+   "species": "mixto",
+   "id": "b10",
+   "type": "forest",
+   "pos": {
+    "x": 120,
+    "z": 220
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 40,
+   "density": 0.6,
+   "species": "mixto",
+   "id": "b11",
+   "type": "forest",
+   "pos": {
+    "x": 222,
+    "z": 172
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 40,
+   "density": 0.7,
+   "species": "abedul_real",
+   "id": "b12",
+   "type": "forest",
+   "pos": {
+    "x": 250,
+    "z": 4
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 36,
+   "density": 0.7,
+   "species": "ptt_haya",
+   "id": "b13",
+   "type": "forest",
+   "pos": {
+    "x": 8,
+    "z": 226
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.75,
+   "species": "pinsapo",
+   "id": "b14",
+   "type": "forest",
+   "pos": {
+    "x": -272,
+    "z": -40
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 20,
+   "density": 0.7,
+   "species": "abedul_real",
+   "id": "b15",
+   "type": "forest",
+   "pos": {
+    "x": -10,
+    "z": -30
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "kind": "puente_cubierto",
+   "length": 24,
+   "exact": true,
+   "id": "puente",
+   "type": "structure",
+   "pos": {
+    "x": 60,
+    "z": 90
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "estructura": "puente_cubierto",
+    "largo": 24,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 1137
+   }
+  },
+  {
+   "kind": "cenador",
+   "exact": true,
+   "props": {
+    "estructura": "cenador",
+    "largo": 8,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 1174
+   },
+   "id": "pajarera",
+   "type": "structure",
+   "pos": {
+    "x": -80,
+    "z": -12
+   },
+   "scale": 1,
+   "rotation": 20
+  },
+  {
+   "species": "roe_deer",
+   "count": 2,
+   "radius": 12,
+   "exact": true,
+   "auto": true,
+   "seed": 9906,
+   "id": "wild_1",
+   "type": "wildlife",
+   "pos": {
+    "x": 165,
+    "z": -97
+   },
+   "scale": 1
+  },
+  {
+   "species": "rabbit",
+   "count": 4,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 7989,
+   "id": "wild_2",
+   "type": "wildlife",
+   "pos": {
+    "x": 268,
+    "z": -147
+   },
+   "scale": 1
+  },
+  {
+   "species": "fox",
+   "count": 1,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 1280,
+   "id": "wild_3",
+   "type": "wildlife",
+   "pos": {
+    "x": 230,
+    "z": 34
+   },
+   "scale": 1
+  },
+  {
+   "species": "hare",
+   "count": 2,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 3523,
+   "id": "wild_4",
+   "type": "wildlife",
+   "pos": {
+    "x": -277,
+    "z": -185
+   },
+   "scale": 1
+  },
+  {
+   "species": "squirrel",
+   "count": 3,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 9957,
+   "id": "wild_5",
+   "type": "wildlife",
+   "pos": {
+    "x": 196,
+    "z": -178
+   },
+   "scale": 1
+  },
+  {
+   "species": "badger",
+   "count": 1,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 8349,
+   "id": "wild_6",
+   "type": "wildlife",
+   "pos": {
+    "x": 84,
+    "z": 251
+   },
+   "scale": 1
+  },
+  {
+   "species": "deer",
+   "count": 4,
+   "radius": 16,
+   "exact": true,
+   "auto": true,
+   "seed": 5469,
+   "id": "wild_7",
+   "type": "wildlife",
+   "pos": {
+    "x": -118,
+    "z": -46
+   },
+   "scale": 1
+  }
+ ],
+ "mapEdge": "mountains",
+ "edgeTrees": 0.9,
+ "grassDensity": 0.74,
+ "wildPlants": 0.75,
+ "groundDetail": 0.6,
+ "shrubs": 0.45,
+ "cameras": {
+  "hero": {
+   "pos": [
+    -60,
+    34,
+    20
+   ],
+   "lookAt": [
+    -140,
+    4,
+    110
+   ],
+   "relativeToGround": true
+  }
+ },
+ "paths": [
+  {
+   "id": "c_31",
+   "name": "El Callado",
+   "style": "riachuelo",
+   "width": 9,
+   "points": [
+    {
+     "x": 96,
+     "z": -290
+    },
+    {
+     "x": 78,
+     "z": -220
+    },
+    {
+     "x": 92,
+     "z": -150
+    },
+    {
+     "x": 96,
+     "z": -90
+    },
+    {
+     "x": 72,
+     "z": -20
+    },
+    {
+     "x": 58,
+     "z": 40
+    },
+    {
+     "x": 60,
+     "z": 90
+    },
+    {
+     "x": 70,
+     "z": 150
+    },
+    {
+     "x": 58,
+     "z": 220
+    },
+    {
+     "x": 66,
+     "z": 312
+    }
+   ]
+  },
+  {
+   "id": "c_32",
+   "name": "Camino del Este",
+   "style": "tierra",
+   "width": 4.6,
+   "points": [
+    {
+     "x": -15,
+     "z": 105.6
+    },
+    {
+     "x": 0,
+     "z": 104
+    },
+    {
+     "x": 34,
+     "z": 92
+    },
+    {
+     "x": 48,
+     "z": 90
+    },
+    {
+     "x": 72,
+     "z": 90
+    },
+    {
+     "x": 110,
+     "z": 96
+    },
+    {
+     "x": 170,
+     "z": 88
+    },
+    {
+     "x": 220,
+     "z": 94
+    },
+    {
+     "x": 260,
+     "z": 92
+    }
+   ]
+  },
+  {
+   "id": "c_33",
+   "name": "Senda de los Nidales",
+   "style": "tierra",
+   "width": 3.2,
+   "points": [
+    {
+     "x": -103.3,
+     "z": -15
+    },
+    {
+     "x": -100,
+     "z": -24
+    },
+    {
+     "x": -78,
+     "z": -36
+    },
+    {
+     "x": -52,
+     "z": -52
+    },
+    {
+     "x": -20,
+     "z": -58
+    },
+    {
+     "x": 14,
+     "z": -74
+    },
+    {
+     "x": 24,
+     "z": -94
+    },
+    {
+     "x": 20,
+     "z": -122
+    },
+    {
+     "x": 0,
+     "z": -148
+    },
+    {
+     "x": -14,
+     "z": -166
+    },
+    {
+     "x": -20,
+     "z": -184
+    }
+   ]
+  }
+ ]
+}

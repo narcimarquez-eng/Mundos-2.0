@@ -16,10 +16,12 @@ export const NOMBRE = { draconico: 'Darian', arquera: 'Aelis', sombra: 'Zuri', v
 export const VOZ_HEROE = { draconico: { tono: 108, ritmo: 0.95 }, arquera: { tono: 208, garganta: 1.16 }, sombra: { tono: 186, garganta: 1.12, ritmo: 1.12 }, vitral: { tono: 226, garganta: 1.18, ritmo: 0.94 } };
 
 // Pasos del prólogo: marcas (sitios que se tocan), pelea (enemigos: [tipo, dx, dz, modelo] alrededor de `en`), esquirla y llegar.
-// Los planos con `en` se encuadran donde esté ese héroe (encuadre); con `quien`, habla él
+// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas, jefe, rescate y puerta (al reino).
+// Los planos con `en` se encuadran donde esté ese héroe, o ese vecino (encuadre); con `quien`, habla él
 const GOLPEA = 'Defiéndete con tu nueva habilidad: ';
 export const PUERTA = { x: 1, z: 212, r: 17 };
 const LLEGAR = { tipo: 'llegar', icono: '🏰', texto: 'Sigue la esquirla hasta la Ciudadela' };
+export const CUANTAS = x => (x ? x.n || (x.sitios ? x.sitios.length : 0) : 0); // lo que hay que tocar en un paso
 export const ORIGENES = {
   draconico: {
     titulo: 'La última guardia', hora: 15, inicio: { x: -170, z: 208, yaw: 1.9 },
@@ -52,29 +54,54 @@ export const ORIGENES = {
     dichos: ['La gente me mira la cara, y luego mira al suelo. Ya se acostumbrarán.', 'Cuando subamos, déjame ir delante. Es lo único que pido.', 'Orvan se quedó cuando todos se fueron. Ojalá Vharek lo hubiera tenido más cerca.', 'Mi padre ha vuelto a mirar a la cumbre. Dice que es bonita.']
   },
   arquera: {
-    titulo: 'El bosque callado', hora: 8, inicio: { x: -212, z: 76, yaw: 0.9 },
-    resumen: 'Elfa del Bosque de los Monolitos, donde los pájaros han dejado de cantar. Empieza siguiendo un rastro al oeste del reino.',
-    intro: 'Hace tres lunas que en el Bosque de los Monolitos no canta un pájaro. Aelis es la única que ha salido a preguntar por qué.',
+    // Con pueblo propio (natal.js): su historia pasa en Cantalba y en Las Raíces Hondas. Los pasos con `dentro` son de la mazmorra
+    // (raices-escena.js). llega: por dónde entra en el reino. despeja: lo que tiene que estar tranquilo cuando llega
+    titulo: 'El bosque callado', hora: 8, lugar: 'cantalba', inicio: { x: -131, z: 90, yaw: -1.03 }, llega: { x: -191.8, z: 110.7, yaw: 1.05 }, despeja: [[-192, 111], [-186, 106], [-180, 114]],
+    resumen: 'Nació en Cantalba, el pueblo de los pájaros, donde ya no canta ninguno. Empieza en casa, el día que su hermano sigue una canción bajo tierra.',
+    intro: 'En Cantalba cada familia cuida un pájaro. Hace tres lunas callaron todos, y esta noche el hermano de Aelis se ha ido detrás de una canción.',
     pasos: [
-      { tipo: 'marcas', clase: 'huella', icono: '👣', accion: 'Examinar el rastro', texto: 'Sigue el rastro por la linde del bosque', orden: true, sitios: [[-203, 84], [-194, 95], [-186, 106]],
-        dichos: ['Botas con clavos. Orcos, y no eran pocos', 'Sangre de ciervo. Cazan por cazar', 'Aquí se pararon a cavar. Buscaban algo'] },
-      { tipo: 'pelea', texto: 'Detén a los cazadores', dicho: '¡Te han visto! Mantén la distancia y dispara', en: [-180, 114], enemigos: [['centinela', 6, 4, 'orco'], ['centinela', 8, -3, 'orco']] },
-      { tipo: 'esquirla', icono: '✧', accion: 'Recoger la esquirla', texto: 'Algo brilla donde estaban cavando', sitios: [[-181, 113]] },
-      { tipo: 'pelea', texto: GOLPEA, usa: true, dicho: 'Los demás han oído la pelea', en: [-172, 114], enemigos: [['centinela', 8, 3, 'orco'], ['centinela', 10, -2, 'orco'], ['centinela', 12, 1, 'orco']] },
+      { tipo: 'habla', a: 'oriana', icono: '📜', texto: 'Habla con Oriana, tu abuela', escena: [
+        { en: 'oriana', cuadro: 'cara', quien: 'oriana', texto: '«Aelis, hija. Ivo no ha dormido en casa. Anoche decía que oía cantar bajo el Árbol Madre».' },
+        { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Los pájaros bajaron por ahí hace tres lunas, abuela. No ha vuelto ninguno».' },
+        { en: 'oriana', cuadro: 'perfil', quien: 'oriana', texto: '«Se llevó plumas de la pajarera en los bolsillos. Habrá ido perdiéndolas. Síguelas, que yo no llego».' }] },
+      { tipo: 'marcas', clase: 'pluma', icono: '🪶', accion: 'Recoger la pluma', texto: 'Sigue las plumas de Ivo por la Senda de los Nidales', orden: true, sitios: [[-88, -14], [-20, -56], [19, -118]],
+        dichos: ['Una pluma de mirlo. Ivo pasó por la pajarera a despedirse', 'Aquí el rastro es de los dos: unas botas pequeñas y una pezuña hendida', 'Ha dejado de correr. Iba andando, como quien baila despacio'] },
+      { tipo: 'pelea', texto: 'Algo ha brotado en la senda: acaba con ello', dicho: '¡Dionaes! Muerden de cerca: apártate y dispara', en: [-6, -152], enemigos: [['dionae', -3, -5], ['dionae', 6, -2]] },
+      { tipo: 'bajar', icono: '🌳', texto: 'Baja a Las Raíces Hondas, bajo el Árbol Madre' },
+      { tipo: 'campanas', dentro: true, n: 3, icono: '🔔', texto: 'Dispara a las campanas mudas',
+        dichos: ['Suena, y las raíces se encogen. No soportan otra música', 'Otra más. Algo ha dejado de tocar un momento, abajo', 'Suenan las tres. En la sima, las raíces sueltan lo que guardaban'] },
+      { tipo: 'esquirla', dentro: true, icono: '✧', texto: 'Coge lo que brilla en mitad de la sima' },
+      { tipo: 'pelea', dentro: true, usa: true, texto: GOLPEA },
+      { tipo: 'jefe', dentro: true, icono: '⚔', texto: 'Encuentra a quien toca la flauta' },
+      { tipo: 'rescate', dentro: true, icono: '🪶', texto: 'Despierta a Ivo', escena: [
+        { en: 'ivo', cuadro: 'cara', quien: 'ivo', texto: '«¿Aelis? He soñado que era un pájaro. Volaba hacia abajo, y no me daba miedo».' },
+        { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Agárrate a mi mano y no mires atrás. Vamos a casa, que la abuela tiene la cena fría».' },
+        { en: 'arquera', cuadro: 'perfil', texto: 'Con la flauta callada, algo se movió en la oscuridad. Eran alas. Cientos.' }] },
+      { tipo: 'habla', a: 'oriana', icono: '📜', texto: 'Enséñale la esquirla a Oriana', escena: [
+        { en: 'oriana', cuadro: 'lejos', texto: 'Esa mañana, en Cantalba, nadie oyó la campana: cantaban todos a la vez.' },
+        { en: 'oriana', cuadro: 'cara', quien: 'oriana', texto: '«Esto no es de aquí. Es del Sello del reino. Si allí se ha roto, lo de Ivo es solo el principio».' },
+        { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Entonces iré a ver qué lo rompió. Si los monstruos salen de allí, es allí donde hay que pararlos».' },
+        { en: 'oriana', cuadro: 'perfil', quien: 'oriana', texto: '«El arco viejo, al final del Camino del Este. Cuando tengas dudas, para y escucha. Te lo enseñé yo».' }] },
+      { tipo: 'puerta', poi: 'puerta_reino', icono: '⛩', texto: 'Cruza el arco del este, al reino de la grieta' },
       LLEGAR
     ],
     inicioEscena: [
-      { en: 'arquera', cuadro: 'lejos', texto: 'En el Bosque de los Monolitos, los elfos cuentan las estaciones por el canto de los pájaros.' },
-      { en: 'arquera', cuadro: 'espalda', texto: 'Hace tres lunas que no canta ninguno. Aelis es la única que ha salido a preguntar por qué.' },
-      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Un bosque no se calla porque sí. Algo lo ha asustado… y ha dejado huellas».' }
+      { de: [-66, 30, 40], a: [-88, 58, 28], mira: [-146, 118, 4], texto: 'En Cantalba, cada casa cuida un pájaro. Se cuentan las estaciones por lo que cantan.' },
+      { de: [26, -140, 20], a: [12, -158, 13], mira: [-20, -206, 13], texto: 'Hace tres lunas bajaron todos al Árbol Madre. Desde entonces solo se oyen los pasos.' },
+      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Un bosque no se calla porque sí. Algo lo está escuchando».' }
+    ],
+    llegaEscena: [
+      { en: 'arquera', cuadro: 'lejos', texto: 'Al otro lado del arco sigue el mismo bosque. Pero aquí el cielo tiene una herida roja.' },
+      { en: 'arquera', cuadro: 'espalda', texto: 'La grieta llevaba meses abierta sobre la cumbre. Lo de Cantalba había salido de ella.' },
+      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«La esquirla tira hacia aquellas murallas. Alguien sabrá explicarme qué canta».' }
     ],
     esquirla: [
-      { en: 'arquera', cuadro: 'lejos', texto: 'Habían cavado entre las raíces. Lo que buscaban seguía allí, brillando muy bajito.' },
-      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Canta. Es lo único que canta en todo el bosque».' }
+      { en: 'arquera', cuadro: 'perfil', texto: 'Las raíces la tenían apretada como un puño. Al soltarla, la sima entera empezó a sonar.' },
+      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Eras tú. No los asustó nada: bajaron a escucharte. Y alguien más aprendió tu canción».' }
     ],
     encuentro: [
       { en: 'arquera', cuadro: 'lejos', texto: 'Una arquera baja el arco. Llevaba un buen rato apuntando, y no era a ti.' },
-      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Me llamo Aelis, y este bosque es mi casa. Hoy ha vuelto a cantar un pájaro. Gracias».' },
+      { en: 'arquera', cuadro: 'cara', quien: 'arquera', texto: '«Me llamo Aelis. Vengo de Cantalba, donde este mismo bosque acaba. Allí callaron primero».' },
       { en: 'arquera', cuadro: 'perfil', quien: 'arquera', texto: '«Esa esquirla que llevas… yo tengo otra. Estaré en la Ciudadela: cuenta con mi arco».' }
     ],
     junto: '«Otro, entre las raíces más viejas del bosque. Los pájaros callaron para escucharlo».',
@@ -175,14 +202,14 @@ export const multRecarga = p => (p.juntos ? CUATRO : 1);
 export const pasoPrologo = p => (p.prologo ? ORIGENES[p.heroe].pasos[p.prologo.paso] : null);
 // Tocar la marca i del paso en curso. true si con ella se completa
 export function tocarMarca(p, i) {
-  const x = pasoPrologo(p), P = p.prologo; if (!x || !x.sitios || !marcasVivas(p).includes(i)) return false;
-  P.hechas.push(i); if (P.hechas.length < x.sitios.length) return false;
+  const x = pasoPrologo(p), P = p.prologo; if (!marcasVivas(p).includes(i)) return false;
+  P.hechas.push(i); if (P.hechas.length < CUANTAS(x)) return false;
   return avanzarPrologo(p);
 }
 // Las que se pueden tocar ahora (con `orden`, solo la siguiente)
 export function marcasVivas(p) {
-  const x = pasoPrologo(p); if (!x || !x.sitios) return [];
-  const l = x.sitios.map((_, i) => i).filter(i => !p.prologo.hechas.includes(i)); return x.orden ? l.slice(0, 1) : l;
+  const x = pasoPrologo(p), n = CUANTAS(x); if (!n) return [];
+  const l = Array.from({ length: n }, (_, i) => i).filter(i => !p.prologo.hechas.includes(i)); return x.orden ? l.slice(0, 1) : l;
 }
 export function avanzarPrologo(p) {
   if (!p.prologo) return false;
@@ -192,8 +219,23 @@ export function avanzarPrologo(p) {
 // Mientras dura un prólogo, las fieras y patrullas de siempre no salen cerca de sus sitios: quien empieza aún no puede con ellas
 export function despejado(p, x, z) {
   const o = p.prologo && ORIGENES[p.heroe]; if (!o) return false;
-  const l = [[o.inicio.x, o.inicio.z]]; for (const q of o.pasos) l.push(...(q.sitios || (q.en ? [q.en] : [])));
+  const l = o.despeja || [[o.inicio.x, o.inicio.z]]; if (!o.despeja) for (const q of o.pasos) l.push(...(q.sitios || (q.en ? [q.en] : [])));
   return l.some(s => Math.hypot(s[0] - x, s[1] - z) < 45);
+}
+// Dónde empieza (o se levanta) y con qué escena: en su pueblo, si lo tiene, o al llegar al reino
+const enCasa = p => { const O = ORIGENES[p.heroe]; return !O.lugar || p.lugar === O.lugar; };
+export const inicioPrologo = p => { const O = ORIGENES[p.heroe]; return enCasa(p) ? O.inicio : O.llega; };
+export const escenaPrologo = p => { const O = ORIGENES[p.heroe]; return enCasa(p) ? O.inicioEscena : O.llegaEscena; };
+// Las partidas de antes de los pueblos (y cualquiera que esté ya en el reino) siguen desde la llegada
+export function situarPrologo(p) {
+  const O = p.prologo && ORIGENES[p.heroe]; if (O && O.lugar && p.lugar !== O.lugar) { const n = O.pasos.length - 1; if (p.prologo.paso !== n) p.prologo = { paso: n, hechas: [] }; }
+  return p;
+}
+// Cruzar una puerta en pleno prólogo. true si la historia sigue: del pueblo al reino, o yendo y viniendo mientras se llega a la Ciudadela
+export function cruzaPrologo(p, a) {
+  const O = p.prologo && ORIGENES[p.heroe], x = pasoPrologo(p); if (!O || !O.lugar) return false;
+  if (x.tipo === 'puerta' && a === 'reino') { avanzarPrologo(p); p.verCap = -1; return true; }
+  return x.tipo === 'llegar' && (a === 'reino' || a === O.lugar);
 }
 // Quien se va por su cuenta (habla con un vecino, cruza una puerta) sigue con la historia sin quedarse atascado
 export function cerrarPrologo(p) { const habia = !!p.prologo; p.prologo = null; return habia; }
@@ -204,7 +246,7 @@ export function capituloPrologo(p, hab) {
   return {
     num: 'Prólogo', nombre: O.titulo, intro: O.intro, encargos: [], prologo: true,
     pasos: O.pasos.map((x, i) => ({
-      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (x.tipo === 'marcas' ? ` (${i === n && p.prologo ? p.prologo.hechas.length : x.sitios.length}/${x.sitios.length})` : ''),
+      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
       destino: { tipo: 'prologo' }, hecho: () => i < n
     }))
   };
@@ -236,12 +278,13 @@ export function encuadre(cuadro, q) {
   const s = Math.sin(q.yaw), c = Math.cos(q.yaw), pto = ([d, l, h]) => [q.x + s * d + c * l, q.z + c * d - s * l, h], [de, a, mira] = CUADROS[cuadro];
   return { de: pto(de), a: pto(a), mira: pto(mira) };
 }
-// Lo mismo, girando la cámara alrededor si caería dentro de un árbol. arboles: [{ x, z }]; LIBRE: metros que deja hasta el tronco
+// Lo mismo, girando la cámara alrededor si caería dentro de un árbol o detrás de una pared. arboles: [{ x, z }]; ve(encuadre): LIBRE
+// si no hay nada en medio, y menos cuanto más tapado; LIBRE: metros que deja hasta el tronco
 export const LIBRE = 4.5;
-const GIROS = { lejos: [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6], otro: [0, 0.35, -0.35, 0.7, -0.7] };
-export function encuadreLibre(cuadro, q, arboles) {
+const GIROS = { lejos: [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6], otro: [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1] };
+export function encuadreLibre(cuadro, q, arboles, ve) {
   const cerca = arboles.filter(t => Math.hypot(t.x - q.x, t.z - q.z) < 18);
-  const hueco = p => Math.min(LIBRE, ...cerca.flatMap(t => [p.de, p.a].map(v => Math.hypot(t.x - v[0], t.z - v[1]))));
+  const hueco = p => Math.min(LIBRE, ve ? ve(p) : LIBRE, ...cerca.flatMap(t => [p.de, p.a].map(v => Math.hypot(t.x - v[0], t.z - v[1]))));
   let mejor = null, m = -1;
   for (const g of GIROS[cuadro] || GIROS.otro) { const p = encuadre(cuadro, { ...q, yaw: q.yaw + g }), h = hueco(p); if (h > m + 0.01) { mejor = p; m = h; } if (h >= LIBRE) break; }
   return mejor;

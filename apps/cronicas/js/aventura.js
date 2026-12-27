@@ -15,7 +15,7 @@ import { Jugador, CamaraAventura } from './jugador.js';
 import { cargarModelos, cargarModelo, liberarModelos, ModeloAnimado } from './modelos.js';
 import { HabilidadesHeroe } from './habilidades-escena.js';
 import { habilidadesDe } from './habilidades.js';
-import { ORIGENES, NOMBRE, VOZ_HEROE, COMO_SE_APRENDE, unidos, pistaDe, aprendidas, domina, adoptar, cerrarPrologo, despejado, puedenReunirse, encuadreLibre } from './origenes.js';
+import { ORIGENES, NOMBRE, VOZ_HEROE, COMO_SE_APRENDE, unidos, pistaDe, aprendidas, domina, adoptar, cerrarPrologo, cruzaPrologo, situarPrologo, inicioPrologo, escenaPrologo, despejado, puedenReunirse, encuadreLibre, LIBRE } from './origenes.js';
 import { Prologo } from './prologo.js';
 import { Companeros } from './companeros.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
@@ -35,6 +35,7 @@ import { GENTE_NIEVE } from './nieve.js';
 import { GENTE_DESIERTO } from './desierto.js';
 import { GENTE_VOLCAN } from './volcan.js';
 import { GENTE_CORRO, acompanan } from './corro.js';
+import { GENTE_CANTALBA } from './natal.js';
 import { Aliados } from './aliados.js';
 import { AMPARO, CIMA } from './auxilios.js';
 import { ESCENAS, escenaDe, PLAZA, MAESTROS_FINAL, escenaFinal, duracion } from './escenas.js';
@@ -110,7 +111,7 @@ const AL_CRUZAR = {
   corro: { sabe: p => p.corro.visitada, titulo: 'La puerta violeta', dicho: 'No sale aire, ni calor, ni frío. Solo se oye hablar bajo a mucha gente, y al acercarte se callan. Es el Corro, donde los Doce votaban quién subía a la cumbre.', que: '✦ El examen de los Doce',
     como: 'Tres rondas con los otros tres héroes a tu lado, y un duelo a solas. Cada ronda da tres votos: con los doce se forja el grado SR, y tus compañeros subirán contigo a la cumbre' }
 };
-const delMapa = id => [...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN, ...GENTE_CORRO].find(h => h.id === id); // quien habla en una escena y no es del reino
+const delMapa = id => [...GENTE_CANTALBA, ...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN, ...GENTE_CORRO].find(h => h.id === id); // quien habla en una escena y no es del reino
 const cap0 = a => (a ? a.n : CAPITULOS.length);
 export class ModoAventura {
   constructor(ctx) {
@@ -322,7 +323,7 @@ export class ModoAventura {
     if (this.jugador.montado) return null;
     for (const q of MAPAS[(this.partida && this.partida.lugar) || 'reino'].puertas) {
       const s = this.mundo.poi(q.poi), cerrada = q.abierta && !q.abierta(this.partida); if (s && cerrada && Math.hypot(s.x - p.x, s.z - p.z) < 6.4) return { tipo: 'cerrada', dice: q.dormida, texto: '🔒 ' + q.nombre };
-      if (s && !cerrada && !this.mundo.veloPuerta && Math.hypot(s.x - p.x, s.z - p.z) < 3.6) return { tipo: 'puerta', a: q.a, x: s.x, z: s.z, texto: '<span class="av-tecla">E</span> ' + q.texto };
+      if (s && !cerrada && !(q.poi === 'puerta_gremios' && this.mundo.veloPuerta) && Math.hypot(s.x - p.x, s.z - p.z) < 3.6) return { tipo: 'puerta', a: q.a, x: s.x, z: s.z, texto: '<span class="av-tecla">E</span> ' + q.texto };
     }
     return null;
   }
@@ -336,7 +337,7 @@ export class ModoAventura {
         { texto: 'Cruzar', accion: () => { this.reanudar(); this._cruzar({ a, x, z }, true); } }, { texto: 'Aún no', secundario: true, accion: () => this.reanudar() }], 'av-vitrina');
       return;
     }
-    cerrarPrologo(this.partida);
+    if (!cruzaPrologo(this.partida, a)) cerrarPrologo(this.partida);
     const p = this.partida, ju = this.jugador, dx = ju.pos.x - x, dz = ju.pos.z - z, l = Math.hypot(dx, dz) || 1;
     if (!cambiarMundo(p, a, { x: x + dx / l * 9, z: z + dz / l * 9 })) return; // al volver, a unos pasos de la puerta
     this.estado = 'muerto'; this.hud.velo(true); this.audio.sello();
@@ -364,7 +365,7 @@ export class ModoAventura {
     const D = DIRECTOS[this.ctx.directo];
     if (D) {
       if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
-      botones.push({ texto: this.guardado ? 'Empezar de nuevo' : D.boton, accion: () => this.mostrarElegir(() => this.mostrarDificultad(() => this._empezar(D.partida()))) });
+      botones.push({ texto: this.guardado ? 'Empezar de nuevo' : D.boton, accion: async () => { const sigue = () => this.mostrarDificultad(() => this._empezar(D.partida())); if (D.heroe) { if (D.heroe !== this.personaje) await this.relevar(D.heroe, null); sigue(); } else this.mostrarElegir(sigue); } });
     } else {
       if (this.guardado) botones.push({ texto: 'Continuar', accion: () => this.comenzar(false) });
       botones.push({ texto: this.guardado ? 'Nueva partida' : 'Comenzar la travesía', accion: () => this.mostrarElegir(() => this.mostrarDificultad(() => this._empezar(null))) });
@@ -378,7 +379,7 @@ export class ModoAventura {
 
   // Partida nueva (null) o ya hecha; si es de otro mapa, hay que ir a él
   _empezar(p) {
-    const lugar = p ? p.lugar : 'reino';
+    const lugar = p ? p.lugar : ORIGENES[this.personaje].lugar || 'reino'; // quien tiene pueblo, empieza en él
     if (p) { p.lleva = this.personaje; this.guardado = p; }
     if (lugar === this._lugar()) { this.comenzar(!p); return; }
     try { localStorage.setItem(claveGuardado(this.ctx.directo), serializarPartida(p || crearPartida(this.personaje), null, null)); sessionStorage.setItem('cronicas.llega', lugar); } catch (e) { /* sin almacenamiento */ }
@@ -394,7 +395,7 @@ export class ModoAventura {
     this.audio.ui();
     this.hud.cerrarPanel();
     this.partida = nueva || !this.guardado ? crearPartida(this.personaje) : this.guardado;
-    this.partida.lugar = this._lugar();
+    this.partida.lugar = this._lugar(); situarPrologo(this.partida);
     this.personaje = adoptar(this.partida, this.personaje);
     if (this.partida.prologo && !this.partida.prologo.paso && !this.partida.prologo.hechas.length && !this.partida.pos) nueva = true; // creada desde otro mapa
     this.j = crearEstadoJugador(this.partida, this.personaje);
@@ -420,7 +421,7 @@ export class ModoAventura {
     else if (h) { x = h.x + 3; z = h.z + 3; }
     // guardada bajo la cúpula antes de que hiciera falta la marca de un gremio: al pie de la cumbre
     if (!cima && this.mundo.portal && Math.hypot(x - this.mundo.portal.x, z + 195) < 68) { const q = this.mundo.hogueras.find(o => o.id === 'hoguera_cumbre') || this.mundo.spawn; x = q.x + 3; z = q.z + 3; }
-    const yaw = nueva && this.partida.prologo ? ORIGENES[this.partida.heroe].inicio.yaw : Math.PI;
+    const yaw = (nueva || !this.partida.pos) && this.partida.prologo ? inicioPrologo(this.partida).yaw : Math.PI;
     this.jugador.colocar(x, z, yaw);
     this.pastoreo.sincronizar(this.partida, this.jugador.pos);
     this.jugador.setVisible(true);
@@ -445,7 +446,7 @@ export class ModoAventura {
   }
 
   // Donde se empieza (o se despierta sin haber descansado aún): en el prólogo, donde arranca su historia
-  _salida() { const p = this.partida; return p.prologo && this._lugar() === 'reino' ? ORIGENES[p.heroe].inicio : this.mundo.spawn; }
+  _salida() { const p = this.partida; return p.prologo && this._lugar() === 'reino' ? inicioPrologo(p) : this.mundo.spawn; }
 
   _saludo(nueva) { if (!nueva || !this.partida.prologo) this.hud.aviso(nueva ? 'El Umbral se resquebraja…' : 'Retomas tu travesía…', 3); }
 
@@ -754,6 +755,7 @@ export class ModoAventura {
     if (this.poni && !ju.montado) otros.push({ id: 'poni', tipo: 'saco', icono: '🐴', x: this.poni.pos.x, z: this.poni.pos.z, nombre: 'Poni', hecho: false });
     const cr = this.cripta.marca(); if (cr) otros.push({ ...cr, tipo: 'saco' });
     const pg = puertaAbierta(p) && this.mundo.poi('puerta_gremios'); if (pg) otros.push({ id: 'puerta', tipo: 'saco', icono: '⛩', x: pg.x, z: pg.z, nombre: 'Puerta de piedra, al Valle de los Gremios', hecho: false });
+    for (const q of MAPAS.reino.puertas) { const s = q.abierta && q.abierta(p) && this.mundo.poi(q.poi); if (s) otros.push({ id: 'p-' + q.a, tipo: 'saco', icono: '⛩', x: s.x, z: s.z, nombre: q.nombre, hecho: false }); }
     const dg = this._destino();
     if (dg) otros.push({ id: 'destino', tipo: 'destino', icono: dg.icono, x: dg.x, z: dg.z, nombre: objetivo(p, this.fase).texto, hecho: false });
     // donde está el destino no se dibuja nada más debajo
@@ -841,7 +843,7 @@ export class ModoAventura {
         if (cimaAbierta(p)) this.mundo.abrirUmbral(true, 1.8); // que se vea caer
         this.mundo.sincronizarPuerta(p, this._escenaCap ? 6.6 : 0); // en el segundo plano de su escena
         // al llegar a un capítulo, su escena; al retomar una partida, solo el título
-        if (a && this._escenaCap) { this._tDecidir = 1.2; this._escena(cap < 0 ? ORIGENES[p.heroe].inicioEscena : escenaDe(cap, claseDe(this.personaje)), titulo); return; }
+        if (a && this._escenaCap) { this._tDecidir = 1.2; this._escena(cap < 0 ? escenaPrologo(p) : escenaDe(cap, claseDe(this.personaje)), titulo); return; }
         this._escenaCap = true; titulo();
       }
     }
@@ -865,10 +867,15 @@ export class ModoAventura {
 
   // Un vecino ha entregado lo que faltaba: la cámara enseña cómo cae la cortina de esa prueba
   // Escena de varios planos con texto (escenas.js). El juego sigue vivo detrás, pero nadie puede hacerte daño.
+  // ¿Se ve lo que mira la cámara desde donde empieza y acaba el plano ({ de, a, mira })? LIBRE si no hay nada en medio, y menos cuanto más tapado
+  _seVe(q) {
+    const alto = ([x, z, h]) => new THREE.Vector3(x, this.E.alturaEn(this.esc, x, z) + h, z), rayo = this.cripta.dentro ? this.cripta.maz : this.sdk, m = alto(q.mira);
+    return [q.de, q.a].reduce((n, w) => { const d = alto(w).sub(m), l = d.length(), r = rayo.raycast(m, d.normalize(), l + 0.4); return n - (r && r.distancia < l + 0.4 ? LIBRE * 0.45 : 0); }, LIBRE);
+  }
   _escena(planos, alFin) {
     // los planos con `en` se encuadran donde esté ese héroe, lo lleves tú o no
     const veg = this.escena.vegetacion, arboles = veg && planos.some(p => p.en) ? [...veg.registros.values()].flat() : [];
-    planos = planos.map(p => { if (!p.en) return p; const J = this.jugador, c = p.en === this.personaje ? null : this.compas.lista.find(q => q.id === p.en); return { ...p, ...encuadreLibre(p.cuadro, c || { x: J.pos.x, z: J.pos.z, yaw: J.yaw }, arboles) }; });
+    planos = planos.map(p => { if (!p.en) return p; const J = this.jugador, c = p.en === this.personaje ? null : this.compas.lista.find(q => q.id === p.en) || this._persona(p.en); return { ...p, ...encuadreLibre(p.cuadro, c || { x: J.pos.x, z: J.pos.z, yaw: J.yaw }, arboles, q => this._seVe(q)) }; });
     const v = ([x, z, h]) => new THREE.Vector3(x, this.E.alturaEn(this.esc, x, z) + h, z);
     this._desmontar(); this.estado = 'cine'; this.fijado = null; this.j.iframes = 99; this.hud.cine(true); this.hud.prompt(null); this.audio.cristal(1); this.guia.apagar(); this.vecinos.enEscena = true;
     this.camAv.iniciarEscena(planos.map(p => ({ de: v(p.de), a: v(p.a || p.de), mira: v(p.mira), miraA: v(p.miraA || p.mira), dur: duracion(p.texto) })), i => {
@@ -883,6 +890,8 @@ export class ModoAventura {
       if (alFin) alFin();
     };
   }
+  // Un vecino del mapa, o quien esté en la mazmorra
+  _persona(id) { return (this.cripta.dentro && this.cripta.personas ? this.cripta.personas : this.gente.lista).find(h => h.id === id) || null; }
   // Un toque pasa al plano siguiente (no en su primer instante, por si venías pulsando); «Saltar», al final
   _avanzarEscena(todo) {
     const c = this.camAv && this.camAv.cinematica; if (!this.activo || this.estado !== 'cine' || !c || !c.planos) return false;
@@ -1335,12 +1344,12 @@ export class ModoAventura {
       objetivo = this.camara.position.clone().addScaledVector(dir, 90);
       // ayuda de puntería: el objetivo de puzle o enemigo más alineado con la mira
       let mejor = null, mejorAng = 0.07;
-      const cands = this.cripta.dentro ? [] : this.mundo.objetivosLanza(this.partida).concat(this.apagadas.objetivosLanza());
+      const cands = this.cripta.dentro ? this.cripta.objetivosLanza() : this.mundo.objetivosLanza(this.partida).concat(this.apagadas.objetivosLanza());
       for (const e of this.enemigos.lista) if (!e.muerto && this._aLaVista(e)) cands.push(new THREE.Vector3(e.pos.x, e.pos.y + e.modelo.userData.altura * 0.55, e.pos.z));
       for (const c of cands) {
         const v = this._v3.copy(c).sub(this.camara.position);
         const d = v.length(); if (d > 85) continue;
-        const ang = v.normalize().angleTo(dir) * (this.mundo.duelo === 'cascada' && this.mundo.cristales.some(q => q.m.position === c) ? 0.45 : 1); // contra Ondina, los cristales mandan
+        const ang = v.normalize().angleTo(dir) * (this.mundo.duelo === 'cascada' && this.mundo.cristales.some(q => q.m.position === c) ? 0.45 : c.facil || 1); // contra Ondina, los cristales mandan
         if (ang < mejorAng) { mejorAng = ang; mejor = c; }
       }
       if (mejor) objetivo = mejor.clone();
@@ -1354,6 +1363,8 @@ export class ModoAventura {
         const n = d * (1 + ang * 4); if (n < nota) { nota = n; mejor = e; }
       }
       if (mejor) objetivo.set(mejor.pos.x, mejor.pos.y + mejor.modelo.userData.altura * 0.55, mejor.pos.z);
+      // en una mazmorra, también lo que se acierta de un tiro (las campanas de Las Raíces Hondas)
+      if (this.cripta.dentro) for (const c of this.cripta.objetivosLanza()) { const dx = c.x - ju.pos.x, dz = c.z - ju.pos.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - yaw, ang = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), n = d * (1 + ang * 4) * (c.tira || 0.6); if (d < 34 && (ang < 0.42 || d < 3) && n < nota) { nota = n; objetivo.copy(c); } }
     }
     return objetivo;
   }
@@ -1402,7 +1413,7 @@ export class ModoAventura {
           }
         }
         if (fin) break;
-        if (this.cripta.dentro) continue;
+        if (this.cripta.dentro) { if (this.cripta.impactoLanza(p)) { ganarEsencia(this.j, 'cristal'); fin = true; break; } continue; }
         const re = this.mundo.golpearEnlace(p, 2.2);
         if (re) { this._resultadoEnlace(re); fin = true; break; }
         if (this.mundo.impactoLanza(p, this.partida) || this.apagadas.impactoLanza(p)) { ganarEsencia(this.j, 'cristal'); fin = true; break; }
@@ -1472,7 +1483,7 @@ export class ModoAventura {
 
   // Grado de armadura que pide el sitio donde está el héroe (nivel.js)
   _pide() {
-    if (this.cripta.dentro) return PIDE.reino.cripta; if (this.fase) return PIDE.reino.cumbre;
+    if (this.cripta.dentro) return this.cripta.pide(); if (this.fase) return PIDE.reino.cumbre;
     const r = this._zona(this.jugador.pos.x, this.jugador.pos.z); return r ? pideEn(this._lugar(), r.id) : 0;
   }
 
@@ -1518,7 +1529,7 @@ export class ModoAventura {
       descansar(this.j);
       if (this.cripta.dentro) { this.hud.aviso(this.cripta.revivir(), 2.5); this.hud.velo(false); this.estado = 'juego'; this.guardar(); return; }
       const h = this.partida.ultimaHoguera && this.mundo.hogueras.find(q => q.id === this.partida.ultimaHoguera);
-      const s = h && !this.partida.prologo ? { x: h.x + 3, z: h.z + 3 } : this._salida();
+      const s = h && (!this.partida.prologo || this._lugar() !== 'reino') ? { x: h.x + 3, z: h.z + 3 } : this._salida();
       if (this.fase) this._reiniciarJefe();
       this._revivirEnemigos(); this.prologo.sincronizar();
       this.jugador.colocar(s.x, s.z, this.jugador.yaw);
@@ -1609,10 +1620,14 @@ export class ModoAventura {
 
   // La escena que presenta a un jefe: los planos con `jefe` se encuadran donde esté, visto desde el héroe (`lejos`: más atrás)
   _escenaJefe(e, J, planos, alFin) {
-    const P = this.jugador.pos, dx = P.x - e.pos.x, dz = P.z - e.pos.z, l = Math.hypot(dx, dz) || 1, X = dx / l, Z = dz / l, H = J.alto, K = J.plano || 1; e.yaw = Math.atan2(dx, dz);
-    const pto = (a, b, h) => [e.pos.x + X * a + Z * b, e.pos.z + Z * a - X * b, h];
-    this._escena(planos.map(p => (!p.jefe ? p : p.lejos ? { ...p, de: pto(24, 4, 5.5), a: pto(17, 2.5, 3.4), mira: pto(0, 0, 3), miraA: pto(0, 0, H) }
-      : { ...p, de: pto(15 * K, 6 * K, 2.2), a: pto(12.5 * K, 1.5 * K, 2.8 * K), mira: pto(0, 0, 1.5), miraA: pto(0, 0, H) })), alFin);
+    const P = this.jugador.pos, dx = P.x - e.pos.x, dz = P.z - e.pos.z, l = Math.hypot(dx, dz) || 1, X = dx / l, Z = dz / l, H = J.alto, K = J.plano || 1, L = J.lejos || 1; e.yaw = Math.atan2(dx, dz);
+    const con = g => { // el plano, girado g alrededor suyo
+      const s = Math.sin(g), c = Math.cos(g), U = X * c + Z * s, V = Z * c - X * s, pto = (a, b, h) => [e.pos.x + U * a + V * b, e.pos.z + V * a - U * b, h];
+      return p => (p.lejos ? { ...p, de: pto(24 * L, 4, 5.5 * L), a: pto(17 * L, 2.5, 3.4 * L), mira: pto(0, 0, 3), miraA: pto(0, 0, H) } : { ...p, de: pto(15 * K, 6 * K, 2.2), a: pto(12.5 * K, 1.5 * K, 2.8 * K), mira: pto(0, 0, 1.5), miraA: pto(0, 0, H) });
+    };
+    // en una mazmorra, desde donde no lo tape un pilar
+    const libre = p => { let m = null, n = -1; for (const g of this.cripta.dentro ? [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1] : [0]) { const q = con(g)(p), v = this.cripta.dentro ? this._seVe(q) : 1; if (v > n + 0.01) { m = q; n = v; } if (v >= LIBRE) break; } return m; };
+    this._escena(planos.map(p => (p.jefe ? libre(p) : p)), alFin);
   }
 
   _crearJefeSello(s) {
@@ -2327,6 +2342,7 @@ export class ModoAventura {
     }
     if (this.partida.encargos.ermitano.estado === 'activo' && !encargoListo(this.partida, 'ermitano')) add('cubil', '🐉', 178, 188);
     const pt = puertaAbierta(this.partida) && this.mundo.poi('puerta_gremios'); if (pt && cerca(pt.x, pt.z, 120)) add('puerta', '⛩', pt.x, pt.z, true);
+    for (const q of MAPAS.reino.puertas) { const s = q.abierta && q.abierta(this.partida) && this.mundo.poi(q.poi); if (s && cerca(s.x, s.z, 120)) add('p-' + q.a, '⛩', s.x, s.z, true); }
   }
 }
 

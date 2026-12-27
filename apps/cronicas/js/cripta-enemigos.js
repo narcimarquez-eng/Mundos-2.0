@@ -82,6 +82,7 @@ export class GestorCripta extends GestorEnemigos {
   }
 
   _despertar(e, dt, jp) {
+    if (e.velado) return; // espera a que lo presenten
     if (!e.dormita) { // te ha perdido: vuelve a su sitio
       const d = Math.hypot(jp.x - e.pos.x, jp.z - e.pos.z);
       if (!e.secuaz && e.estado === 'persigue' && (d > OLVIDO || Math.abs(jp.y - e.pos.y) > 8)) { e.dormita = true; e.estado = 'patrulla'; e.tEstado = 0; this._cancelarTelegrafo(e); }

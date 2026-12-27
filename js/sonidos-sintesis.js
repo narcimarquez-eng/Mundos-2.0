@@ -1,7 +1,7 @@
 // Síntesis de sonidos de ambiente y voces murmuradas, sin archivos ni servicios. Funciones puras: devuelven un Float32Array
 // mono entre -1 y 1 y no tocan Web Audio, así que se prueban en Node (test/sonidos.test.js). Las reproduce y las coloca en el
 // mapa js/sonido-lugares.js.
-//   sintetizar('agua' | 'cascada' | 'fuego' | 'gentio' | 'grillos', { sr, semilla })   bucles: el final empalma con el principio
+//   sintetizar('agua' | 'cascada' | 'fuego' | 'gentio' | 'grillos' | 'pajaros', { sr, semilla })   bucles: el final empalma con el principio
 //   sintetizar('martillo' | 'campana', { sr, semilla, tono })             golpes sueltos
 //   sintetizarVoz('Hola, forastero.', { sr, semilla, tono, garganta })     murmullo con el ritmo y las vocales del texto
 import { azarDe } from './musica-generativa.js';
@@ -85,6 +85,21 @@ const BUCLES = {
       }
     }
     return nivelar(d, 0.08);
+  },
+  // Pájaros: cinco, cada uno con su frase (silbidos que suben, bajan o trinan) y sus silencios
+  pajaros(sr, seg, az) {
+    const n = sr * seg, d = new Float32Array(n);
+    for (let g = 0; g < 5; g++) {
+      const f = 2300 + az() * 2300, v = 0.35 + az() * 0.65, frase = Array.from({ length: 2 + Math.floor(az() * 4) }, () => [0.8 + az() * 0.5, (az() - 0.45) * 0.5, 0.05 + az() * 0.13, az() < 0.35 ? 26 + az() * 16 : 0]); // [nota, cuánto resbala, segundos, trino]
+      for (let t = az() * 2.2; t < seg - 1.4; t += 1.1 + az() * 2.6) {
+        let q = t; for (const [nota, resbala, dura, trino] of frase) {
+          const i0 = Math.floor(q * sr), l = Math.floor(dura * sr); let fase = 0;
+          for (let i = 0; i < l && i0 + i < n; i++) { const u = i / l; fase += TAU * f * nota * (1 + resbala * u + (trino ? 0.09 * Math.sin(TAU * trino * i / sr) : 0)) / sr; d[i0 + i] += (Math.sin(fase) + 0.14 * Math.sin(2 * fase)) * v * Math.sin(Math.PI * u) ** 0.7; }
+          q += dura + 0.02 + az() * 0.05;
+        }
+      }
+    }
+    return nivelar(d, 0.07);
   }
 };
 
@@ -96,7 +111,7 @@ const GOLPES = {
 
 export function sintetizar(tipo, { sr = SR, semilla = 7, seg, tono = 1 } = {}) {
   const az = azarDe(semilla);
-  if (BUCLES[tipo]) { const s = seg || { agua: 5, cascada: 7, fuego: 6, gentio: 9, grillos: 6 }[tipo], cola = Math.floor(sr * 0.4); return empalmar(BUCLES[tipo](sr, s + 0.5, az), Math.floor(sr * s), cola); }
+  if (BUCLES[tipo]) { const s = seg || { agua: 5, cascada: 7, fuego: 6, gentio: 9, grillos: 6, pajaros: 11 }[tipo], cola = Math.floor(sr * 0.4); return empalmar(BUCLES[tipo](sr, s + 0.5, az), Math.floor(sr * s), cola); }
   const G = GOLPES[tipo]; if (!G) throw new Error('Sonido desconocido: ' + tipo);
   const n = Math.floor(sr * G.seg), d = new Float32Array(n), hp = new Banda(sr).poner(3400, 0.7);
   for (const [r, v, s] of G.p) { const w = TAU * G.f * tono * r * (1 + (az() - 0.5) * 0.004) / sr, f0 = az() * TAU; for (let i = 0; i < n; i++) d[i] += Math.sin(w * i + f0) * v * Math.exp(-i / sr / s); }

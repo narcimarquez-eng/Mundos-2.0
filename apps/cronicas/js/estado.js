@@ -14,7 +14,8 @@ import { sanearLugar } from './regiones.js';
 import { crearEncargos, sanearEncargos } from './encargos.js';
 import { favoresNuevos, sanearFavores } from './favores.js';
 import { criptaNueva, sanearCripta } from './cripta.js';
-import { origenNuevo, sanearOrigen, ORIGENES, multMaestria, multRecarga } from './origenes.js';
+import { origenNuevo, sanearOrigen, situarPrologo, ORIGENES, multMaestria, multRecarga } from './origenes.js';
+import { natalNuevo, sanearNatal } from './natal.js';
 import { comercioNuevo, sanearComercio, comidaDe } from './comercio.js';
 
 export const CLAVE_GUARDADO = 'cronicas-umbral-roto.v1';
@@ -100,7 +101,7 @@ export function crearEstadoJugador(guardado, heroe) {
   const est = estiloVestido(ESTILOS[heroe] || {}, g, heroe), plato = comidaDe(g) || {}; // lo que ha comido en el puesto de Samir
   const rel = g.reliquias || [];
   const vidaMax = AJUSTES.vidaBase + 25 * rel.filter(r => r === 'corazon').length + (est.vida || 0) + MEJORAS.vigor.porNivel * nivelDe(g, 'vigor') + (plato.vida || 0);
-  const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
+  const estaminaMax = AJUSTES.estaminaBase + 25 * rel.filter(r => r === 'aliento').length + (rel.includes('reclamo') ? 15 : 0) + (est.estamina || 0) + MEJORAS.aliento.porNivel * nivelDe(g, 'aliento') + (plato.aliento || 0);
   const esenciaMax = AJUSTES.esenciaBase, arma = armaDe(g, heroe), suyo = bonos(g, heroe), mago = arma === 'baston';
   const vialesMax = AJUSTES.viales + rel.filter(r => r === 'pluma').length + (rel.includes('caliz') ? 1 : 0) + (g.frascos || 0);
   return aplicarArma({ // con lo que añade el arma forjada que lleve
@@ -390,8 +391,9 @@ export function crearPartida(heroe) {
     nieve: nieveNueva(), // la lección de Sierra Callada (nieve.js)
     entreno: {},         // qué se ha contestado al volver a entrenar: { C: 'va' | 'salta', B, A } (historia.js)
     verCap: null,        // capítulo que empezó en otro mapa: su escena se ve al volver al reino
-    lugar: 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
+    lugar: (ORIGENES[heroe] && ORIGENES[heroe].lugar) || 'reino', sitios: {}, // mapa en el que está y lo suyo de los demás (regiones.js)
     cripta: criptaNueva(), // la Cripta de los Doce (cripta.js)
+    natal: natalNuevo(), // las mazmorras de los pueblos natales (natal.js)
     notas: [],
     tiempoJuego: 0
   };
@@ -429,7 +431,7 @@ export function deserializarPartida(texto) {
     p.cripta = sanearCripta(o.cripta);
     Object.assign(p, sanearOrigen(o));
     Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios); p.arsenal = sanearArsenal(o.arsenal, p);
-    sanearLugar(p, o);
+    sanearLugar(p, o); situarPrologo(p); p.natal = sanearNatal(o.natal);
     p.nieve = sanearNieve(o.nieve); p.desierto = sanearDesierto(o.desierto); p.volcan = sanearVolcan(o.volcan); p.corro = sanearCorro(o.corro); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
     p.puertaPedida = !!o.puertaPedida; p.llegada = !!o.llegada;
     p.verCap = Number.isInteger(o.verCap) ? o.verCap : null;

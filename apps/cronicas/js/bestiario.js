@@ -8,6 +8,7 @@
 //   jefe: { truco } → 'lluvia' (rocas), 'carga' (embestida; si choca queda aturdido) o 'invoca' (llama a los suyos)
 //   coloso: enorme, con su propia manera de pelear (colosos.js, colosos-ia.js); lomo: dónde lleva clavada el arma (y, z y largo, en partes de su
 //   altura; x: inclinación). rojo: { frio, vat }: está al rojo y quema a quien le pega de cerca; se enfría `frio` s al soltar su habilidad (rojo.js)
+//   o 'flauta' (toca: se cura y las raíces brotan bajo el jugador; lo calla una campana, raices-escena.js)
 //   o 'ventisca' (hiela a quien no esté junto a una pira encendida: nieve-escena.js) o 'arena' (se hunde y sale bajo el jugador: desierto-escena.js)
 import { KIT, urlEnemigo } from '../../../js/enemigos-kit.js';
 
@@ -30,6 +31,15 @@ export const BESTIAS = {
     especial: { cada: 4, forma: 'cono', alcance: 7, dano: 22 } },
   asteron: { ia: 'cuerpo', vida: 950, dano: 25, vel: 1.6, velPersigue: 4.4, aggro: 26, rango: 4.8, radio: 5.6, carga: 1, mide: 4, ecos: 160, suelta: ['cuero', 8], pesado: true,
     especial: { cada: 4, forma: 'linea', alcance: 11, ancho: 4, dano: 30 }, jefe: { truco: 'carga', color: '#ffb04a', region: 'Todos los caminos del bosque acaban en él' } },
+  // Cantalba (natal.js): lo que sube de Las Raíces Hondas. Se les vence sin armadura ni mejoras
+  dionae: { ia: 'cuerpo', vida: 44, dano: 9, vel: 0.9, velPersigue: 2.9, aggro: 15, rango: 2.7, radio: 3.2, carga: 0.95, mide: 1.75, ecos: 8, suelta: ['cuero', 1],
+    especial: { cada: 3, forma: 'cono', alcance: 6, dano: 12 } },
+  sthenos: { ia: 'cuerpo', vida: 58, dano: 10, vel: 1.6, velPersigue: 4.6, aggro: 16, rango: 2.8, radio: 3.1, carga: 0.85, mide: 1.2, cuadrupedo: true, ecos: 10, suelta: ['cuero', 1],
+    especial: { cada: 4, forma: 'linea', alcance: 7, ancho: 2.4, dano: 13 } },
+  strigor: { ia: 'cuerpo', vida: 50, dano: 10, vel: 2, velPersigue: 5.2, aggro: 22, rango: 2.7, radio: 3, carga: 0.75, mide: 1.6, salto: 6, ecos: 12, suelta: ['cuero', 1],
+    especial: { cada: 4, forma: 'cono', alcance: 6, dano: 12 } },
+  silvan: { ia: 'cuerpo', vida: 430, dano: 13, vel: 1.6, velPersigue: 4, aggro: 30, rango: 3.6, radio: 4.2, carga: 0.95, mide: 2.9, ecos: 90, suelta: ['cuero', 4], pesado: true,
+    especial: { cada: 4, forma: 'circulo', alcance: 5.6, dano: 17 }, jefe: { truco: 'flauta', color: '#8ee05a', region: 'Toca, y todo lo que respira baja a escuchar' } },
   // Torrevela: lo que despertó en el lago
   sorrel: { ia: 'cuerpo', vida: 80, dano: 15, vel: 1.6, velPersigue: 5.2, aggro: 18, rango: 2.8, radio: 3.3, carga: 0.8, mide: 2, ecos: 16, suelta: ['eter', 1], manada: 2,
     especial: { cada: 5, forma: 'alli', alcance: 3, dano: 17 } },

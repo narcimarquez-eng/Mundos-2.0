@@ -49,6 +49,9 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 **Directo a las Arenas de Nahir (el desierto):** `apps/cronicas/?desierto`, igual.
 
 **Directo a la Fragua Honda (el volcán):** `apps/cronicas/?volcan`, igual.
+
+**Directo a Cantalba (el pueblo de Aelis):** `apps/cronicas/?cantalba`, con Aelis desde el principio de su historia.
+
 **Directo al Corro de los Doce (el examen del grado SR):** `apps/cronicas/?corro`, igual.
 
 ## Controles
@@ -220,12 +223,13 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 
 ## Las cuatro historias (`js/origenes.js`, `js/prologo.js`, `js/companeros.js`)
 
-Cada héroe empieza en un sitio del reino, a una hora distinta y con su propio prólogo jugable (dos o tres minutos):
+Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable. Los de Darian, Zuri y Lyra pasan en el reino y duran
+dos o tres minutos:
 
 | Héroe | Prólogo | Dónde empieza | Qué hace |
 |---|---|---|---|
 | Darian | La última guardia | Linde del Sur, entre las tumbas de la familia de Vharek | Leer las estelas y echar a los saqueadores |
-| Aelis | El bosque callado | Al oeste del Bosque de los Monolitos | Seguir un rastro y detener a los cazadores |
+| Aelis | El bosque callado | Cantalba, su pueblo, en otro mapa | Buscar a los pájaros y a Ivo en una mazmorra, y cruzar al reino (unos diez minutos; ver abajo) |
 | Zuri | El último encargo | Un campamento orco, al oeste de la Ciudadela | Salir de una emboscada por la espalda y registrar los bultos |
 | Lyra | El color que falta | Vega de Levante | Recoger tres colores y defenderlos de los acólitos |
 
@@ -240,6 +244,29 @@ Los cuatro encuentran una **esquirla** del Sello Mayor y la siguen hasta la Ciud
   daño con ellas.
 - **Las partidas de antes** no tienen prólogo: conservan el héroe que llevaban y tienen a quienes corresponde a sus Sellos (`adoptar`, `sanearOrigen`).
   `?cripta` y `?gremios` lo traen todo abierto (`libre`).
+
+### Cantalba, el pueblo de Aelis (`js/natal.js`, `js/natal-escena.js`, `js/raices-escena.js`)
+
+Un pueblo del bosque donde los pájaros han callado. Aelis habla con su abuela Oriana, sigue las plumas hasta el Árbol Madre y baja a
+**Las Raíces Hondas**, la mazmorra que hay debajo. Allí:
+
+1. **Tres campanas mudas**, que se tocan de un flechazo. Cada una aturde a lo que haya subido de las raíces en su sala.
+2. **La esquirla**, en mitad de la sima, apretada por las raíces. Al cogerla se aprende la Flecha Glacial, y hay que usarla.
+3. **Silvan**, un sátiro que ha encantado a los pájaros y a Ivo con su flauta. Cuando toca se cura y hace brotar raíces: un flechazo a una
+   de las dos campanas de la sala lo deja aturdido.
+4. **Ivo y los pájaros** vuelven a casa. Oriana reconoce la esquirla y Aelis cruza el arco del este, al reino.
+
+El arco del reino está en un claro al oeste, junto a los Monolitos. Aelis puede volver cuando quiera; los demás héroes, cuando ella ya va
+en el grupo. Con el pueblo en paz queda la mazmorra: enemigos, cinco cofres y el *Reclamo de Cantalba* (+15 de estamina).
+Las partidas de Aelis de antes siguen donde estaban, en el reino.
+
+- El mapa es `mundo/cantalba.blueprint.json`. El plano de la mazmorra está guardado en `mundo/raices-hondas.plano.json`
+  (`herramientas/raices/plano.mjs --nueva`): no lo rehagas sin querer otra distinta, porque cambiaría la de las partidas guardadas.
+- `natal.js` tiene las reglas, sin Three.js (con `test/natal.test.js`); `natal-escena.js`, el mapa (`ModoNatal`, una región más);
+  `raices-escena.js`, lo de abajo.
+- **Otro pueblo natal:** una entrada en `NATALES`, su mapa en `MAPAS` (`regiones.js`), `lugar`, `inicio`, `llega` y `pasos` en
+  `ORIGENES`, y su puerta en el reino con `abierta: puertaNatal(…)`. Pasos que ya existen: `habla`, `marcas`, `pelea`, `bajar`, `campanas`,
+  `esquirla`, `jefe`, `rescate`, `puerta` y `llegar`; los que llevan `dentro` ocurren en la mazmorra.
 
 Para cambiar un prólogo basta con sus datos en `ORIGENES`: `pasos` (`marcas`, `pelea`, `esquirla`, `llegar`), lo que lo rodea (`decorado`) y sus
 escenas. Los planos con `en` se encuadran solos donde esté ese héroe (`encuadre`). Mientras dura, las fieras del reino no salen a menos de 45 m de sus sitios
@@ -326,8 +353,8 @@ Gromak.
   Deja la *Vela del Velador*: levanta una vez al caer, hasta el próximo descanso.
 - El mapa (M) enseña dentro el plano de lo descubierto, por pisos, y la guía sigue el camino real por los pasillos.
 
-Cómo está hecho: `cripta.js` son las reglas, sin Three.js (con `test/cripta.test.js`); `cripta-escena.js`, bajar, subir, lámparas,
-velos, guía y plano; `cripta-enemigos.js`, el gestor de enemigos de dentro (rutas por la rejilla de la mazmorra, sin ver ni pegar a
+Cómo está hecho: `cripta.js` son las reglas, sin Three.js (con `test/cripta.test.js`); `mazmorra-escena.js`, lo común a cualquier mazmorra del
+juego (la clase `Mazmorra`: bajar, subir, puertas, cofres, guía y plano); `cripta-escena.js`, lo propio de la Cripta: lámparas y velos; `cripta-enemigos.js`, el gestor de enemigos de dentro (rutas por la rejilla de la mazmorra, sin ver ni pegar a
 través de los muros). `aventura.js` usa dentro un fotograma aparte (`_actualizarDentro`): el reino espera quieto.
 
 El plano va hecho en `mundo/cripta.plano.json`, no como semilla: así la Cripta no cambia aunque cambie el generador, y las partidas
@@ -601,6 +628,8 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `personajes.js` | Los cuatro héroes jugables y el último que se llevó (`localStorage`). El estilo de combate está en `ESTILOS` (`estado.js`) |
 | `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
+| `natal.js`, `natal-escena.js`, `raices-escena.js` | Los pueblos natales: reglas (lógica pura), el mapa de Cantalba y su mazmorra |
+| `mazmorra-escena.js` | Clase `Mazmorra`: lo común a las mazmorras del juego. La usan la Cripta y Las Raíces Hondas |
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |
 | `mundo.js` | Capa jugable sobre los POIs del Blueprint (por `_bpId`): puzles, hogueras, cofres, barreras, arena y cristales de enlace |
