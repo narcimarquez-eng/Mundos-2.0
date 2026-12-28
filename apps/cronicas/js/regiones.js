@@ -11,13 +11,14 @@ import { GENTE_VALLE } from './valle.js';
 import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
 import { GENTE_VOLCAN, puertaVolcan, FRAGUAS, CALDERA, calderaAbierta } from './volcan.js';
 import { GENTE_CORRO, CORRO, puertaCorro } from './corro.js';
-import { GENTE_CANTALBA, GENTE_ALTAGUARDA, puertaNatal, puertaSalida } from './natal.js';
+import { GENTE_CANTALBA, GENTE_ALTAGUARDA, GENTE_CALALLAVE, puertaNatal, puertaSalida } from './natal.js';
 import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
   reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' },
     { poi: 'puerta_cantalba', a: 'cantalba', texto: 'Cruzar el arco de ramas, a Cantalba', nombre: 'Arco de ramas', abierta: puertaNatal('cantalba'), dormida: 'Un arco de ramas trenzadas, dormido. Se abrirá para quien venga de su bosque, o vaya con quien nació en él' },
-    { poi: 'puerta_altaguarda', a: 'altaguarda', texto: 'Cruzar el arco de la linde, a Altaguarda', nombre: 'Arco de la linde', abierta: puertaNatal('altaguarda'), dormida: 'Un arco sin escudo: alguien lo ha borrado a golpes. Se abrirá para quien lleve esa sangre, o vaya con quien la lleva' }] },
+    { poi: 'puerta_altaguarda', a: 'altaguarda', texto: 'Cruzar el arco de la linde, a Altaguarda', nombre: 'Arco de la linde', abierta: puertaNatal('altaguarda'), dormida: 'Un arco sin escudo: alguien lo ha borrado a golpes. Se abrirá para quien lleve esa sangre, o vaya con quien la lleva' },
+    { poi: 'puerta_calallave', a: 'calallave', texto: 'Cruzar el arco del Bastión, a Calallave', nombre: 'Arco sin cerradura', abierta: puertaNatal('calallave'), dormida: 'Un arco con cien llaves talladas y ninguna cerradura. Se abrirá para quien sepa por qué, o vaya con quien lo sabe' }] },
   gremios: {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
@@ -195,6 +196,28 @@ export const MAPAS = {
     bestias: [['mordek', 104, -94, 2], ['mordek', -92, -120, 1], ['sthenos', 176, 96, 1], ['velkara', -214, 24, 2], ['velkara', 140, 238, 2]],
     cofres: [{ id: 'a_cofre_atalaya', x: 210, z: 54, material: 'propio', n: 2, ecos: 40 }, { id: 'a_cofre_ruina', x: -190, z: -62, material: 'propio', n: 2, ecos: 40 }],
     poni: { x: -38, z: 112 }, gente: GENTE_ALTAGUARDA
+  },
+
+  // El pueblo de Zuri (natal.js; js/natal-escena.js): el de los cerrajeros, junto al mar. La mazmorra es de js/caja-escena.js
+  calallave: {
+    nombre: 'Calallave', sub: 'Hace las llaves del reino y no cierra una puerta', blueprint: '../mundo/calallave.blueprint.json', nivel: 'Donde nació Zuri',
+    llega: 'El Camino de los Molinos baja hasta el mar', centro: [-84, -34], vista: { x: -60, z: 10, r: 132, alto: 40 },
+    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Cruzar el arco de los molinos, al reino del Umbral', nombre: 'Arco de los molinos', abierta: puertaSalida('calallave'), dormida: 'Al otro lado está el reino. Pero la deuda vence esta noche: aún no puedes irte' }],
+    hogueras: [['hoguera_playa', 'Hoguera de la Playa'], ['hoguera_cala', 'Hoguera de la Cala']],
+    zonas: [
+      { id: 'c_cala', nombre: 'La Cala del Fiador', sub: 'Nadie viene aquí por gusto', x: 200, z: 64, r: 42, aire: 'cascada' },
+      { id: 'c_faro', nombre: 'El Cabo del Farero', sub: 'Un cristal limpio, cada noche', x: -190, z: 106, r: 40, aire: 'cascada' },
+      { id: 'c_casa', nombre: 'La Cerrajería', sub: 'La puerta está abierta', x: -14, z: 58, r: 24, aire: 'valle' },
+      { id: 'c_puerto', nombre: 'El Embarcadero', sub: 'Sin faro, nadie sale de noche', x: -74, z: 80, r: 36, aire: 'cascada' },
+      { id: 'c_torre', nombre: 'La Torre de la Marea', sub: 'Desde aquí se veía entrar a las barcas', x: 112, z: 102, r: 32, aire: 'cascada' },
+      { id: 'c_molinos', nombre: 'Los Molinos', sub: 'Viento gratis, el único que no se fía', x: 48, z: -146, r: 40, aire: 'valle' },
+      { id: 'c_arco', nombre: 'El Arco de los Molinos', sub: 'Al otro lado, el reino', x: 250, z: -168, r: 32, aire: 'valle' },
+      { id: 'calallave', nombre: 'Calallave', sub: 'Hace las llaves del reino y no cierra una puerta', x: -84, z: -34, r: 74, aire: 'valle' }
+    ],
+    sitios: {},
+    bestias: [['sthenos', 132, -40, 2], ['velkara', -226, -76, 2], ['strigor', -160, -176, 2], ['sthenos', 262, -92, 1], ['velkara', 110, -186, 2]],
+    cofres: [{ id: 'c_cofre_torre', x: 124, z: 104, material: 'propio', n: 2, ecos: 40 }, { id: 'c_cofre_arco', x: -200, z: -112, material: 'propio', n: 2, ecos: 40 }],
+    poni: { x: 2, z: 52 }, gente: GENTE_CALALLAVE
   }
 };
 

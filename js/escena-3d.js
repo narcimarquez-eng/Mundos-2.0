@@ -68,7 +68,7 @@ import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
   crearFumarolaLavaReal, crearRuinaReal, crearFaunaReal,
-  crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearMolinoReal
+  crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearFaroMar, crearBarca, crearMolinoReal
 } from './accidentes-geo.js';
 import { assetRegistry, normalizeAsset, extractInstancedParts, CURATED_CC0_CATALOG } from './asset-registry.js';
 export {
@@ -995,6 +995,8 @@ registrarDibujo('portal_magico', crearPortalMagicoReal);
 registrarDibujo('cofre_tesoro', crearCofreTesoroReal);
 registrarDibujo('monolito', crearMonolitoReal);
 registrarDibujo('molino', crearMolinoReal);
+registrarDibujo('faro', crearFaroMar);
+registrarDibujo('barca', crearBarca);
 // Plantíos con WeedsJS (huertos, flores, helechos, humedales…)
 registrarDibujo('plantio', crearPlantioWeeds);
 registrarDibujo('afloramiento', crearAfloramiento);
@@ -5263,7 +5265,7 @@ export class Escena3D {
         g.traverse(o => { if (o.userData.maqueta) o.visible = false; });
         if (p.pueblo.plano) { // trazado «villa»: árboles del motor, hierba que respeta calles y huertos, vecinos y ganado
           const bioma = this.esc.terreno.bioma;
-          this.vegetacion.registrar('pueblo:' + el.id, arbolesDePueblo(p, el, bioma, (x, z) => E.alturaEn(this.esc, x, z)).filter(a => arbolModelo(a.sp)).map(a => {
+          this.vegetacion.registrar('pueblo:' + el.id, arbolesDePueblo(p, el, bioma, (x, z) => E.alturaEn(this.esc, x, z)).filter(a => arbolModelo(a.sp) && E.sobreAgua(this.esc, a.x, a.z, 0.4)).map(a => { // en un pueblo de costa, ninguno en el mar
             const m = arbolModelo(a.sp);
             return Object.assign(a, { e: m.ezTree ? a.sp + '#' + Math.floor(a.v * 97) % VARIANTES_EZ : a.sp, color: colorBotanicoArbol(a.sp, a.v, 0.6) });
           }));

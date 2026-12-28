@@ -1,6 +1,6 @@
 // Lo común a las mazmorras de los pueblos natales (natal.js): la boca cerrada hasta que la historia lleva a ella, los tres toques (campanas,
 // cadenas…) que sueltan la esquirla, los que vienen a por ella, el jefe tras su puerta y los cofres. Cada pueblo hereda y pone lo suyo:
-// raices-escena.js (Cantalba) y guardia-escena.js (Altaguarda). Las reglas y la gente, en natal.js; los pasos, en origenes.js.
+// raices-escena.js (Cantalba), guardia-escena.js (Altaguarda) y caja-escena.js (Calallave). Las reglas y la gente, en natal.js; los pasos, en origenes.js.
 //
 // d, además de lo de Mazmorra: { toques: tipo del paso de los tres toques, consuelo, ultimo, oleada, tras, fin: [rótulo, frase], abre, escuchar, tapada, cae, donde: { sima, sala }, calma, quieta }.
 // Quien hereda define: _montarSuyo, _crearTapon, _ponerJefe, _presenta y, si quiere, _ponerOleada, _cierre (lo que tapa la puerta del jefe), _agarre, _diceVelo, _suelta…

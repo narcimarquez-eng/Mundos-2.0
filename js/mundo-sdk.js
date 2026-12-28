@@ -786,6 +786,16 @@ export class MundoSDK {
           }
           break;
         }
+        case 'faro': {
+          const hF = clamp(Number(p.alto) || 16, 7, 34), rF = 2.35 * Math.sqrt(hF / 16) * (0.86 + 0.14 * hF / 16) * 1.5 * s;
+          this._agregarColisionador({ id: el.id, tipo: 'faro', forma: 'cilindro', x: el.x, z: el.z, yMin: baseY - 2, yMax: baseY + hF * s, radio: rF, transitable: false, superficie: 'piedra' });
+          break;
+        }
+        case 'barca': {
+          const grande = p.estilo === 'vela' || p.estilo === 'recogida', L = (grande ? 7.6 : 4.8) * clamp(Number(p.tam) || 1, 0.6, 2) * s, agua = E.aguaEn(esc, el.x, el.z), y = Math.max(baseY, agua > -1e8 ? agua : -1e9);
+          this._agregarColisionador({ id: el.id, tipo: 'barca', forma: 'obb', x: el.x, z: el.z, yMin: baseY - 0.5, yMax: y + L * 0.17, hx: L * 0.155, hz: L * 0.49, cos, sin, rotY: ang, transitable: false, superficie: 'madera' });
+          break;
+        }
         case 'asset_cc0': {
           const rA = Math.max(0.45, Number(p._radioCol) || ((Number(p.targetHeight) || 1.6) * 0.42)) * s;
           const hA = Math.max(0.6, Number(p._altoCol) || Number(p.targetHeight) || 1.8) * s;

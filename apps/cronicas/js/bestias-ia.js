@@ -2,6 +2,7 @@
 // partículas del kit (js/enemigos-kit.js), que caen justo cuando el aviso se llena.
 import { MathUtils } from 'three';
 import { llevarRojo, enfriarRojo } from './rojo.js';
+import { porLaEspalda } from './estado.js';
 import { KIT, GOLPE, Habilidades } from '../../../js/enemigos-kit.js';
 
 const pasar = (e, s) => { e.estado = s; e.tEstado = 0; };
@@ -40,6 +41,10 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
   if (def.rojo) llevarRojo(G, e, dt);
   switch (e.estado) {
     case 'patrulla': {
+      if (e.distraido) { // de espaldas y a lo suyo (como en enemigos.js): solo se entera si te ve de frente o te tiene encima
+        clip(e, 'Idle'); e.modelo.rotation.y = e.yaw; if (dist < 1.2 || (dist < 9 && Math.cos(Math.atan2(dx, dz) - e.yaw) > 0.4)) { e.distraido = false; pasar(e, 'persigue'); e.espera = 0.3; }
+        break;
+      }
       if (!e.objPatrulla || e.tEstado > 7) { const a = Math.random() * 6.283, r = J ? 2 : 3 + Math.random() * 6, x = e.home.x + Math.cos(a) * r, z = e.home.z + Math.sin(a) * r; e.tEstado = 0; e.objPatrulla = G._pisable(e, x, z) ? { x, z } : { x: e.home.x, z: e.home.z }; }
       G._mover(e, dt, e.objPatrulla.x, e.objPatrulla.z, casa > 14 ? def.velPersigue : def.vel); andar(e);
       if (J && casa < 14 && e.vida < e.vidaMax) { e.vida = Math.min(e.vidaMax, e.vida + e.vidaMax * dt * 0.15); e.llamadas = 0; }
@@ -53,7 +58,7 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
     case 'ruge': G._girarHacia(e, cara, dt, 5); if (e.tEstado > 1.5) { pasar(e, 'persigue'); e.espera = 0.4; } break;
     case 'persigue': {
       if (dist > def.aggro * 2.2 || casa > (J ? 34 : 45)) { pasar(e, 'patrulla'); e.objPatrulla = null; break; }
-      if (J && J.truco === 'invoca' && e.vida < e.vidaMax * ((J.llama || [0.66, 0.33])[e.llamadas || 0] || 0)) { invocar(G, e); break; }
+      if (J && (J.truco === 'invoca' || J.llama) && e.vida < e.vidaMax * ((J.llama || [0.66, 0.33])[e.llamadas || 0] || 0)) { invocar(G, e); break; }
       if (def.ia === 'lejos') {
         const nx = dx / (dist || 1), nz = dz / (dist || 1), lado = Math.sin(e.t * 0.45 + e.home.x) > 0 ? 1 : -1; let mx = -nz * lado * 0.5, mz = nx * lado * 0.5;
         if (dist < 7) { mx -= nx; mz -= nz; } else if (dist > def.rango) { mx += nx; mz += nz; }
@@ -186,6 +191,13 @@ export function iaBestia(G, e, dt, jugador, dist, dx, dz) {
       if (Math.random() < dt * 30) G.vfx.emitir(e.pos.x, e.pos.y + 1.6, e.pos.z, { color: J.color, vel: 0.8, subida: 1.6, vida: 1, tam: 0.3, dispersion: 1.6 });
       if (e.tEstado > 1 && !G.lista.some(q => q.secuaz === e && !q.muerto)) { e.invulnerable = false; pasar(e, 'mareado'); clip(e, 'Hit', { unaVez: true, reiniciar: true, fundido: 0.1, velocidad: 0.5 }); if (G.al.mareado) G.al.mareado(e); }
       break;
+    case 'cuenta': { // un avaro ante sus monedas: va hasta ellas y las cuenta, de espaldas a quien sea (distraer)
+      const m = e.monedas, l = Math.hypot(m.x - e.pos.x, m.z - e.pos.z); if (!e.llego && (l < 1.7 || e.tEstado > 3)) { e.llego = true; e.tEstado = 0; clip(e, 'Idle', { fundido: 0.2, velocidad: 1.6 }); if (G.al.cuenta) G.al.cuenta(e); }
+      if (!e.llego) { G._mover(e, dt, m.x, m.z, def.velPersigue * 1.5); andar(e); break; }
+      G._girarHacia(e, Math.atan2(m.x - e.pos.x, m.z - e.pos.z), dt, 9); if (Math.random() < dt * 14) G.vfx.emitir(m.x, e.pos.y + 0.3, m.z, { color: '#ffd36a', vel: 1.2, subida: 1.6, vida: 0.6, tam: 0.14, dispersion: 0.8 });
+      if (e.tEstado > CUENTA) { e.monedas = null; descanso(e, 0.5); }
+      break;
+    }
     case 'recupera': if (e.tEstado > 0.45) andar(e); if (e.tEstado > (e.dura || 1)) { pasar(e, 'persigue'); e.espera = (def.ia === 'lejos' ? 0.9 : 0.25) * (rabia ? 0.5 : 1) + Math.random() * 0.4; } break;
     case 'mareado': if (Math.random() < dt * 9) G.vfx.emitir(e.pos.x, e.pos.y + e.modelo.userData.altura + 0.2, e.pos.z, { color: '#ffe08a', vel: 0.8, vida: 0.7, tam: 0.24, dispersion: 0.6 }); if (e.tEstado > 3) { pasar(e, 'persigue'); e.espera = 0.3; } break;
     case 'aturdido': e.vuelo = 0; if (e.tEstado > 0.55) { pasar(e, 'persigue'); e.espera = 0.35; } break;
@@ -203,8 +215,14 @@ function brotar(G, e, dt, jugador) {
 // Una coraza que lo para casi todo mientras quien la lleva está entero (def.coraza: la parte que pasa). Aturdido, entra más
 export function filtroCoraza(G, e, dano, fuente) {
   if (e.estado === 'mareado') return Math.round(dano * 1.25);
+  const jp = G._jp || (G.heroe && G.heroe.pos); if (e.def.flanco && jp && (G.clave === 'paso' || porLaEspalda(e.yaw, e.pos.x - jp.x, e.pos.z - jp.z))) return dano; // por detrás no lleva nada
   if (fuente !== 'quema') { G.vfx.chispas({ x: e.pos.x, y: e.pos.y + e.modelo.userData.altura * 0.6, z: e.pos.z }, '#ffe0b0', 6); if (G.audio) G.audio.impactoMetal(false); }
   return Math.max(1, Math.round(dano * e.def.coraza));
+}
+// A un avaro se le caen las monedas en `en` ({ x, z }): deja lo que esté haciendo y va a contarlas. false si ahora no puede
+export const CUENTA = 4.4; // s que tarda
+export function distraer(G, e, en) {
+  if (e.muerto || e.invulnerable || e.estado === 'llama' || e.estado === 'cuenta') return false; cortar(G, e); e.ataqueActual = null; e.vuelo = 0; e.monedas = en; e.llego = false; pasar(e, 'cuenta'); return true;
 }
 // Deja a cualquiera sin saber dónde está unos segundos: una campana, un golpe contra la piedra…
 export function marear(G, e) {

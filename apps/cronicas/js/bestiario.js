@@ -50,6 +50,15 @@ export const BESTIAS = {
     especial: { cada: 5, forma: 'cono', alcance: 5.4, dano: 12 } },
   sir_malrec: { nombre: 'Malrec, capitán de la Guardia', ia: 'cuerpo', vida: 400, dano: 14, vel: 1.4, velPersigue: 3.5, aggro: 30, rango: 3.6, radio: 4.2, carga: 1.05, mide: 2.7, ecos: 90, suelta: ['hierro', 4], pesado: true, coraza: 0.4, siervo: 'leonid',
     especial: { cada: 3, forma: 'linea', alcance: 9, ancho: 3, dano: 18 }, jefe: { truco: 'invoca', llama: [0.5], color: '#ffb45a', region: 'Juró no moverse hasta que vinieran a relevarlo' } },
+  // Calallave (natal.js): el Fiador y su gente. flanco: por la espalda le entra todo, aunque lleve coraza (bestias-ia.js)
+  skrit: { nombre: 'Rata de la Caja', ia: 'cuerpo', vida: 46, dano: 9, vel: 1.6, velPersigue: 4.8, aggro: 16, rango: 2.6, radio: 3, carga: 0.78, mide: 1.65, ecos: 10, suelta: ['cuero', 1],
+    especial: { cada: 4, forma: 'cono', alcance: 5.4, dano: 12 } },
+  brack: { nombre: 'Deudor ahogado', ia: 'cuerpo', vida: 60, dano: 11, vel: 1.1, velPersigue: 3.2, aggro: 16, rango: 3, radio: 3.3, carga: 1.05, mide: 2.1, ecos: 12, suelta: ['hierro', 1],
+    especial: { cada: 4, forma: 'circulo', alcance: 4.4, dano: 13 } },
+  demonio_nutria: { nombre: 'Cobradora de la marea', ia: 'cuerpo', vida: 44, dano: 9, vel: 1.8, velPersigue: 5.4, aggro: 18, rango: 2.7, radio: 3, carga: 0.74, mide: 1.45, cuadrupedo: true, ecos: 10, suelta: ['cuero', 1],
+    especial: { cada: 4, forma: 'circulo', alcance: 3.4, dano: 12 } },
+  varn: { nombre: 'Varn, el Fiador', ia: 'cuerpo', vida: 420, dano: 13, vel: 1.4, velPersigue: 3.9, aggro: 30, rango: 3.6, radio: 4.1, carga: 1, mide: 2.75, ecos: 90, suelta: ['hierro', 4], pesado: true, coraza: 0.32, flanco: true, siervo: 'brack',
+    especial: { cada: 3, forma: 'circulo', alcance: 5.4, dano: 17 }, jefe: { truco: 'avaro', llama: [0.5], color: '#5ac8e8', region: 'Todo tiene un precio, y él lo sabe' } },
   // Torrevela: lo que despertó en el lago
   sorrel: { ia: 'cuerpo', vida: 80, dano: 15, vel: 1.6, velPersigue: 5.2, aggro: 18, rango: 2.8, radio: 3.3, carga: 0.8, mide: 2, ecos: 16, suelta: ['eter', 1], manada: 2,
     especial: { cada: 5, forma: 'alli', alcance: 3, dano: 17 } },

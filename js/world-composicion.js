@@ -344,6 +344,14 @@ export const CONJUNTOS = {
       barril(6.4, -2.6), barril(7.5, -2.2), caja(6.6, -4, 12), caja(-2.6, -2.2, 30), banco(-4.5, -3, 0)
     ]
   },
+  fishing_cove: {
+    n: 'Cala de pescadores: embarcadero, barcas a flote y varadas, barriles y farol. Pon pos en la orilla y el frente hacia el agua', radius: 0, members: [
+      { type: 'asset', assetId: 'street_lamp_01' }, obra('pasarela', 16, 3, 6, 90, { width: 2.4 }),
+      { type: 'boat', style: 'furled', left: 8, front: 12, rotation: 12 }, { type: 'boat', style: 'rowboat', left: -1.5, front: 13, rotation: -20, props: { color: 'roja' } },
+      { type: 'boat', style: 'rowboat', left: -8, front: -4, rotation: 160, props: { color: 'verde' } }, { type: 'boat', style: 'rowboat', left: -12.5, front: -3, rotation: 195, props: { color: 'blanca' } },
+      barril(6.4, -2.6), barril(7.5, -2.2), caja(6.6, -4, 12), caja(-3, -4.6, 30)
+    ]
+  },
   ruined_sanctuary: {
     n: 'Santuario en ruinas: círculo de piedras, arcadas y tótems', radius: 24, members: [
       { type: 'stone_circle' },
@@ -363,7 +371,7 @@ export const CONJUNTOS = {
     ]
   }
 };
-const ALIAS_CONJUNTO = { granja: 'farmstead', farm: 'farmstead', plaza: 'market_square', mercado: 'market_square', campamento: 'camp', embarcadero: 'pier', dock: 'pier', santuario: 'ruined_sanctuary', jardin: 'garden_retreat' };
+const ALIAS_CONJUNTO = { granja: 'farmstead', farm: 'farmstead', plaza: 'market_square', mercado: 'market_square', campamento: 'camp', embarcadero: 'pier', dock: 'pier', cala: 'fishing_cove', harbour: 'fishing_cove', harbor: 'fishing_cove', puerto: 'fishing_cove', santuario: 'ruined_sanctuary', jardin: 'garden_retreat' };
 
 /** Definición de un conjunto: los propios del Blueprint (`sets`) tienen prioridad. */
 export function conjunto(kind, propios) {

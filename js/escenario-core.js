@@ -1024,6 +1024,14 @@
       ] },
       NUM('semilla', 'Semilla', 1, 99999, 1)
     ] });
+  // Puerto (js/geo/puerto.js): faro que se enciende al anochecer y barcas que flotan donde hay agua y, en seco, quedan varadas
+  registrarTipo({ id: 'faro', nombre: 'Faro', icono: '🗼', grupo: 'construcciones', props: { alto: 16, franja: 'roja', encendido: true },
+    campos: [NUM('alto', 'Altura (m)', 7, 34, 0.5), { k: 'franja', n: 'Franjas', t: 'sel', op: [['roja', 'Rojas'], ['azul', 'Azules'], ['negra', 'Negras'], ['ninguna', 'Sin franjas']] },
+      { k: 'encendido', n: 'Encendido de noche', t: 'bool' }] });
+  registrarTipo({ id: 'barca', nombre: 'Barca', icono: '⛵', grupo: 'construcciones', props: { estilo: 'remos', color: 'azul', tam: 1, semilla: 1 },
+    campos: [{ k: 'estilo', n: 'Clase', t: 'sel', op: [['remos', 'De remos'], ['vela', 'De vela latina'], ['recogida', 'De vela, recogida']] },
+      { k: 'color', n: 'Pintura', t: 'sel', op: [['azul', 'Azul'], ['roja', 'Roja'], ['verde', 'Verde'], ['blanca', 'Blanca'], ['amarilla', 'Amarilla'], ['madera', 'Sin pintar']] },
+      NUM('tam', 'Tamaño', 0.6, 2, 0.05), NUM('semilla', 'Semilla', 1, 99999, 1)] });
   // ----- Elementos del juego de plataformas (los lee el juego tal cual; ver docs/FORMATO-ESCENARIO.md) -----
   // Trampolín: sólido elíptico de radio (o ancho × fondo) de la base a la base + alto; al pisarlo lanza hasta impulso m
   registrarTipo({ id: 'trampolin', nombre: 'Trampolín', icono: '🍄', grupo: 'juego', props: { radio: 1.4, alto: 0.6, impulso: 6, forma: 'seta' },
@@ -2335,6 +2343,8 @@
       case 'afloramiento': { const c = AFLORAMIENTOS.resolver(p).caja; return Math.max(c[1][0] - c[0][0], c[1][2] - c[0][2]) * 0.5 * (p.tam || 2) * (el.escala || 1); }
       case 'monolito': return ((p.estilo === 'menhir_circulo' ? 7.5 : (p.estilo === 'fuente_antigua' ? 4.4 : 3.2)) * (p.tam || 1.2)) * (el.escala || 1);
       case 'molino': return Math.max((p.radioAspas || 5.6) * 1.15, (p.alto || 12.5) * 0.48) * (el.escala || 1);
+      case 'faro': return 3.6 * Math.sqrt((p.alto || 16) / 16) * (el.escala || 1);
+      case 'barca': return (p.estilo === 'vela' || p.estilo === 'recogida' ? 3.8 : 2.4) * (p.tam || 1) * (el.escala || 1);
       case 'roca': return (p.tam || 3) * (el.escala || 1);
       case 'asset_cc0': return Math.max(0.65, Number(p._radioCol) || ((Number(p.targetHeight) || 1.6) * 0.45)) * (el.escala || 1);
       case 'meta': case 'checkpoint': return (p.ancho || 12) / 2;
@@ -6824,7 +6834,7 @@
     TIPOS_BARRERA, LADOS, largoCamino, enTramo, superficieEn, proyectarEnCamino, caminoEn,
     crearCamino, muestrearCamino, rasante, ajustarTerrenoACamino, materialCamino, distanciaACamino,
     dentroTerrenoPueblo, atravesarPueblo,
-    PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, alturaCalzadaEn,
+    PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, sobreAgua, alturaCalzadaEn,
     enDefensas, esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
     crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES, MAZMORRA,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,

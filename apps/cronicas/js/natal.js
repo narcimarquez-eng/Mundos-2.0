@@ -1,6 +1,6 @@
 // Los pueblos donde nacieron los héroes: su gente, su mazmorra y lo que pasa allí. Datos y reglas (sin Three.js ni DOM), probado en
 // test/natal.test.js. Los pasos de la historia de cada uno están en origenes.js; el mapa, en regiones.js; lo que se ve, en
-// natal-escena.js (el pueblo); lo común a sus mazmorras, en mazmorra-natal.js, y lo de cada una, en raices-escena.js y guardia-escena.js.
+// natal-escena.js (el pueblo); lo común a sus mazmorras, en mazmorra-natal.js, y lo de cada una, en raices-escena.js, guardia-escena.js y caja-escena.js.
 //
 // Un héroe con pueblo empieza en él (ORIGENES[heroe].lugar) y su prólogo se juega allí. Con el prólogo acabado, o con otro héroe, el
 // pueblo está en paz y se puede visitar por su puerta del reino.
@@ -17,6 +17,11 @@ export const NATALES = {
   altaguarda: {
     heroe: 'draconico', de: 'Altaguarda', paz: 'relevo', arca: 'cuerno_guardia', tipos: ['sir_malrec', 'leonid', 'demonio_labrador', 'mordek'],
     mazmorra: { id: 'guardia_baja', nombre: 'La Guardia Baja', lema: 'Nadie ha venido a relevarlos', icono: '🏰', aviso: 'bajo la fortaleza' }
+  },
+  // hora: la del pueblo cuando queda en paz (si no, a la mañana siguiente). Aquí, al anochecer: que se vea el faro
+  calallave: {
+    heroe: 'sombra', de: 'Calallave', paz: 'prendas', arca: 'ganzua', hora: 18.1, tipos: ['varn', 'brack', 'skrit', 'demonio_nutria'],
+    mazmorra: { id: 'caja_honda', nombre: 'La Caja Honda', lema: 'Aquí se guarda lo que nadie puede pagar', icono: '🗝️', aviso: 'en la Cala del Fiador' }
   }
 };
 
@@ -54,6 +59,7 @@ export const centroDe = e => { const r = e.rects[0]; return { x: (r[0] + r[2]) /
 // Las tres salas con campana (o con cadena), en el orden de sus nombres; la sima (donde está la esquirla) y la del jefe
 export const CAMPANAS = ['La campana del alba', 'La campana del mediodía', 'La campana del relevo'];
 export const CADENAS = ['La cadena de la prima', 'La cadena de la modorra', 'La cadena del alba'];
+export const CERROJOS = ['La cerradura de la risa', 'La cerradura de las deudas', 'La cerradura de tu nombre'];
 export const salasToque = plano => plano.espacios.filter(e => e.tipo === 'sala' && !['inicio', 'pozo', 'jefe', 'tesoro'].includes(e.rol)).slice(0, 3);
 export const sima = plano => salaDe(plano, 'pozo');
 export const sala = plano => salaDe(plano, 'jefe');
@@ -61,7 +67,8 @@ export const sala = plano => salaDe(plano, 'jefe');
 // `luego`: quien ronda cuando ya está todo contado; sin él, los de siempre
 const RONDAS = {
   cantalba: { sala: [['sporul', 'dionae'], ['sthenos', 'dionae', 'dionae'], ['sthenos', 'sthenos']], oleada: ['strigor', 'strigor', 'strigor'] },
-  altaguarda: { sala: [['leonid', 'leonid'], ['leonid', 'demonio_labrador', 'leonid'], ['leonid', 'leonid', 'leonid']], luego: [['mordek'], ['mordek', 'mordek'], ['mordek', 'mordek']], oleada: ['leonid', 'leonid', 'leonid'] }
+  altaguarda: { sala: [['leonid', 'leonid'], ['leonid', 'demonio_labrador', 'leonid'], ['leonid', 'leonid', 'leonid']], luego: [['mordek'], ['mordek', 'mordek'], ['mordek', 'mordek']], oleada: ['leonid', 'leonid', 'leonid'] },
+  calallave: { sala: [['skrit', 'skrit'], ['brack', 'skrit', 'brack'], ['demonio_nutria', 'skrit', 'demonio_nutria']], luego: [['skrit'], ['skrit', 'skrit'], ['skrit', 'skrit']], oleada: ['brack', 'demonio_nutria', 'brack'] }
 };
 export const oleada = mapa => RONDAS[mapa].oleada;
 export function poblacion(plano, mapa, hechas = [], paz = false) {
@@ -113,6 +120,34 @@ export const GENTE_ALTAGUARDA = [
   { id: 'brianda', nombre: 'Brianda, tejedora', modelo: 'tejedora', falda: true, casa: { x: -107.4, z: 128.4 }, sitios: [{ x: -110, z: 155, mira: [-124, 150] }, { x: -138, z: 146, mira: [-124, 150] }], pelo: [96, 84, 74], voz: { tono: 172, garganta: 1.08, ritmo: 0.92 }, frases: [
     ['Un tatarabuelo mío subió con los de Vharek. No bajó. Por eso no os miro.', 'Desde la grieta se mueven hasta las estatuas del patio. Lo que faltaba.'],
     ['En el libro estaba su nombre, ¿verdad? Mateo. Dime que estaba.', 'He tejido un paño para cada nombre del libro. Me quedan ocho.'], ['Hemos puesto los nombres en la plaza. Todos. El vuestro también.']] }
+];
+
+// Las huchas de la sala de Varn: al volcar una (de cerca o de un tiro) se vuelve a contar las monedas y da la espalda (bestias-ia.js, distraer).
+// Se vuelve a llenar a los `llena` s
+export const HUCHA = { radio: 0.62, alto: 1.35, llena: 17, delante: 2 };
+
+// ---- La gente de Calallave. frases: con las prendas en la Caja, con las prendas devueltas y cuando la grieta ya se ha cerrado. muda: no se oye ----
+export const GENTE_CALALLAVE = [
+  { id: 'marina', nombre: 'Marina, madre de Zuri', corto: 'Marina', modelo: 'tejedora', falda: true, papel: 'quieto', trasnocha: true, x: -16.6, z: 57.4, mira: [-6, 56], pelo: [30, 28, 29], voz: { tono: 176, garganta: 1.02, ritmo: 0.88 }, muda: p => callado(p, 'calallave'), frases: [
+    ['(Escribe en su pizarra) «Come algo. Estás en los huesos»', '(Escribe) «La puerta está abierta. Aquí siempre lo está»'],
+    ['Se me hace raro oírme. Tenía la voz más grave, creo. O eras tú más pequeña.', 'La próxima vez que robes algo, que sea para la cena.'],
+    ['He hecho una llave para la grieta. No abre nada. Es para que la lleves.', 'Has venido a verme sin que te persiga nadie. Voy a apuntarlo en la pizarra.']] },
+  { id: 'rocio', nombre: 'Rocío, panadera', modelo: 'panadera', falda: true, casa: { x: -67.1, z: -28.2 }, sitios: [{ x: -78, z: -28, mira: [-84, -34] }, { x: -90, z: -26, mira: [-84, -34] }], voz: { tono: 208, garganta: 1.15, ritmo: 1.06 }, frases: [
+    ['Empeñé la risa un invierno, por harina. Creí que no la usaba tanto.', 'Cuéntame algo gracioso. No, déjalo. Es peor.'],
+    ['¡Ay! Ja, ja… Perdona, llevo así desde anoche. ¡Se me ha caído el pan! ¡Ja!', 'Tu madre ha pedido una hogaza. En voz alta. Se ha parado la plaza entera.'],
+    ['Dicen que en el reino vuelven a reírse. Será contagioso.']] },
+  { id: 'telmo', nombre: 'Telmo, farero', modelo: 'carretero', papel: 'quieto', trasnocha: true, x: -112, z: 63.5, mira: [-104, 66], pelo: [176, 172, 164], voz: { tono: 104, garganta: 0.92, ritmo: 0.84 }, frases: [
+    ['Le di la luz del faro por una medicina. Mi mujer vive. Las barcas, no todas.', 'Subo cada noche a limpiar el cristal. Que esté limpio cuando vuelva.'],
+    ['Mírala. Da una vuelta cada quince segundos. Las he contado todas.', 'Han entrado tres barcas que dábamos por perdidas. Preguntaban qué había pasado.'],
+    ['Desde arriba se ve vuestra cumbre. Ya no se confunde con una hoguera.']] },
+  { id: 'celia', nombre: 'Celia, aprendiza de cerrajera', corto: 'Celia', modelo: 'hortelana', falda: true, casa: { x: -102.8, z: -43.6 }, sitios: [{ x: -76, z: -40, mira: [-84, -34] }, { x: -94, z: -36, mira: [-84, -34] }], pelo: [64, 27, 11], voz: { tono: 232, garganta: 1.2, ritmo: 1.12 }, frases: [
+    ['Hacemos las llaves de todo el reino y aquí no se cierra una puerta. ¿Para qué?', 'Marina me enseña con dibujos. Los de los muelles le salen fatal.'],
+    ['¡Me ha reñido! ¡En voz alta! Ha sido precioso.', 'Bajé a ver la Caja. Las cerraduras son buenas. Las hizo tu abuela.'],
+    ['He abierto mi primera cerradura sin llave. Era la mía. Me había quedado fuera.']] },
+  { id: 'gines', nombre: 'Ginés, pescador', modelo: 'mozo', papel: 'quieto', x: -56, z: 73, mira: [-62, 90], voz: { tono: 138, garganta: 0.98 }, frases: [
+    ['Empeñé el nombre de mi barca. La llamo «eh, tú» y no se da por aludida.', 'El Fiador no roba. Presta. Es lo que dice siempre, y nos reíamos. Antes.'],
+    ['¡Golondrina! ¡Se llamaba Golondrina! Esta noche salimos los dos.', 'Encontré mi pagaré en la orilla, mojado. No se leía nada. Qué lástima.'],
+    ['He ido hasta el reino por mar. Llegué el primero y no había nadie. Qué mal cálculo.']] }
 ];
 export const momentoNatal = (p, mapa) => (callado(p, mapa) ? 0 : p.jefeDerrotado ? 2 : 1);
 export const fraseNatal = (h, p, mapa, i = 0) => { const l = (h.frases && h.frases[momentoNatal(p, mapa)]) || []; return l.length ? l[i % l.length] : ''; };

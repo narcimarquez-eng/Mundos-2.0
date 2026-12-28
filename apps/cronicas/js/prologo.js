@@ -1,4 +1,4 @@
-// El prólogo del héroe elegido, en marcha: sus marcas (estelas, huellas, bultos, luces, la esquirla) y sus peleas.
+// El prólogo del héroe elegido, en marcha: sus marcas (estelas, avisos, plumas, luces, la esquirla) y sus peleas.
 // Qué pasa en cada uno y con qué reglas avanza, en origenes.js. G: el juego (ModoAventura).
 import * as THREE from 'three';
 import { ORIGENES, PUERTA, pasoPrologo, marcasVivas, tocarMarca, avanzarPrologo } from './origenes.js';
@@ -11,11 +11,11 @@ export class Prologo {
   // Al empezar, al retomar la partida y tras caer: lo del paso en curso, otra vez en su sitio
   sincronizar() { this._quitarMarcas(); this.vivos.length = 0; this._paso = null; this._t = 0; this._fin = 0; this.acabada = false; this._decorar(); }
 
-  // Lo que hay alrededor mientras dura (tumbas, tiendas): se queda puesto hasta volver a empezar
+  // Lo que hay alrededor mientras dura (las tumbas de Altaguarda): se queda puesto hasta volver a empezar
   _decorar() {
     const G = this.G, p = G.partida, O = p && p.prologo && ORIGENES[p.heroe]; if (O === this._de) return; this._de = O;
     vaciar(this.decorado); this.solidos.length = 0; if (!O) return;
-    for (const [que, x, z, giro] of O.decorado || []) { const g = que === 'tumba' ? estela(giro) : que === 'tienda' ? tienda(giro) : estaca(); g.position.set(x, G.E.alturaEn(G.esc, x, z), z); g.rotation.y = giro; this.decorado.add(g); this.solidos.push([x, z, { tumba: 0.7, tienda: 1.9, estaca: 0.35 }[que]]); }
+    for (const [, x, z, giro] of O.decorado || []) { const g = estela(giro); g.position.set(x, G.E.alturaEn(G.esc, x, z), z); g.rotation.y = giro; this.decorado.add(g); this.solidos.push([x, z, 0.7]); }
   }
 
   _quitarMarcas() {
@@ -87,9 +87,9 @@ export class Prologo {
     else if (x.tipo === 'llegar' && !G.R && Math.hypot(P.x - PUERTA.x, P.z - PUERTA.z) < PUERTA.r && !(G._tPelea > 0)) { avanzarPrologo(p); G.guardar(); }
     this._apartar();
   }
-  // Que nadie atraviese las tumbas ni las tiendas
+  // Que nadie atraviese las tumbas ni los avisos
   _apartar() {
-    const P = this.G.jugador.pos, l = this._paso && this._paso.clase === 'estela' ? this.solidos.concat(this.marcas.map(m => [m.x, m.z, 0.8])) : this.solidos;
+    const P = this.G.jugador.pos, l = this._paso && ['estela', 'aviso'].includes(this._paso.clase) ? this.solidos.concat(this.marcas.map(m => [m.x, m.z, this._paso.clase === 'aviso' ? 0.4 : 0.8])) : this.solidos;
     for (const [x, z, r] of l) { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz); if (d < r && d > 0.01) { P.x = x + dx / d * r; P.z = z + dz / d * r; } }
   }
 
@@ -107,13 +107,6 @@ function estela(s, alta) {
   if (!alta) pieza(g, new THREE.DodecahedronGeometry(0.2, 0), pie, 0.5, 0.08, 0.35, s, s * 3, 0);
   return g;
 }
-// Tienda de campaña orca: pieles sobre tres palos
-function tienda() {
-  const g = new THREE.Group(), piel = mate('#5a4431', { side: THREE.DoubleSide }), palo = mate('#3c2b1c');
-  pieza(g, new THREE.ConeGeometry(2, 2.7, 7, 1, true, 0.5, Math.PI * 2 - 1), piel, 0, 1.35, 0); for (let k = 0; k < 4; k++) pieza(g, new THREE.CylinderGeometry(0.05, 0.07, 3.3, 5), palo, 0, 1.6, 0, 0.62 * Math.cos(k * 1.57 + 0.4), 0, 0.62 * Math.sin(k * 1.57 + 0.4));
-  pieza(g, new THREE.CircleGeometry(1.7, 14), mate('#3a2d20'), 0, 0.06, 0, -Math.PI / 2); return g;
-}
-function estaca() { const g = new THREE.Group(), m = mate('#3c2b1c'); for (let k = 0; k < 4; k++) pieza(g, new THREE.ConeGeometry(0.11, 1.9, 6), m, (k - 1.5) * 0.45, 0.8, 0, 0.45, 0, (k % 2 ? 1 : -1) * 0.12); return g; }
 
 // Aspecto de cada clase de marca: { g, color, brillo, gira, alto, recoge }
 export function malla(clase, color, i) {
@@ -124,16 +117,12 @@ export function malla(clase, color, i) {
     const b = new THREE.Group(); b.position.set(0, 0.02, 0); for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.5 - (k % 2) * 0.16, 0.05, 0.02), luz('#ff9a4a', 1.4)); r.position.set(0, 1.12 - k * 0.2, 0.12); b.add(r); } e.userData.cara.add(b);
     return { g, color: '#ff9a4a', brillo: b };
   }
-  if (clase === 'huella') {
-    const b = new THREE.Group(); // pares de pisadas que se alejan
-    for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.CircleGeometry(0.17, 12).scale(0.75, 1.5, 1), luz('#ffd27a', 1.1, 0.75)); s.rotation.set(-Math.PI / 2, 0, -0.7); s.position.set((k % 2 ? 0.24 : -0.24) + (k - 2.5) * 0.36, 0.1, (k - 2.5) * 0.36); b.add(s); }
-    g.add(b); return { g, color: '#ffd27a', brillo: b };
-  }
-  if (clase === 'bulto') {
-    const w = mate('#6b4a2c'), h = mate('#3a3632', { metalness: 0.5, roughness: 0.6 }); g.rotation.y = i * 1.1;
-    pon(new THREE.BoxGeometry(1, 0.62, 0.7), w, 0, 0.33, 0); pon(new THREE.BoxGeometry(0.62, 0.42, 0.5), w, 0.12, 0.85, 0.05, 0, 0.4, 0); for (const x of [-0.34, 0.34]) pon(new THREE.BoxGeometry(0.08, 0.66, 0.74), h, x, 0.33, 0);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.03), luz('#ffcf6a', 1.6)); b.position.set(0, 0.45, 0.37); g.add(b);
-    return { g, color: '#ffcf6a', brillo: b };
+  if (clase === 'aviso') { // un pagaré clavado en su estaca, con el lacre encendido
+    const w = mate('#5a4430'), q = new THREE.Group(), b = new THREE.Group(); g.rotation.y = i * 0.7 - 0.4; pon(new THREE.BoxGeometry(0.13, 1.7, 0.13), w, 0, 0.8, 0); pon(new THREE.BoxGeometry(0.86, 0.08, 0.1), w, 0, 1.62, 0.02);
+    q.position.set(0, 1.18, 0.1); q.rotation.z = 0.05; g.add(q); const h = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.8, 0.012), mate('#e8dab4', { emissive: '#6a5a38', emissiveIntensity: 0.35 })); h.castShadow = true; q.add(h);
+    for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.46 - (k % 3) * 0.08, 0.022, 0.006), mate('#3a2a20')); r.position.set((k % 3) * -0.03, 0.27 - k * 0.085, 0.01); q.add(r); }
+    b.add(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 14).rotateX(Math.PI / 2).translate(0.14, -0.29, 0.02), luz('#ff5a3a', 1.5)), new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8).translate(0.1, -0.24, 0.05), luz('#ff7a4a', 0.4, 0.3))); q.add(b);
+    return { g, color: '#ff8a5a', brillo: b };
   }
   if (clase === 'pluma') { // clavada en el suelo, algo torcida, con su brillo
     const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(0.17, 0.3, 0.05, 0.86); s.quadraticCurveTo(0, 0.95, -0.04, 0.84); s.quadraticCurveTo(-0.15, 0.32, 0, 0);

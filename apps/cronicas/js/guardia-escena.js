@@ -136,14 +136,14 @@ export class Guardia extends MazmorraNatal {
   _desmontarCosas() { this.cadenas = []; this.lamparas = []; this.firmes = []; super._desmontarCosas(); this.libro = null; }
 }
 
-// ---- Piezas ----
-const metal = (c, o) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.7, roughness: 0.5, emissive: '#1c1a18', emissiveIntensity: 0.6, ...o });
+// ---- Piezas (las usa también caja-escena.js) ----
+export const metal = (c, o) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.7, roughness: 0.5, emissive: '#1c1a18', emissiveIntensity: 0.6, ...o });
 let _brillo = null; // un resplandor suave que mira siempre a la cámara
 const brillo = () => { if (_brillo) return _brillo; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.32)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (_brillo = new THREE.CanvasTexture(c)); };
-const halo = r => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: brillo(), color: '#ffd36a', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(r * 3.4); return s; };
-const malla = (l, m) => { const q = new THREE.Mesh(mergeGeometries(l.map(g => g.index ? g.toNonIndexed() : g)), m); for (const g of l) g.dispose(); q.castShadow = q.receiveShadow = true; return q; };
+export const halo = r => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: brillo(), color: '#ffd36a', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(r * 3.4); return s; };
+export const malla = (l, m) => { const q = new THREE.Mesh(mergeGeometries(l.map(g => g.index ? g.toNonIndexed() : g)), m); for (const g of l) g.dispose(); q.castShadow = q.receiveShadow = true; return q; };
 // Eslabones alternos, del suelo hacia arriba. Cada uno se suelta por separado, así que el material es siempre una copia
-function cadena(largo, m) { const l = []; for (let y = 0.1, k = 0; y < largo; y += 0.2, k++) l.push(new THREE.TorusGeometry(0.085, 0.026, 4, 8).scale(0.8, 1.55, 1).rotateY(k % 2 ? Math.PI / 2 : 0).translate(0, y, 0)); return malla(l, m.clone()); }
+export function cadena(largo, m) { const l = []; for (let y = 0.1, k = 0; y < largo; y += 0.2, k++) l.push(new THREE.TorusGeometry(0.085, 0.026, 4, 8).scale(0.8, 1.55, 1).rotateY(k % 2 ? Math.PI / 2 : 0).translate(0, y, 0)); return malla(l, m.clone()); }
 function argolla(m) { return malla([new THREE.CylinderGeometry(0.34, 0.42, 0.16, 10).translate(0, 0.08, 0), new THREE.TorusGeometry(0.17, 0.045, 6, 14).translate(0, 0.28, 0)], m.clone()); }
 // Barras con punta y travesaños. El origen, abajo en el centro
 function rastrillo(ancho, alto) {

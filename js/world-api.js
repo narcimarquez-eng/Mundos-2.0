@@ -261,6 +261,14 @@ const POI_SPECS = {
     nativeType: 'molino', levelGround: true, baseRadius: 9.5, focalWeight: 94,
     defaults: (seed) => ({ estilo: 'viento', alto: 13, radioAspas: 5.8, velocidad: 1.0, piedraPolyHaven: 'medieval_blocks_05', tejadoPolyHaven: 'roof_slates_02', semilla: seed })
   },
+  lighthouse: {
+    nativeType: 'faro', levelGround: true, baseRadius: 6.5, focalWeight: 93,
+    defaults: () => ({ alto: 16, franja: 'roja', encendido: true })
+  },
+  boat: {
+    nativeType: 'barca', levelGround: false, aquatic: true, prefer: 'offshore', focalWeight: 48,
+    defaults: (seed) => ({ estilo: 'remos', color: 'azul', tam: 1, semilla: seed })
+  },
   waterwheel: {
     nativeType: 'molino', levelGround: true, baseRadius: 8.0, focalWeight: 82,
     defaults: (seed) => ({ estilo: 'noria', alto: 8.5, radioAspas: 4.2, velocidad: 1.0, piedraPolyHaven: 'rustic_stone_wall_02', tejadoPolyHaven: 'wood_planks', semilla: seed })
@@ -426,11 +434,11 @@ const ZONE_ANCHORS = {
 
 const LEVEL_TYPES_NATIVE = new Set([
   'monolito', 'ruina', 'portal_magico', 'molino', 'puerta_monumental',
-  'casa_pueblo', 'hoguera', 'cofre_tesoro', 'inicio'
+  'casa_pueblo', 'hoguera', 'cofre_tesoro', 'inicio', 'faro'
 ]);
-const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada', 'construccion']);
+const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada', 'construccion', 'barca']);
 const FLOATING_OK_NATIVE = new Set(['fauna', 'animales', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
-const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'animales', 'roca', 'arbol', 'camara', 'viento', 'afloramiento', 'construccion']);
+const SLOPE_OK_NATIVE = new Set(['cascada', 'cueva', 'arco_roca', 'bosque', 'plantio', 'fauna', 'animales', 'roca', 'arbol', 'camara', 'viento', 'afloramiento', 'construccion', 'barca']);
 
 const UI_HIDE_SELECTORS = [
   '#barra', '#herramientas', '#panel', '#estado', '#modos-transform',
@@ -2178,7 +2186,7 @@ function checkDirectSunlightOnCenter(E, esc, escena) {
 
 // --- Esquema JSON autodescriptivo para agentes IA ---
 const TIPOS_BP = [
-  'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel', 'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
+  'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel', 'lighthouse', 'boat', 'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
   'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'dungeon', 'bridge', 'crystals', 'lava_vent', 'wildlife', 'asset', 'set', 'spawn'
 ];
 const NATIVOS_JUEGO = new Set(['trampolin', 'geiser', 'tirolina', 'potenciador', 'checkpoint', 'meta', 'moneda', 'gema', 'peligro', 'cartel', 'luz', 'antorcha', 'roca', 'rocas', 'riscos', 'trigger', 'zona', 'enemigo']);

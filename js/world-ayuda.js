@@ -9,7 +9,7 @@ export const ALIAS = {
   pool: 'poza', size: 'tam', color: 'color', open: 'abierta', torches: 'antorchas', smoke: 'humo', count: 'cantidad', shadows: 'sombras',
   maturity: 'madurez', wind: 'viento', orientation: 'orientacion', roadGates: 'puertasCaminos',
   undergrowth: 'sotobosque', undergrowthDensity: 'densidadSoto', treeSize: 'tamano', minHeight: 'altoMin', maxHeight: 'altoMax',
-  variation: 'variacion', model: 'modelo', shape: 'forma', roof: 'tejado', wood: 'madera', loot: 'botin'
+  variation: 'variacion', model: 'modelo', shape: 'forma', roof: 'tejado', wood: 'madera', loot: 'botin', stripes: 'franja', lit: 'encendido'
 };
 const INGLES = {}; for (const [en, es] of Object.entries(ALIAS)) if (!INGLES[es]) INGLES[es] = en;
 
@@ -27,7 +27,7 @@ const VALORES = {
   natural: 'natural', grass: 'hierba', tall_grass: 'hierbaAlta', flowers: 'flores', meadow: 'prado', none: 'nada ninguna ninguno', granite: 'granito', grey: 'gris', gray: 'gris', mossy: 'musgo', stratified: 'estratos', limestone: 'estratos caliza',
   sandstone: 'ocre arenisca', ochre: 'ocre', dark: 'oscura', slate: 'oscura', basalt: 'oscura', snowy: 'nevada', mixed_stone: 'mezcla', varied: 'variada', boulder: 'canto', slab: 'losa', block: 'bloque', needle: 'aguja', split: 'partida',
   half_timbered: 'casa_entramado', timber_frame: 'casa_entramado', cabin: 'cabana', log_cabin: 'madera_cabana', rustic: 'casa_rustica', two_story: 'casa_dos_plantas', andalusian: 'casa_andaluza_5v', hut: 'madera_choza', workshop: 'madera_taller',
-  stone_house: 'piedra_aldeana', manor: 'piedra_senorial', tower_house: 'piedra_torre', organic: 'organica', crystal: 'cristalina', clear: 'cristalina', foamy: 'espumosa', turquoise: 'turquesa', thermal: 'termal', ice: 'hielo', lava: 'lava'
+  stone_house: 'piedra_aldeana', manor: 'piedra_senorial', tower_house: 'piedra_torre', organic: 'organica', crystal: 'cristalina', clear: 'cristalina', foamy: 'espumosa', rowboat: 'remos', rowing: 'remos', dinghy: 'remos', sailboat: 'vela', sailing: 'vela', furled: 'recogida', moored: 'recogida', blue: 'azul', red: 'roja', green: 'verde', white: 'blanca', yellow: 'amarilla', black: 'negra', unpainted: 'madera', turquoise: 'turquesa', thermal: 'termal', ice: 'hielo', lava: 'lava'
 };
 const norma = v => String(v).trim().toLowerCase().replace(/[\s-]+/g, '_').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const opciones = c => (c.op || []).map(o => Array.isArray(o) ? o[0] : o);
@@ -47,7 +47,7 @@ export function propsDirectas(E, tipo, dePueblo) {
 
 // Corrige en `props` los valores que el motor no conoce: traduce los que están en inglés y, si no hay forma, deja el de
 // `base` y lo cuenta. Devuelve los avisos
-const VALIDAR = new Set(['especie', 'estilo', 'piedra', 'forma', 'sotobosque', 'modelo', 'color', 'botin', 'modoApertura', 'roca', 'estiloAgua', 'suelo', 'columnas']);
+const VALIDAR = new Set(['especie', 'estilo', 'piedra', 'forma', 'sotobosque', 'modelo', 'color', 'botin', 'modoApertura', 'roca', 'estiloAgua', 'suelo', 'columnas', 'franja']);
 export function corregirValores(E, tipo, props, base, quien) {
   const avisos = [];
   for (const c of campos(E, tipo)) {

@@ -50,7 +50,7 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 **Directo a la Fragua Honda (el volcán):** `apps/cronicas/?volcan`, igual.
 
-**Directo a los pueblos natales, desde el principio de su historia:** `apps/cronicas/?cantalba` (Aelis) y `apps/cronicas/?altaguarda` (Darian).
+**Directo a los pueblos natales, desde el principio de su historia:** `apps/cronicas/?cantalba` (Aelis), `apps/cronicas/?altaguarda` (Darian) y `apps/cronicas/?calallave` (Zuri).
 
 **Directo al Corro de los Doce (el examen del grado SR):** `apps/cronicas/?corro`, igual.
 
@@ -96,7 +96,7 @@ Al empezar una partida se elige entre los cuatro héroes que se ponen las armadu
 |---|---|---|---|
 | Darian, de Altaguarda | Yunque | Espada (y mandoble, con las armaduras de grado A y SR) | Golpes equilibrados y +10 de vida. Con mandoble: +40 %, 0,8 m más de alcance y el tercer golpe quema; un 18 % más lento y cansa un 25 % más |
 | Aelis, del Bosque | Halcón | Arco | El ataque normal dispara flechas (−30 % de daño, con la runa de la herrería y ayuda de puntería); −15 de vida. De cerca sigue cortando flechas y devolviendo orbes |
-| Zuri, del Bastión | Halcón | Hojas gemelas | Un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
+| Zuri, de Calallave | Halcón | Hojas gemelas | Un 40 % más rápida y ×1,8 por la espalda; cada tajo −28 %, −10 de vida |
 | Lyra, de la Vega | Velo | Bastón | La Lanza Arcana (+10 %) salta a otros 2 enemigos, con un 30 % menos en cada salto; −10 de vida y golpes −15 % |
 
 **Empiezan con ropa humilde** (`ROPA` en `js/armaduras.js`): camisa remendada, ropa de caza, chaleco viejo o vestido de telar, y un arma sencilla. Todo lo que dan los gremios
@@ -231,14 +231,14 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 
 ## Las cuatro historias (`js/origenes.js`, `js/prologo.js`, `js/companeros.js`)
 
-Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable. Los de Zuri y Lyra pasan en el reino y duran
-dos o tres minutos:
+Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable. Los de Aelis, Darian y Zuri pasan en su
+pueblo, con su mazmorra (unos diez minutos); el de Lyra, en el reino, y dura dos o tres:
 
 | Héroe | Prólogo | Dónde empieza | Qué hace |
 |---|---|---|---|
 | Darian | La última guardia | Altaguarda, su pueblo, en otro mapa | Subir a la fortaleza, relevar a la guardia de Vharek en una mazmorra, y cruzar al reino (ver abajo) |
 | Aelis | El bosque callado | Cantalba, su pueblo, en otro mapa | Buscar a los pájaros y a Ivo en una mazmorra, y cruzar al reino (unos diez minutos; ver abajo) |
-| Zuri | El último encargo | Un campamento orco, al oeste de la Ciudadela | Salir de una emboscada por la espalda y registrar los bultos |
+| Zuri | La deuda | Calallave, su pueblo, en otro mapa | Saldar la deuda con el Fiador, forzar su caja fuerte y cruzar al reino (ver abajo) |
 | Lyra | El color que falta | Vega de Levante | Recoger tres colores y defenderlos de los acólitos |
 
 Los cuatro encuentran una **esquirla** del Sello Mayor y la siguen hasta la Ciudadela. Ahí empieza el capítulo I, que es el mismo para todos.
@@ -288,6 +288,26 @@ gárgolas del patio y baja a **La Guardia Baja**: la guarnición sigue en su pue
 El arco del reino está en la Linde del Sur. Con el relevo hecho solo rondan gárgolas, y quedan cinco cofres y el *Cuerno de la Guardia* (+15 de
 vida). Las partidas de Darian de antes siguen en el reino. El mapa es `mundo/altaguarda.blueprint.json` y el plano,
 `mundo/guardia-baja.plano.json` (`herramientas/guardia/plano.mjs --nueva`; tampoco se rehace sin querer).
+
+### Calallave, el pueblo de Zuri (`js/caja-escena.js`, `js/cerradura.js`)
+
+Un pueblo blanco junto al mar donde se hacen todas las llaves del reino y nadie cierra una puerta. Bajo la cala vive **Varn, el Fiador**, un
+prestamista que no quiere monedas: se queda en prenda la risa de la panadera, la luz del faro o la voz de Marina, la madre de Zuri, que desde
+entonces escribe en una pizarra (`muda` en su ficha: no se la oye). Zuri robó para los orcos por pagarle. Lee los avisos de embargo, sorprende
+por la espalda a las dos cobradoras de la cala y baja a **La Caja Honda**.
+
+1. **Tres cerraduras** cierran la caja fuerte. Se fuerzan con ganzúa: una aguja da vueltas y hay que pulsar cuando pasa por el hueco, tres
+   veces, cada una más deprisa (`GANZUA`). Los vigilantes duermen de pie al lado; el segundo fallo los despierta. También se les puede
+   atacar dormidos. Moverse o recibir un golpe suelta la ganzúa.
+2. **La esquirla**, envuelta en el contrato con el que Gromak pagó que Zuri no volviera. Al cogerla se aprende su primera habilidad.
+3. **Varn.** De frente solo le entra un tercio del daño; por la espalda, todo (`flanco` en el bestiario). Es avaro: si se vuelca una de sus
+   cuatro huchas (al lado o de un tiro), va a contar las monedas y da la espalda unos cuatro segundos (`distraer` en `bestias-ia.js`). A media
+   vida llama a los deudores ahogados.
+4. **El arca de las prendas** devuelve al pueblo lo suyo: anochece, el faro se enciende y Marina habla.
+
+El arco del reino está al oeste, al pie del Bastión. Con la deuda saldada solo quedan ratas, cinco cofres y la *Ganzúa de Marina* (+15 de
+esencia). Las partidas de Zuri de antes siguen en el reino. El mapa es `mundo/calallave.blueprint.json` y el plano,
+`mundo/caja-honda.plano.json` (`herramientas/caja/plano.mjs --nueva`; tampoco se rehace sin querer).
 
 ### Cómo están hechos, y cómo añadir otro
 
@@ -660,7 +680,8 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `ayuda.js` | Qué hace cada botón y cada habilidad, con sus números (`test/ayuda.test.js`) |
 | `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
-| `natal.js`, `natal-escena.js`, `mazmorra-natal.js`, `raices-escena.js`, `guardia-escena.js` | Los pueblos natales: reglas (lógica pura), su mapa, y sus mazmorras (lo común, la de Cantalba y la de Altaguarda) |
+| `natal.js`, `natal-escena.js`, `mazmorra-natal.js`, `raices-escena.js`, `guardia-escena.js`, `caja-escena.js` | Los pueblos natales: reglas (lógica pura), su mapa, y sus mazmorras (lo común, la de Cantalba, la de Altaguarda y la de Calallave) |
+| `cerradura.js` | Abrir una cerradura con ganzúa: reglas y el aro que se dibuja en pantalla |
 | `mazmorra-escena.js` | Clase `Mazmorra`: lo común a las mazmorras del juego. La usan la Cripta y Las Raíces Hondas |
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |
 | `modelos.js` | Carga los `.glb` animados de `modelos/` y reproduce sus clips (Idle, Walk, Run, Attack, Pounce, ElementalShot, Hit, Death) sincronizando el impacto con el telegrafiado. Si un modelo falta, el enemigo usa su versión procedural |

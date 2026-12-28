@@ -6,7 +6,7 @@ const json = f => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'mundo',
 test('la historia de Aelis: del pueblo a la mazmorra, y de allí al reino', async () => {
   const O = await js('origenes.js'), N = await js('natal.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js'), { cambiarMundo, MAPAS } = await js('regiones.js'), pasos = O.ORIGENES.arquera.pasos;
   assert.deepStrictEqual(pasos.map(x => x.tipo), ['habla', 'marcas', 'pelea', 'bajar', 'campanas', 'esquirla', 'pelea', 'jefe', 'rescate', 'habla', 'puerta', 'llegar']);
-  let p = crearPartida('arquera'); assert.strictEqual(p.lugar, 'cantalba'); assert.deepStrictEqual(O.inicioPrologo(p), O.ORIGENES.arquera.inicio); assert.strictEqual(crearPartida('sombra').lugar, 'reino'); assert.strictEqual(crearPartida().lugar, 'reino');
+  let p = crearPartida('arquera'); assert.strictEqual(p.lugar, 'cantalba'); assert.deepStrictEqual(O.inicioPrologo(p), O.ORIGENES.arquera.inicio); assert.strictEqual(crearPartida('vitral').lugar, 'reino'); assert.strictEqual(crearPartida().lugar, 'reino');
   const vuelve = MAPAS.cantalba.puertas[0], i = t => pasos.findIndex(x => x.tipo === t);
   for (let k = 0; k < pasos.length - 1; k++) {
     p = deserializarPartida(serializarPartida(p)); assert.strictEqual(p.prologo.paso, k); assert.strictEqual(p.lugar, 'cantalba');
@@ -26,8 +26,8 @@ test('las partidas de Aelis de antes siguen donde estaban', async () => {
 });
 
 test('la puerta del reino: para quien nació en Cantalba, o si ya va con el grupo', async () => {
-  const { MAPAS } = await js('regiones.js'), { crearPartida } = await js('estado.js'), q = MAPAS.reino.puertas.find(d => d.a === 'cantalba'), p = crearPartida('sombra'); p.prologo = null;
-  assert.ok(!q.abierta(p)); assert.ok(q.dormida); const a = crearPartida('arquera'); a.lugar = 'reino'; assert.ok(q.abierta(a)); const l = crearPartida('sombra'); l.prologo = null; l.libre = true; assert.ok(q.abierta(l));
+  const { MAPAS } = await js('regiones.js'), { crearPartida } = await js('estado.js'), q = MAPAS.reino.puertas.find(d => d.a === 'cantalba'), p = crearPartida('vitral'); p.prologo = null;
+  assert.ok(!q.abierta(p)); assert.ok(q.dormida); const a = crearPartida('arquera'); a.lugar = 'reino'; assert.ok(q.abierta(a)); const l = crearPartida('vitral'); l.prologo = null; l.libre = true; assert.ok(q.abierta(l));
 });
 
 test('Las Raíces Hondas: el plano tiene lo que cuenta la historia y se recorre entero', async () => {
@@ -65,7 +65,7 @@ test('la historia de Darian: del pueblo a la guardia, y de allí al reino', asyn
   }
   assert.ok(O.cruzaPrologo(p, 'reino')); assert.ok(cambiarMundo(p, 'reino', { x: 258, z: 196 })); assert.strictEqual(O.pasoPrologo(p).tipo, 'llegar'); assert.strictEqual(O.escenaPrologo(p), O.ORIGENES.draconico.llegaEscena); assert.ok(!O.cruzaPrologo(p, 'cantalba'), 'a casa de Aelis, más adelante');
   const v = crearPartida('draconico'); v.lugar = 'reino'; v.prologo = { paso: 1, hechas: [0] }; delete v.natal; const w = deserializarPartida(serializarPartida(v)); assert.strictEqual(O.pasoPrologo(w).tipo, 'llegar', 'las de antes siguen desde la Linde'); assert.strictEqual(w.lugar, 'reino'); assert.ok(w.natal.altaguarda);
-  const q = MAPAS.reino.puertas.find(d => d.a === 'altaguarda'), z = crearPartida('sombra'); z.prologo = null; assert.ok(!q.abierta(z)); assert.ok(q.abierta(w)); for (const d of MAPAS.reino.puertas) assert.ok(json('cronicas-umbral-roto.blueprint.json').pois.some(o => o.id === d.poi), d.poi);
+  const q = MAPAS.reino.puertas.find(d => d.a === 'altaguarda'), z = crearPartida('vitral'); z.prologo = null; assert.ok(!q.abierta(z)); assert.ok(q.abierta(w)); for (const d of MAPAS.reino.puertas) assert.ok(json('cronicas-umbral-roto.blueprint.json').pois.some(o => o.id === d.poi), d.poi);
 });
 
 test('La Guardia Baja: cadenas, formación, lámparas y libro caben, y todo se alcanza', async () => {
@@ -84,4 +84,43 @@ test('la gente de Altaguarda tiene algo que decir en cada momento, y nadie se ll
   const N = await js('natal.js'), { crearPartida } = await js('estado.js'), p = crearPartida('draconico'), otros = [...N.GENTE_CANTALBA, ...(await js('valle.js')).GENTE_VALLE, ...(await js('nieve.js')).GENTE_NIEVE, ...(await js('desierto.js')).GENTE_DESIERTO, ...(await js('volcan.js')).GENTE_VOLCAN, ...(await js('ciudadanos.js')).CIUDADANOS].map(h => h.id);
   for (const h of N.GENTE_ALTAGUARDA) { assert.ok(!otros.includes(h.id), h.id); assert.strictEqual(h.frases.length, 3); for (const t of h.frases.flat()) assert.ok(t.length <= 90, t); assert.ok(h.frases.every(l => l.length)); assert.ok(h.voz); }
   assert.strictEqual(N.momentoNatal(p, 'altaguarda'), 0); assert.strictEqual(N.momentoNatal(p, 'cantalba'), 1, 'en Cantalba, para Darian, ya cantan'); p.prologo = null; assert.strictEqual(N.momentoNatal(p, 'altaguarda'), 1);
+});
+
+test('la historia de Zuri: del embarcadero a la caja fuerte, y de allí al reino', async () => {
+  const O = await js('origenes.js'), N = await js('natal.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js'), { cambiarMundo, MAPAS } = await js('regiones.js'), pasos = O.ORIGENES.sombra.pasos, i = t => pasos.findIndex(x => x.tipo === t);
+  assert.deepStrictEqual(pasos.map(x => x.tipo), ['habla', 'marcas', 'pelea', 'bajar', 'cerrojos', 'esquirla', 'pelea', 'jefe', 'prendas', 'habla', 'puerta', 'llegar']);
+  let p = crearPartida('sombra'); assert.strictEqual(p.lugar, 'calallave'); const vuelve = MAPAS.calallave.puertas[0], marina = N.GENTE_CALALLAVE[0];
+  for (let k = 0; k < pasos.length - 1; k++) {
+    p = deserializarPartida(serializarPartida(p)); assert.strictEqual(p.prologo.paso, k); assert.strictEqual(vuelve.abierta(p), pasos[k].tipo === 'puerta'); assert.strictEqual(N.bocaAbierta(p, 'calallave'), k >= i('bajar')); assert.strictEqual(N.callado(p, 'calallave'), k <= i('prendas')); assert.strictEqual(marina.muda(p), k <= i('prendas'), 'Marina recupera la voz'); assert.strictEqual(O.aprendidas(p), k > i('esquirla') ? 1 : 0);
+    if (pasos[k].tipo === 'puerta') break; const n = O.CUANTAS(pasos[k]); if (n) { assert.strictEqual(pasos[k].dichos ? pasos[k].dichos.length : n, n); for (let q = 0; q < n; q++) O.tocarMarca(p, q); } else O.avanzarPrologo(p);
+  }
+  assert.ok(O.cruzaPrologo(p, 'reino')); assert.ok(cambiarMundo(p, 'reino', { x: -111, z: -49.5 })); assert.strictEqual(O.pasoPrologo(p).tipo, 'llegar'); assert.strictEqual(O.escenaPrologo(p), O.ORIGENES.sombra.llegaEscena); assert.ok(!O.cruzaPrologo(p, 'altaguarda'));
+  const v = crearPartida('sombra'); v.lugar = 'reino'; v.prologo = { paso: 1, hechas: [0] }; delete v.natal; const w = deserializarPartida(serializarPartida(v)); assert.strictEqual(O.pasoPrologo(w).tipo, 'llegar', 'las de antes siguen desde el reino'); assert.strictEqual(w.lugar, 'reino'); assert.ok(w.natal.calallave);
+  const q = MAPAS.reino.puertas.find(d => d.a === 'calallave'), z = crearPartida('vitral'); z.prologo = null; assert.ok(!q.abierta(z)); assert.ok(q.abierta(w));
+});
+
+test('la cerradura: se abre a la tercera, cada vez más deprisa, y a la segunda se oye', async () => {
+  const C = await js('cerradura.js'), hasta = c => { for (let k = 0; k < 2000 && C.desvio(c.a, c.hueco) > 0.1; k++) C.girar(c, 1 / 60); assert.ok(C.desvio(c.a, c.hueco) <= 0.1, 'la aguja pasa por el hueco'); }; assert.ok(Math.abs(C.desvio(6.2, 0.1) - 0.1832) < 0.01);
+  for (const r of [0, 0.5, 0.999]) {
+    const c = C.cerraduraNueva(() => r); assert.strictEqual(C.empujar(c), 'falla'); assert.ok(!C.despierta(c)); hasta(c); assert.strictEqual(C.empujar(c, () => r), 'bien'); const d = c.dir;
+    assert.strictEqual(C.empujar(c), 'falla', 'el hueco se ha movido'); assert.ok(C.despierta(c)); assert.strictEqual(c.k, 1, 'lo ganado no se pierde'); hasta(c); assert.strictEqual(C.empujar(c, () => r), 'bien'); assert.strictEqual(c.dir, -d); hasta(c); assert.strictEqual(C.empujar(c), 'abierta');
+  }
+  for (let k = 0; k < 3; k++) assert.ok(C.GANZUA.ancho[k] / C.GANZUA.vel[k] > 0.24, 'da tiempo a pulsar'); assert.ok(C.GANZUA.vel[2] > C.GANZUA.vel[0]);
+});
+
+test('La Caja Honda: cerraduras, huchas y arca caben, y todo se alcanza', async () => {
+  const N = await js('natal.js'), P = json('caja-honda.plano.json'), { Rejilla } = await motor('mazmorras/rejilla.js'), { BESTIAS } = await js('bestiario.js'), { SUELTA } = await js('arsenal.js'), R = new Rejilla(P);
+  const c = N.salasToque(P), s = N.sima(P), j = N.sala(P), en = q => ({ x: q.x, y: q.y || 0, z: q.z }), va = q => R.ruta(en(P.puntos.inicio), en(q), { abrePuertas: () => true }); assert.strictEqual(c.length, 3); assert.strictEqual(N.CERROJOS.length, 3);
+  for (const e of [...c, s, j]) assert.ok(va(N.centroDe(e)), 'se llega a la sala ' + e.id); for (const q of P.puntos.cofres) assert.ok(va(q), 'se llega al cofre ' + q.id);
+  assert.strictEqual(P.puntos.cofres.length, 5); assert.strictEqual(P.puntos.cofres.filter(q => q.rico).length, 1); assert.strictEqual(P.puntos.cofres.filter(q => q.llave).length, 1);
+  const m = N.centroDe(s), u = R.suelo(m.x, 0, m.z); assert.ok(u && Math.abs(u.altura) < 0.05, 'la caja está sobre suelo firme'); assert.ok(P.puntos.cofres.every(q => Math.hypot(q.x - m.x, q.z - m.z) > 4));
+  const todos = N.poblacion(P, 'calallave'), luego = N.poblacion(P, 'calallave', [], true); assert.ok(todos.length >= 7 && !N.poblacion(P, 'calallave', [0, 1, 2]).length); assert.ok(luego.length && luego.every(q => q.tipo === 'skrit'), 'saldada la deuda, solo quedan ratas');
+  for (const t of [...N.NATALES.calallave.tipos, ...N.oleada('calallave'), ...todos.map(q => q.tipo)]) { assert.ok(BESTIAS[t], t); assert.ok(SUELTA[t], t); } const v = BESTIAS.varn; assert.ok(v.coraza < 0.5 && v.flanco && v.jefe.truco === 'avaro' && BESTIAS[v.siervo]);
+  const pois = json('calallave.blueprint.json').pois; assert.strictEqual(pois.find(q => q.id === N.NATALES.calallave.mazmorra.id).type, 'dungeon'); assert.ok(pois.some(q => q.type === 'lighthouse'));
+});
+
+test('la gente de Calallave tiene algo que decir en cada momento, y nadie se llama como otro', async () => {
+  const N = await js('natal.js'), otros = [...N.GENTE_CANTALBA, ...N.GENTE_ALTAGUARDA, ...(await js('valle.js')).GENTE_VALLE, ...(await js('nieve.js')).GENTE_NIEVE, ...(await js('desierto.js')).GENTE_DESIERTO, ...(await js('volcan.js')).GENTE_VOLCAN, ...(await js('ciudadanos.js')).CIUDADANOS].map(h => h.id);
+  for (const h of N.GENTE_CALALLAVE) { assert.ok(!otros.includes(h.id), h.id); assert.strictEqual(h.frases.length, 3); for (const t of h.frases.flat()) assert.ok(t.length <= 90, t); assert.ok(h.frases.every(l => l.length)); assert.ok(h.voz); }
+  const { crearEstadoJugador } = await js('estado.js'); assert.strictEqual(N.abrirCofreNatal(N.natalNuevo().calallave, { id: 'c2', rico: true }, 'calallave').reliquia, 'ganzua'); assert.strictEqual(crearEstadoJugador({ reliquias: ['ganzua'] }).esenciaMax, crearEstadoJugador({}).esenciaMax + 15);
 });

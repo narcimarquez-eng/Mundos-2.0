@@ -497,6 +497,21 @@
       }
     },
     {
+      "id": "puerta_calallave",
+      "type": "portal",
+      "exact": true,
+      "pos": {
+        "x": -116,
+        "z": -52
+      },
+      "scale": 0.9,
+      "rotation": 60,
+      "color": "#5ac8e8",
+      "props": {
+        "style": "arcano"
+      }
+    },
+    {
       "id": "puerta_gremios",
       "type": "portal",
       "exact": true,

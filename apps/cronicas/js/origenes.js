@@ -16,7 +16,7 @@ export const NOMBRE = { draconico: 'Darian', arquera: 'Aelis', sombra: 'Zuri', v
 export const VOZ_HEROE = { draconico: { tono: 108, ritmo: 0.95 }, arquera: { tono: 208, garganta: 1.16 }, sombra: { tono: 186, garganta: 1.12, ritmo: 1.12 }, vitral: { tono: 226, garganta: 1.18, ritmo: 0.94 } };
 
 // Pasos del prólogo: marcas (sitios que se tocan), pelea (enemigos: [tipo, dx, dz, modelo] alrededor de `en`), esquirla y llegar.
-// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas o cadenas, jefe, rescate o relevo, y puerta (al reino).
+// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas o cadenas, cerrojos, jefe, rescate, relevo o prendas, y puerta (al reino).
 // Los planos con `en` se encuadran donde esté ese héroe, o ese vecino (encuadre); con `quien`, habla él
 const GOLPEA = 'Defiéndete con tu nueva habilidad: ';
 export const PUERTA = { x: 1, z: 212, r: 17 };
@@ -132,33 +132,56 @@ export const ORIGENES = {
     dichos: ['Demasiada piedra y pocos árboles. Pero las golondrinas de la torre son simpáticas.', 'El viento de la cumbre huele a tormenta parada. No me gusta.', 'Una flecha por cada uno de los Doce. Las he dejado en la puerta de la cripta.', '¿Los oyes? Esta mañana me han despertado ellos.']
   },
   sombra: {
-    titulo: 'El último encargo', hora: 17.6, inicio: { x: -114, z: -51, yaw: 1.0 },
-    resumen: 'Ladrona a sueldo de los orcos, hasta que le tocó cobrar. Empieza en una emboscada, al pie del Bastión.',
-    intro: 'Zuri ha robado mapas, llaves y secretos para los orcos del Bastión. Hoy venía a cobrar el último encargo.',
+    // Con pueblo propio (natal.js): su historia pasa en Calallave y en La Caja Honda (caja-escena.js)
+    titulo: 'La deuda', hora: 17.6, lugar: 'calallave', inicio: { x: -5, z: 55.5, yaw: -1.4 }, llega: { x: -111, z: -49.5, yaw: 1.05 }, despeja: [[-114, -51], [-96, -40], [-84, -34], [-66, -22]],
+    resumen: 'Nació en Calallave, donde se hacen las llaves de todo el reino. Empieza en casa, con una deuda que vence esta noche.',
+    intro: 'En Calallave se hacen las llaves de todo el reino, y nadie cierra una puerta. Pero bajo la cala vive un prestamista que no quiere monedas.',
     pasos: [
-      { tipo: 'pelea', texto: 'Una trampa: acércate por la espalda y acaba con los centinelas', dicho: 'No te han visto. Por la espalda, tus dagas hacen mucho más daño', sigilo: true, en: [-96, -38], enemigos: [['centinela', 0, 0, 'orco'], ['centinela', 7, 6, 'orco']] },
-      { tipo: 'marcas', clase: 'bulto', icono: '📦', accion: 'Registrar', texto: 'Registra lo que guardaban', sitios: [[-88, -32], [-81, -39], [-93, -46]],
-        dichos: ['Mapas de la Ciudadela, con las casas marcadas una a una', 'Cadenas. Muchas más de las que hacen falta para un preso', 'Tu contrato. Por detrás, en orco: «que no vuelva»'] },
-      { tipo: 'esquirla', icono: '✧', accion: 'Llevártela otra vez', texto: 'Lo que robaste para Gromak sigue aquí', sitios: [[-85, -45]] },
-      { tipo: 'pelea', texto: GOLPEA, usa: true, dicho: '¡La alarma! Ábrete paso', en: [-82, -36], enemigos: [['centinela', 8, 5, 'orco'], ['centinela', 10, 0, 'orco'], ['centinela', 8, -5, 'orco']] },
+      { tipo: 'habla', a: 'marina', icono: '🗝️', texto: 'Habla con Marina, tu madre', escena: [
+        { en: 'marina', cuadro: 'cara', texto: 'Marina no dijo nada. Empeñó la voz hace un año, por una deuda que no era suya. Era de Zuri.' },
+        { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«He robado para los orcos un año entero, madre. Con esto pagamos. Mañana hablas».' },
+        { en: 'marina', cuadro: 'perfil', texto: 'En la pizarra, con letra apretada: «Ha subido el interés. Lee los avisos. Está el pueblo entero».' }] },
+      { tipo: 'marcas', clase: 'aviso', icono: '📜', accion: 'Leer el aviso', texto: 'Lee los avisos que ha clavado el Fiador', sitios: [[-72, 48], [-84, -16], [-18, 66], [73, 71]],
+        dichos: ['«Telmo, farero. Prenda: la luz del faro. Vencida. No se devuelve»', '«Rocío, panadera. Prenda: su risa. Vencida. No se devuelve»', '«Marina, cerrajera. Prenda: su voz. Interés: la casa. Vence esta noche»', '«Ginés, pescador. Prenda: el nombre de su barca. Vencida. No se devuelve»'] },
+      { tipo: 'pelea', texto: 'Las cobradoras vigilan la cala: acércate por la espalda', dicho: 'No te han visto. Por la espalda, tus dagas hacen mucho más daño', sigilo: true, en: [186, 66], enemigos: [['demonio_nutria', 0, 0], ['demonio_nutria', 9, 5]] },
+      { tipo: 'bajar', icono: '🗝️', texto: 'Entra en La Caja Honda, la cueva del Fiador' },
+      { tipo: 'cerrojos', dentro: true, n: 3, icono: '🔒', texto: 'Abre las tres cerraduras de la caja fuerte',
+        dichos: ['Frascos con nombre, hasta el techo. En uno, muy bajito, alguien se ríe', 'El pagaré de Gromak, tachado: «Pagado con una esquirla y un encargo»', 'El encargo eres tú. Tu contrato, por detrás, en orco: «que no vuelva»'] },
+      { tipo: 'esquirla', dentro: true, icono: '✧', texto: 'Llévate lo que guardaba la caja fuerte' },
+      { tipo: 'pelea', dentro: true, usa: true, texto: GOLPEA },
+      { tipo: 'jefe', dentro: true, icono: '⚔', texto: 'Dile al Fiador que no vas a pagar' },
+      { tipo: 'prendas', dentro: true, icono: '🏺', texto: 'Abre el arca de las prendas', escena: [
+        { en: 'sombra', cuadro: 'espalda', texto: 'No había oro. Había una risa, un perfume de verano, el nombre de un barco. Todo lo que aquí se dio por perdido.' },
+        { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Toda la vida abriendo cosas para otros. Esta la abro para mi casa».' },
+        { en: 'sombra', cuadro: 'lejos', texto: 'Quitó la tapa y se apartó. Salieron todas a la vez, hacia arriba, cada una por su camino.' }] },
+      { tipo: 'habla', a: 'marina', icono: '🗝️', texto: 'Vuelve con tu madre', escena: [
+        { en: 'marina', cuadro: 'lejos', texto: 'Aquella noche el faro volvió a girar. Abajo, en la plaza, alguien se reía y no podía parar.' },
+        { en: 'marina', cuadro: 'cara', quien: 'marina', texto: '«Has tardado».' },
+        { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Gromak quiere entrar en la Ciudadela, madre. Tenía mapas, con las casas marcadas. Se los dibujé yo».' },
+        { en: 'marina', cuadro: 'perfil', quien: 'marina', texto: '«Entonces ya sabes qué puerta hay que cerrar. Ve por el Camino de los Molinos. Y vuelve de día, para variar».' }] },
+      { tipo: 'puerta', poi: 'puerta_reino', icono: '⛩', texto: 'Cruza el arco de los molinos, al reino de la grieta' },
       LLEGAR
     ],
-    decorado: [['tienda', -84, -34, 0.6], ['tienda', -90, -49, 2.2], ['tienda', -80, -44, -0.8], ['estaca', -98, -34, 0.3], ['estaca', -99, -42, 1.2], ['estaca', -88, -29, 2]],
     inicioEscena: [
-      { en: 'sombra', cuadro: 'lejos', texto: 'Al pie del Bastión, los orcos pagan bien a quien sabe entrar donde ellos no caben.' },
-      { en: 'sombra', cuadro: 'espalda', texto: 'Zuri les ha robado mapas, llaves y secretos. Hoy venía a cobrar el último encargo.' },
-      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Dos centinelas donde no debía haber ninguno. Así que este era el pago…».' }
+      { de: [40, 150, 34], a: [4, 132, 24], mira: [-84, 6, 10], texto: 'Calallave hace las llaves de todo el reino. En sus puertas no hay ni una cerradura.' },
+      { de: [-146, 138, 26], a: [-158, 132, 24], mira: [-192, 118, 12], texto: 'Pero el faro lleva un año apagado. Lo empeñó quien lo cuidaba, y no es lo único que falta en el pueblo.' },
+      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Robé para pagar al Fiador, y cuanto más robaba, más debía. Hoy se acaba».' }
+    ],
+    llegaEscena: [
+      { en: 'sombra', cuadro: 'lejos', texto: 'El arco daba al pie del Bastión de los orcos. Zuri conocía bien esa puerta: por ella entraba a cobrar.' },
+      { en: 'sombra', cuadro: 'espalda', texto: 'Al este estaba la Ciudadela, con sus casas marcadas una a una en un mapa que llevaba su letra.' },
+      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Sé por dónde van a entrar. Se lo dije yo. Vamos a llegar antes que ellos».' }
     ],
     esquirla: [
-      { en: 'sombra', cuadro: 'lejos', texto: 'Envuelta en trapos, dormía la última pieza que Zuri había robado para ellos.' },
-      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Me la llevé sin preguntar qué era. Vale más que todo lo que me deben».' }
+      { en: 'sombra', cuadro: 'lejos', texto: 'Envuelta en su propio contrato, dormía la última pieza que Zuri había robado para Gromak.' },
+      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Me la llevé sin preguntar qué era, y con ella pagaron mi final. Pues me la llevo otra vez».' }
     ],
     encuentro: [
       { en: 'sombra', cuadro: 'lejos', texto: 'Una sombra se separa de la pared. Ha visto caer a Gromak, y no parece que le dé pena.' },
-      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Zuri. Trabajaba para él, hasta que leí lo que pensaba hacer con vuestro pueblo».' },
+      { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«Zuri, de Calallave. Trabajaba para él, hasta que leí lo que pensaba hacer con vuestro pueblo».' },
       { en: 'sombra', cuadro: 'perfil', quien: 'sombra', texto: '«No pido perdón: pido sitio. Y llevo una esquirla como la tuya. Algo querrá decir».' }
     ],
-    junto: '«El mío lo robé. Gromak lo pagó sin saber que compraba su final».',
+    junto: '«El mío lo robé dos veces. La primera, para Gromak. La segunda, para mí».',
     dichos: ['He contado las cerraduras de la plaza. Por costumbre. No he abierto ninguna.', 'Hay tres maneras de entrar en la cumbre sin que te vean. Ninguna nos sirve.', 'Siglos de guardia sin cobrar. Yo no habría aguantado ni una noche.', 'Casilda me ha fiado el pan. Fiado. A mí.']
   },
   vitral: {
@@ -270,7 +293,7 @@ export function capituloPrologo(p, hab) {
   return {
     num: 'Prólogo', nombre: O.titulo, intro: O.intro, encargos: [], prologo: true,
     pasos: O.pasos.map((x, i) => ({
-      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas', 'cadenas'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
+      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas', 'cadenas', 'cerrojos'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
       destino: { tipo: 'prologo' }, hecho: () => i < n
     }))
   };

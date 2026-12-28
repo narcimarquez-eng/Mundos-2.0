@@ -44,8 +44,12 @@ function pico(g, x, y, t) {
   g.beginPath(); g.moveTo(x - t * 0.7, y); g.lineTo(x - t * 0.1, y - t * 1.1); g.lineTo(x + t * 0.7, y); g.closePath(); g.fillStyle = '#c9b48b'; g.fill(); g.stroke();
   g.beginPath(); g.moveTo(x - t * 0.1, y - t * 1.1); g.lineTo(x + t * 0.12, y - t * 0.45); g.lineTo(x - t * 0.05, y); g.stroke();
 }
+function faro(g, x, y, t) {
+  g.beginPath(); g.moveTo(x - t * 0.38, y); g.lineTo(x - t * 0.22, y - t * 1.35); g.lineTo(x + t * 0.22, y - t * 1.35); g.lineTo(x + t * 0.38, y); g.closePath(); g.fillStyle = '#efe4c8'; g.fill(); g.stroke();
+  g.fillStyle = '#a4573a'; g.fillRect(x - t * 0.3, y - t * 0.85, t * 0.6, t * 0.3); g.beginPath(); g.arc(x, y - t * 1.4, t * 0.26, Math.PI, 0); g.fill(); g.stroke();
+}
 const SIMBOLO = {
-  ruina: columnas, construccion: null, puerta_monumental: arco, arco_roca: arco, afloramiento: pico, casa_pueblo: casa, molino: casa
+  ruina: columnas, construccion: null, puerta_monumental: arco, arco_roca: arco, afloramiento: pico, casa_pueblo: casa, molino: casa, faro
 };
 
 // opciones: { ancho (px, 1024), centro {x, z}, lado (m, todo el mundo), simbolos (true) }

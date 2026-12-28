@@ -6,4 +6,5 @@ export { perfilArcoRoca, crearArcoRocaReal, crearPuertaMonumentalReal } from './
 export { flechaEfectivaPuente, perfilPuenteColgante, crearPuenteColganteReal } from './geo/puentes.js';
 export { crearAntorchaReal, crearHogueraReal, crearCristalMagicoReal, crearFumarolaLavaReal } from './geo/fuego.js';
 export { crearRuinaReal, crearMonolitoReal, crearMolinoReal } from './geo/ruinas-monumentos.js';
+export { crearFaroMar, crearBarca } from './geo/puerto.js';
 export { crearFaunaReal, crearPortalMagicoReal, crearCofreTesoroReal } from './geo/interactivos-fauna.js';

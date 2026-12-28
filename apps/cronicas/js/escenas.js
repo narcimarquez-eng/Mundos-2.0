@@ -100,6 +100,11 @@ export const ESCENAS = {
     { jefe: true, lejos: true, texto: 'Doscientos años de pie, delante de un libro abierto. No preguntó quién era: preguntó de quién.' },
     { jefe: true, texto: 'Vharek les había dicho que volvería. Quien llevara su sangre tendría que demostrarlo.' }
   ],
+  // Varn, en La Caja Honda (caja-escena.js)
+  varn: [
+    { jefe: true, lejos: true, texto: 'Contaba monedas sin mirarlas. Sabía cuántas eran. Lo que le gustaba era contarlas.' },
+    { jefe: true, texto: 'Varn no robaba nunca: prestaba. Era mucho peor, porque después tenía razón.' }
+  ],
   // Los cuatro, por primera vez juntos en la hoguera del Ermitaño (companeros.js; los suyos salen de ORIGENES[…].junto)
   cuatro: [
     { de: [90, 134, 9], a: [96, 131, 5], mira: [105, 124, 1.2], texto: 'Cuatro caminos distintos, y los cuatro han acabado en la misma hoguera.' },
@@ -157,6 +162,10 @@ export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), .
 
 // La primera vez que se entra en otro mapa (regiones.js). En el Valle, después llama quien dirige el gremio del héroe
 export const LLEGADAS = {
+  calallave: [ // para quien no nació aquí, o vuelve de visita
+    { de: [40, 150, 34], a: [4, 132, 24], mira: [-84, 6, 10], texto: 'Calallave, el pueblo de los cerrajeros. Hace las llaves de todo el reino y no cierra una puerta.' },
+    { de: [-146, 138, 26], a: [-158, 132, 24], mira: [-192, 118, 12], texto: 'Su faro vuelve a girar cada noche. Durante un año lo tuvo guardado un prestamista.' }
+  ],
   altaguarda: [ // para quien no nació aquí, o vuelve de visita
     { de: [120, 150, 40], a: [70, 132, 30], mira: [-60, 60, 8], texto: 'Altaguarda, al pie de su fortaleza. Durante siglos nadie quiso decir quién la dejó sola.' },
     { de: [70, -84, 26], a: [50, -104, 18], mira: [30, -170, 6], texto: 'De noche ya no hay luces arriba. La guardia de Vharek duerme, por fin.' }

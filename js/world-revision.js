@@ -9,7 +9,7 @@ const r1 = v => Math.round(v * 10) / 10;
 const idDe = el => String((el.props && el.props._bpId) || el.id);
 const grupoDe = el => (el.props && el.props._bpCfg && el.props._bpCfg.group) || null;
 const NO_ESTORBA = new Set(['bosque', 'plantio', 'lago', 'agua', 'fauna', 'animales', 'camara', 'viento', 'inicio', 'meta', 'checkpoint', 'plataforma', 'trampolin', 'anillo', 'pueblo', 'puente', 'puente_colgante', 'arco_roca', 'puerta_monumental', 'cascada', 'cueva', 'rampa']);
-const EDIFICIOS = new Set(['casa_pueblo', 'ruina', 'molino', 'puerta_monumental', 'portal_magico', 'monolito']);
+const EDIFICIOS = new Set(['casa_pueblo', 'ruina', 'molino', 'faro', 'puerta_monumental', 'portal_magico', 'monolito']);
 
 export function revisar(E, esc, bases) {
   const out = [], els = esc.elementos || [], agua = medidorAgua(E, esc), y = (x, z) => E.alturaEn(esc, x, z), mitad = esc.terreno.tam / 2;

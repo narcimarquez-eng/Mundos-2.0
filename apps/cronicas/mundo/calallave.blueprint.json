@@ -1,0 +1,1285 @@
+{
+ "name": "Calallave",
+ "size": 640,
+ "res": 257,
+ "biome": "templado",
+ "skyboxPreset": "dynamic_day",
+ "rockStyle": "limestone",
+ "atmosphere": {
+  "timeOfDay": 17.6,
+  "sunAzimuth": 238,
+  "exposure": 1.08,
+  "sunIntensity": 1.35,
+  "ambientLight": 1.1,
+  "fogDensity": 0.2,
+  "clouds": 0.35,
+  "weather": "despejado"
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 977,
+  "reliefScale": 1.1,
+  "zones": [
+   {
+    "mode": "coast",
+    "points": [
+     [
+      -320,
+      64
+     ],
+     [
+      -268,
+      82
+     ],
+     [
+      -226,
+      128
+     ],
+     [
+      -190,
+      156
+     ],
+     [
+      -158,
+      130
+     ],
+     [
+      -134,
+      88
+     ],
+     [
+      -96,
+      74
+     ],
+     [
+      -40,
+      72
+     ],
+     [
+      14,
+      82
+     ],
+     [
+      60,
+      98
+     ],
+     [
+      92,
+      138
+     ],
+     [
+      118,
+      146
+     ],
+     [
+      140,
+      118
+     ],
+     [
+      164,
+      84
+     ],
+     [
+      200,
+      74
+     ],
+     [
+      236,
+      84
+     ],
+     [
+      262,
+      120
+     ],
+     [
+      292,
+      112
+     ],
+     [
+      320,
+      96
+     ]
+    ],
+    "sea": "south",
+    "depth": 11,
+    "shelf": 58,
+    "beach": 15,
+    "height": 4.4
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -192,
+     "z": 88
+    },
+    "radius": 74,
+    "height": 11
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -192,
+     "z": 118
+    },
+    "radius": 17,
+    "targetHeight": 18
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 98,
+     "z": 92
+    },
+    "radius": 46,
+    "height": 5
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      150,
+      8,
+      20
+     ],
+     [
+      182,
+      22,
+      25
+     ],
+     [
+      214,
+      24,
+      27
+     ],
+     [
+      250,
+      30,
+      24
+     ],
+     [
+      300,
+      20,
+      30
+     ]
+    ],
+    "width": 74,
+    "profile": "cliff",
+    "irregular": 0.2
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 206,
+     "z": 58
+    },
+    "radius": 22,
+    "targetHeight": 5.4
+   },
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -318,
+      -60,
+      30
+     ],
+     [
+      -262,
+      -110,
+      44
+     ],
+     [
+      -214,
+      -206,
+      60
+     ],
+     [
+      -120,
+      -262,
+      52
+     ],
+     [
+      -10,
+      -296,
+      66
+     ],
+     [
+      110,
+      -276,
+      48
+     ],
+     [
+      230,
+      -300,
+      60
+     ],
+     [
+      318,
+      -210,
+      46
+     ]
+    ],
+    "width": 150,
+    "profile": "sharp",
+    "irregular": 0.45
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 44,
+     "z": -150
+    },
+    "radius": 66,
+    "height": 17
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 180,
+     "z": -70
+    },
+    "radius": 70,
+    "height": 12
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -84,
+     "z": -34
+    },
+    "radius": 104,
+    "targetHeight": 10.5
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -14,
+     "z": 56
+    },
+    "radius": 22,
+    "targetHeight": 7.4
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 246,
+     "z": -168
+    },
+    "radius": 22
+   }
+  ]
+ },
+ "water": {
+  "active": true,
+  "level": 3,
+  "color": "#1f6f86"
+ },
+ "pois": [
+  {
+   "name": "Calallave",
+   "props": {
+    "cfg": {
+     "style": "andaluz",
+     "terrainType": "hills",
+     "relief": 50,
+     "seed": 23,
+     "size": 2,
+     "houseDensity": 72,
+     "specialCount": 4,
+     "maxFloors": 2,
+     "roadWidth": 6,
+     "trazado": "villa",
+     "curve": 8,
+     "treeDensity": 40,
+     "hasWalls": false,
+     "hasRiver": false,
+     "hasMagic": false,
+     "hasProps": true,
+     "hasLamps": true,
+     "hasFences": true,
+     "hasGardens": true,
+     "time": "day",
+     "rotation": 90,
+     "vida": false,
+     "forma": "calle_mayor",
+     "plaza": "soportales",
+     "casas": "andaluza"
+    }
+   },
+   "id": "calallave",
+   "type": "village_cluster",
+   "pos": {
+    "x": -84,
+    "z": -34
+   },
+   "scale": 1,
+   "rotation": 67.96
+  },
+  {
+   "name": "La cerrajería",
+   "exact": true,
+   "props": {
+    "modelo": "casa_andaluza_5v"
+   },
+   "id": "casa_cerrajera",
+   "type": "house",
+   "pos": {
+    "x": -20,
+    "z": 50
+   },
+   "scale": 1,
+   "rotation": 20
+  },
+  {
+   "exact": true,
+   "props": {
+    "alto": 19
+   },
+   "id": "faro",
+   "type": "lighthouse",
+   "pos": {
+    "x": -192,
+    "z": 118
+   },
+   "scale": 1,
+   "rotation": 40
+  },
+  {
+   "exact": true,
+   "props": {
+    "seed": 613,
+    "rooms": 7,
+    "floors": 1,
+    "style": "mine"
+   },
+   "id": "caja_honda",
+   "type": "dungeon",
+   "pos": {
+    "x": 206,
+    "z": 46
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "id": "molino_1",
+   "type": "windmill",
+   "pos": {
+    "x": 34,
+    "z": -158
+   },
+   "scale": 1,
+   "rotation": 200
+  },
+  {
+   "id": "molino_2",
+   "type": "windmill",
+   "pos": {
+    "x": 62,
+    "z": -140
+   },
+   "scale": 1,
+   "rotation": 215
+  },
+  {
+   "exact": true,
+   "id": "hoguera_playa",
+   "type": "campfire",
+   "pos": {
+    "x": 4,
+    "z": 68
+   },
+   "scale": 1,
+   "rotation": -176.63
+  },
+  {
+   "exact": true,
+   "id": "hoguera_cala",
+   "type": "campfire",
+   "pos": {
+    "x": 217,
+    "z": 68
+   },
+   "scale": 1,
+   "rotation": -107.4
+  },
+  {
+   "color": "#ffb060",
+   "exact": true,
+   "props": {
+    "style": "arcano"
+   },
+   "id": "puerta_reino",
+   "type": "portal",
+   "pos": {
+    "x": 252,
+    "z": -168
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "id": "llegada",
+   "type": "spawn",
+   "pos": {
+    "x": 238,
+    "z": -168
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "kind": "pasarela",
+   "length": 34,
+   "exact": true,
+   "props": {
+    "estructura": "pasarela",
+    "largo": 34,
+    "ancho": 3,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 471
+   },
+   "id": "muelle",
+   "type": "structure",
+   "pos": {
+    "x": -62,
+    "z": 90
+   },
+   "scale": 1,
+   "rotation": 90
+  },
+  {
+   "kind": "pasarela",
+   "length": 22,
+   "exact": true,
+   "props": {
+    "estructura": "pasarela",
+    "largo": 22,
+    "ancho": 2.4,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 508
+   },
+   "id": "muelle_2",
+   "type": "structure",
+   "pos": {
+    "x": -104,
+    "z": 88
+   },
+   "scale": 1,
+   "rotation": 90
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "furled",
+    "color": "azul"
+   },
+   "id": "barca_1",
+   "type": "boat",
+   "pos": {
+    "x": -52,
+    "z": 98
+   },
+   "scale": 1,
+   "rotation": 170
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "sailboat",
+    "color": "blanca"
+   },
+   "id": "barca_2",
+   "type": "boat",
+   "pos": {
+    "x": -72,
+    "z": 102
+   },
+   "scale": 1,
+   "rotation": 8
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "roja"
+   },
+   "id": "barca_3",
+   "type": "boat",
+   "pos": {
+    "x": -94,
+    "z": 92
+   },
+   "scale": 1,
+   "rotation": 200
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "furled",
+    "color": "verde"
+   },
+   "id": "barca_4",
+   "type": "boat",
+   "pos": {
+    "x": -112,
+    "z": 95
+   },
+   "scale": 1,
+   "rotation": 20
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "amarilla"
+   },
+   "id": "barca_5",
+   "type": "boat",
+   "pos": {
+    "x": -34,
+    "z": 69
+   },
+   "scale": 1,
+   "rotation": 150
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "azul"
+   },
+   "id": "barca_6",
+   "type": "boat",
+   "pos": {
+    "x": -42,
+    "z": 66
+   },
+   "scale": 1,
+   "rotation": 200
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "verde"
+   },
+   "id": "barca_7",
+   "type": "boat",
+   "pos": {
+    "x": -126,
+    "z": 76
+   },
+   "scale": 1,
+   "rotation": 215
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "sailboat",
+    "color": "roja"
+   },
+   "id": "barca_8",
+   "type": "boat",
+   "pos": {
+    "x": -20,
+    "z": 140
+   },
+   "scale": 1,
+   "rotation": 120
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "sailboat",
+    "color": "azul"
+   },
+   "id": "barca_9",
+   "type": "boat",
+   "pos": {
+    "x": -120,
+    "z": 168
+   },
+   "scale": 1,
+   "rotation": 60
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "madera"
+   },
+   "id": "barca_cala",
+   "type": "boat",
+   "pos": {
+    "x": 188,
+    "z": 82
+   },
+   "scale": 1,
+   "rotation": 230
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "furled",
+    "color": "madera"
+   },
+   "id": "barca_cala_2",
+   "type": "boat",
+   "pos": {
+    "x": 222,
+    "z": 80
+   },
+   "scale": 1,
+   "rotation": 140
+  },
+  {
+   "exact": true,
+   "radius": 9,
+   "props": {
+    "roca": "basalto",
+    "forma": "farallon",
+    "piedra": "auto",
+    "tam": 2,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 952,
+    "radio": 9
+   },
+   "id": "farallon_1",
+   "type": "outcrop",
+   "pos": {
+    "x": 150,
+    "z": 176
+   },
+   "scale": 1,
+   "rotation": -139.56
+  },
+  {
+   "exact": true,
+   "radius": 11,
+   "props": {
+    "roca": "basalto",
+    "forma": "farallon",
+    "piedra": "auto",
+    "tam": 2,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 989,
+    "radio": 11
+   },
+   "id": "farallon_2",
+   "type": "outcrop",
+   "pos": {
+    "x": 246,
+    "z": 150
+   },
+   "scale": 1,
+   "rotation": -121.37
+  },
+  {
+   "exact": true,
+   "radius": 9,
+   "props": {
+    "roca": "basalto",
+    "forma": "farallon",
+    "piedra": "auto",
+    "tam": 2,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 1026,
+    "radio": 9
+   },
+   "id": "farallon_3",
+   "type": "outcrop",
+   "pos": {
+    "x": -244,
+    "z": 172
+   },
+   "scale": 1,
+   "rotation": 125.18
+  },
+  {
+   "assetId": "wine_barrel_01",
+   "exact": true,
+   "id": "barril_1",
+   "type": "asset",
+   "pos": {
+    "x": -58,
+    "z": 70
+   },
+   "scale": 1,
+   "rotation": 0,
+   "source": "polyhaven",
+   "targetHeight": 1.05
+  },
+  {
+   "assetId": "wine_barrel_01",
+   "exact": true,
+   "id": "barril_2",
+   "type": "asset",
+   "pos": {
+    "x": -57,
+    "z": 71.2
+   },
+   "scale": 1,
+   "rotation": 0,
+   "source": "polyhaven",
+   "targetHeight": 1.05
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_1",
+   "type": "asset",
+   "pos": {
+    "x": -73,
+    "z": 66
+   },
+   "scale": 1,
+   "rotation": 20,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_2",
+   "type": "asset",
+   "pos": {
+    "x": -74.2,
+    "z": 67.4
+   },
+   "scale": 1,
+   "rotation": 50,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wine_barrel_01",
+   "exact": true,
+   "id": "barril_3",
+   "type": "asset",
+   "pos": {
+    "x": 197,
+    "z": 57
+   },
+   "scale": 1,
+   "rotation": 0,
+   "source": "polyhaven",
+   "targetHeight": 1.05
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_3",
+   "type": "asset",
+   "pos": {
+    "x": 213,
+    "z": 62
+   },
+   "scale": 1,
+   "rotation": 30,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_4",
+   "type": "asset",
+   "pos": {
+    "x": 214.2,
+    "z": 60.6
+   },
+   "scale": 1,
+   "rotation": 5,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_5",
+   "type": "asset",
+   "pos": {
+    "x": 195.6,
+    "z": 57.6
+   },
+   "scale": 1,
+   "rotation": 65,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "id": "ruina_1",
+   "type": "watchtower",
+   "pos": {
+    "x": 115.62,
+    "z": 109.15
+   },
+   "scale": 1,
+   "rotation": 200
+  },
+  {
+   "style": "arco_roto",
+   "id": "ruina_2",
+   "type": "ruin",
+   "pos": {
+    "x": -196,
+    "z": -120
+   },
+   "scale": 1,
+   "rotation": 120
+  },
+  {
+   "radius": 16,
+   "id": "huerto",
+   "type": "flower_meadow",
+   "pos": {
+    "x": 128,
+    "z": -96
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 16,
+    "estilo": "pradera_flores",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 1433
+   }
+  },
+  {
+   "radius": 34,
+   "density": 0.3,
+   "species": "olivo",
+   "id": "b1",
+   "type": "forest",
+   "pos": {
+    "x": 96,
+    "z": -84
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 40,
+   "density": 0.3,
+   "species": "olivo",
+   "id": "b2",
+   "type": "forest",
+   "pos": {
+    "x": 150,
+    "z": -140
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 24,
+   "density": 0.3,
+   "species": "almendro",
+   "id": "b3",
+   "type": "forest",
+   "pos": {
+    "x": 28,
+    "z": -108
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "density": 0.55,
+   "species": "pino_pinonero",
+   "id": "b4",
+   "type": "forest",
+   "pos": {
+    "x": -206,
+    "z": -40
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.5,
+   "species": "pino_mediterraneo",
+   "id": "b5",
+   "type": "forest",
+   "pos": {
+    "x": -240,
+    "z": 30
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 34,
+   "density": 0.45,
+   "species": "pino_pinonero",
+   "id": "b6",
+   "type": "forest",
+   "pos": {
+    "x": 90,
+    "z": 30
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.5,
+   "species": "pino_mediterraneo",
+   "id": "b7",
+   "type": "forest",
+   "pos": {
+    "x": 230,
+    "z": -40
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 54,
+   "density": 0.6,
+   "species": "pinsapo",
+   "id": "b8",
+   "type": "forest",
+   "pos": {
+    "x": -130,
+    "z": -190
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.55,
+   "species": "pinsapo",
+   "id": "b9",
+   "type": "forest",
+   "pos": {
+    "x": 40,
+    "z": -216
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 40,
+   "density": 0.5,
+   "species": "cipres",
+   "id": "b10",
+   "type": "forest",
+   "pos": {
+    "x": 270,
+    "z": -240
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 36,
+   "density": 0.4,
+   "species": "olivo",
+   "id": "b11",
+   "type": "forest",
+   "pos": {
+    "x": 200,
+    "z": -222
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "species": "fox",
+   "count": 1,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 2271,
+   "id": "wild_1",
+   "type": "wildlife",
+   "pos": {
+    "x": 72,
+    "z": -1
+   },
+   "scale": 1
+  },
+  {
+   "species": "badger",
+   "count": 1,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 723,
+   "id": "wild_2",
+   "type": "wildlife",
+   "pos": {
+    "x": 131,
+    "z": -173
+   },
+   "scale": 1
+  },
+  {
+   "species": "goat",
+   "count": 3,
+   "radius": 13,
+   "exact": true,
+   "auto": true,
+   "seed": 1668,
+   "id": "wild_3",
+   "type": "wildlife",
+   "pos": {
+    "x": 153,
+    "z": -238
+   },
+   "scale": 1
+  },
+  {
+   "species": "badger",
+   "count": 1,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 3495,
+   "id": "wild_4",
+   "type": "wildlife",
+   "pos": {
+    "x": 175,
+    "z": -198
+   },
+   "scale": 1
+  },
+  {
+   "species": "fox",
+   "count": 1,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 3920,
+   "id": "wild_5",
+   "type": "wildlife",
+   "pos": {
+    "x": -226,
+    "z": -61
+   },
+   "scale": 1
+  },
+  {
+   "species": "hare",
+   "count": 1,
+   "radius": 9,
+   "exact": true,
+   "auto": true,
+   "seed": 4881,
+   "id": "wild_6",
+   "type": "wildlife",
+   "pos": {
+    "x": 110,
+    "z": -273
+   },
+   "scale": 1
+  }
+ ],
+ "paint": [
+  {
+   "material": "sand",
+   "vegetation": "none",
+   "pos": {
+    "x": 206,
+    "z": 66
+   },
+   "radius": 20,
+   "soft": 8
+  },
+  {
+   "material": "dirt",
+   "vegetation": "none",
+   "pos": {
+    "x": -14,
+    "z": 59
+   },
+   "radius": 5,
+   "soft": 3
+  }
+ ],
+ "mapEdge": "hills",
+ "edgeTrees": 0.5,
+ "grassDensity": 0.5,
+ "grassHeight": 0.75,
+ "wildPlants": 0.7,
+ "groundDetail": 0.8,
+ "shrubs": 0.6,
+ "cameras": {
+  "hero": {
+   "pos": [
+    10,
+    34,
+    150
+   ],
+   "lookAt": [
+    -84,
+    6,
+    -20
+   ],
+   "relativeToGround": false
+  }
+ },
+ "paths": [
+  {
+   "id": "c_49",
+   "name": "Camino de los Molinos",
+   "style": "tierra",
+   "width": 4.6,
+   "points": [
+    {
+     "x": 37.5,
+     "z": -94.84
+    },
+    {
+     "x": 52.35,
+     "z": -102.28
+    },
+    {
+     "x": 96,
+     "z": -124
+    },
+    {
+     "x": 150,
+     "z": -116
+    },
+    {
+     "x": 200,
+     "z": -140
+    },
+    {
+     "x": 244,
+     "z": -168
+    }
+   ]
+  },
+  {
+   "id": "c_50",
+   "name": "Cuesta del Mar",
+   "style": "adoquin",
+   "width": 4.4,
+   "points": [
+    {
+     "x": -84,
+     "z": 38
+    },
+    {
+     "x": -76,
+     "z": 56
+    },
+    {
+     "x": -62,
+     "z": 74
+    }
+   ]
+  },
+  {
+   "id": "c_51",
+   "name": "Camino de la Marea",
+   "style": "tierra",
+   "width": 3.6,
+   "points": [
+    {
+     "x": 37.5,
+     "z": 44.6
+    },
+    {
+     "x": 52.35,
+     "z": 54.21
+    },
+    {
+     "x": 70.3,
+     "z": 66
+    },
+    {
+     "x": 78.6,
+     "z": 71.4
+    },
+    {
+     "x": 92,
+     "z": 92
+    },
+    {
+     "x": 107.6,
+     "z": 91.6
+    },
+    {
+     "x": 128.4,
+     "z": 76.1
+    },
+    {
+     "x": 128,
+     "z": 88
+    },
+    {
+     "x": 141.8,
+     "z": 72.1
+    },
+    {
+     "x": 158,
+     "z": 68
+    },
+    {
+     "x": 144.8,
+     "z": 77.7
+    },
+    {
+     "x": 144.5,
+     "z": 83
+    },
+    {
+     "x": 186,
+     "z": 68
+    },
+    {
+     "x": 205,
+     "z": 64
+    }
+   ]
+  },
+  {
+   "id": "c_52",
+   "name": "Senda del Faro",
+   "style": "grava",
+   "width": 3,
+   "points": [
+    {
+     "x": -158.46,
+     "z": 87.5
+    },
+    {
+     "x": -167.56,
+     "z": 102.35
+    },
+    {
+     "x": -170.1,
+     "z": 106.6
+    },
+    {
+     "x": -175.9,
+     "z": 112.3
+    },
+    {
+     "x": -190,
+     "z": 109
+    }
+   ]
+  }
+ ]
+}

@@ -84,3 +84,12 @@ test('outcrop: una forma sola toma su roca, el farallón se queda en el mar y se
   assert.ok(api.patch({ updatePois: [{ id: 'c', form: 'tor' }] }).ok); assert.deepStrictEqual([el(ctx, 'c').props.roca, el(ctx, 'c').props.forma], ['granito', 'torre']);
   assert.ok(api.loadBlueprint(api.getCurrentBlueprint()).ok); assert.deepStrictEqual([el(ctx, 'f').props.roca, el(ctx, 'f').props.forma], ['basalto', 'farallon']);
 });
+
+test('faros y barcas: la IA los conoce, se entienden en inglés y la cala se monta entera', async () => {
+  const { getBlueprintSchema } = await cargar('world-api.js'), m = await cargar('ia-modal.js'), q = getBlueprintSchema(E), f = q.properties.pois.itemShape, p = m.buildBridgePrompt(q, 'un puerto');
+  for (const c of ['lighthouse', 'boat', 'fishing_cove']) { assert.ok(JSON.stringify(q).includes(c), c); assert.ok(p.includes(c), c); } assert.match(f.poiProps.lighthouse, /height 7..34.*stripes/); assert.match(f.poiProps.boat, /style .*vela/);
+  const { api, ctx } = await nueva(), r = api.loadBlueprint({ ...BASE, water: { enabled: true, level: 2 }, terrain: { preset: 'plains', seed: 3, zones: [{ type: 'coast', points: [[-96, 20], [96, 20]], side: 'south', width: 40, height: -5 }] }, pois: [
+    { id: 'f', type: 'lighthouse', pos: [-60, -30], height: 22, stripes: 'blue', lit: false }, { id: 'b', type: 'boat', pos: [20, 60], exact: true, style: 'sailboat', color: 'red' }, { id: 'c', type: 'set', kind: 'fishing_cove', pos: [40, 16] }] });
+  assert.ok(r.ok, r.error); const a = el(ctx, 'f').props, b = el(ctx, 'b').props; assert.strictEqual(el(ctx, 'f').tipo, 'faro'); assert.deepStrictEqual([a.alto, a.franja, a.encendido], [22, 'azul', false]); assert.deepStrictEqual([b.estilo, b.color], ['vela', 'roja']);
+  assert.strictEqual(ctx.esc.elementos.filter(e => e.tipo === 'barca').length, 5); assert.doesNotMatch(r.report.warnings.map(w => w.message).join('\n'), /no existe/);
+});
