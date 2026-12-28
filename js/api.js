@@ -190,7 +190,7 @@ export function crearMundoAPI(ctx) {
             if (k === 'props' && v && typeof v === 'object') {
               const cfg = el.tipo === 'pueblo' && v.cfg && el.props.cfg; // un pueblo conserva las opciones que no se nombran
               Object.assign(el.props, v, cfg ? { cfg: Object.assign({}, cfg, v.cfg) } : null);
-              if (cfg && v.cfg.size != null && v.radio == null) el.props.radio = E.radioPueblo(el.props.cfg.size);
+              if (cfg && (v.cfg.size != null || v.cfg.forma != null) && v.radio == null) el.props.radio = E.radioPueblo(el.props.cfg.size, el.props.cfg);
             }
             else el[k] = v;
           }

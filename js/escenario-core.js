@@ -1136,7 +1136,7 @@
     ] });
 
   const ESTILOS_PUEBLO = [['andaluz', 'Pueblo Andaluz (casas encaladas)'], ['l2_fantasy', 'Fantasía (Talking Island / Dion)'], ['european', 'Medieval Europeo (Gludio)'], ['frontier', 'Rural de Frontera (Floran)'], ['fortified', 'Bastión Fortificado (Oren)'], ['trade', 'Ciudad Comercial (Giran)'], ['dwarven', 'Aldea Enana de Piedra'], ['elven', 'Pueblo Élfico Sagrado']];
-  const FORMAS_VILLA = [['aldea', 'Aldea (sendas que se ramifican)'], ['calle_mayor', 'Calle mayor'], ['radial', 'Radial, con ronda'], ['anillos', 'Anillos alrededor de la plaza'], ['ladera', 'En ladera, por bancales']];
+  const FORMAS_VILLA = [['aldea', 'Aldea (sendas que se ramifican)'], ['calle_mayor', 'Calle mayor'], ['radial', 'Radial, con ronda'], ['anillos', 'Anillos alrededor de la plaza'], ['ladera', 'En ladera, por bancales'], ['fortaleza', 'Fortaleza sola (recinto, torre y patio; sin casas)']];
   // Todo lo que se puede elegir en `props.cfg` de un pueblo: lo publican MundoAPI.capacidades() y /api/capacidades.
   // En WorldAPI son las props de village_cluster (PUEBLO_CLAVES en js/world-api.js; un test comprueba que coinciden).
   // Vegetación que sale sola (js/pradera.js, js/plantas-silvestres.js, js/arbustos.js): campos de esc.terreno, para quien use MundoAPI
@@ -1239,7 +1239,8 @@
     if (cfg.trazado === 'villa') cfg.vida = true; // solo la villa tiene vecinos: los demás pueblos se guardan como siempre
     return cfg;
   }
-  function radioPueblo(size) { return 42 + size * 14 + 30; }
+  const esFortaleza = cfg => !!cfg && cfg.trazado === 'villa' && cfg.forma === 'fortaleza'; // js/pueblo-fortaleza.js
+  function radioPueblo(size, cfg) { return esFortaleza(cfg) ? 28 + size * 7 + 16 : 42 + size * 14 + 30; }
 
   // ---------------------------------------------------------------------------
   // 4. Escenario: creación, terreno y alturas
@@ -2285,7 +2286,7 @@
       const baseCfg = cfgPuebloPorDefecto(hashTexto(el.id + esc.semilla), (el.props.cfg && el.props.cfg.size) || 3, el.props.cfg && el.props.cfg.trazado);
       el.props.cfg = el.props.cfg ? Object.assign(baseCfg, el.props.cfg) : baseCfg;
       if (el.props.cfg.style === 'andaluz' && (!props || !props.cfg || !props.cfg.casas)) el.props.cfg.casas = 'andaluza';
-      if (!props || props.radio == null) el.props.radio = radioPueblo(el.props.cfg.size);
+      if (!props || props.radio == null) el.props.radio = radioPueblo(el.props.cfg.size, el.props.cfg);
     }
     if (tipo === 'casa_pueblo') {
       const defCasa = CASAS_PUEBLO[el.props.modelo] || CASAS_PUEBLO.casa_entramado;
@@ -2593,7 +2594,7 @@
   // --- Salidas del pueblo y caminos del escenario ---
   // El Creador de Pueblos hace cada salida como una calle recta desde la plaza hasta el borde de su terreno (un
   // cuadrado de lado max(240, (42 + 14·size + 65)·2) m), girado cfg.rotation grados. Ángulos locales con atan2(z, x).
-  function mitadTerrenoPueblo(cfg) { return Math.max(240, (42 + 14 * ((cfg && cfg.size) || 3) + 65) * 2) / 2; }
+  function mitadTerrenoPueblo(cfg) { return esFortaleza(cfg) ? 28 + 7 * (cfg.size || 3) + 26 : Math.max(240, (42 + 14 * ((cfg && cfg.size) || 3) + 65) * 2) / 2; }
   function puntoSalidaPueblo(el, angulo) {
     const cfg = el.props.cfg || {}, r = (cfg.rotation || 0) * Math.PI / 180, a = angulo * Math.PI / 180, h = mitadTerrenoPueblo(cfg);
     // la calle de salida llega hasta el borde del cuadrado: en diagonal, más lejos
@@ -2688,7 +2689,7 @@
   function prepararPueblo(esc, el, opts) {
     if (el.tipo !== 'pueblo') return null;
     const cfg = el.props.cfg || (el.props.cfg = cfgPuebloPorDefecto(1, 3));
-    el.props.radio = el.props.radio || radioPueblo(cfg.size);
+    el.props.radio = el.props.radio || radioPueblo(cfg.size, cfg);
     const o = opts || {};
     const modo = o.modo || cfg.terrenoModo || 'adaptado';
     const maxPendiente = o.maxPendiente != null ? o.maxPendiente : (cfg.maxPendiente != null ? cfg.maxPendiente : 0.20);

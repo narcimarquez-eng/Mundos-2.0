@@ -1,6 +1,6 @@
 import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './muralla-fortificada.js';
 import { planificarPueblo, opcionesPlano } from './pueblo-plano.js';
-import { muroDe } from './pueblo-defensas.js';
+import { muroDe, medidasPueblo, fueraDe } from './pueblo-defensas.js';
 import { materialesMuro, MURO_CASTILLO } from './pueblo-murallas.js';
 import { construirPiezasPueblo } from './pueblo-piezas.js';
 import { elegirCerca, elegirSeto } from './pueblo-cercas.js';
@@ -5127,10 +5127,10 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         if (cfg.style !== styleKey) throw new Error('El kit es de estilo ' + styleKey + ', no de ' + cfg.style);
         this.plazaLight.color.setHex(styleObj.magicHex);
 
-        const townRadius = 42 + cfg.size * 14;
+        const { R: townRadius, mitad: MITAD } = medidasPueblo(cfg);
         const manzanas = cfg.trazado === 'manzanas' || cfg.trazado === 'adosadas';
         const villa = cfg.trazado === 'villa';
-        const WORLD_SIZE = Math.max(240, (townRadius + 65) * 2);
+        const WORLD_SIZE = MITAD * 2;
         const RIVER_WIDTH = this.riverWidth;
         // Trazado «villa»: js/pueblo-plano.js decide dónde va todo y aquí se construye
         const plano = this.plano = villa ? planificarPueblo(opcionesPlano(cfg, {
@@ -6357,6 +6357,8 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           const fPine = rng.next() > 0.35;
           const fColor = rng.pick(styleObj.treeColors);
           const fid = 'b' + i;
+          // una muralla se deja despejada por fuera, y más delante de sus puertas
+          if (villa && plano.muralla && (fueraDe(plano.muralla.lados, tx, tz).d < 9 || plano.muralla.puertas.some(p => Math.hypot(p.x - tx, p.z - tz) < 30))) continue;
           if (villa && this.opts.arbolesFuera) {
             if (!edit.removedTrees.has(fid) && i % 2) { this.colliders.push({ type: 'circle', x: tx, z: tz, r: 0.5 }); (this._bosqueVilla = this._bosqueVilla || []).push({ id: fid, x: tx, z: tz, papel: 'campo', v: hash01(tx, tz) }); }
           } else if (!edit.removedTrees.has(fid)) {
@@ -7327,8 +7329,8 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
     if (!exits.length || !roadId) return [];
 
     const size = (cfg && cfg.size) || 3;
-    const townRadius = 42 + size * 14;
-    const WORLD_SIZE = Math.max(240, (townRadius + 65) * 2);
+    const { R: townRadius, mitad } = medidasPueblo(cfg || {});
+    const WORLD_SIZE = mitad * 2;
     const half = WORLD_SIZE / 2 - 1.5;
     const manzanas = cfg.trazado === 'manzanas' || cfg.trazado === 'adosadas';
     const curve = Number(cfg.curve) || 0;

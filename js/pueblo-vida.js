@@ -91,8 +91,14 @@ export class RedCalles {
 /** Sitios (locales) donde se para la gente: delante de los puestos, los edificios, las plazuelas y las tiendas. */
 export function sitiosDePueblo(plano) {
   const s = [];
+  if (plano.fortaleza) { // la guarnición: el patio, las puertas y delante de cada dependencia
+    const F = plano.fortaleza, da = (o, d, tema) => { if (o) { const c = Math.cos(o.rot), n = Math.sin(o.rot); s.push({ x: o.x + n * d, z: o.z + c * d, mx: o.x + n * (d + 3), mz: o.z + c * (d + 3), tema }); } };
+    da(F.torre, F.torre && F.torre.r + 3, 'guardia'); da(F.cuartel, 4.4, 'cuartel'); da(F.palacio, 4.8, 'palacio'); da(F.estafermos, 3.4, 'patio');
+    plano.muralla.puertas.forEach(p => { const l = plano.muralla.lados[p.lado]; for (const k of [-1, 1]) s.push({ x: p.x - l.nx * 6 - l.nz * k * (p.width / 2 + 0.4), z: p.z - l.nz * 6 + l.nx * k * (p.width / 2 + 0.4), mx: p.x + l.nx * 9, mz: p.z + l.nz * 9, tema: 'guardia' }); });
+    for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.6; s.push({ x: Math.cos(a) * 7, z: Math.sin(a) * 7, mx: 0, mz: 0, tema: 'patio' }); }
+  }
   plano.huecosPlaza.forEach(a => { const d = plano.enBorde ? plano.enBorde(a, 12.2) - 2.2 : 10; s.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, mx: Math.cos(a) * (d + 3), mz: Math.sin(a) * (d + 3), tema: 'puesto' }); });
-  for (let k = 0; k < 4; k++) { const a = plano.huecosPlaza[k % plano.huecosPlaza.length] + 0.5 + k * 0.1; s.push({ x: Math.cos(a) * 8.6, z: Math.sin(a) * 8.6, mx: 0, mz: 0, tema: 'plaza' }); }
+  for (let k = 0; k < 4 && plano.huecosPlaza.length; k++) { const a = plano.huecosPlaza[k % plano.huecosPlaza.length] + 0.5 + k * 0.1; s.push({ x: Math.cos(a) * 8.6, z: Math.sin(a) * 8.6, mx: 0, mz: 0, tema: 'plaza' }); }
   const delante = (o, d, tema) => { const c = Math.cos(o.rot), n = Math.sin(o.rot); s.push({ x: o.x + n * d, z: o.z + c * d, mx: o.x, mz: o.z, tema }); };
   plano.edificios.forEach(e => { if (Math.hypot(e.x, e.z) < plano.R) delante(e, e.hz + 1.3, e.type); });
   plano.casas.forEach(h => { if (h.oficio) delante(h, h.d / 2 + 1.5, h.oficio); });
@@ -112,12 +118,12 @@ export class VidaPueblo {
       const z = m.zona, p = vivo.aMundo(z.x, z.z), esp = GANADO[Math.floor(m.v * 997 + i) % GANADO.length], grande = esp === 'vaca' || esp === 'caballo' || esp === 'burro';
       this.manadas.push(escena.animales.soltar(esp, p.x, p.z, { cantidad: Math.max(2, Math.round(z.hx * z.hz / (grande ? 26 : 13))), radio: Math.min(z.hx, z.hz) * 0.62, caracter: 'manso', semilla: 1 + Math.floor(m.v * 9000) }));
     });
-    this._poblar(plano, Math.min(TOPE[cal] || 12, 4 + plano.casas.length * 0.22)).catch(e => console.warn('Vecinos del pueblo', e));
+    this._poblar(plano, Math.min(TOPE[cal] || 12, plano.fortaleza ? 3 + plano.R * 0.08 : 4 + plano.casas.length * 0.22)).catch(e => console.warn('Vecinos del pueblo', e));
   }
   async _poblar(plano, cuantos) {
     const sitios = sitiosDePueblo(plano).map(s => { const p = this.vivo.aMundo(s.x, s.z), m = this.vivo.aMundo(s.mx, s.mz); return { x: p.x, z: p.z, mira: [m.x, m.z], tema: s.tema }; });
     const casas = plano.casas.map(h => { const d = h.d / 2 + 0.9; return this.vivo.aMundo(h.x + Math.sin(h.rot) * d, h.z + Math.cos(h.rot) * d); });
-    const tipos = ['mercader', 'panadera', 'carretero', 'hortelana', 'mozo', 'tejedora', 'guardia', 'herrero'], rnd = k => { const v = Math.sin((plano.seed % 977) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const tipos = plano.fortaleza ? ['guardia', 'guardia', 'guardia', 'herrero', 'guardia', 'mozo'] : ['mercader', 'panadera', 'carretero', 'hortelana', 'mozo', 'tejedora', 'guardia', 'herrero'], rnd = k => { const v = Math.sin((plano.seed % 977) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
     for (let i = 0; i < Math.floor(cuantos); i++) {
       const tipo = tipos[i % tipos.length], C = GENTE[tipo], r = await this.escena.cargarModelo(RUTA + tipo + '.glb');
       if (this.muerto) return;

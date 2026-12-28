@@ -63,7 +63,7 @@ import { crearEntradaMazmorra } from './geo/entrada-mazmorra.js';
 import { unaPasada } from './una-pasada.js';
 import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
-import { muroDe, verticesDe } from './pueblo-defensas.js';
+import { muroDe, verticesDe, esFortaleza } from './pueblo-defensas.js';
 import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -1808,7 +1808,7 @@ const PALETAS_PUEBLO = {
   dwarven: ['#8f8577', '#4b4038'], elven: ['#e9efe0', '#3f7a5a'], desert: ['#e3c99a', '#c9a46a'], nordic: ['#8a6a4a', '#3e4a52'], oriental: ['#e7dcc8', '#7a2a2a'], swamp: ['#7a6a52', '#4a5a3a']
 };
 registrarDibujo('pueblo', (el, ctx) => {
-  const cfg = el.props.cfg || E.cfgPuebloPorDefecto(1, 3), R = el.props.radio, esc = ctx.esc;
+  const cfg = el.props.cfg || E.cfgPuebloPorDefecto(1, 3), R = el.props.radio, esc = ctx.esc, sola = esFortaleza(cfg);
   const g = new THREE.Group(); g.userData.sinEscala = true;
   const [pared, tejado] = PALETAS_PUEBLO[cfg.style] || PALETAS_PUEBLO.european;
   const rng = E.crearAzar(cfg.seed || 1);
@@ -1821,7 +1821,7 @@ registrarDibujo('pueblo', (el, ctx) => {
   const geos = [];
   const rot = (cfg.rotation || 0) * DEG;
   // calles: las 4 principales y, hasta el borde del terreno del pueblo, las de salida hacia los caminos
-  const calles = [0, 1, 2, 3].map(s => ({ a: rot + s * Math.PI / 2, largo: R * 0.95 }));
+  const calles = sola ? [] : [0, 1, 2, 3].map(s => ({ a: rot + s * Math.PI / 2, largo: R * 0.95 }));
   for (const ex of (cfg.exits || [])) calles.push({ a: rot + ex.angle * DEG, largo: E.mitadTerrenoPueblo(cfg) / Math.max(Math.abs(Math.cos(ex.angle * DEG)), Math.abs(Math.sin(ex.angle * DEG))) });
   calles.forEach((cl, s) => {
     const a = cl.a, ancho = cfg.roadWidth || 7, n = Math.ceil(cl.largo / 4);
@@ -1832,7 +1832,7 @@ registrarDibujo('pueblo', (el, ctx) => {
     geos.push(pintarGeo(calle, '#9c8f7c', 0.05, s));
   });
   // Casas en anillos, sin pisar las calles
-  const nCasas = Math.round((cfg.size || 3) * 9 * (cfg.houseDensity || 80) / 80);
+  const nCasas = sola ? 0 : Math.round((cfg.size || 3) * 9 * (cfg.houseDensity || 80) / 80);
   // sin casas en los solares de los edificios del escenario (la iglesia…)
   const solares = reservasDePueblo(esc, el, E.dentroTerrenoPueblo).pols;
   const enSolar = (x, z) => solares.some(P => { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) d = !d; } return d; });
@@ -1857,15 +1857,16 @@ registrarDibujo('pueblo', (el, ctx) => {
   const def = cfg.trazado === 'villa' && el.props.defensas, muro = cfg.trazado === 'villa' && muroDe(cfg), cr = Math.cos(rot), sr = Math.sin(rot);
   const colMuro = { empalizada: '#6d5238', tapial: '#c08a58', marmol: '#e6e2d8', ladrillo: '#8d5140', ciclopea: '#6a6660' }[muro] || '#8c8378';
   const bloque = (x, z, w, h, f, giro, col) => { const b = new THREE.BoxGeometry(w, h + 3, f); b.translate(0, h / 2 - 1.5, 0); b.rotateY(giro); b.translate(x, yLocal(x, z), z); geos.push(pintarGeo(b, col, 0.08, geos.length)); };
-  if (def && def.solar) { const x = def.solar.x - el.x, z = def.solar.z - el.z, a = Math.atan2(-x, -z), k = cfg.castillo === 'castillo'; if (k) bloque(x, z, 28, 7, 24, a, colMuro); bloque(x, z, 9, k ? 18 : 16, 9, a, colMuro); }
-  if (def && def.lados && cfg.hasWalls) { // la muralla ceñida, ya decidida al cavar el foso
-    const v = verticesDe(def.lados).map(q => ({ x: q.x * cr - q.z * sr, z: q.x * sr + q.z * cr })), libres = calles.slice(4);
+  if (def && sola) for (const q of def.obra || []) bloque(q.x * cr - q.z * sr, q.x * sr + q.z * cr, q.w, q.h, q.d, q.rot - rot, colMuro);
+  else if (def && def.solar) { const x = def.solar.x - el.x, z = def.solar.z - el.z, a = Math.atan2(-x, -z), k = cfg.castillo === 'castillo'; if (k) bloque(x, z, 28, 7, 24, a, colMuro); bloque(x, z, 9, k ? 18 : 16, 9, a, colMuro); }
+  if (def && def.lados && (sola || cfg.hasWalls)) { // la muralla ceñida, ya decidida al cavar el foso
+    const v = verticesDe(def.lados).map(q => ({ x: q.x * cr - q.z * sr, z: q.x * sr + q.z * cr })), libres = sola ? calles : calles.slice(4);
     v.forEach((p, i) => {
       const q = v[(i + 1) % v.length], L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.round(L / 8)), giro = -Math.atan2(q.z - p.z, q.x - p.x);
       for (let k = 0; k < n; k++) { const x = p.x + (q.x - p.x) * (k + 0.5) / n, z = p.z + (q.z - p.z) * (k + 0.5) / n, a = Math.atan2(z, x); if (!libres.some(c => Math.abs(Math.sin((a - c.a) / 2)) * 2 * Math.hypot(x, z) < 5)) bloque(x, z, L / n + 0.1, 6.5, 2.2, giro, colMuro); }
       bloque(p.x, p.z, 6, 10, 6, giro, colMuro);
     });
-  } else if (cfg.hasWalls) {
+  } else if (cfg.hasWalls && !sola) {
     const bioM = (ctx.esc && ctx.esc.terreno && ctx.esc.terreno.bioma) || 'templado';
     const colMuralla = bioM === 'volcanico' ? '#565250' : (bioM === 'desierto' ? '#b89f78' : (bioM === 'nevado' ? '#a19c96' : '#8c8378'));
     const rm = R * 0.90, segs = 12;
@@ -3491,7 +3492,7 @@ export class Escena3D {
     };
 
     const bloqueadoBase = (x, y, z, excluirCascadas) => {
-      for (const el of fortines) if (E.enDefensas(el, x, z, 9) || Math.hypot(x - el.x, z - el.z) < E.radioPueblo(el.props.cfg.size) + 8) return true;
+      for (const el of fortines) if (E.enDefensas(el, x, z, 9) || Math.hypot(x - el.x, z - el.z) < E.radioPueblo(el.props.cfg.size, el.props.cfg) + 8) return true;
       for (let bi = 0; bi < sinBloques.length; bi++) {
         const b = sinBloques[bi];
         if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return true;

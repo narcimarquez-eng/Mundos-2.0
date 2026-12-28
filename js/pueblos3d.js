@@ -2,6 +2,7 @@
 // copiados de Creador-de-mundos-Rpg). Se carga solo cuando hay un pueblo cerca de la cámara.
 // El pueblo sigue el terreno del escenario (village.terrainBase), así casas, calles y murallas se apoyan en él.
 import { defensasDe } from './pueblo-terreno.js';
+import { esFortaleza } from './pueblo-defensas.js';
 const SCRIPTS = [
   ['js/pbr-relieve.js'], ['js/casa-madera.js'], ['js/puestos-datos.js'], ['js/three-puente.js', 'module'], ['js/arboles.js', 'module'],
   ['js/pueblo-edits.js', 'module'], ['js/casas-glb.js'], ['js/village-core.js', 'module']
@@ -68,7 +69,7 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, biom
   g.position.y = -(el.y || 0); // el grupo del elemento ya está a la altura del centro + el.y
   grupo.add(g);
   const k = kit(V, cfg.style), def = defensasDe(el);
-  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera), foso: def && def.trazaMuralla ? { agua: el.props.defensas.agua.map(y => y - h0), material: opts && opts.aguaFoso } : null });
+  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera), foso: def && el.props.defensas.agua ? { agua: el.props.defensas.agua.map(y => y - h0), material: opts && opts.aguaFoso } : null });
   // altura del terreno del escenario en coordenadas locales del pueblo, relativa al centro
   pueblo.terrainBase = (lx, lz) => alturaMundo(el.x + lx * cr - lz * sr, el.z + lx * sr + lz * cr) - h0;
   const aLocal = q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * cr + dz * sr, z: -dx * sr + dz * cr }; };
@@ -89,14 +90,18 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, biom
 
 // Solares de los elementos del escenario con props.huella ([ancho, fondo] en m) que caen dentro del pueblo «el».
 // Devuelve polígonos (4 esquinas, mundo) y una firma para saber si han cambiado.
+// Una fortaleza deja además sitio a lo que haya en su recinto sin huella propia: [ancho, fondo, centro hacia su frente]
+const EN_FORTALEZA = { mazmorra: [8, 12, 1.5], cueva: [10, 10], portal_magico: [7, 7], hoguera: [5, 5], monolito: [4, 4], cofre_tesoro: [3, 3], fuente: [8, 8], cristal_magico: [4, 4], casa: [12, 12], casa_pueblo: [12, 12], ruina: [12, 12], totem: [4, 4], asset_cc0: [2, 2] };
 export function reservasDePueblo(esc, el, dentro) {
-  const pols = [];
+  const pols = [], cfg = (el.props && el.props.cfg) || {}, sola = esFortaleza(cfg);
+  const holgura = !sola && !!(cfg.muralla || cfg.plaza); // con muralla, corrales y campos salen lejos: que no cerquen una casa suelta (los pueblos guardados de antes, igual)
   for (const o of esc.elementos) {
-    const h = o.props && o.props.huella;
-    if (o === el || !Array.isArray(h) || !dentro(el, o.x, o.z, 40)) continue;
+    const m = sola && EN_FORTALEZA[o.tipo], h = (o.props && o.props.huella) || m;
+    if (o === el || !Array.isArray(h) || !dentro(el, o.x, o.z, sola ? 26 : holgura ? -6 : 40)) continue;
     const t = (o.rotY || 0) * Math.PI / 180, e = o.escala || 1, c = Math.cos(t), s = Math.sin(t);
-    const w = h[0] * e / 2, f = h[1] * e / 2;
-    pols.push([[-w, -f], [w, -f], [w, f], [-w, f]].map(([x, z]) => ({ x: o.x + x * c + z * s, z: o.z - x * s + z * c })));
+    const w = h[0] * e / 2, f = h[1] * e / 2, k = (h === m && h[2] || 0) * e;
+    const g = holgura && (o.tipo === 'casa' || o.tipo === 'casa_pueblo') ? [5, 14] : [0, 0]; // a los lados y delante de la puerta
+    pols.push([[-w - g[0], -f - g[0]], [w + g[0], -f - g[0]], [w + g[0], f + g[1]], [-w - g[0], f + g[1]]].map(([x, z]) => ({ x: o.x + x * c + (z + k) * s, z: o.z - x * s + (z + k) * c })));
   }
   return { pols, firma: pols.map(p => p.map(q => q.x.toFixed(1) + ',' + q.z.toFixed(1)).join(';')).join('|') };
 }

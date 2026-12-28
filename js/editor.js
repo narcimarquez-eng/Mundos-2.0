@@ -1091,7 +1091,7 @@ function panelColocar() {
       const v = E.leerRuta(colocar.props, c.k) ?? E.leerRuta(def.props, c.k);
       cuerpo.append(controlCampo(c, v, nv => {
         E.escribirRuta(colocar.props, c.k, nv);
-        if (c.k === 'cfg.size') colocar.props.radio = E.radioPueblo(nv);
+        if (c.k === 'cfg.size' || c.k === 'cfg.forma' || c.k === 'cfg.trazado') colocar.props.radio = E.radioPueblo(colocar.props.cfg.size, colocar.props.cfg);
         if (c.k === 'cfg.style' && nv === 'andaluz') { colocar.props.cfg.casas = 'andaluza'; renderPanel(); }
       }));
     }
@@ -1159,7 +1159,7 @@ function panelSeleccion() {
     cuerpo.append(controlCampo(c, E.leerRuta(el.props, c.k), nv => {
       puntoDeshacer();
       E.escribirRuta(el.props, c.k, nv);
-      if (el.tipo === 'pueblo' && c.k === 'cfg.size') el.props.radio = E.radioPueblo(nv);
+      if (el.tipo === 'pueblo' && (c.k === 'cfg.size' || c.k === 'cfg.forma' || c.k === 'cfg.trazado')) el.props.radio = E.radioPueblo(el.props.cfg.size, el.props.cfg);
       if (el.tipo === 'pueblo' && c.k === 'cfg.style' && nv === 'andaluz') el.props.cfg.casas = 'andaluza';
       if (el.tipo === 'casa_pueblo' && c.k === 'modelo' && E.CASAS_PUEBLO && E.CASAS_PUEBLO[nv]) {
         el.props.huella = E.CASAS_PUEBLO[nv].huella.slice();
@@ -2734,7 +2734,7 @@ window.addEventListener('message', e => {
     if (el) {
       puntoDeshacer();
       el.props.cfg = Object.assign({}, el.props.cfg, e.data.cfg);
-      el.props.radio = Math.max(el.props.radio || 0, E.radioPueblo(el.props.cfg.size));
+      el.props.radio = Math.max(el.props.radio || 0, E.radioPueblo(el.props.cfg.size, el.props.cfg));
       if (E.conectarCaminosPueblo(esc, el, { desdeSalidas: true })) escena.construirCaminos();
       asentarPueblo(el);
       escena.setPueblosReales(true);
@@ -2785,7 +2785,7 @@ function aplicarRetornos() {
       if (el && v.cfg) {
         puntoDeshacer();
         el.props.cfg = Object.assign({}, el.props.cfg, v.cfg);
-        el.props.radio = Math.max(el.props.radio || 0, E.radioPueblo(el.props.cfg.size));
+        el.props.radio = Math.max(el.props.radio || 0, E.radioPueblo(el.props.cfg.size, el.props.cfg));
         if (E.conectarCaminosPueblo(esc, el, { desdeSalidas: true })) escena.construirCaminos();
         asentarPueblo(el); escena.actualizarElemento(el); seleccionar(el.id); enfocar(el.x, el.z, el.props.radio * 2.2);
         aviso('Diseño de «' + el.nombre + '» actualizado');

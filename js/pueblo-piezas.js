@@ -11,7 +11,7 @@
 import { SUELO } from './pueblo-plano.js';
 import { levantarCasa, CUERPO, DETALLE } from './pueblo-casas.js';
 import { levantarMuralla } from './pueblo-murallas.js';
-import { levantarCastillo } from './pueblo-castillo.js';
+import { levantarCastillo, levantarFortaleza } from './pueblo-castillo.js';
 import { levantarPlaza } from './pueblo-plazas.js';
 import { levantarCerca, levantarSeto, cancela, arcoFlorido, bolaBoj } from './pueblo-cercas.js';
 
@@ -609,10 +609,11 @@ export function construirPiezasPueblo(ctx) {
   const pared = c => colisiones.push(c);
   if (plano.muralla) levantarMuralla(t, plano, ctx, pared);
   if (plano.castillo && !(ctx.sinEdificio && ctx.sinEdificio('castillo'))) { levantarCastillo(t, plano, ctx, pared); decor.push({ id: 'castillo', x: plano.castillo.x, z: plano.castillo.z, r: plano.castillo.hx, label: plano.castillo.tipo === 'torre' ? 'Torre señorial' : 'Castillo', especial: true }); }
+  if (plano.fortaleza) levantarFortaleza(t, plano, ctx, pared, decor);
   if (plano.plaza) levantarPlaza(t, plano, ctx, pared);
 
   // Centro de la plaza y plazuelas
-  if (plano.centro !== 'fuente' && !quitado('fuente_central')) {
+  if (plano.centro !== 'fuente' && plano.centro !== 'libre' && !quitado('fuente_central')) {
     const s = t.sitio(0, 0, 0.4, { grande: true });
     if (plano.centro === 'crucero') { crucero(s, 1.35); circulo(0, 0, 2.7, 4); }
     else if (plano.centro === 'quiosco') { quiosco(s); circulo(0, 0, 3.8, 4); }

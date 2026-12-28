@@ -67,3 +67,33 @@ test('el foso se cava, se vuelve a cavar igual, tiene agua y se rellena al quita
   el.x = 30; assert.ok(asentarSiCambia(E, esc, el)); el.props.cfg.foso = false; el.props.cfg.castillo = 'ninguno'; assert.ok(asentarSiCambia(E, esc, el));
   assert.ok(!el.props.defensas); assert.ok(t.alturas.every((h, i) => Math.abs(h - antes[i]) < 0.6), 'el terreno vuelve a su sitio');
 });
+
+test('la fortaleza sola: recinto con puerta en cada camino, torre, palacio y cuartel, sin casas y sin pisarse', async () => {
+  const { planificarPueblo, opcionesPlano, FORMAS } = await cargar('js/pueblo-plano.js'), { fueraDe, medidasPueblo } = await cargar('js/pueblo-defensas.js'), { RedCalles, sitiosDePueblo } = await cargar('js/pueblo-vida.js');
+  assert.ok(!FORMAS.includes('fortaleza') && E.OPCIONES_PUEBLO.forma.valores.includes('fortaleza'));
+  for (const size of [2, 3, 4, 5]) for (let k = 0; k < 6; k++) {
+    const cfg = { ...base, trazado: 'villa', forma: 'fortaleza', size, seed: 3 + k * 17, specialCount: 4, hasWalls: k % 2 === 0, foso: k === 2, exits: [[], [{ angle: 80 }], [{ angle: 80 }, { angle: 230 }]][k % 3] }, p = planificarPueblo(opcionesPlano(cfg)), F = p.fortaleza, que = size + '/' + k;
+    assert.strictEqual(p.casas.length, 0); assert.ok(F.torre && F.palacio && F.cuartel && F.pozo, que); assert.strictEqual(p.edificios.length, 3, que);
+    assert.strictEqual(p.muralla.puertas.length, Math.max(1, cfg.exits.length), que + ': puertas');
+    const cajas = [{ x: F.torre.x, z: F.torre.z, hx: F.torre.r, hz: F.torre.r, rot: F.torre.rot }, F.palacio, F.cuartel, ...p.edificios];
+    for (const c of cajas) for (const q of esquinas(c)) { assert.ok(fueraDe(p.muralla.lados, q.x, q.z).d < -1.2, que + ': toca la muralla'); assert.ok(!p.enCalle(q.x, q.z), que + ': en la calle'); }
+    for (let i = 0; i < cajas.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(cajas[i].x - cajas[j].x, cajas[i].z - cajas[j].z) > 7, que + ': encimados');
+    const red = new RedCalles(p); for (const s of sitiosDePueblo(p)) assert.ok(red.ruta(0, 9, s.x, s.z), que + ': no se llega a ' + s.tema);
+    const M = medidasPueblo(cfg); assert.strictEqual(M.mitad, E.mitadTerrenoPueblo(cfg)); assert.ok(p.R === M.R && E.radioPueblo(size, cfg) > M.R);
+    const v = { ...cfg, forma: 'auto' }; assert.strictEqual(medidasPueblo(v).mitad, E.mitadTerrenoPueblo(v));
+  }
+  const solo = o => planificarPueblo(opcionesPlano({ ...base, trazado: 'villa', forma: 'fortaleza', size: 3, seed: 8, ...o })).fortaleza;
+  assert.ok(solo({ castillo: 'torre' }).torre && !solo({ castillo: 'torre' }).palacio); assert.ok(!solo({ castillo: 'ninguno' }).torre);
+});
+
+test('la fortaleza llana su cerro, y deja sitio a la mazmorra que tenga dentro', async () => {
+  const { asentarDefensas, defensasDe } = await cargar('js/pueblo-terreno.js'), { fueraDe } = await cargar('js/pueblo-defensas.js');
+  const esc = E.crearVacio({ tam: 400, res: 257 }), t = esc.terreno; for (let j = 0; j < t.res; j++) for (let i = 0; i < t.res; i++) t.alturas[j * t.res + i] = i * 0.06 + Math.sin(j * 0.1);
+  const el = E.crearElemento(esc, 'pueblo', 0, 0, {}), m = E.crearElemento(esc, 'mazmorra', 0, -22, {}); for (const o of [el, m]) if (!esc.elementos.includes(o)) esc.elementos.push(o);
+  Object.assign(el.props.cfg, { ...base, trazado: 'villa', forma: 'fortaleza', size: 3, seed: 12, hasWalls: true, specialCount: 4 });
+  assert.ok(asentarDefensas(E, esc, el)); const d = el.props.defensas; assert.ok(d.lados.length >= 4 && d.obra.length === 3);
+  const ys = []; for (let a = 0; a < 6.28; a += 0.4) for (const r of [5, 15, 25]) if (fueraDe(d.lados, Math.cos(a) * r, Math.sin(a) * r).d < -1) ys.push(E.alturaEn(esc, Math.cos(a) * r, Math.sin(a) * r));
+  assert.ok(Math.max(...ys) - Math.min(...ys) < 0.01, 'patio llano');
+  for (const q of d.obra) assert.ok(Math.hypot(q.x - m.x, q.z - m.z) > Math.min(q.w, q.d) / 2 + 4, 'encima de la mazmorra');
+  assert.strictEqual(asentarDefensas(E, esc, el), asentarDefensas(E, esc, el)); assert.ok(defensasDe(el));
+});

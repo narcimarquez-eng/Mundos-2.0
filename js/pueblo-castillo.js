@@ -1,5 +1,5 @@
 /**
- * Castillo o torre señorial de los pueblos con trazado «villa» (cfg.castillo). El sitio y la huella los decide
+ * Castillo o torre señorial, y fortaleza sola (levantarFortaleza; el plano, en js/pueblo-fortaleza.js), de los pueblos con trazado «villa» (cfg.castillo). El sitio y la huella los decide
  * js/pueblo-defensas.js (HUELLA_CASTILLO) y el solar lo llana js/pueblo-terreno.js; aquí se levanta con las piezas de
  * js/pueblo-murallas.js, en la piedra de la muralla del pueblo o en la de su estilo.
  *
@@ -48,6 +48,39 @@ function palacio(s, w, d, h, y0, e, choque) {
   choque({ type: 'obb', cx: s.x, cz: s.z, ux: s.cos, uz: -s.sin, hu: w / 2, hv: d / 2 + 0.2, yMinLocal: y0 - 1, yMaxLocal: y0 + h + 2, wall: true });
 }
 
+// Brocal con su torno, en (x, z) del sitio s
+function pozo(s, x, z, y0, choque) {
+  s.tubo('mTrim', 1, 0.9, x, y0 + 0.45, z, { n: 12, uv: 2 }).tubo('mOscuro', 0.76, 0.06, x, y0 + 0.9, z, { n: 12 });
+  for (const k of [-1, 1]) s.barra('mMadera', [x + k * 0.95, y0 + 0.6, z], [x + k * 0.95, y0 + 2.6, z], 0.14); s.barra('mMadera', [x - 1.2, y0 + 2.6, z], [x + 1.2, y0 + 2.6, z], 0.16);
+  const m = s.mundo(x, z); choque({ type: 'circle', x: m.x, z: m.z, r: 1.05, h: 2, wall: true });
+}
+// Muñecos de paja en su poste y un armero con lanzas
+function estafermos(t, q, color, choque) {
+  const s = t.sitio(q.x, q.z, q.rot, { y: 0, grande: 1 }), pie = (x, z) => { const m = s.mundo(x, z); return t.altura(m.x, m.z); }, tope = (x, z, r, h) => { const m = s.mundo(x, z); choque({ type: 'circle', x: m.x, z: m.z, r, h }); };
+  [[-1.9, 0.6], [0.4, -0.7], [2.3, 0.9]].forEach(([x, z], k) => {
+    const y = pie(x, z), g = s.otro(x, z, k * 0.5 - 0.4, { y: 0 });
+    g.tubo('mMadera', 0.08, 2, 0, y + 1, 0, { n: 6, col: '#a88560' }).tubo('color', 0.26, 0.85, 0, y + 1.25, 0, { n: 9, r2: 0.82, col: '#c9a85c' }).bola('color', 0.19, 0, y + 1.92, 0, { det: 1, col: '#d3b56a' }).barra('mMadera', [-0.72, y + 1.5, 0], [0.72, y + 1.5, 0], 0.09, { col: '#a88560' });
+    if (k !== 1) g.caja('mMadera', 0.52, 0.62, 0.07, 0.5, y + 1.32, 0.12, { col: '#c39c70' }).caja('color', 0.36, 0.44, 0.04, 0.5, y + 1.32, 0.17, { col: color });
+    tope(x, z, 0.35, 2);
+  });
+  const y = pie(0, -2.3); for (const k of [-1, 1]) s.barra('mMadera', [k * 1.3, y - 0.2, -2.3], [k * 1.3, y + 1.5, -2.3], 0.12, { col: '#a88560' });
+  for (const h of [0.35, 1.35]) s.barra('mMadera', [-1.45, y + h, -2.3], [1.45, y + h, -2.3], 0.1, { col: '#a88560' });
+  for (let k = 0; k < 6; k++) { const x = -1.05 + k * 0.42; s.barra('mMadera', [x, y, -2.02], [x, y + 2.3, -2.4], 0.075, { col: '#d8b48a' }).caja('mHierro', 0.09, 0.34, 0.03, x, y + 2.42, -2.42); }
+  tope(-0.8, -2.3, 0.5, 1.6); tope(0.8, -2.3, 0.5, 1.6);
+}
+
+/** Lo que hay dentro de una fortaleza sola (plano.fortaleza); la muralla la levanta levantarMuralla. */
+export function levantarFortaleza(t, plano, ctx, choque, decor) {
+  const F = plano.fortaleza, e = MUROS[ctx.muroCastillo] || MUROS.sillares, hay = id => !(ctx.sinEdificio && ctx.sinEdificio(id));
+  const alza = (q, hx, hz) => { const s = t.sitio(q.x, q.z, q.rot, { y: 0, grande: 1 }); let y = -Infinity; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const m = s.mundo(i * hx, j * hz); y = Math.max(y, t.altura(m.x, m.z)); } return { s, y }; };
+  const apunta = (id, q, r, label) => decor.push({ id, x: q.x, z: q.z, r, label, especial: true });
+  if (F.torre && hay('homenaje')) { const q = F.torre, { s, y } = alza(q, q.r, q.r); homenaje(t, s, 0, 0, q.r, y, q.alto + (e.esbelta ? 5 : 0), e, ctx, choque); apunta('homenaje', q, q.r + 1, 'Torre del homenaje'); }
+  if (F.palacio && hay('palacio')) { const q = F.palacio, { s, y } = alza(q, q.w / 2, q.d / 2); palacio(s, q.w, q.d, q.h, y, e, choque); apunta('palacio', q, q.w / 2, 'Palacio'); }
+  if (F.cuartel && hay('cuartel')) { const q = F.cuartel, { s, y } = alza(q, q.w / 2, q.d / 2); palacio(s, q.w, q.d, q.h, y, e, choque); apunta('cuartel', q, q.w / 2, 'Cuartel'); }
+  if (F.pozo) { const s = t.sitio(F.pozo.x, F.pozo.z, F.frente, { y: 0, grande: 1 }); pozo(s, 0, 0, t.altura(F.pozo.x, F.pozo.z), choque); }
+  if (F.estafermos) estafermos(t, F.estafermos, ctx.color || '#b8352c', choque);
+}
+
 export function levantarCastillo(t, plano, ctx, choque) {
   const C = plano.castillo, e0 = MUROS[ctx.muroCastillo] || MUROS.sillares, grande = C.tipo === 'castillo', s = t.sitio(C.x, C.z, C.rot, { y: 0, grande: 1 });
   let y0 = suelos(t, C.puerta.x, C.puerta.z, 1.5).max; for (const i of [-0.6, 0, 0.6]) for (const j of [-0.6, 0, 0.6]) { const m = s.mundo(i * C.hx, j * C.hz); y0 = Math.max(y0, t.altura(m.x, m.z)); }
@@ -65,9 +98,7 @@ export function levantarCastillo(t, plano, ctx, choque) {
     homenaje(t, s, -3, -3.6, e.esbelta ? 3.8 : 4.1, y0, e.esbelta ? 21 : 16.5, e, ctx, choque);
     palacio(s.otro(W - e.grueso / 2 - 2.9, -1.6, -PI / 2, { y: 0 }), 12, 5.2, 5, y0, e, choque);
     const b = P(-(W - (e.grueso + ANCHO_ESCALERA) / 2 - 0.03), D - e.grueso / 2 - 1.6), dir = N(0, -1); escalera(t, b, dir.x, dir.z, N(-1, 0), H - 0.02, choque);
-    s.tubo('mTrim', 1, 0.9, -5.6, y0 + 0.45, 5.4, { n: 12, uv: 2 }).tubo('mOscuro', 0.76, 0.06, -5.6, y0 + 0.9, 5.4, { n: 12 }); // pozo
-    for (const k of [-1, 1]) s.barra('mMadera', [-5.6 + k * 0.95, y0 + 0.6, 5.4], [-5.6 + k * 0.95, y0 + 2.6, 5.4], 0.14); s.barra('mMadera', [-6.8, y0 + 2.6, 5.4], [-4.4, y0 + 2.6, 5.4], 0.16);
-    const m = s.mundo(-5.6, 5.4); choque({ type: 'circle', x: m.x, z: m.z, r: 1.05, h: 2, wall: true });
+    pozo(s, -5.6, 5.4, y0, choque);
   } else homenaje(t, s, 0, -1.6, e.esbelta ? 3.3 : 3.7, y0, e.esbelta ? 19 : 15, e, ctx, choque);
   if (ctx.color && c) for (const k of [-1, 1]) bandera(s, k * W, H + (grande ? 0.2 : 0), 0, ctx.color);
 }

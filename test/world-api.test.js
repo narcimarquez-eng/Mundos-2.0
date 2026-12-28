@@ -647,6 +647,25 @@ test('village_cluster: estilo, tamaño y forma desde el Blueprint; los caminos s
   assert.deepStrictEqual(angulos(), antes); assert.strictEqual(ctx.esc.caminos[1].puntos.length, n, 'y sin puntos de más');
 });
 
+test('village_cluster: form fortress levanta una fortaleza sola, se guarda igual y vuelve a pueblo con un patch', async () => {
+  const { api, ctx } = await nuevaAPI();
+  assert.ok(api.loadBlueprint(Object.assign({}, BASE, { size: 512, pois: [{ id: 'f', type: 'village_cluster', pos: { x: 0, z: 0 }, props: { style: 'fortified', size: 3, form: 'fortress', wallStyle: 'rubble', castle: 'castle' } }], paths: [{ style: 'dirt', points: [{ x: 0, z: 0 }, { x: 0, z: 200 }] }] })).ok);
+  const E = ctx.E || require('../js/escenario-core.js'), pu = () => ctx.esc.elementos.find(e => e.tipo === 'pueblo'), c = () => pu().props.cfg;
+  assert.deepStrictEqual([c().trazado, c().forma, c().muralla, c().exits.length], ['villa', 'fortaleza', 'mamposteria', 1]); assert.strictEqual(pu().props.radio, E.radioPueblo(3, c()));
+  assert.ok(api.loadBlueprint(JSON.parse(JSON.stringify(api.getCurrentBlueprint()))).ok); assert.strictEqual(c().forma, 'fortaleza'); assert.strictEqual(pu().props.radio, E.radioPueblo(3, c()));
+  assert.ok(api.patch({ updatePois: [{ id: 'f', props: { form: 'hamlet' } }] }).ok); assert.strictEqual(c().forma, 'aldea'); assert.strictEqual(pu().props.radio, E.radioPueblo(3, c()));
+});
+
+test('una fortaleza no aparta lo que el mapa ponga en su patio, vaya antes o después', async () => {
+  const { api, ctx } = await nuevaAPI();
+  const f = { id: 'f', type: 'village_cluster', pos: { x: 0, z: 0 }, props: { style: 'dwarven', size: 3, form: 'fortress' } }, d = { id: 'd', type: 'dungeon', pos: { x: 4, z: -24 } }, h = { id: 'h', type: 'campfire', pos: { x: 14, z: 10 } };
+  for (const pois of [[f, d, h], [d, h, f]]) {
+    assert.ok(api.loadBlueprint(Object.assign({}, BASE, { size: 512, terrain: { preset: 'hills', amplitude: 14 }, water: { active: false }, pois, paths: [] })).ok);
+    const de = id => ctx.esc.elementos.find(e => e.props._bpId === id); assert.deepStrictEqual([de('f'), de('d'), de('h')].map(e => [e.x, e.z]), [[0, 0], [4, -24], [14, 10]]);
+    assert.ok(!api.getSceneReport().warnings.some(w => /OVERLAP|SLOPE/.test(w.code)), JSON.stringify(api.getSceneReport().warnings.map(w => w.message)));
+  }
+});
+
 test('village_cluster: la IA dispone de todas las opciones del creador y un patch solo cambia lo que nombra', async () => {
   const { api, ctx } = await nuevaAPI();
   const props = { style: 'european', size: 3, seed: 5, layout: 'organic', form: 'rings', houses: 'varied', walls: true, gardens: false, lamps: false, people: false, festive: true, houseDensity: 300, treeDensity: 20, maxFloors: 9, roadWidth: 6,

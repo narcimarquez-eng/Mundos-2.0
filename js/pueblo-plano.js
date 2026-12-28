@@ -11,7 +11,8 @@
  * la hierba del mapa no crezca sobre calles, casas ni huertos (`plano.rejilla.en(x, z)`, códigos en SUELO).
  */
 
-import { trazarPlaza, sitioCastillo, enCastillo, ceñirMuralla, enFoso, fueraDe, muroDe, PLAZAS, CASTILLOS } from './pueblo-defensas.js';
+import { trazarPlaza, sitioCastillo, enCastillo, ceñirMuralla, enFoso, fueraDe, muroDe, medidasPueblo, PLAZAS, CASTILLOS } from './pueblo-defensas.js';
+import { planificarFortaleza } from './pueblo-fortaleza.js';
 
 export const FORMAS = ['aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'];
 export const SUELO = { LIBRE: 0, CALLE: 1, EDIFICIO: 2, PLAZA: 3, CESPED: 4, LABOR: 5, MARGEN: 6 };
@@ -146,7 +147,7 @@ export function distPolilinea(pts, x, z) {
 
 // ---------------------------------------------------------------- el plano
 /**
- * o: { size 2–5, seed, forma ('auto' o una de FORMAS), roadWidth, curve, houseDensity 0–100, maxFloors, specialCount,
+ * o: { size 2–5, seed, forma ('auto', una de FORMAS o 'fortaleza': un recinto militar sin pueblo, js/pueblo-fortaleza.js), roadWidth, curve, houseDensity 0–100, maxFloors, specialCount,
  *      mitad (medio lado del terreno del pueblo), altura(x, z), vetado(x, z, margen) → true si ahí no se puede,
  *      exits: [ángulos en grados], hasWalls, hasGardens, hasProps, calido (viñas y olivos),
  *      puente: true si una arteria tiene que salir recta hacia el este (el puente del río),
@@ -181,6 +182,10 @@ export function planificarPueblo(o) {
     calles.push(c); return c;
   };
   const salidas = (o.exits || []).map((e, i) => ({ i, a: mod((Number(e.angle != null ? e.angle : e) || 0) * Math.PI / 180, TAU) }));
+  if (o.forma === 'fortaleza') { // un recinto militar, sin pueblo
+    const f = medidasPueblo({ trazado: 'villa', forma: o.forma, size });
+    return planificarFortaleza(o, { rej: new Rejilla(f.mitad), rng: azar(seed ^ 0x2f0d31), R: f.R, mitad: f.mitad, seed, rw, altura, vetado, salidas, edificios: EDIFICIOS });
+  }
   const ejes = salidas.map(s => ({ a: s.a, salida: s.i }));
   if (o.puente && !ejes.some(e => Math.abs(difAng(e.a, 0)) < 0.3)) ejes.push({ a: 0, recta: true });
   const cerca = (a, m) => ejes.some(e => Math.abs(difAng(a, e.a)) < m);
@@ -636,7 +641,7 @@ export function opcionesPlano(cfg, extra) {
   const size = Number(cfg.size) || 3;
   return Object.assign({
     size, seed: cfg.seed, forma: cfg.forma, roadWidth: cfg.roadWidth, curve: cfg.curve, houseDensity: cfg.houseDensity,
-    specialCount: cfg.specialCount, treeDensity: cfg.treeDensity, exits: cfg.exits, mitad: Math.max(240, (42 + size * 14 + 65) * 2) / 2,
+    specialCount: cfg.specialCount, treeDensity: cfg.treeDensity, exits: cfg.exits, mitad: medidasPueblo(cfg).mitad,
     hasWalls: cfg.hasWalls, hasGardens: cfg.hasGardens, hasProps: cfg.hasProps, puente: !!cfg.hasRiver,
     calido: cfg.style === 'andaluz' || cfg.biome === 'desierto' || cfg.biome === 'mediterraneo',
     plaza: cfg.plaza, castillo: cfg.castillo, anguloCastillo: cfg.anguloCastillo, trazaMuralla: cfg.trazaMuralla, ceñida: !!muroDe(cfg), foso: !!cfg.foso

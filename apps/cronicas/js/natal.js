@@ -102,15 +102,15 @@ export const GENTE_ALTAGUARDA = [
     ['Vivimos aquí fuera por no dar conversación. Cinco generaciones sin dar conversación.', 'De noche se ven luces en la Guarda. Todo el pueblo lo sabe y nadie lo dice.'],
     ['Esta mañana Justa me ha dado los buenos días. No supe qué contestar.', 'La espada pesa menos de lo que yo decía. Lo que pesaba era lo otro.'],
     ['He subido al portón y he mirado a la cumbre. Es bonita. No lo sabía.', 'Ahora me preguntan por ti en la taberna. Y yo exagero, claro.']] },
-  { id: 'justa', nombre: 'Justa, panadera', modelo: 'panadera', falda: true, casa: { x: -130.3, z: 186.8 }, sitios: [{ x: -119, z: 163, mira: [-124, 150] }, { x: -127, z: 164.5, mira: [-124, 150] }], voz: { tono: 204, garganta: 1.12, ritmo: 1.06 }, frases: [
+  { id: 'justa', nombre: 'Justa, panadera', modelo: 'panadera', falda: true, casa: { x: -134.3, z: 182.8 }, sitios: [{ x: -116, z: 158, mira: [-124, 150] }, { x: -134, z: 156, mira: [-124, 150] }], voz: { tono: 204, garganta: 1.12, ritmo: 1.06 }, frases: [
     ['Tu familia compra el pan al cerrar, cuando ya no hay nadie. No es que yo quiera saberlo.', 'No es por ti, Darian. Es por el apellido. Bueno, es por ti también.'],
     ['Le he llevado una hogaza a tu padre. Caliente. Ya iba siendo hora.', 'Anoche dormí con la ventana abierta. No hay luces arriba. Ni una.'], ['Este pan se llama ahora relevo. Se lo ha puesto el pueblo, no yo.']] },
   { id: 'sancho', nombre: 'Sancho, guarda del puente', modelo: 'guardia', papel: 'guardia', trasnocha: true, x: 3.5, z: 55, mira: [-30, 90], voz: { tono: 122, garganta: 0.95 }, frases: [
     ['Yo guardo el puente de este lado. Del otro… del otro ya hay quien guarda.', 'Si oyes pasos arriba, no corras. No corren. Solo dan la vuelta y siguen.'],
     ['Dicen que apagaste las luces firmando un libro. Yo firmé uno para entrar aquí.', 'Ahora la guardia de arriba también es cosa mía. A ver quién me releva a mí.'], ['Ha subido gente a ver la Guarda. Con cesta y todo. ¡A merendar!']] },
-  { id: 'blas', nombre: 'Blas, aprendiz', modelo: 'mozo', alto: 0.94, sitios: [{ x: -112, z: 144, mira: [-124, 150] }, { x: -128, z: 137.5, mira: [-124, 150] }], casa: { x: -143.1, z: 158.5 }, voz: { tono: 248, garganta: 1.26, ritmo: 1.14 }, frases: [
+  { id: 'blas', nombre: 'Blas, aprendiz', modelo: 'mozo', alto: 0.94, sitios: [{ x: -112, z: 144, mira: [-124, 150] }, { x: -128, z: 137.5, mira: [-124, 150] }], casa: { x: -149.9, z: 163.3 }, voz: { tono: 248, garganta: 1.26, ritmo: 1.14 }, frases: [
     ['Mi abuela dice que no hable contigo. Hola.', 'Una vez llegué hasta el portón. Había uno de pie. Le dije hola y no me miró.'], ['¿Es verdad que saludaron? ¿Con la mano o con la espada?'], ['De mayor quiero ser guardia. Pero con vacaciones.']] },
-  { id: 'brianda', nombre: 'Brianda, tejedora', modelo: 'tejedora', falda: true, casa: { x: -115.7, z: 130.5 }, sitios: [{ x: -110, z: 155, mira: [-124, 150] }, { x: -138, z: 146, mira: [-124, 150] }], pelo: [96, 84, 74], voz: { tono: 172, garganta: 1.08, ritmo: 0.92 }, frases: [
+  { id: 'brianda', nombre: 'Brianda, tejedora', modelo: 'tejedora', falda: true, casa: { x: -107.4, z: 128.4 }, sitios: [{ x: -110, z: 155, mira: [-124, 150] }, { x: -138, z: 146, mira: [-124, 150] }], pelo: [96, 84, 74], voz: { tono: 172, garganta: 1.08, ritmo: 0.92 }, frases: [
     ['Un tatarabuelo mío subió con los de Vharek. No bajó. Por eso no os miro.', 'Desde la grieta se mueven hasta las estatuas del patio. Lo que faltaba.'],
     ['En el libro estaba su nombre, ¿verdad? Mateo. Dime que estaba.', 'He tejido un paño para cada nombre del libro. Me quedan ocho.'], ['Hemos puesto los nombres en la plaza. Todos. El vuestro también.']] }
 ];

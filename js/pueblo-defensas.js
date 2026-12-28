@@ -14,7 +14,11 @@ export const MURALLAS = ['clasica', 'auto', 'sillares', 'mamposteria', 'tapial',
 export const CASTILLOS = ['ninguno', 'torre', 'castillo'];
 /** La muralla de cada estilo cuando cfg.muralla es 'auto' */
 export const MURALLA_DE = { andaluz: 'tapial', european: 'mamposteria', l2_fantasy: 'marmol', frontier: 'empalizada', fortified: 'sillares', trade: 'ladrillo', dwarven: 'ciclopea', elven: 'marmol' };
-export const muroDe = cfg => !cfg.hasWalls || !cfg.muralla || cfg.muralla === 'clasica' || !MURALLAS.includes(cfg.muralla) ? null : cfg.muralla === 'auto' ? MURALLA_DE[cfg.style] || 'sillares' : cfg.muralla;
+/** ¿Es una fortaleza sola? (js/pueblo-fortaleza.js) */
+export const esFortaleza = cfg => cfg.trazado === 'villa' && cfg.forma === 'fortaleza';
+/** Radio del pueblo y medio lado de su terreno. Lo mismo que radioPueblo y mitadTerrenoPueblo en js/escenario-core.js */
+export function medidasPueblo(cfg) { const size = Number(cfg.size) || 3; if (esFortaleza(cfg)) { const R = 28 + size * 7; return { R, mitad: R + 26 }; } const R = 42 + size * 14; return { R, mitad: Math.max(240, (R + 65) * 2) / 2 }; }
+export const muroDe = cfg => esFortaleza(cfg) ? (MURALLAS.indexOf(cfg.muralla) > 1 ? cfg.muralla : MURALLA_DE[cfg.style] || 'sillares') : !cfg.hasWalls || !cfg.muralla || cfg.muralla === 'clasica' || !MURALLAS.includes(cfg.muralla) ? null : cfg.muralla === 'auto' ? MURALLA_DE[cfg.style] || 'sillares' : cfg.muralla;
 /** Media huella del castillo: ancho (x) y fondo (z; la puerta está en +z) */
 export const HUELLA_CASTILLO = { torre: { hx: 9, hz: 9 }, castillo: { hx: 15, hz: 13 } };
 /** Foso, en metros desde el eje de la muralla: dónde empieza y cuánto mide de ancho */
@@ -60,7 +64,11 @@ export function trazarPlaza(tipo, size, hacia) {
     : [[-20, 13.2], [20, 13.2], [20, -13.2], [-20, -13.2]];
   // x local a la derecha de quien mira a la iglesia; z local hacia ella
   const c = Math.cos(hacia), s = Math.sin(hacia), pts = local.map(([x, z]) => ({ x: (z * c - x * s) * e, z: (z * s + x * c) * e }));
-  pts.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+  return contornoPlaza(tipo, pts, hacia);
+}
+/** Lo mismo a partir de sus vértices (convexo, con el centro dentro) */
+export function contornoPlaza(tipo, pts, hacia) {
+  const c = Math.cos(hacia), s = Math.sin(hacia); pts.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
   const lados = ladosDe(pts), tramos = pts.map((a, i) => { const b = pts[(i + 1) % pts.length], L = Math.hypot(b.x - a.x, b.z - a.z); return { a, b, L, ux: (b.x - a.x) / L, uz: (b.z - a.z) / L, nx: lados[i].nx, nz: lados[i].nz, h: lados[i].h }; });
   let iglesia = 0; tramos.forEach((t, i) => { if (t.nx * c + t.nz * s > tramos[iglesia].nx * c + tramos[iglesia].nz * s) iglesia = i; });
   return {
@@ -94,7 +102,7 @@ const MITAD_PUERTA = 13; // lo que ocupa una puerta con sus torres, a cada lado
  * Muralla ceñida al pueblo: el menor polígono de unos cuantos lados que deja dentro todos los puntos { x, z, r }.
  * Cada camino (polilínea que sale del centro) la cruza por mitad de un lado.
  */
-export function ceñirMuralla({ lados: fijos, puntos, caminos, castillo, foso, margen = 6, R, giros }) {
+export function ceñirMuralla({ lados: fijos, puntos, caminos, castillo, foso, margen = 6, R, giros, paso = 0.56 }) {
   if (fijos) return cerrar(fijos, caminos, castillo, foso);
   const pts = puntos.slice();
   if (castillo) { // pasa por los costados del castillo: medio dentro, medio fuera
@@ -111,7 +119,7 @@ export function ceñirMuralla({ lados: fijos, puntos, caminos, castillo, foso, m
   dirs.sort((p, q) => p.a - q.a);
   const fijas = dirs.slice();
   fijas.forEach((d, i) => {
-    const g = fijas.length === 1 ? TAU : mod(fijas[(i + 1) % fijas.length].a - d.a, TAU), n = Math.max(0, Math.round(g / 0.56) - 1);
+    const g = fijas.length === 1 ? TAU : mod(fijas[(i + 1) % fijas.length].a - d.a, TAU), n = Math.max(0, Math.round(g / paso) - 1);
     for (let k = 1; k <= n; k++) dirs.push({ a: mod(d.a + g * k / (n + 1) + (giros() - 0.5) * 0.5 * g / (n + 1), TAU) });
   });
   dirs.sort((p, q) => p.a - q.a);

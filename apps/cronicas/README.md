@@ -273,7 +273,8 @@ Las partidas de Aelis de antes siguen donde estaban, en el reino.
 
 ### Altaguarda, el pueblo de Darian (`js/guardia-escena.js`)
 
-Un pueblo de montaña que vive de espaldas a la fortaleza de Vharek. Su familia vive en las afueras y nadie pronuncia su nombre. Una noche
+Un pueblo amurallado de montaña que vive de espaldas a La Guarda, la fortaleza de Vharek (`la_guarda`: recinto, torre del homenaje, palacio y
+patio, con la entrada a la mazmorra dentro). Su familia vive en las afueras y nadie pronuncia su nombre. Una noche
 suena arriba el toque de relevo. Darian habla con Rodrigo, su padre, cruza el puente leyendo las tres estelas de los suyos, se defiende de las
 gárgolas del patio y baja a **La Guardia Baja**: la guarnición sigue en su puesto, siglos después, porque nadie fue a relevarla.
 

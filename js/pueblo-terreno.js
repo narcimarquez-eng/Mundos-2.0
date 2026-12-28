@@ -7,7 +7,7 @@
  * es la misma alrededor de la que se cavó, y E.aguaEn sabe dónde hay agua.
  */
 import { planificarPueblo, opcionesPlano } from './pueblo-plano.js';
-import { taparFoso, cavarFoso, muroDe, CASTILLOS } from './pueblo-defensas.js';
+import { taparFoso, cavarFoso, muroDe, esFortaleza, fueraDe, CASTILLOS } from './pueblo-defensas.js';
 import { reservasDePueblo } from './pueblos3d.js';
 
 const CLAVES = ['style', 'size', 'seed', 'forma', 'roadWidth', 'curve', 'houseDensity', 'specialCount', 'hasWalls', 'hasGardens', 'hasProps', 'plaza', 'muralla', 'foso', 'castillo', 'rotation'];
@@ -19,7 +19,7 @@ export function defensasDe(el) {
   return Object.assign({}, d.castillo != null ? { anguloCastillo: d.castillo } : null, d.lados ? { trazaMuralla: d.lados } : null);
 }
 
-const quiere = cfg => cfg && cfg.trazado === 'villa' && ((cfg.foso && muroDe(cfg)) || CASTILLOS.indexOf(cfg.castillo) > 0);
+const quiere = cfg => cfg && cfg.trazado === 'villa' && (esFortaleza(cfg) || (cfg.foso && muroDe(cfg)) || CASTILLOS.indexOf(cfg.castillo) > 0);
 /** Lo mismo, solo si algo ha cambiado desde la última vez. Devuelve si ha tocado el terreno. */
 export function asentarSiCambia(E, esc, el) {
   const d = el.props.defensas; if (!quiere(el.props.cfg) && !d) return false;
@@ -28,9 +28,9 @@ export function asentarSiCambia(E, esc, el) {
 
 export function asentarDefensas(E, esc, el) {
   const cfg = el && el.tipo === 'pueblo' && el.props.cfg; if (!cfg) return false;
-  const habia = taparFoso(E, esc, el), villa = cfg.trazado === 'villa', foso = villa && cfg.foso && muroDe(cfg), cast = villa && CASTILLOS.indexOf(cfg.castillo) > 0;
+  const habia = taparFoso(E, esc, el), villa = cfg.trazado === 'villa', foso = villa && cfg.foso && muroDe(cfg), sola = esFortaleza(cfg), cast = villa && !sola && CASTILLOS.indexOf(cfg.castillo) > 0;
   delete el.props.defensas;
-  if (!foso && !cast) return habia;
+  if (!foso && !cast && !sola) return habia;
   const r = (cfg.rotation || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), mundo = (x, z) => ({ x: el.x + x * c - z * s, z: el.z + x * s + z * c }), h0 = E.alturaEn(esc, el.x, el.z);
   const altura = (x, z) => { const m = mundo(x, z); return E.alturaEn(esc, m.x, m.z) - h0; };
   const pols = reservasDePueblo(esc, el, E.dentroTerrenoPueblo).pols.map(p => p.map(q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * c + dz * s, z: -dx * s + dz * c }; }));
@@ -50,9 +50,24 @@ export function asentarDefensas(E, esc, el) {
     const m = mundo(plano.castillo.x, plano.castillo.z); d.solar = { x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, r: Math.round(Math.hypot(plano.castillo.hx, plano.castillo.hz)) + 6 };
     if (foso) plano = planear({ anguloCastillo: d.castillo, trazaMuralla: null });
   }
+  if (sola) { // el recinto entero, llano
+    d.lados = plano.muralla.lados; d.solar = { x: el.x, z: el.z, r: plano.R + 8 }; explanarRecinto(E, esc, el, d.lados, c, s);
+    const F = plano.fortaleza; d.obra = [F.torre && { x: F.torre.x, z: F.torre.z, w: F.torre.r * 2, d: F.torre.r * 2, h: F.torre.alto, rot: F.torre.rot }, ...[F.palacio, F.cuartel].map(q => q && { x: q.x, z: q.z, w: q.w, d: q.d, h: q.h + 2, rot: q.rot })].filter(Boolean); // para la maqueta de lejos
+  }
   if (foso) { d.lados = plano.muralla.lados; cavarFoso(E, esc, el, plano.muralla); }
   if (E.olvidarRango) E.olvidarRango(esc);
   return true;
+}
+
+// Llana lo que queda dentro de la muralla, más cerca de lo alto que de lo bajo (domina el terreno), con un talud alrededor
+function explanarRecinto(E, esc, el, lados, c, s) {
+  const t = esc.terreno, n = t.res, p = t.tam / (n - 1), B = 12, R = Math.max(...lados.map(l => l.h)) * 1.3 + B, dentro = [], borde = [], lim = v => Math.max(0, Math.min(n - 1, v)), I = v => (v + t.tam / 2) / p;
+  for (let j = lim(Math.floor(I(el.z - R))); j <= lim(Math.ceil(I(el.z + R))); j++) for (let i = lim(Math.floor(I(el.x - R))); i <= lim(Math.ceil(I(el.x + R))); i++) {
+    const x = i * p - t.tam / 2 - el.x, z = j * p - t.tam / 2 - el.z, d = fueraDe(lados, x * c + z * s, -x * s + z * c).d - 3; if (d < 0) dentro.push(j * n + i); else if (d < B) borde.push([j * n + i, d / B]);
+  }
+  if (!dentro.length) return;
+  const y = dentro.map(k => t.alturas[k]).sort((a, b) => a - b)[Math.floor(dentro.length * 0.7)];
+  dentro.forEach(k => { t.alturas[k] = y; }); borde.forEach(([k, u]) => { t.alturas[k] = y + (t.alturas[k] - y) * u * u * (3 - 2 * u); });
 }
 
 // Llana el solar del castillo a la altura de su puerta y del centro, con un talud corto alrededor

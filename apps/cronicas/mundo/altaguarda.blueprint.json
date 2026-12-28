@@ -152,23 +152,23 @@
      ],
      [
       52,
-      -88,
-      27
+      -86,
+      28
      ],
      [
-      34,
-      -128,
-      35
-     ],
-     [
-      30,
-      -190,
+      36,
+      -118,
       38
      ],
      [
       30,
+      -190,
+      41
+     ],
+     [
+      30,
       -250,
-      46
+      48
      ]
     ],
     "width": 118,
@@ -188,10 +188,10 @@
     "mode": "flatten",
     "pos": {
      "x": 30,
-     "z": -184
+     "z": -188
     },
-    "radius": 60,
-    "targetHeight": 37
+    "radius": 68,
+    "targetHeight": 41
    },
    {
     "mode": "flatten",
@@ -314,7 +314,7 @@
      "trazado": "villa",
      "curve": 9,
      "treeDensity": 45,
-     "hasWalls": false,
+     "hasWalls": true,
      "hasRiver": false,
      "hasMagic": false,
      "hasProps": true,
@@ -324,8 +324,11 @@
      "time": "day",
      "rotation": 0,
      "vida": false,
-     "forma": "ladera"
-    }
+     "forma": "ladera",
+     "muralla": "mamposteria",
+     "plaza": "escalones"
+    },
+    "roadGates": true
    },
    "id": "altaguarda",
    "type": "village_cluster",
@@ -335,6 +338,47 @@
    },
    "scale": 1,
    "rotation": 140.42
+  },
+  {
+   "name": "La Guarda",
+   "exact": true,
+   "props": {
+    "cfg": {
+     "style": "fortified",
+     "terrainType": "valley",
+     "relief": 54,
+     "seed": 41,
+     "size": 3,
+     "houseDensity": 74,
+     "specialCount": 4,
+     "maxFloors": 3,
+     "roadWidth": 5,
+     "trazado": "villa",
+     "curve": 3.5,
+     "treeDensity": 20,
+     "hasWalls": true,
+     "hasRiver": false,
+     "hasMagic": false,
+     "hasProps": true,
+     "hasLamps": false,
+     "hasFences": true,
+     "hasGardens": true,
+     "time": "day",
+     "rotation": 0,
+     "vida": false,
+     "forma": "fortaleza",
+     "fiesta": false,
+     "muralla": "mamposteria"
+    }
+   },
+   "id": "la_guarda",
+   "type": "village_cluster",
+   "pos": {
+    "x": 30,
+    "z": -188
+   },
+   "scale": 1,
+   "rotation": 0
   },
   {
    "exact": true,
@@ -352,111 +396,6 @@
    },
    "scale": 1,
    "rotation": 0
-  },
-  {
-   "style": "fortaleza",
-   "exact": true,
-   "props": {
-    "abierta": true
-   },
-   "id": "porton",
-   "type": "gate",
-   "pos": {
-    "x": 30,
-    "z": -146
-   },
-   "scale": 1.15,
-   "rotation": 0
-  },
-  {
-   "style": "muralla",
-   "exact": true,
-   "props": {
-    "ancho": 25,
-    "alto": 9,
-    "semilla": 4
-   },
-   "id": "muro_o",
-   "type": "ruin",
-   "pos": {
-    "x": 11.5,
-    "z": -146
-   },
-   "scale": 1,
-   "rotation": 0
-  },
-  {
-   "style": "muralla",
-   "exact": true,
-   "props": {
-    "ancho": 25,
-    "alto": 9,
-    "semilla": 9
-   },
-   "id": "muro_e",
-   "type": "ruin",
-   "pos": {
-    "x": 48.5,
-    "z": -146
-   },
-   "scale": 1,
-   "rotation": 0
-  },
-  {
-   "exact": true,
-   "id": "torre_o",
-   "type": "watchtower",
-   "pos": {
-    "x": -8,
-    "z": -154
-   },
-   "scale": 1.15,
-   "rotation": 20
-  },
-  {
-   "exact": true,
-   "id": "torre_e",
-   "type": "watchtower",
-   "pos": {
-    "x": 68,
-    "z": -154
-   },
-   "scale": 1.15,
-   "rotation": -20
-  },
-  {
-   "style": "muralla",
-   "exact": true,
-   "props": {
-    "ancho": 26,
-    "alto": 8,
-    "semilla": 12
-   },
-   "id": "muro_o2",
-   "type": "ruin",
-   "pos": {
-    "x": -12,
-    "z": -180
-   },
-   "scale": 1,
-   "rotation": 90
-  },
-  {
-   "style": "muralla",
-   "exact": true,
-   "props": {
-    "ancho": 26,
-    "alto": 8,
-    "semilla": 17
-   },
-   "id": "muro_e2",
-   "type": "ruin",
-   "pos": {
-    "x": 72,
-    "z": -180
-   },
-   "scale": 1,
-   "rotation": -90
   },
   {
    "exact": true,
@@ -552,6 +491,8 @@
   {
    "assetId": "wine_barrel_01",
    "exact": true,
+   "source": "polyhaven",
+   "targetHeight": 1.05,
    "id": "barril_1",
    "type": "asset",
    "pos": {
@@ -559,13 +500,13 @@
     "z": -160
    },
    "scale": 1,
-   "rotation": -6.42,
-   "source": "polyhaven",
-   "targetHeight": 1.05
+   "rotation": -6.42
   },
   {
    "assetId": "wooden_crate_01",
    "exact": true,
+   "source": "polyhaven",
+   "targetHeight": 0.9,
    "id": "caja_1",
    "type": "asset",
    "pos": {
@@ -573,13 +514,13 @@
     "z": -162.5
    },
    "scale": 1,
-   "rotation": 30,
-   "source": "polyhaven",
-   "targetHeight": 0.9
+   "rotation": 30
   },
   {
    "assetId": "wooden_crate_01",
    "exact": true,
+   "source": "polyhaven",
+   "targetHeight": 0.9,
    "id": "caja_2",
    "type": "asset",
    "pos": {
@@ -587,13 +528,13 @@
     "z": -172
    },
    "scale": 1,
-   "rotation": 12,
-   "source": "polyhaven",
-   "targetHeight": 0.9
+   "rotation": 12
   },
   {
    "assetId": "wine_barrel_01",
    "exact": true,
+   "source": "polyhaven",
+   "targetHeight": 1.05,
    "id": "barril_2",
    "type": "asset",
    "pos": {
@@ -601,9 +542,7 @@
     "z": -168
    },
    "scale": 1,
-   "rotation": -18.43,
-   "source": "polyhaven",
-   "targetHeight": 1.05
+   "rotation": -18.43
   },
   {
    "name": "La casa de las afueras",
@@ -713,7 +652,7 @@
    "id": "b2",
    "type": "forest",
    "pos": {
-    "x": -70,
+    "x": -84,
     "z": -170
    },
    "scale": 1,
@@ -996,21 +935,21 @@
  "cameras": {
   "hero": {
    "pos": [
-    -30,
-    44,
-    130
+    -34,
+    58,
+    44
    ],
    "lookAt": [
-    20,
-    20,
-    -150
+    30,
+    40,
+    -186
    ],
    "relativeToGround": false
   }
  },
  "paths": [
   {
-   "id": "c_39",
+   "id": "c_40",
    "name": "El Foso",
    "style": "riachuelo",
    "width": 8,
@@ -1050,7 +989,7 @@
    ]
   },
   {
-   "id": "c_40",
+   "id": "c_41",
    "name": "Camino del Paso",
    "style": "tierra",
    "width": 4.6,
@@ -1086,7 +1025,7 @@
    ]
   },
   {
-   "id": "c_41",
+   "id": "c_42",
    "name": "Camino del Foso",
    "style": "adoquin",
    "width": 4,
@@ -1106,7 +1045,7 @@
    ]
   },
   {
-   "id": "c_42",
+   "id": "c_43",
    "name": "La Subida de la Guardia",
    "style": "adoquin",
    "width": 4,
@@ -1124,20 +1063,24 @@
      "z": -50
     },
     {
-     "x": 52,
-     "z": -88
+     "x": 53,
+     "z": -78
     },
     {
-     "x": 36,
-     "z": -124
+     "x": 44,
+     "z": -97
     },
     {
-     "x": 31,
-     "z": -142
+     "x": 32,
+     "z": -110
     },
     {
-     "x": 30,
-     "z": -150
+     "x": 31.98,
+     "z": -112.25
+    },
+    {
+     "x": 31.77,
+     "z": -120.5
     }
    ]
   }
