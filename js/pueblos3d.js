@@ -1,6 +1,7 @@
 // Pueblos completos dentro del escenario, con el generador del Creador de Pueblos (js/village-core.js y compañía,
 // copiados de Creador-de-mundos-Rpg). Se carga solo cuando hay un pueblo cerca de la cámara.
 // El pueblo sigue el terreno del escenario (village.terrainBase), así casas, calles y murallas se apoyan en él.
+import { defensasDe } from './pueblo-terreno.js';
 const SCRIPTS = [
   ['js/pbr-relieve.js'], ['js/casa-madera.js'], ['js/puestos-datos.js'], ['js/three-puente.js', 'module'], ['js/arboles.js', 'module'],
   ['js/pueblo-edits.js', 'module'], ['js/casas-glb.js'], ['js/village-core.js', 'module']
@@ -66,13 +67,14 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, biom
   g.rotation.y = -r;
   g.position.y = -(el.y || 0); // el grupo del elemento ya está a la altura del centro + el.y
   grupo.add(g);
-  const k = kit(V, cfg.style);
-  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera) });
+  const k = kit(V, cfg.style), def = defensasDe(el);
+  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera), foso: def && def.trazaMuralla ? { agua: el.props.defensas.agua.map(y => y - h0), material: opts && opts.aguaFoso } : null });
   // altura del terreno del escenario en coordenadas locales del pueblo, relativa al centro
   pueblo.terrainBase = (lx, lz) => alturaMundo(el.x + lx * cr - lz * sr, el.z + lx * sr + lz * cr) - h0;
   const aLocal = q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * cr + dz * sr, z: -dx * sr + dz * cr }; };
   const res = (reservas || []).map(pol => ({ puntos: pol.map(aLocal) }));
   const cfgGen = Object.assign({}, cfg, { style: k.styleKey, hasRiver: false, biome: bioma || cfg.biome || 'templado' }, res.length ? { reservas: (cfg.reservas || []).concat(res) } : {});
+  if (def) Object.assign(cfgGen, def);
   if (caminos && caminos.length) cfgGen.caminosMapa = caminos.map(c => ({ width: c.width, pts: c.pts.map(aLocal) }));
   if (cfg.edits && typeof window.PuebloEdits !== 'undefined' && cfg.edits.base === window.PuebloEdits.baseKey(cfg)) {
     cfgGen.edits = { base: window.PuebloEdits.baseKey(cfgGen), ops: cfg.edits.ops };

@@ -74,3 +74,11 @@ test('un grupo rodea el muro, llega y no se amontona', async () => {
   for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(l[i].pos.x - l[j].pos.x, l[i].pos.z - l[j].pos.z) > 0.8);
   l[0].quitar(); assert.strictEqual(nav.agentes.size, 5);
 });
+
+test('sube una escalinata de peldaños corrientes (rampa de 33°) hasta su plataforma', async () => {
+  const { sdk, nav } = await mundo();
+  const c = (z, hz, mas) => sdk._agregarColisionador(Object.assign({ x: 0, z, hx: 4, hz, cos: 1, sin: 0, rotY: 0, yMin: 0, transitable: true, tipo: 'muro' }, mas));
+  c(0, 2.3, { forma: 'rampa', alto: 3, yMax: 3 }); c(6.3, 4, { forma: 'obb', yMax: 3 });
+  await nav.construir();
+  const r = nav.ruta({ x: 0, z: -12 }, { x: 0, y: 3, z: 6 }); assert.ok(r && r.completa); assert.ok(Math.abs(r.puntos[r.puntos.length - 1].y - 3) < 0.4);
+});

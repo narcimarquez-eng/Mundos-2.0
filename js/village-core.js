@@ -1,5 +1,7 @@
 import { crearFabricaMaterialesMuralla, construirMurallaFortificada } from './muralla-fortificada.js';
-import { planificarPueblo, RADIO_PLAZA } from './pueblo-plano.js';
+import { planificarPueblo, opcionesPlano } from './pueblo-plano.js';
+import { muroDe } from './pueblo-defensas.js';
+import { materialesMuro, MURO_CASTILLO } from './pueblo-murallas.js';
 import { construirPiezasPueblo } from './pueblo-piezas.js';
 import { elegirCerca, elegirSeto } from './pueblo-cercas.js';
 import { disenarCasa, cajasCasa, materialesCasas } from './pueblo-casas.js';
@@ -2008,7 +2010,8 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
     const getStylePlazaMaterial = (cfg) => {
       const selStreet = cfg && cfg.streetTexture && cfg.streetTexture !== 'auto' && cfg.streetTexture !== 'atlas' ? cfg.streetTexture : null;
       const texId = selStreet || archCfg.plaza || 't02';
-      const key = 'plazaPbr:' + styleKey + ':' + texId;
+      const recta = !!(cfg && cfg.trazado === 'villa' && cfg.plaza && cfg.plaza !== 'redonda');
+      const key = 'plazaPbr:' + styleKey + ':' + texId + (recta ? ':recta' : '');
       if (extraMatCache.has(key)) return extraMatCache.get(key);
       const tex = getExtraPhotoTex('assets/texturas/suelo/' + texId + '.jpg', false);
       const trimTex = getExtraPhotoTex('assets/texturas/piedra/' + (archCfg.trim || 't09') + '.jpg', false);
@@ -2027,14 +2030,15 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
       const Rpl = getRelieve();
       if (Rpl && tex) Rpl.aplicarRelieveFoto(THREE, m, tex, { fuerza: 3.8, escala: 1.35, rugMin: 0.48, rugMax: 0.90, env: 1.02 });
       if (THREE.ShaderChunk) {
-        m.customProgramCacheKey = () => 'plaza-pbr-v2-' + styleKey + '-' + texId;
+        m.customProgramCacheKey = () => 'plaza-pbr-v3-' + styleKey + '-' + texId;
         m.onBeforeCompile = shader => {
+          shader.uniforms.uPlazaGiro = m.userData.giro || (m.userData.giro = { value: new THREE.Vector3(1, 0, recta ? 1 : 0) });
           shader.uniforms.tPlazaTrim = { value: trimTex || tex || waterDetTex };
           shader.vertexShader = shader.vertexShader
             .replace('#include <common>', '#include <common>\nvarying vec2 vPlazaLocal;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlazaLocal = position.xz;');
           shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec2 vPlazaLocal;\nuniform sampler2D tPlazaTrim;')
+            .replace('#include <common>', '#include <common>\nvarying vec2 vPlazaLocal;\nuniform sampler2D tPlazaTrim;\nuniform vec3 uPlazaGiro;')
             .replace('#include <color_fragment>', `#include <color_fragment>
               {
                 float rP = length(vPlazaLocal);
@@ -2048,6 +2052,11 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
                 float radAng = abs(fract((angP / 6.2831853) * 8.0 + 0.5) - 0.5) * 2.0;
                 float rVerdugada = (1.0 - smoothstep(0.0, 0.24 / max(4.0, rP), radAng * 0.55)) * smoothstep(5.45, 5.75, rP) * (1.0 - smoothstep(14.1, 14.45, rP));
                 float mTrim = clamp(max(max(rFuente, rPaseo), max(rBorde, rVerdugada * 0.72)), 0.0, 1.0);
+                // En las plazas que no son redondas, cuadrícula de cintas de piedra a escuadra con la iglesia
+                vec2 pR = vec2(vPlazaLocal.x * uPlazaGiro.x + vPlazaLocal.y * uPlazaGiro.y, vPlazaLocal.y * uPlazaGiro.x - vPlazaLocal.x * uPlazaGiro.y);
+                vec2 cinta = abs(fract(pR / 5.2) - 0.5) * 5.2, aw = fwidth(pR) + 0.02;
+                float mCinta = max(1.0 - smoothstep(0.17, 0.17 + aw.x, cinta.x), 1.0 - smoothstep(0.17, 0.17 + aw.y, cinta.y)) * smoothstep(5.5, 5.7, rP);
+                mTrim = mix(mTrim, max(rFuente, mCinta * 0.85), uPlazaGiro.z);
                 diffuseColor.rgb = mix(diffuseColor.rgb, trimCol, mTrim * 0.78);
                 // Juntas sutiles de despiece de losas y leve sombreado húmedo junto a la fuente
                 float junta = smoothstep(0.02, 0.0, abs(fract(rP * 0.95) - 0.5)) * 0.08;
@@ -3955,8 +3964,8 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         group.add(stGroup);
       }
 
-      buildSpecialBuilding(type, x, z, rotY, group) {
-        const y0 = this.getTerrainHeight(x, z);
+      buildSpecialBuilding(type, x, z, rotY, group, alza = 0) {
+        const y0 = this.getTerrainHeight(x, z) + alza;
         const bGroup = new THREE.Group();
         bGroup.position.set(x, y0, z);
         bGroup.rotation.y = rotY;
@@ -5005,10 +5014,12 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             piedra: getArchStoneMaterial('stone'), trim: getArchStoneMaterial('trim'), pared: getArchWallMaterial(),
             madera: getWoodMaterialById(archCfg.woodAlt || 't01', '#cdb496'), tejado: getStyleStaticRoofMaterial(), hierro: matIron, brillo: matWarmWindow,
             follaje: getHedgeMaterialById(HEDGE_TEXTURES[cfg.seed % 3].id)
-          })
+          }, plano.muralla || plano.castillo ? materialesMuro(fortWallFactory, muroDe(cfg) || MURO_CASTILLO[styleKey] || 'sillares', cfg.biome, getStyleStaticRoofMaterial()) : null),
+          muro: muroDe(cfg), muroCastillo: muroDe(cfg) === 'empalizada' ? 'mamposteria' : muroDe(cfg) || MURO_CASTILLO[styleKey], color: styleObj.roofHex || '#b8352c', foso: this.opts.foso,
+          cfg
         });
         v.chimeneas.forEach(c => bocas.push({ x: c.x, y: c.y, z: c.z, fuerza: 0.8 }));
-        v.mallas.concat(v.moviles).forEach(m => { this.scene.add(m); this.objects.push(m); });
+        v.mallas.concat(v.moviles, v.sueltas).forEach(m => { this.scene.add(m); this.objects.push(m); });
         if (!houses.some(h => h.glb)) this.ponerHumo();
         v.colisiones.forEach(c => this.colliders.push(c));
         v.decor.forEach(d => this.editables.decor.push(d));
@@ -5122,14 +5133,10 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         const WORLD_SIZE = Math.max(240, (townRadius + 65) * 2);
         const RIVER_WIDTH = this.riverWidth;
         // Trazado «villa»: js/pueblo-plano.js decide dónde va todo y aquí se construye
-        const plano = this.plano = villa ? planificarPueblo({
-          size: cfg.size, seed: cfg.seed, forma: cfg.forma, roadWidth: cfg.roadWidth, curve: cfg.curve, houseDensity: cfg.houseDensity,
-          specialCount: cfg.specialCount, treeDensity: cfg.treeDensity, exits: cfg.exits, mitad: WORLD_SIZE / 2,
-          hasWalls: cfg.hasWalls, hasGardens: cfg.hasGardens, hasProps: cfg.hasProps, puente: !!cfg.hasRiver,
-          calido: styleKey === 'andaluz' || cfg.biome === 'desierto' || cfg.biome === 'mediterraneo',
+        const plano = this.plano = villa ? planificarPueblo(opcionesPlano(cfg, {
           altura: (x, z) => this.getTerrainHeight(x, z),
           vetado: (x, z, m, que) => this.enReserva(x, z, m) || (que !== 'calle' && cfg.hasRiver && Math.abs(x - this.getRiverX(z)) < Math.max(RIVER_WIDTH * 0.95, this.riverCauce + 6))
-        }) : null;
+        })) : null;
 
         if (!this.opts.skipGround) {
         // 1. TERRENO 3D CONTINUO (cuadrícula densa con micro-relieve y humedad PBR en riberas/hondonadas)
@@ -5566,13 +5573,16 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         // 4. GRAN PLAZA CENTRAL PBR FOTOGRÁFICA ADAPTADA AL RELIEVE REAL DEL TERRENO Y FUENTE ESCULTÓRICA
         const plazaY = this.getTerrainHeight(0, 0);
         const plazaMatPbr = getStylePlazaMaterial(cfg);
+        if (villa && plano.plaza) (plazaMatPbr.userData.giro || (plazaMatPbr.userData.giro = { value: new THREE.Vector3(1, 0, 1) })).value.set(Math.cos(plano.plaza.giro), Math.sin(plano.plaza.giro), 1);
         {
           // Malla polar subdividida (14 anillos × 64 sectores) que copia punto por punto la pendiente real del terreno
           // evitando que la plaza quede plana/flotante o que el personaje se hunda bajo el adoquinado en laderas.
           const rPlaza = 15.65;
           const rSkirt = 16.45;
           const rings = 14;
-          const segs = 64;
+          const pz = villa && plano.plaza;
+          const angsP = pz ? Array.from({ length: 64 }, (_, k) => k / 64 * Math.PI * 2 - Math.PI).concat(pz.pts.map(q => Math.atan2(q.z, q.x))).sort((a, b) => a - b).filter((a, i, l) => !i || a - l[i - 1] > 1e-4) : null; // con sus esquinas
+          const segs = angsP ? angsP.length : 64;
           const totalRings = rings + 1; // +1 anillo exterior biselado que se funde en el suelo
           const vCount = 1 + totalRings * segs;
           const posArr = new Float32Array(vCount * 3);
@@ -5588,10 +5598,11 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
 
           for (let ri = 1; ri <= totalRings; ri++) {
             const esBorde = ri === totalRings;
-            const rad = esBorde ? rSkirt : (rPlaza * (ri / rings));
+            const radFijo = esBorde ? rSkirt : (rPlaza * (ri / rings));
             const yOff = esBorde ? -0.16 : 0.042;
             for (let si = 0; si < segs; si++) {
-              const ang = (si / segs) * Math.PI * 2;
+              const ang = angsP ? angsP[si] : (si / segs) * Math.PI * 2;
+              const rad = angsP ? (esBorde ? pz.radio(ang) + 0.8 : pz.radio(ang) * ri / rings) : radFijo;
               const vx = Math.cos(ang) * rad;
               const vz = Math.sin(ang) * rad;
               const vy = this.getTerrainHeight(vx, vz) + yOff;
@@ -5659,7 +5670,18 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           };
           const arcW = (2 * Math.PI * rCurb / curbSegs) * 0.98;
           const dAng = Math.PI / curbSegs;
-          for (let ci = 0; ci < curbSegs; ci++) {
+          if (villa && plano.plaza) plano.plaza.tramos.forEach(t => { // bordillo recto, lado a lado
+            const n = Math.max(1, Math.round(t.L / 2.6)), l = t.L / n;
+            for (let k = 0; k < n; k++) {
+              const cx = t.a.x + t.ux * l * (k + 0.5), cz = t.a.z + t.uz * l * (k + 0.5);
+              if (cruzaCallePlaza(cx, cz) || plano.edificios.some(e => e.alza && Math.hypot(e.x - cx, e.z - cz) < 16 && plano.plaza.tramos.indexOf(t) === plano.plaza.iglesia)) continue;
+              const y0 = this.getTerrainHeight(cx - t.ux * l / 2, cz - t.uz * l / 2), y1 = this.getTerrainHeight(cx + t.ux * l / 2, cz + t.uz * l / 2);
+              const bM = new THREE.Mesh(tileBoxUV(new THREE.BoxGeometry(0.5, 0.56, l + 0.02), 2.2), matStoneTrim);
+              bM.position.set(cx, (y0 + y1) / 2 - 0.1, cz); bM.rotation.order = 'YXZ'; bM.rotation.y = Math.atan2(t.ux, t.uz); bM.rotation.x = -Math.atan2(y1 - y0, l);
+              bM.castShadow = bM.receiveShadow = true; roadsGroup.add(bM);
+            }
+          });
+          for (let ci = 0; ci < curbSegs && !(villa && plano.plaza); ci++) {
             const ang = (ci / curbSegs) * Math.PI * 2;
             const cx = Math.cos(ang) * rCurb, cz = Math.sin(ang) * rCurb;
             if (cruzaCallePlaza(cx, cz)) continue;
@@ -5941,7 +5963,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
 
         // 5. MURALLA PERIMETRAL MEDIEVAL/FANTASÍA PBR (polígono fortificado, zócalo en talud, contrafuertes, adarve, torres y gatehouses)
         let wallGroup = null;
-        if (cfg.hasWalls) {
+        if (cfg.hasWalls && !(villa && plano.muralla)) { // las murallas nuevas las levanta js/pueblo-murallas.js
           wallGroup = new THREE.Group();
           construirMurallaFortificada(THREE, {
             wallGroup,
@@ -5986,7 +6008,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         let builtSpecials = 0;
         if (villa) plano.edificios.forEach(e => {
           if (edit.removedSpecials && edit.removedSpecials.has(e.id)) return;
-          if (SPECIAL_LABELS[e.type]) this.buildSpecialBuilding(e.type, e.x, e.z, e.rot, specialsGroup);
+          if (SPECIAL_LABELS[e.type]) this.buildSpecialBuilding(e.type, e.x, e.z, e.rot, specialsGroup, e.alza || 0);
           this.editables.specials.push({ id: e.id, type: e.type, label: e.nombre, x: e.x, z: e.z, r: Math.max(e.hx, e.hz) + 0.6 });
           builtSpecials++;
         });
@@ -6036,8 +6058,9 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             const stallId = 'puesto_' + i;
             if (edit.removedStalls && edit.removedStalls.has(stallId)) continue;
             const ang = stallAngs[i];
-            const sx = Math.cos(ang) * 12.2;
-            const sz = Math.sin(ang) * 12.2;
+            const rPuesto = villa ? plano.enBorde(ang, 12.2) : 12.2;
+            const sx = Math.cos(ang) * rPuesto;
+            const sz = Math.sin(ang) * rPuesto;
             if (this.exitPaths && this.exitPaths.length && this.distToExitPaths(sx, sz) < (cfg.roadWidth || 7.0) * 0.45 + 2.4) continue;
             const sy = this.getTerrainHeight(sx, sz) + 0.045;
             const themeIdx = i % 4;
@@ -6270,7 +6293,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           const cercaDeFarola = (x, z) => lampsList.some(l => Math.hypot(l.x - x, l.z - z) < 10.5);
           const enRio = (x, z) => cfg.hasRiver && Math.abs(x - this.getRiverX(z)) < Math.max(RIVER_WIDTH * 0.72, (this.riverCauce || 9.0) + 1.5);
           const ponerFarolaCalle = (x, z, rot, style) => {
-            if (enRio(x, z) || (!villa && cercaDeCasa(x, z)) || cercaDeFarola(x, z) || (villa && Math.hypot(x, z) < RADIO_PLAZA + 3)) return;
+            if (enRio(x, z) || (!villa && cercaDeCasa(x, z)) || cercaDeFarola(x, z) || (villa && plano.dentroPlaza(x, z, 3))) return;
             lampsList.push({ x, y: this.getTerrainHeight(x, z), z, rot, style });
           };
           if (!manzanas && !villa) {
@@ -6423,6 +6446,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           for (let i = 0; i < 72; i++) {
             const ang = (i / 72) * Math.PI * 2 + pebbleRng.range(-0.04, 0.04);
             const r = townRadius + pebbleRng.range(-3.6, 1.4);
+            if (villa && plano.muralla) continue;
             const px = Math.cos(ang) * r, pz = Math.sin(ang) * r;
             if (cfg.hasRiver && Math.abs(px - this.getRiverX(pz)) < (this.riverCauce || 9.0) + 2.0) continue;
             pushPebble(px, pz, 0.18, 0.46);
@@ -6430,7 +6454,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           // Contorno del bordillo de la plaza central
           for (let i = 0; i < 28; i++) {
             const ang = (i / 28) * Math.PI * 2 + pebbleRng.range(-0.06, 0.06);
-            const r = pebbleRng.range(15.6, 16.9);
+            const r = pebbleRng.range(15.6, 16.9) + (villa && plano.plaza ? plano.plaza.radio(ang) - 15.65 : 0);
             const px = Math.cos(ang) * r, pz = Math.sin(ang) * r;
             pushPebble(px, pz, 0.13, 0.28);
           }
@@ -6502,7 +6526,8 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           const esEstiloBrasero = (styleKey === 'fortified' || styleKey === 'dwarven');
           const entryAngs = villa ? plano.ladosPlaza : [0.40, Math.PI * 0.5 + 0.40, Math.PI + 0.40, Math.PI * 1.5 + 0.40];
           entryAngs.forEach((ang, idx) => {
-            const bx = Math.cos(ang) * 14.0, bz = Math.sin(ang) * 14.0;
+            const rJard = villa ? plano.enBorde(ang, 14.0) : 14.0;
+            const bx = Math.cos(ang) * rJard, bz = Math.sin(ang) * rJard;
             if (onExitDecor(bx, bz)) return;
             const cId = 'esq_' + idx;
             if (edit.removedDecor && edit.removedDecor.has(cId)) return;

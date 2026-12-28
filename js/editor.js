@@ -12,6 +12,8 @@ import {
 import { ModoPrueba } from './modo-prueba.js';
 import { crearMundoAPI } from './api.js';
 import { initModalIA } from './ia-modal.js';
+import { asentarSiCambia } from './pueblo-terreno.js';
+import { taparFoso } from './pueblo-defensas.js';
 import { initModalCC0 } from './cc0-modal.js';
 
 const E = window.Escenario, A = window.Almacen, CAT = window.CatalogoRPG || [];
@@ -345,7 +347,7 @@ tc.addEventListener('dragging-changed', e => {
   if (e.value) puntoDeshacer();
   else {
     const el = sel && E.buscarElemento(esc, sel);
-    if (el) { escena.actualizarElemento(el); const g = escena.objetos.get(el.id); tc.attach(g); marcarSeleccion(); renderPanel(); programarGuardado(); }
+    if (el) { asentarPueblo(el); escena.actualizarElemento(el); const g = escena.objetos.get(el.id); tc.attach(g); marcarSeleccion(); renderPanel(); programarGuardado(); }
   }
 });
 tc.addEventListener('objectChange', () => {
@@ -585,7 +587,7 @@ function clic(ev, boton) {
       }
     }
     if (esc.terreno.agua.activa && E.alturaEn(esc, p.x, p.z) < esc.terreno.agua.nivel && def.forma !== 'area') el.y = Math.round((esc.terreno.agua.nivel - E.alturaEn(esc, p.x, p.z)) * 10) / 10;
-    if (el.tipo === 'pueblo') { const reg = E.prepararPueblo(esc, el); escena.actualizarTerreno(); tocarZona(reg); }
+    if (el.tipo === 'pueblo') { const reg = E.prepararPueblo(esc, el); asentarPueblo(el); escena.actualizarTerreno(); tocarZona(reg); }
     if (el.tipo === 'lago') excavarLago(el, false);
     if (el.tipo === 'puente' && !E.ajustarPuenteACamino(esc, el)) aviso('Puente sin camino cerca: colócalo sobre un camino para que se alinee solo');
     if (el.tipo === 'cueva') {
@@ -686,8 +688,12 @@ function asaCerca(ev) {
   return best;
 }
 
+// El castillo y el foso de un pueblo necesitan su terreno: se rehace cuando el pueblo se mueve o cambia
+function terrenoCambiado() { E.olvidarRango(esc); escena.actualizarTerreno(); escena.pradera.invalidar(); }
+function asentarPueblo(el) { if (el.tipo === 'pueblo' && asentarSiCambia(E, esc, el)) terrenoCambiado(); }
 function borrar(id) {
   const el = E.buscarElemento(esc, id);
+  if (el && el.tipo === 'pueblo' && taparFoso(E, esc, el)) terrenoCambiado();
   E.quitar(esc, id);
   if (el) escena.quitarElemento(id); else escena.construirCaminos();
   if (sel === id) seleccionar(null);
@@ -1133,7 +1139,7 @@ function panelSeleccion() {
   }
   const def = E.TIPOS[el.tipo] || { campos: [], nombre: el.tipo };
   const area = def.forma === 'area';
-  const rehacerEl = () => { escena.actualizarElemento(el); if (herramienta === 'ver') { const g = escena.objetos.get(el.id); if (g) tc.attach(g); } marcarSeleccion(); programarGuardado(); };
+  const rehacerEl = () => { asentarPueblo(el); escena.actualizarElemento(el); if (herramienta === 'ver') { const g = escena.objetos.get(el.id); if (g) tc.attach(g); } marcarSeleccion(); programarGuardado(); };
   cuerpo.append(titulo(def.icono + ' ' + def.nombre), texto('Nombre', el.nombre, v => { el.nombre = v; rehacerEl(); renderPanel(); }));
   // Posición
   const px = numero('X', +el.x.toFixed(2), null, null, 0.5, v => { puntoDeshacer(); el.x = v; rehacerEl(); });
@@ -1303,6 +1309,7 @@ function panelSeleccion() {
       ], v => {
         puntoDeshacer();
         el.props.cfg.terrenoModo = v;
+        taparFoso(E, esc, el); delete el.props.defensas;
         const reg = E.prepararPueblo(esc, el, { modo: v });
         escena.actualizarTerreno();
         tocarZona(reg);
@@ -1311,7 +1318,7 @@ function panelSeleccion() {
       }),
       ayuda('Conserva las pendientes naturales ≤20%. Donde el terreno supera el 20%, excava terrazas en la ladera con muros de piedra y rodeos en las calles.'),
       botones(
-        boton('⛏ Adaptar terreno aquí', () => { puntoDeshacer(); const reg = E.prepararPueblo(esc, el); escena.actualizarTerreno(); tocarZona(reg); rehacerEl(); programarGuardado(); }),
+        boton('⛏ Adaptar terreno aquí', () => { puntoDeshacer(); taparFoso(E, esc, el); delete el.props.defensas; const reg = E.prepararPueblo(esc, el); escena.actualizarTerreno(); tocarZona(reg); rehacerEl(); programarGuardado(); }),
         boton('👁 Activar pueblo 3D real', () => { escena.setPueblosReales(true); rehacerEl(); enfocar(el.x, el.z, Math.max(70, (el.props.radio || 80) * 1.4)); })
       ),
       ayuda((el.props.cfg.exits || []).length ? 'Salidas: ' + el.props.cfg.exits.map(x => Math.round(x.angle) + '° → ' + (x.to || '')).join(' · ') : 'Sin salidas. Haz llegar un camino al pueblo y pulsa «Crear salidas».'),
@@ -2729,6 +2736,7 @@ window.addEventListener('message', e => {
       el.props.cfg = Object.assign({}, el.props.cfg, e.data.cfg);
       el.props.radio = Math.max(el.props.radio || 0, E.radioPueblo(el.props.cfg.size));
       if (E.conectarCaminosPueblo(esc, el, { desdeSalidas: true })) escena.construirCaminos();
+      asentarPueblo(el);
       escena.setPueblosReales(true);
       escena.actualizarElemento(el);
       seleccionar(el.id);
@@ -2779,7 +2787,7 @@ function aplicarRetornos() {
         el.props.cfg = Object.assign({}, el.props.cfg, v.cfg);
         el.props.radio = Math.max(el.props.radio || 0, E.radioPueblo(el.props.cfg.size));
         if (E.conectarCaminosPueblo(esc, el, { desdeSalidas: true })) escena.construirCaminos();
-        escena.actualizarElemento(el); seleccionar(el.id); enfocar(el.x, el.z, el.props.radio * 2.2);
+        asentarPueblo(el); escena.actualizarElemento(el); seleccionar(el.id); enfocar(el.x, el.z, el.props.radio * 2.2);
         aviso('Diseño de «' + el.nombre + '» actualizado');
       }
     } else {

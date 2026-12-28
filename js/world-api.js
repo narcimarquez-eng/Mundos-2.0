@@ -8,6 +8,9 @@ import { sondear, reconocer, buscarSitios, pintarCapas, dibujarPlano, PAINT_MATE
 import { modoTrazo, aplicarTrazo, resolverRelacion, expandirColocacion, conjunto, miembrosConjunto, CONJUNTOS } from './world-composicion.js';
 import { revisar } from './world-revision.js';
 import { buscarRuta, basesLlanas } from './world-rutas.js';
+import { PLAZAS, MURALLAS, CASTILLOS } from './pueblo-defensas.js';
+import { asentarDefensas, asentarSiCambia } from './pueblo-terreno.js';
+import { taparFoso } from './pueblo-defensas.js';
 import { zonaDeImagen, leerImagen } from './world-imagen.js';
 
 export const WORLD_API_VERSION = '2.6.0';
@@ -995,15 +998,19 @@ const PUEBLO_EN = {
   form: { hamlet: 'aldea', main_street: 'calle_mayor', rings: 'anillos', hillside: 'ladera' },
   houses: { varied: 'variada', half_timbered: 'casa_entramado', log_cabin: 'cabana', wooden: 'madera', stone: 'original', mixed: 'mixta', models: 'glb' },
   paving: { style: 'atlas', cobblestone: 't01', square_tiles: 't02', gravel: 't03', rocky: 't04', mossy: 't05', rustic: 't06', dusty: 't07', ancient: 't08', flagstone: 't09', broken: 't10' },
-  houseVariety: { high: 'alta', free: 'libre', aligned: 'alineada' }
+  houseVariety: { high: 'alta', free: 'libre', aligned: 'alineada' },
+  plaza: { round: 'redonda', arcaded: 'soportales', triangular: 'triangular', stepped: 'escalones' },
+  wallStyle: { classic: 'clasica', auto: 'auto', ashlar: 'sillares', rubble: 'mamposteria', rammed_earth: 'tapial', palisade: 'empalizada', marble: 'marmol', cyclopean: 'ciclopea', brick: 'ladrillo' },
+  castle: { none: 'ninguno', tower: 'torre', castle: 'castillo' }
 };
 // Lo que se admite en cada opción cerrada: otro valor se ignora y queda el de por defecto
-export const PUEBLO_VALE = { layout: ['villa', 'manzanas', 'adosadas', 'clasico'], form: ['auto', 'aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'], houses: Object.values(PUEBLO_EN.houses).concat('andaluza'), paving: Object.values(PUEBLO_EN.paving).concat('auto'), houseVariety: Object.values(PUEBLO_EN.houseVariety) };
+export const PUEBLO_VALE = { layout: ['villa', 'manzanas', 'adosadas', 'clasico'], form: ['auto', 'aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'], houses: Object.values(PUEBLO_EN.houses).concat('andaluza'), paving: Object.values(PUEBLO_EN.paving).concat('auto'), houseVariety: Object.values(PUEBLO_EN.houseVariety), plaza: PLAZAS, wallStyle: MURALLAS, castle: CASTILLOS };
 export const PUEBLO_RANGO = { houseDensity: [0, 100], treeDensity: [0, 100], maxFloors: [1, 3], roadWidth: [5, 10], buildings: [0, 10], curve: [0, 14], turn: [-360, 360] };
 export const PUEBLO_CLAVES = {
   style: 'style', size: 'size', seed: 'seed', layout: 'trazado', form: 'forma', houses: 'casas', walls: 'hasWalls', gardens: 'hasGardens', lamps: 'hasLamps',
   people: 'vida', festive: 'fiesta', houseDensity: 'houseDensity', treeDensity: 'treeDensity', maxFloors: 'maxFloors', roadWidth: 'roadWidth',
-  fences: 'hasFences', furniture: 'hasProps', stalls: 'puestos', magic: 'hasMagic', buildings: 'specialCount', curve: 'curve', paving: 'streetTexture', houseVariety: 'casaVar', turn: 'rotation'
+  fences: 'hasFences', furniture: 'hasProps', stalls: 'puestos', magic: 'hasMagic', buildings: 'specialCount', curve: 'curve', paving: 'streetTexture', houseVariety: 'casaVar', turn: 'rotation',
+  plaza: 'plaza', wallStyle: 'muralla', moat: 'foso', castle: 'castillo'
 };
 function cfgDePueblo(props) {
   const cfg = Object.assign({}, props.cfg);
@@ -2342,7 +2349,7 @@ export function getBlueprintSchema(E) {
           dungeonMaterials: 'para wall/floor/ceiling/corridor* de un dungeon: ' + Object.keys(MAZMORRA_EN.materiales).join(' | '),
           lake: 'radius (m, el agua llega a 1,25 × radius) y props: { nivel: metros del agua sobre el suelo del centro, color, congelada }',
           lakeBasin: 'Un lake excava su vaso al cargar. waterDepth = metros de agua en el centro (por defecto, según el radio); keepCliffs: true conserva las paredes que toque (lago al pie de una cascada); carveBasin: false no excava (úsalo solo si el relieve ya trae el hueco).',
-          village: 'props de village_cluster: { style: andaluz | european | l2_fantasy | frontier | fortified | trade | dwarven | elven, size: 2 (aldea) .. 5 (ciudadela), seed, layout: organic (por defecto: calles orgánicas, plazuelas, huertos, corrales, lavadero, lonja, granero, molino, cementerio, parque, vecinos y ganado) | blocks | rows | classic, form (solo organic): auto | hamlet | main_street | radial | rings | hillside, walls: bool, gardens: bool, lamps: bool, people: bool (vecinos y ganado; false si el juego pone los suyos), festive: bool (banderines), houseDensity 0..100, treeDensity 0..100, maxFloors 1..3, buildings 0..10 (cuántos edificios singulares: taberna, herrería, gremio, lonja, granero, molino…), roadWidth 5..10 (m de la calle principal), curve 0..14 (lo que serpentean las calles), paving: auto | style | cobblestone | square_tiles | gravel | rocky | mossy | rustic | dusty | ancient | flagstone | broken, fences: bool (cercas, tapias y setos de las parcelas, según el estilo), furniture: bool (macetas, barriles, bancos, letreros, carros y puestos), stalls: bool (solo los puestos del mercado), magic: bool (cristales mágicos), houses: varied (por defecto y lo mejor con organic: casas distintas según el estilo, con soportales, balcones, galerías, buhardillas, entramado e hiedra) | half_timbered | log_cabin | wooden | stone | mixed | models (repiten un modelo), houseVariety: high | free | aligned (solo blocks, rows y classic), turn: grados que gira el pueblo entero (rotation no lo gira) }. Con updatePois en un patch basta con dar las props que cambian. Un río que lo cruce, el relieve y la hora no van aquí: son paths, terrain y atmosphere del mapa. Los paths con from/to a su id se enganchan solos a sus calles. Ocupa un cuadrado de lado max(240, 214 + 28·size) m: déjale sitio',
+          village: 'props de village_cluster: { style: andaluz | european | l2_fantasy | frontier | fortified | trade | dwarven | elven, size: 2 (aldea) .. 5 (ciudadela), seed, layout: organic (por defecto: calles orgánicas, plazuelas, huertos, corrales, lavadero, lonja, granero, molino, cementerio, parque, vecinos y ganado) | blocks | rows | classic, form (solo organic): auto | hamlet | main_street | radial | rings | hillside, walls: bool, gardens: bool, lamps: bool, people: bool (vecinos y ganado; false si el juego pone los suyos), festive: bool (banderines), houseDensity 0..100, treeDensity 0..100, maxFloors 1..3, buildings 0..10 (cuántos edificios singulares: taberna, herrería, gremio, lonja, granero, molino…), roadWidth 5..10 (m de la calle principal), curve 0..14 (lo que serpentean las calles), paving: auto | style | cobblestone | square_tiles | gravel | rocky | mossy | rustic | dusty | ancient | flagstone | broken, fences: bool (cercas, tapias y setos de las parcelas, según el estilo), furniture: bool (macetas, barriles, bancos, letreros, carros y puestos), stalls: bool (solo los puestos del mercado), magic: bool (cristales mágicos), houses: varied (por defecto y lo mejor con organic: casas distintas según el estilo, con soportales, balcones, galerías, buhardillas, entramado e hiedra) | half_timbered | log_cabin | wooden | stone | mixed | models (repiten un modelo), houseVariety: high | free | aligned (solo blocks, rows y classic), plaza: round | arcaded (rectangular con soportales) | triangular | stepped (la iglesia sobre una escalinata), wallStyle (con walls: true): classic (la redonda de siempre) | auto (la que va con style; lo recomendado) | ashlar | rubble (galerías de madera) | rammed_earth (alcazaba) | palisade | marble (torres esbeltas) | cyclopean | brick; todas menos classic se ciñen a las casas y abren puerta donde llega cada path, moat: bool (foso con agua y puentes en las puertas; pide walls y un wallStyle que no sea classic, y un terreno sin mucha cuesta), castle: none | tower (torre señorial) | castle (con patio, torre del homenaje y adarve; con size 3 o más), turn: grados que gira el pueblo entero (rotation no lo gira) }. Con updatePois en un patch basta con dar las props que cambian. Un río que lo cruce, el relieve y la hora no van aquí: son paths, terrain y atmosphere del mapa. Los paths con from/to a su id se enganchan solos a sus calles. Ocupa un cuadrado de lado max(240, 214 + 28·size) m: déjale sitio',
           roadGates: 'roadGates: true (en props) en un village_cluster amurallado = la muralla abre sus puertas justo donde la cruzan los paths. Pónselo siempre que un path entre en el pueblo; sin él, las puertas siguen sus calles y un path puede acabar contra el muro',
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
@@ -2918,6 +2925,7 @@ export function crearWorldAPI(ctx) {
             }
           }
         }
+        for (const el of esc.elementos) if (el.tipo === 'pueblo') asentarDefensas(E, esc, el); // castillo y foso, con las puertas ya decididas
 
         // 5) Abrir mediante el flujo nativo del editor/visor (editable, colisionadores, .escenario.json)
         if (typeof ctx.abrir === 'function') {
@@ -3054,6 +3062,7 @@ export function crearWorldAPI(ctx) {
             if (el.props && el.props._bpId) removedRefs.add(String(el.props._bpId));
             const idx = esc.elementos.indexOf(el);
             if (idx >= 0) esc.elementos.splice(idx, 1);
+            if (el.tipo === 'pueblo' && taparFoso(E, esc, el)) terrainDirty = true; // no deja el hueco de su foso
             if (el.tipo === 'asset_cc0') removedAssetCC0 = true;
             if (el.tipo === 'lago' || el.tipo === 'agua' || el.tipo === 'cascada' || el.tipo === 'cueva') {
               blocksDirty = true;
@@ -3256,6 +3265,9 @@ export function crearWorldAPI(ctx) {
           if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(el);
           sdkDirty = true;
         }
+
+        // Castillo y foso: su terreno se rehace si el pueblo ha cambiado
+        for (const el of esc.elementos) if (el.tipo === 'pueblo' && asentarSiCambia(E, esc, el)) { terrainDirty = sdkDirty = true; if (escena && typeof escena.actualizarElemento === 'function') escena.actualizarElemento(el); }
 
         if (Array.isArray(patch.place)) patch.place.forEach((item, k) => {
           const c = expandPlace(E, esc, item, k, placedById, placedSolids);

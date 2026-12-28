@@ -10,6 +10,9 @@
  */
 import { SUELO } from './pueblo-plano.js';
 import { levantarCasa, CUERPO, DETALLE } from './pueblo-casas.js';
+import { levantarMuralla } from './pueblo-murallas.js';
+import { levantarCastillo } from './pueblo-castillo.js';
+import { levantarPlaza } from './pueblo-plazas.js';
 import { levantarCerca, levantarSeto, cancela, arcoFlorido, bolaBoj } from './pueblo-cercas.js';
 
 const CELDA = 78, LEJOS = 125, LEJOS_CAMPO = 340;
@@ -27,6 +30,13 @@ const vaiven = q => { const f = ((q % 2) + 2) % 2; return f <= 1 ? f : 2 - f; };
 function mata(T) {
   const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.13 * Math.sin(x * 8 + z * 5) * Math.cos(y * 7 + x * 3) + 0.06 * Math.sin(z * 15 + y * 12); p.setXYZ(i, x * k, y * k, z * k); }
+  g.computeVertexNormals(); return g;
+}
+
+// Caja cuyo frente (+z) se inclina hacia dentro al subir: k es lo que queda del frente arriba
+function talud(T, k) {
+  const g = new T.BoxGeometry(1, 1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0 && p.getZ(i) > 0) p.setZ(i, 0.5 * k);
   g.computeVertexNormals(); return g;
 }
 
@@ -49,6 +59,7 @@ export class Taller {
       : t === 'bola' ? new T.IcosahedronGeometry(1, Number(a))
       : t === 'mata' ? mata(T)
       : t === 'estaca' ? estaca(T)
+      : t === 'talud' ? talud(T, Number(a) / 100)
       : t === 'aro' ? new T.TorusGeometry(1, Number(b) / 100, 5, Number(a)) : null;
     if (t === 'bola') g.computeVertexNormals();
     const d = { p: g.attributes.position.array, n: g.attributes.normal.array, i: g.index ? g.index.array : null };
@@ -72,6 +83,23 @@ export class Taller {
     }
     for (const q of idx) l.i.push(b + q);
   }
+  /**
+   * Una geometría de Three.js (en metros, coordenadas del sitio s) con la foto proyectada por sus caras; o: { x, y, z, ry, uv, col }.
+   * Sirve para lo que no sale con cajas y tubos: muros con arcos.
+   */
+  solido(mat, geo, s, o = {}) {
+    const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, l = this.lote(mat, s.x, s.z, s.grande), b = l.p.length / 3, e = 1 / (o.uv || 2.6), c = this._c.set(o.col || '#ffffff');
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const N = g.attributes.normal, k = Math.cos(o.ry || 0), q = Math.sin(o.ry || 0);
+    for (let i = 0; i < P.count; i++) {
+      const px = P.getX(i), py = P.getY(i), pz = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), x = px * k + pz * q + (o.x || 0), z = -px * q + pz * k + (o.z || 0), a = nx * k + nz * q, d = -nx * q + nz * k;
+      l.p.push(s.x + x * s.cos + z * s.sin, s.y + py + (o.y || 0), s.z - x * s.sin + z * s.cos); l.n.push(a * s.cos + d * s.sin, ny, -a * s.sin + d * s.cos);
+      const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+      if (ay > ax && ay > az) l.u.push(px * e, pz * e); else if (az >= ax) l.u.push(px * e, py * e); else l.u.push(pz * e, py * e);
+      l.c.push(c.r, c.g, c.b); l.i.push(b + i);
+    }
+    if (g !== geo) g.dispose(); geo.dispose();
+  }
   mallas() {
     const T = this.T, out = [];
     this.lotes.forEach(l => {
@@ -80,6 +108,14 @@ export class Taller {
       g.setAttribute('normal', new T.Float32BufferAttribute(l.n, 3));
       g.setAttribute('uv', new T.Float32BufferAttribute(l.u, 2));
       const m = this.mats[l.mat];
+      if (this.desgaste && l.mat[0] === 'm' && this.desgaste.mats.has(l.mat)) { // humedad y musgo al pie de las murallas
+        const { tono, mezcla } = this.desgaste;
+        for (let i = 0; i < l.p.length; i += 3) {
+          const h = Math.max(0, Math.min(1, 1 - (l.p[i + 1] - this.altura(l.p[i], l.p[i + 2])) / 2.2)); if (h <= 0) continue;
+          const q = mezcla * h * (0.65 + 0.35 * Math.sin(l.p[i] * 0.37 + l.p[i + 2] * 0.41)), k = 1 - 0.34 * h * h;
+          for (let c = 0; c < 3; c++) l.c[i + c] = l.c[i + c] * ((1 - q) + q * tono[c] * 1.6) * k;
+        }
+      }
       if (m.vertexColors) g.setAttribute('color', new T.Float32BufferAttribute(l.c, 3));
       g.setIndex(l.i); g.computeBoundingSphere();
       const o = new T.Mesh(g, m);
@@ -93,7 +129,7 @@ export class Taller {
 }
 
 /** Un sitio del pueblo: coordenadas locales con x a la derecha y z hacia delante, a la altura del suelo. */
-class Sitio {
+export class Sitio {
   constructor(t, x, z, rot, o) {
     this.t = t; this.x = x; this.z = z; this.rot = rot; this.y = o.y != null ? o.y : t.altura(x, z); this.grande = Number(o.grande || 0); // 0: detalle; 1: se ve siempre; 2: campos, se ven de lejos
     this.cos = Math.cos(rot); this.sin = Math.sin(rot);
@@ -525,7 +561,9 @@ export function construirPiezasPueblo(ctx) {
   const agua = new THREE.MeshStandardMaterial({ color: '#3b6470', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.88 });
   const propios = [color, mies, agua];
   const mats = Object.assign({ color, labor: color, mies, agua }, ctx.mats);
-  const t = new Taller(THREE, mats, altura), colisiones = [], decor = [], arboles = [], manadas = [], moviles = [], animar = [];
+  const t = new Taller(THREE, mats, altura); if (mats.mTono) { t.desgaste = Object.assign({ mats: new Set(['mMuro', 'mTrim']) }, mats.mTono); delete mats.mTono; }
+  ctx.sueltas = [];
+  const colisiones = [], decor = [], arboles = [], manadas = [], moviles = [], animar = [];
   const quitado = id => !!(ctx.edit && ctx.edit.removedDecor && ctx.edit.removedDecor.has(id));
   const aleatorio = txt => { let h = (plano.seed ^ 2166136261) >>> 0; for (let i = 0; i < txt.length; i++) h = Math.imul(h ^ txt.charCodeAt(i), 16777619) >>> 0; return () => { h = (h + 0x6D2B79F5) >>> 0; let q = Math.imul(h ^ (h >>> 15), 1 | h); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; };
   const caja = (s, x, z, hx, hz, h, rot = 0) => { const m = s.mundo(x, z); colisiones.push({ type: 'box', x: m.x, z: m.z, hx, hz, rot: s.rot + rot, h }); };
@@ -566,6 +604,12 @@ export function construirPiezasPueblo(ctx) {
     s.y = y;
     (f(s, api) || []).forEach(c => { if (c.circulo) circulo(e.x, e.z, c.circulo, c.h); else caja(s, c.x, c.z, c.hx, c.hz, c.h); });
   });
+
+  // Murallas, castillo y plaza con escalones (js/pueblo-defensas.js decide dónde)
+  const pared = c => colisiones.push(c);
+  if (plano.muralla) levantarMuralla(t, plano, ctx, pared);
+  if (plano.castillo && !(ctx.sinEdificio && ctx.sinEdificio('castillo'))) { levantarCastillo(t, plano, ctx, pared); decor.push({ id: 'castillo', x: plano.castillo.x, z: plano.castillo.z, r: plano.castillo.hx, label: plano.castillo.tipo === 'torre' ? 'Torre señorial' : 'Castillo', especial: true }); }
+  if (plano.plaza) levantarPlaza(t, plano, ctx, pared);
 
   // Centro de la plaza y plazuelas
   if (plano.centro !== 'fuente' && !quitado('fuente_central')) {
@@ -636,8 +680,8 @@ export function construirPiezasPueblo(ctx) {
   });
   // plaza en fiesta: mástiles con banderines
   if (ctx.conMenaje && ctx.fiesta) {
-    const s = t.sitio(0, 0, 0, { grande: false }), n = plano.huecosPlaza.length, R = 14.4;
-    const P = plano.huecosPlaza.slice().sort((a, b) => a - b).map(a => [Math.cos(a + 0.12) * R, Math.sin(a + 0.12) * R]);
+    const s = t.sitio(0, 0, 0, { grande: false }), n = plano.huecosPlaza.length;
+    const P = plano.huecosPlaza.slice().sort((a, b) => a - b).map(a => { const R = plano.enBorde(a + 0.12, 14.4); return [Math.cos(a + 0.12) * R, Math.sin(a + 0.12) * R]; });
     P.forEach(([x, z]) => { const y = s.suelo(x, z); s.tubo('madera', 0.09, 5.4, x, y + 2.6, z, { r2: 0.7 }).bola('hierro', 0.12, x, y + 5.35, z, { det: 1 }); const m = s.mundo(x, z); circulo(m.x, m.z, 0.15, 5); });
     P.forEach((p, i) => { const q = P[(i + 1) % n]; if (n > 1) banderines(s, p, q, s.suelo(...p) + 5.2, s.suelo(...q) + 5.2, aleatorio('b' + i)); });
   }
@@ -646,7 +690,7 @@ export function construirPiezasPueblo(ctx) {
   const celdas = mallas.filter(m => m.userData.detalle);
   let ux = Infinity, uz = 0;
   return {
-    mallas, moviles, colisiones, decor, arboles, manadas, chimeneas,
+    mallas, moviles, sueltas: ctx.sueltas, colisiones, decor, arboles, manadas, chimeneas,
     actualizar(e) { for (const f of animar) f(e); },
     detalle(cam) { // oculta las parcelas de detalles que quedan lejos
       if (Math.hypot(cam.x - ux, cam.z - uz) < 3) return; ux = cam.x; uz = cam.z;

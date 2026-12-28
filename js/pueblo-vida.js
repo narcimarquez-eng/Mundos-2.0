@@ -91,7 +91,7 @@ export class RedCalles {
 /** Sitios (locales) donde se para la gente: delante de los puestos, los edificios, las plazuelas y las tiendas. */
 export function sitiosDePueblo(plano) {
   const s = [];
-  plano.huecosPlaza.forEach(a => s.push({ x: Math.cos(a) * 10, z: Math.sin(a) * 10, mx: Math.cos(a) * 13, mz: Math.sin(a) * 13, tema: 'puesto' }));
+  plano.huecosPlaza.forEach(a => { const d = plano.enBorde ? plano.enBorde(a, 12.2) - 2.2 : 10; s.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, mx: Math.cos(a) * (d + 3), mz: Math.sin(a) * (d + 3), tema: 'puesto' }); });
   for (let k = 0; k < 4; k++) { const a = plano.huecosPlaza[k % plano.huecosPlaza.length] + 0.5 + k * 0.1; s.push({ x: Math.cos(a) * 8.6, z: Math.sin(a) * 8.6, mx: 0, mz: 0, tema: 'plaza' }); }
   const delante = (o, d, tema) => { const c = Math.cos(o.rot), n = Math.sin(o.rot); s.push({ x: o.x + n * d, z: o.z + c * d, mx: o.x, mz: o.z, tema }); };
   plano.edificios.forEach(e => { if (Math.hypot(e.x, e.z) < plano.R) delante(e, e.hz + 1.3, e.type); });

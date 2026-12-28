@@ -50,7 +50,7 @@ function azar(semilla) {
 const semilla = (t, s) => { let h = (s ^ 2166136261) >>> 0; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0; return h; };
 
 /** ¿Lleva soportales la plaza de este pueblo? Se decide para toda ella: así forman una galería seguida. */
-export const plazaConSoportales = cfg => azar(semilla('soportales', cfg.seed || 1)).next() < estilo(cfg).soportal;
+export const plazaConSoportales = cfg => cfg.trazado === 'villa' && cfg.plaza && cfg.plaza !== 'redonda' ? cfg.plaza === 'soportales' : azar(semilla('soportales', cfg.seed || 1)).next() < estilo(cfg).soportal;
 export const FONDO_SOPORTAL = 1.95;
 
 /**
@@ -63,6 +63,7 @@ export function disenarCasa(h, cfg) {
   const f = { id: h.id, adosada: !!h.adosada, rico, W, D, cuerpos: [], puertaX: 0, alturaSuelo: E.alto };
   let n = h.zona === 'plaza' ? Math.min(max, r.si(0.3) ? 3 : 2) : h.adosada ? Math.min(max, r.si(0.16) ? 3 : r.si(0.22) ? 1 : 2) : Math.min(max, r.si(0.45) ? 2 : 1);
   if (rico < 0.12) n = 1;
+  if (h.zona === 'plaza' && cfg.trazado === 'villa' && cfg.plaza === 'soportales') n = Math.max(2, n);
   f.plantas = n;
   // Acabados
   const humilde = E.humilde && h.zona === 'afueras' && rico < 0.4 && r.si(0.75);

@@ -1,0 +1,24 @@
+{
+  "name": "Villa del Foso",
+  "description": "Una villa mercantil de ladrillo, con plaza de soportales, muralla ceñida, foso con puentes y el castillo sobre la muralla.",
+  "size": 640,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_day",
+  "mapEdge": "hills",
+  "grassDensity": 0.6,
+  "wildlife": 0.4,
+  "atmosphere": {"timeOfDay": 16.5, "sunAzimuth": 60, "fogDensity": 0.1, "exposure": 1.05},
+  "terrain": {"preset": "plains", "seed": 12, "amplitude": 5},
+  "pois": [
+    {"id": "inicio", "type": "spawn", "pos": {"x": 40, "z": 225}},
+    {"id": "villa", "name": "Villa del Foso", "type": "village_cluster", "pos": {"x": 0, "z": 0}, "props": {"style": "european", "size": 3, "seed": 31, "form": "main_street", "walls": true, "roadGates": true, "plaza": "arcaded", "wallStyle": "auto", "moat": true, "castle": "castle", "festive": true}},
+    {"id": "bosque_n", "type": "forest", "pos": {"x": -200, "z": -170}, "radius": 60, "density": 0.5},
+    {"id": "bosque_e", "type": "forest", "pos": {"x": 220, "z": 110}, "radius": 50, "density": 0.5}
+  ],
+  "paths": [
+    {"name": "Camino real", "from": "inicio", "to": "villa", "style": "dirt", "width": 5, "route": "gentle"},
+    {"name": "Camino del norte", "points": [{"x": -60, "z": -290}, {"x": -45, "z": -160}, {"x": 0, "z": 0}], "style": "dirt", "width": 5}
+  ],
+  "cameras": {"hero": {"pos": [62, 15, 118], "lookAt": [10, 5, 40]}}
+}

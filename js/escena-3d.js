@@ -63,6 +63,7 @@ import { crearEntradaMazmorra } from './geo/entrada-mazmorra.js';
 import { unaPasada } from './una-pasada.js';
 import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
+import { muroDe, verticesDe } from './pueblo-defensas.js';
 import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
@@ -1853,7 +1854,18 @@ registrarDibujo('pueblo', (el, ctx) => {
     for (const [geo, col] of [[cuerpo, pared], [techo, tejado]]) { geo.rotateY(-c.a); geo.translate(c.x, y, c.z); geos.push(pintarGeo(geo, col, 0.12, Math.round(c.x * 13))); }
   }
   // Muralla poligonal fortificada con torres robustas y tejados de pizarra oscura (maqueta lejana)
-  if (cfg.hasWalls) {
+  const def = cfg.trazado === 'villa' && el.props.defensas, muro = cfg.trazado === 'villa' && muroDe(cfg), cr = Math.cos(rot), sr = Math.sin(rot);
+  const colMuro = { empalizada: '#6d5238', tapial: '#c08a58', marmol: '#e6e2d8', ladrillo: '#8d5140', ciclopea: '#6a6660' }[muro] || '#8c8378';
+  const bloque = (x, z, w, h, f, giro, col) => { const b = new THREE.BoxGeometry(w, h + 3, f); b.translate(0, h / 2 - 1.5, 0); b.rotateY(giro); b.translate(x, yLocal(x, z), z); geos.push(pintarGeo(b, col, 0.08, geos.length)); };
+  if (def && def.solar) { const x = def.solar.x - el.x, z = def.solar.z - el.z, a = Math.atan2(-x, -z), k = cfg.castillo === 'castillo'; if (k) bloque(x, z, 28, 7, 24, a, colMuro); bloque(x, z, 9, k ? 18 : 16, 9, a, colMuro); }
+  if (def && def.lados && cfg.hasWalls) { // la muralla ceñida, ya decidida al cavar el foso
+    const v = verticesDe(def.lados).map(q => ({ x: q.x * cr - q.z * sr, z: q.x * sr + q.z * cr })), libres = calles.slice(4);
+    v.forEach((p, i) => {
+      const q = v[(i + 1) % v.length], L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.round(L / 8)), giro = -Math.atan2(q.z - p.z, q.x - p.x);
+      for (let k = 0; k < n; k++) { const x = p.x + (q.x - p.x) * (k + 0.5) / n, z = p.z + (q.z - p.z) * (k + 0.5) / n, a = Math.atan2(z, x); if (!libres.some(c => Math.abs(Math.sin((a - c.a) / 2)) * 2 * Math.hypot(x, z) < 5)) bloque(x, z, L / n + 0.1, 6.5, 2.2, giro, colMuro); }
+      bloque(p.x, p.z, 6, 10, 6, giro, colMuro);
+    });
+  } else if (cfg.hasWalls) {
     const bioM = (ctx.esc && ctx.esc.terreno && ctx.esc.terreno.bioma) || 'templado';
     const colMuralla = bioM === 'volcanico' ? '#565250' : (bioM === 'desierto' ? '#b89f78' : (bioM === 'nevado' ? '#a19c96' : '#8c8378'));
     const rm = R * 0.90, segs = 12;
@@ -3470,7 +3482,7 @@ export class Escena3D {
         });
       }
     }
-    const caminos = this.muestrasCaminos();
+    const caminos = this.muestrasCaminos(), fortines = elem.filter(el => el.tipo === 'pueblo' && el.props && el.props.cfg && el.props.cfg.trazado === 'villa' && (el.props.defensas || (el.props.cfg.hasWalls && (el.props.cfg.muralla || 'clasica') !== 'clasica'))); // sus taludes no son acantilados
 
     const hash01 = (a, b, s) => {
       let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
@@ -3479,6 +3491,7 @@ export class Escena3D {
     };
 
     const bloqueadoBase = (x, y, z, excluirCascadas) => {
+      for (const el of fortines) if (E.enDefensas(el, x, z, 9) || Math.hypot(x - el.x, z - el.z) < E.radioPueblo(el.props.cfg.size) + 8) return true;
       for (let bi = 0; bi < sinBloques.length; bi++) {
         const b = sinBloques[bi];
         if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return true;
@@ -5237,7 +5250,7 @@ export class Escena3D {
       if (!g) continue;
       try {
         const rs = reservasDePueblo(this.esc, el, E.dentroTerrenoPueblo);
-        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null, { arbolesFuera: true });
+        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null, { arbolesFuera: true, aguaFoso: el.props.defensas && el.props.defensas.agua ? this.crearMaterialAgua({ colorHondo: '#1f3a2e', colorSomero: '#62714e', hondura: 1.3, clave: 'foso' }) : null });
         p.firmaReservas = rs.firma;
         unaPasada(p.grupo);
         p._ver = (this._verPueblos = (this._verPueblos || 0) + 1);

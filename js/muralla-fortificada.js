@@ -196,15 +196,16 @@ export function crearFabricaMaterialesMuralla(THREE) {
     };
   }
 
-  function obtenerMateriales(biomeRaw) {
-    const biome = normalizarBioma(biomeRaw);
-    if (matSetCache.has(biome)) return matSetCache.get(biome);
-    const prof = BIOME_PROFILES[biome] || BIOME_PROFILES.templado;
+  // `perfil` ({ id, wallPbr, wallTint, trimPbr… }): otra piedra que la del bioma (js/pueblo-murallas.js); del bioma quedan la nieve y el musgo
+  function obtenerMateriales(biomeRaw, perfil) {
+    const biome = normalizarBioma(biomeRaw), clave = biome + (perfil ? '|' + perfil.id : '');
+    if (matSetCache.has(clave)) return matSetCache.get(clave);
+    const prof = Object.assign({}, BIOME_PROFILES[biome] || BIOME_PROFILES.templado, perfil);
 
     const wallPbr = cargarSetPbr(prof.wallPbr);
     const trimPbr = cargarSetPbr(prof.trimPbr);
-    const roofPbr = cargarSetPbr('roof_slates_02');
-    const oakPbr = cargarSetPbr('weathered_brown_planks');
+    const roofPbr = cargarSetPbr(prof.roofPbr || 'roof_slates_02');
+    const oakPbr = cargarSetPbr(prof.oakPbr || 'weathered_brown_planks');
     const ironPbr = cargarSetPbr('metal_plate');
 
     const matStoneWall = new THREE.MeshStandardMaterial({
@@ -244,7 +245,7 @@ export function crearFabricaMaterialesMuralla(THREE) {
     aplicarWeatheringShader(matSlateRoof, { snowMix: prof.snowMix * 0.92, rainStrength: 0.12, macroStrength: 0.12 });
 
     const matOakWood = new THREE.MeshStandardMaterial({
-      color: '#8f7254',
+      color: prof.oakTint || '#8f7254',
       map: oakPbr.map,
       normalMap: oakPbr.normalMap,
       normalScale: new THREE.Vector2(1.25, 1.25),
@@ -289,7 +290,7 @@ export function crearFabricaMaterialesMuralla(THREE) {
       matSlitDark,
       matTorchFlame
     };
-    matSetCache.set(biome, set);
+    matSetCache.set(clave, set);
     return set;
   }
 

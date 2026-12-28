@@ -59,7 +59,7 @@ export function construirLoseta(datos, tx, tz) {
   const y0 = datos.y0, y1 = datos.y1, SI = N.WALKABLE_AREA, NO = N.NULL_AREA;
   const hf = N.createHeightfield(n, n, [bx, y0, bz, bx + n * celda, y1, bz + n * celda], celda, cv);
   const V = y => Math.max(0, Math.round((y - y0) / cv));
-  const pasoV = Math.max(1, Math.floor(c.paso / cv)), altoV = Math.ceil(c.alto / cv), radioV = Math.max(1, Math.round(c.radio / celda));
+  const pasoV = Math.max(1, Math.floor(c.paso / cv + 1e-6)), altoV = Math.ceil(c.alto / cv), radioV = Math.max(1, Math.round(c.radio / celda));
   const poner = (i, j, a, b, area) => { a = V(a); b = V(b); N.addHeightfieldSpan(hf, i, j, Math.min(a, b - 1 < 0 ? 0 : b - 1), Math.max(b, 1), area, pasoV); };
 
   // Suelos que no son el relieve: tableros, rampas, cuevas y puentes de camino, ya medidos en la rejilla de celdas

@@ -684,3 +684,14 @@ test('paths: junto al camino se pinta tierra pisada, salvo en el desierto, donde
   const tierra = async biome => { const { api, ctx } = await nuevaAPI(); assert.ok(api.loadBlueprint(Object.assign({}, BASE, { biome, pois: [], paths: [{ style: 'stone', width: 4, points: [{ x: -40, z: 0 }, { x: 40, z: 0 }] }] })).ok); return ctx.esc.terreno.materiales.filter(m => m === 3).length; };
   assert.ok(await tierra('templado') > 0); assert.strictEqual(await tierra('desierto'), 0);
 });
+
+test('village_cluster: plaza, muralla ceñida, foso y castillo llegan al pueblo, se guardan y se cambian con un patch', async () => {
+  const { api, ctx } = await nuevaAPI(), pu = () => ctx.esc.elementos.find(e => e.tipo === 'pueblo');
+  const props = { style: 'european', size: 2, seed: 5, layout: 'organic', walls: true, plaza: 'arcaded', wallStyle: 'auto', moat: true, castle: 'tower' };
+  assert.ok(api.loadBlueprint(Object.assign({}, BASE, { size: 420, terrain: { preset: 'plains', seed: 5 }, pois: [{ id: 'villa', type: 'village_cluster', pos: { x: 0, z: 0 }, props }], paths: [] })).ok);
+  const mira = () => { const c = pu().props.cfg; return [c.plaza, c.muralla, c.foso, c.castillo]; };
+  assert.deepStrictEqual(mira(), ['soportales', 'auto', true, 'torre']); assert.ok(pu().props.defensas.agua && pu().props.defensas.solar);
+  assert.ok(api.loadBlueprint(JSON.parse(JSON.stringify(api.getCurrentBlueprint()))).ok); assert.deepStrictEqual(mira(), ['soportales', 'auto', true, 'torre']);
+  assert.ok(api.patch({ updatePois: [{ id: 'villa', props: { moat: false, plaza: 'triangular' } }] }).ok);
+  assert.deepStrictEqual(mira(), ['triangular', 'auto', false, 'torre']); assert.ok(!pu().props.defensas.agua);
+});

@@ -4,6 +4,8 @@ import { PRESETS_EZ_TREE, crearArbolEzGroup } from './arboles-ez.js';
 import { PRESETS_PROC_TREE, crearArbolProcGroup, listarCatalogoProcThreeTree } from './arboles-procthree.js';
 import { materialXZ } from './world-medicion.js';
 import { crearWorldAPI } from './world-api.js';
+import { asentarSiCambia } from './pueblo-terreno.js';
+import { taparFoso } from './pueblo-defensas.js';
 
 export const API_VERSION = '2.0.0';
 
@@ -173,6 +175,7 @@ export function crearMundoAPI(ctx) {
         const esc = getEsc();
         const el = E.crearElemento(esc, tipo, x, z, props || {});
         const s = getEscena();
+        if (el.tipo === 'pueblo' && asentarSiCambia(E, getEsc(), el) && s) s.actualizarTerreno(); // su castillo y su foso
         if (s) {
           s.actualizarElemento(el);
           if (s.sdk) s.sdk.reconstruir();
@@ -193,6 +196,7 @@ export function crearMundoAPI(ctx) {
           }
         }
         const s = getEscena();
+        if (el.tipo === 'pueblo' && asentarSiCambia(E, getEsc(), el) && s) s.actualizarTerreno(); // su castillo y su foso
         if (s) {
           s.actualizarElemento(el);
           if (s.sdk) s.sdk.reconstruir();
@@ -204,8 +208,9 @@ export function crearMundoAPI(ctx) {
         if (!esc) return false;
         const idx = esc.elementos.findIndex(el => el.id === id);
         if (idx < 0) return false;
-        esc.elementos.splice(idx, 1);
+        const [el] = esc.elementos.splice(idx, 1);
         const s = getEscena();
+        if (el.tipo === 'pueblo' && taparFoso(E, esc, el) && s) s.actualizarTerreno();
         if (s) {
           s.quitarElemento(id);
           if (s.sdk) s.sdk.reconstruir();

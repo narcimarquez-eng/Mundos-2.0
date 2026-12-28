@@ -11,6 +11,8 @@
  * la hierba del mapa no crezca sobre calles, casas ni huertos (`plano.rejilla.en(x, z)`, códigos en SUELO).
  */
 
+import { trazarPlaza, sitioCastillo, enCastillo, ceñirMuralla, enFoso, fueraDe, muroDe, PLAZAS, CASTILLOS } from './pueblo-defensas.js';
+
 export const FORMAS = ['aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'];
 export const SUELO = { LIBRE: 0, CALLE: 1, EDIFICIO: 2, PLAZA: 3, CESPED: 4, LABOR: 5, MARGEN: 6 };
 export const RADIO_PLAZA = 15.65;
@@ -29,6 +31,9 @@ export const EDIFICIOS = {
 };
 /** Oficios que se reparten entre las casas del centro (llevan un letrero en la fachada). */
 export const OFICIOS = ['panaderia', 'sastreria', 'botica', 'carpinteria', 'alfareria', 'barberia', 'zapateria', 'libreria'];
+
+/** Atrio de la iglesia en la plaza de escalones: cuánto se levanta, su fondo delante de la puerta y lo que asoma a los lados */
+export const ATRIO = { alto: 1.44, fondo: 4.6, lado: 1.3, peldanos: 6, huella: 0.42 };
 
 const TAU = Math.PI * 2;
 const mod = (a, n) => ((a % n) + n) % n;
@@ -80,6 +85,11 @@ export class Rejilla {
       const dx = (i + 0.5) * h - this.mitad - x, dz = (j + 0.5) * h - this.mitad - z, k = j * this.n + i;
       if (dx * dx + dz * dz <= r * r && (encima || !this.v[k])) this.v[k] = valor;
     }
+  }
+  /** Pinta las celdas de un cuadrado de medio lado r que cumplen fn(x, z) */
+  donde(r, fn, valor, encima) {
+    const h = this.celda, q = v => lim(Math.floor((v + this.mitad) / h), 0, this.n - 1);
+    for (let j = q(-r); j <= q(r); j++) for (let i = q(-r); i <= q(r); i++) { const k = j * this.n + i; if ((encima || !this.v[k]) && fn((i + 0.5) * h - this.mitad, (j + 0.5) * h - this.mitad)) this.v[k] = valor; }
   }
   discoLibre(x, z, r) {
     const h = this.celda, q = v => lim(Math.floor((v + this.mitad) / h), 0, this.n - 1);
@@ -139,12 +149,16 @@ export function distPolilinea(pts, x, z) {
  * o: { size 2–5, seed, forma ('auto' o una de FORMAS), roadWidth, curve, houseDensity 0–100, maxFloors, specialCount,
  *      mitad (medio lado del terreno del pueblo), altura(x, z), vetado(x, z, margen) → true si ahí no se puede,
  *      exits: [ángulos en grados], hasWalls, hasGardens, hasProps, calido (viñas y olivos),
- *      puente: true si una arteria tiene que salir recta hacia el este (el puente del río) }
+ *      puente: true si una arteria tiene que salir recta hacia el este (el puente del río),
+ *      plaza, castillo (js/pueblo-defensas.js), ceñida: true (la muralla se ajusta a las casas) y foso: true }
  */
 export function planificarPueblo(o) {
   const size = lim(Math.round(o.size || 3), 2, 5), R = 42 + size * 14, mitad = o.mitad || Math.max(120, R + 65);
   const seed = (o.seed >>> 0) || 1, rng = azar(seed ^ 0x51ed270b);
-  const altura = o.altura || (() => 0), vetado = o.vetado || (() => false);
+  const altura = o.altura || (() => 0);
+  const conCastillo = CASTILLOS.indexOf(o.castillo) > 0 ? o.castillo : null, tipoPlaza = PLAZAS.indexOf(o.plaza) > 0 ? o.plaza : null;
+  let castillo = null, plaza = null, muralla = null;
+  const vetado = (x, z, m, que) => (o.vetado ? o.vetado(x, z, m, que) : false) || (castillo !== null && enCastillo(castillo, x, z, m + 0.8));
   const rw = lim(Number(o.roadWidth) || 7, 4, 10), densidad = o.houseDensity === 0 ? 0 : 0.4 + 0.6 * lim(o.houseDensity == null ? 80 : o.houseDensity, 0, 100) / 100;
   const curva = lim(o.curve == null ? 4 : o.curve, 0, 10) / 5;
   const A = { arteria: rw * 0.78, ronda: rw * 0.56, calle: rw * 0.48, callejon: 2.6 };
@@ -176,6 +190,10 @@ export function planificarPueblo(o) {
     const nivel = Math.atan2(gx, -gz);
     eje = pendiente > 0.015 ? nivel : eje;
   }
+  if (conCastillo) { // se reserva antes de trazar nada; su cuesta es una arteria más, que acaba en su puerta
+    castillo = sitioCastillo(conCastillo, { fijo: o.anguloCastillo, R, salidas: ejes.map(e => e.a), eje, alargado: forma === 'calle_mayor' || forma === 'ladera', altura });
+    ejes.push({ a: castillo.a, castillo: true });
+  }
   if (forma === 'calle_mayor' || forma === 'ladera') { anadir(eje, 0.5); anadir(eje + Math.PI + rng.range(-0.18, 0.18), 0.5); if (size >= 4) anadir(eje + Math.PI / 2, 0.6); }
   else {
     const quiere = forma === 'aldea' ? (size <= 2 ? 3 : 4) : forma === 'radial' ? 3 + size : 4;
@@ -190,16 +208,26 @@ export function planificarPueblo(o) {
     }
   }
   ejes.sort((p, q) => p.a - q.a);
-  const RP = RADIO_PLAZA - 0.25;
+  // La iglesia, frente al hueco más ancho entre calles. Una plaza que no es redonda se orienta hacia ella
+  if (tipoPlaza === 'escalones') for (let v = 0; v < 3 && ejes.length > 2; v++) { // la escalinata pide sitio: sobra alguna calle que no lleve a ninguna parte
+    const huecos = ejes.map((e, i) => mod(ejes[(i + 1) % ejes.length].a - e.a, TAU)); if (Math.max(...huecos) >= 1.35) break;
+    let mejor = -1, g = 0; ejes.forEach((e, i) => { const q = huecos[i] + huecos[(i + huecos.length - 1) % huecos.length]; if (e.salida == null && !e.castillo && !(o.puente && Math.abs(difAng(e.a, 0)) < 0.2) && q > g) { g = q; mejor = i; } });
+    if (mejor < 0) break; ejes.splice(mejor, 1);
+  }
+  let aIglesia = 0, ancho = 0;
+  ejes.forEach((e, i) => { const g = ejes.length === 1 ? TAU : mod(ejes[(i + 1) % ejes.length].a - e.a, TAU); if (g > ancho) { ancho = g; aIglesia = e.a + g / 2; } });
+  if (forma === 'ladera' && pendiente > 0.02 && !castillo) aIglesia = Math.atan2(gz, gx); // en lo alto
+  if (tipoPlaza) plaza = trazarPlaza(tipoPlaza, size, aIglesia);
+  const bordePlaza = a => (plaza ? plaza.radio(a) : RADIO_PLAZA) - 0.25;
   const arterias = ejes.map((e, k) => {
     // la calle sale de la plaza, serpentea y llega a la puerta en su ángulo exacto
     const amp = rng.range(3.5, 7.5) * curva * (rng.si(0.5) ? 1 : -1) * (e.recta ? 0 : 1), fase = rng.range(0.55, 0.95);
-    const n = 6, pts = [];
+    const n = 6, pts = [], RP = bordePlaza(e.a), RF = e.castillo ? Math.hypot(castillo.puerta.x, castillo.puerta.z) + 0.6 : R;
     for (let i = 0; i <= n; i++) {
-      const t = i / n, r = RP + (R - RP) * t, lat = amp * Math.sin(Math.PI * t) * Math.cos(fase * Math.PI * (t * 2 - 0.4));
+      const t = i / n, r = RP + (RF - RP) * t, lat = amp * Math.sin(Math.PI * t) * Math.cos(fase * Math.PI * (t * 2 - 0.4));
       pts.push({ x: Math.cos(e.a) * r - Math.sin(e.a) * lat, z: Math.sin(e.a) * r + Math.cos(e.a) * lat });
     }
-    return poner('art-' + k, 'arteria', suave(pts), { angulo: e.a, salida: e.salida == null ? -1 : e.salida });
+    return poner('art-' + k, 'arteria', suave(pts), Object.assign({ angulo: e.a, salida: e.salida == null ? -1 : e.salida }, e.castillo ? { castillo: true } : null));
   });
   const enArteria = (k, r) => { // punto de la arteria k a distancia r del centro
     const p = arterias[k].pts; let i = 1; while (i < p.length - 1 && Math.hypot(p[i].x, p[i].z) < r) i++;
@@ -284,9 +312,9 @@ export function planificarPueblo(o) {
     });
     // y de la plaza a la primera paralela, si no hay ya una arteria por ese lado
     [-1, 1].forEach(lado => {
-      const a = eje + lado * Math.PI / 2; if (cerca(a, 0.7)) return;
+      const a = eje + lado * Math.PI / 2; if (cerca(a, 0.7) || (tipoPlaza === 'escalones' && Math.abs(difAng(a, aIglesia)) < 0.6)) return; // ahí va la escalinata
       const f = calles.find(q => q.id === 'par' + lado * Math.min(...filas.map(Math.abs)));
-      poner('plaza' + lado, 'calle', repartir([{ x: Math.cos(a) * RP, z: Math.sin(a) * RP }, masCerca(f.pts, vx * lado * 38, vz * lado * 38)], 2.5));
+      poner('plaza' + lado, 'calle', repartir([{ x: Math.cos(a) * bordePlaza(a), z: Math.sin(a) * bordePlaza(a) }, masCerca(f.pts, vx * lado * 38, vz * lado * 38)], 2.5));
     });
   } else { // aldea: pocas calles y ramales que salen de ellas
     arterias.forEach((c, k) => {
@@ -306,17 +334,18 @@ export function planificarPueblo(o) {
   // Los tramos que caen en terreno vetado (río, solares reservados) se cortan
   for (let i = calles.length - 1; i >= 0; i--) {
     const c = calles[i], tr = [[]];
-    c.pts.forEach(p => { if (vetado(p.x, p.z, c.width * 0.5, 'calle')) { if (tr[tr.length - 1].length) tr.push([]); } else tr[tr.length - 1].push(p); });
+    c.pts.forEach(p => { if (c.castillo ? o.vetado && o.vetado(p.x, p.z, c.width * 0.5, 'calle') : vetado(p.x, p.z, c.width * 0.5, 'calle')) { if (tr[tr.length - 1].length) tr.push([]); } else tr[tr.length - 1].push(p); });
     const buenos = tr.filter(t => t.length > 1);
     if (buenos.length === 1 && buenos[0].length === c.pts.length) continue;
     calles.splice(i, 1, ...buenos.map((pts, k) => Object.assign({}, c, { id: k ? c.id + '~' + k : c.id, pts })));
   }
 
   // --- 2. Suelo ocupado de entrada ---
-  rej.disco(0, 0, RADIO_PLAZA + 0.5, SUELO.PLAZA);
+  if (plaza) rej.donde(34, (x, z) => plaza.dentro(x, z, 0.5), SUELO.PLAZA); else rej.disco(0, 0, RADIO_PLAZA + 0.5, SUELO.PLAZA);
   calles.forEach(c => repartir(c.pts, 0.6).forEach(p => rej.disco(p.x, p.z, c.width / 2 + 0.35, SUELO.CALLE)));
   // fuera, el camino sigue hasta el borde: que no se ponga nada encima
-  arterias.forEach(c => { for (let r = R - 2; r < mitad * 1.42; r += 1.2) rej.disco(Math.cos(c.angulo) * r, Math.sin(c.angulo) * r, r < R + 14 || c.salida >= 0 ? rw * 0.5 + 1 : 0.5, c.salida >= 0 ? SUELO.CALLE : SUELO.CESPED); });
+  if (castillo) rej.pintar(castillo.x, castillo.z, castillo.hx + 1, castillo.hz + 1, castillo.rot, SUELO.EDIFICIO, true);
+  arterias.forEach(c => { if (c.castillo) return; for (let r = R - 2; r < mitad * 1.42; r += 1.2) rej.disco(Math.cos(c.angulo) * r, Math.sin(c.angulo) * r, r < R + 14 || c.salida >= 0 ? rw * 0.5 + 1 : 0.5, c.salida >= 0 ? SUELO.CALLE : SUELO.CESPED); });
   const vetar = (x, z, m) => vetado(x, z, m, 'edificio');
   const enSuelo = (x, z, hx, hz, rot, rMax) => {
     const c = Math.cos(rot), s = Math.sin(rot);
@@ -345,6 +374,22 @@ export function planificarPueblo(o) {
   // Alrededor de la plaza, mirando a ella
   const enPlaza = (type, prefer) => {
     const { hx, hz } = hue(type), r = RADIO_PLAZA + 0.9 + hz;
+    if (plaza) { // en el lado que mejor mire hacia donde se quiere, lo más centrado posible
+      const atrio = type === 'temple' && plaza.tipo === 'escalones' ? ATRIO.fondo : 0, pie = atrio ? (atrio - 3.2) / 2 : 0, sitios = []; // la escalinata se mete en la plaza
+      plaza.tramos.forEach((t, i) => { for (let s = Math.min(hx + 0.5, t.L / 2); s <= Math.max(t.L - hx - 0.5, t.L / 2); s += 0.8) {
+        const d = (atrio ? -2.4 : 0.9) + hz + atrio, x = t.a.x + t.ux * s + t.nx * d, z = t.a.z + t.uz * s + t.nz * d;
+        if (type === 'temple' && i !== plaza.iglesia && atrio) continue;
+        sitios.push({ x, z, rot: Math.atan2(-t.nx, -t.nz), v: Math.abs(difAng(Math.atan2(t.nz, t.nx), prefer)) * 20 + Math.abs(s - t.L / 2) });
+      } });
+      sitios.sort((a, b) => a.v - b.v);
+      for (const q of sitios) if (cabe(q.x + Math.sin(q.rot) * pie, q.z + Math.cos(q.rot) * pie, hx + (atrio ? ATRIO.lado : 0.4), hz + pie, q.rot, RI, 3.4)) {
+        const e = ponerEdificio(type, q.x, q.z, q.rot, atrio ? { alza: ATRIO.alto } : null);
+        if (atrio) rej.pintar(q.x + Math.sin(q.rot) * (hz + atrio / 2), q.z + Math.cos(q.rot) * (hz + atrio / 2), hx + ATRIO.lado, atrio / 2, q.rot, SUELO.PLAZA, false);
+        if (atrio) rej.pintar(q.x, q.z, hx + ATRIO.lado, hz + 0.6, q.rot, SUELO.EDIFICIO, false);
+        return e;
+      }
+      return null;
+    }
     for (let k = 0; k < 72; k++) {
       const a = prefer + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 72, x = Math.cos(a) * r, z = Math.sin(a) * r, rot = Math.atan2(-x, -z);
       if (cabe(x, z, hx + 0.4, hz, rot, RI, 3.4)) return ponerEdificio(type, x, z, rot);
@@ -352,13 +397,9 @@ export function planificarPueblo(o) {
     return null;
   };
   const nEsp = o.specialCount == null ? 4 : lim(o.specialCount, 0, 10);
-  // la iglesia, frente al hueco más ancho entre calles
-  let aIglesia = 0, ancho = 0;
-  ejes.forEach((e, i) => { const g = ejes.length === 1 ? TAU : mod(ejes[(i + 1) % ejes.length].a - e.a, TAU); if (g > ancho) { ancho = g; aIglesia = e.a + g / 2; } });
-  if (forma === 'ladera' && pendiente > 0.02) aIglesia = Math.atan2(gz, gx); // en lo alto
   const pendientes = []; // los que no caben en la plaza van a una calle
   [['temple', aIglesia], ['guild', aIglesia + Math.PI], ['tavern', aIglesia + Math.PI * 0.62], ['blacksmith', null]].slice(0, Math.max(0, nEsp))
-    .forEach(([t, a]) => { if (a == null || !enPlaza(t, a)) pendientes.push(t); });
+    .forEach(([t, a]) => { if (a == null || (t === 'tavern' && tipoPlaza === 'soportales') || !enPlaza(t, a)) pendientes.push(t); }); // los soportales piden fachadas seguidas
 
   // --- 4. Plazuelas en los cruces ---
   const plazuelas = [];
@@ -420,6 +461,7 @@ export function planificarPueblo(o) {
       const a = opts.cerca ? Math.atan2(opts.cerca.z, opts.cerca.x) + rng.range(-0.9, 0.9) : rng.range(0, TAU), r = Math.sqrt(rng.range(rMin * rMin, rMax * rMax));
       const x = Math.cos(a) * r, z = Math.sin(a) * r, rot = Math.atan2(-x, -z) + (opts.girar ? rng.pick([0, Math.PI / 2]) : 0);
       if (!cabe(x, z, hx + 0.8, hz + 0.8, rot, opts.fuera ? mitad * 1.2 : RI, (opts.des || 0.24) * Math.hypot(hx, hz) * 2)) continue;
+      if (muralla && (fueraDe(muralla.lados, x, z).d < 0) === !!opts.fuera) continue;
       if (Math.max(Math.abs(x), Math.abs(z)) + Math.hypot(hx, hz) > mitad - 3) continue;
       const v = opts.cerca ? Math.hypot(x - opts.cerca.x, z - opts.cerca.z) : desnivel(x, z, hx, hz, rot);
       if (!mejor || v < mejor.v) mejor = { x, z, rot, v };
@@ -442,7 +484,20 @@ export function planificarPueblo(o) {
     casas.push(c); rej.pintar(x, z, w / 2 - 0.05 + e, d / 2 + e, rot, SUELO.EDIFICIO); return c;
   };
   // la plaza se cierra con casas unidas
-  for (let k = 0; k < 60 && densidad > 0; k++) {
+  if (plaza && densidad > 0) plaza.tramos.forEach((t, i) => { // en fila a lo largo de cada lado, y por fuera de las esquinas
+    const d = 7.4, q = 0.85 + d / 2, rot = Math.atan2(-t.nx, -t.nz), sale = plaza.tipo === 'soportales' && t.L > 30 ? 7.6 : 0, P = u => ({ x: t.a.x + t.ux * u + t.nx * q, z: t.a.z + t.uz * u + t.nz * q });
+    // los trozos libres del lado se reparten en casas del mismo ancho, así no quedan huecos
+    let desde = null, n = 0; const paso = 0.25;
+    for (let u = -sale; u <= t.L + sale + paso; u += paso) {
+      const p = P(u), libre = u <= t.L + sale && cabe(p.x, p.z, 0.2, d / 2, rot, RI, 2.6);
+      if (libre && desde == null) desde = u;
+      if (libre || desde == null) continue;
+      const largo = u - paso - desde, m = Math.ceil(largo / 8.6), w = largo / m;
+      if (w >= 5.2) for (let k = 0; k < m; k++) { const c = P(desde + w * (k + 0.5)); ponerCasa('pl' + i + '-' + n++, c.x, c.z, rot, w, d, { adosada: true, zona: 'plaza', calle: 'plaza' }); }
+      desde = null;
+    }
+  });
+  for (let k = 0; k < 60 && densidad > 0 && !plaza; k++) {
     const a = aIglesia + k * TAU / 60, w = ANCHOS[k % 3], d = 7.4, r = RADIO_PLAZA + 1.2 + d / 2 + 0.6, x = Math.cos(a) * r, z = Math.sin(a) * r, rot = Math.atan2(-x, -z);
     if (cabe(x, z, w / 2, d / 2, rot, RI, 2.6)) ponerCasa('pl' + k, x, z, rot, w, d, { adosada: true, zona: 'plaza', calle: 'plaza' });
   }
@@ -495,10 +550,22 @@ export function planificarPueblo(o) {
     }
   });
 
+  // --- 6b. La muralla ceñida: rodea lo que ya hay, así que cada pueblo tiene su contorno ---
+  if (o.ceñida) {
+    const puntos = [], de = (q, hx, hz) => { const c = Math.cos(q.rot), s = Math.sin(q.rot); for (const i of [-1, 1]) for (const j of [-1, 1]) puntos.push({ x: q.x + i * hx * c + j * hz * s, z: q.z - i * hx * s + j * hz * c, r: 0 }); };
+    casas.forEach(c => de(c, c.w / 2, c.d / 2)); edificios.forEach(e => de(e, e.hx, e.hz)); zonas.forEach(z => de(z, z.hx, z.hz)); plazuelas.forEach(p => puntos.push(p));
+    calles.forEach(c => { if (c.clase !== 'arteria') c.pts.forEach(p => puntos.push({ x: p.x, z: p.z, r: c.width / 2 - 2 })); });
+    for (let k = 0; k < 12; k++) puntos.push({ x: Math.cos(k / 12 * TAU) * 34, z: Math.sin(k / 12 * TAU) * 34, r: 0 });
+    const giros = azar(seed ^ 0x3d1f77);
+    const caminos = arterias.filter(c => c && !c.castillo).map(c => ({ a: c.angulo, width: rw, pts: c.pts.concat({ x: Math.cos(c.angulo) * (R + 30), z: Math.sin(c.angulo) * (R + 30) }) }));
+    muralla = ceñirMuralla({ lados: o.trazaMuralla, puntos, caminos, castillo, foso: !!o.foso, R, giros: giros.next });
+    rej.donde(R + 45, (x, z) => { const d = fueraDe(muralla.lados, x, z).d; return d > -3.4 && d < 6 || (muralla.foso && enFoso(muralla.foso, x, z).d > 0); }, SUELO.EDIFICIO);
+  }
+
   // --- 7. Lo que ocupa más sitio ---
   const iglesia = edificios.find(e => e.type === 'temple');
   // Fuera de la muralla se empieza detrás de ella; sin muralla, donde acaban las casas
-  const F0 = o.hasWalls ? R + 14 : R + 4, F1 = Math.min(mitad - 8, R + (o.hasWalls ? 42 : 30));
+  const F0 = muralla ? Math.min(...muralla.lados.map(l => l.h)) + 6 : o.hasWalls ? R + 14 : R + 4, F1 = Math.min(mitad - 8, R + (o.hasWalls ? 42 : 30));
   if (jardines) {
     if (size >= 3 && iglesia) colocar('cementerio', [[8, 6.5], [6.5, 5]], 24, RI - 6, { cerca: iglesia }) || colocar('cementerio', [[8, 6.5]], F0, F1, { fuera: true });
     for (let i = 0; i < size; i++) colocar(rng.pick(['huerto', 'frutales', 'corral']), [[7, 6], [5.5, 4.5]], 26, RI - 4, { girar: true }, null, { cerca: rng.pick(['valla', 'muro']) });
@@ -525,14 +592,14 @@ export function planificarPueblo(o) {
   const nArb = Math.round((o.treeDensity == null ? 50 : o.treeDensity) / 100 * size * 16);
   for (let k = 0; k < nArb * 6 && arboles.length < nArb; k++) {
     const a = rng.range(0, TAU), r = Math.sqrt(rng.range(20 * 20, RI * RI)), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (!rej.discoLibre(x, z, 1.7) || vetar(x, z, 1.5) || arboles.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
+    if (!rej.discoLibre(x, z, 1.7) || vetar(x, z, 1.5) || (muralla && fueraDe(muralla.lados, x, z).d > -4) || arboles.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
     arboles.push({ id: 'arb' + arboles.length, x, z });
   }
 
   // Sitios de la plaza entre calle y calle (puestos, bancos) y a los lados de cada calle (jardineras)
   const huecosPlaza = [], ladosPlaza = [];
   {
-    const bocas = calles.filter(c => c.pts.length && Math.hypot(c.pts[0].x, c.pts[0].z) < RADIO_PLAZA + 1).map(c => mod(Math.atan2(c.pts[0].z, c.pts[0].x), TAU)).sort((a, b) => a - b);
+    const bocas = calles.filter(c => c.pts.length && (plaza ? plaza.dentro(c.pts[0].x, c.pts[0].z, 1) : Math.hypot(c.pts[0].x, c.pts[0].z) < RADIO_PLAZA + 1)).map(c => mod(Math.atan2(c.pts[0].z, c.pts[0].x), TAU)).sort((a, b) => a - b);
     const tr = bocas.map((a, i) => ({ a, g: bocas.length === 1 ? TAU : mod(bocas[(i + 1) % bocas.length] - a, TAU) }));
     if (!tr.length) tr.push({ a: 0, g: TAU });
     const cortes = tr.map(t => 1);
@@ -544,10 +611,34 @@ export function planificarPueblo(o) {
   const centro = rng.pick(['fuente', 'fuente', 'fuente', 'arbol', 'crucero', 'quiosco', 'pozo']);
 
   calles.forEach(c => { delete c._L; });
+  if (plaza) { // que los puestos y los bancos no tapen la escalinata de la iglesia
+    if (plaza.tipo === 'escalones') for (let i = huecosPlaza.length - 1; i >= 0; i--) if (Math.abs(difAng(huecosPlaza[i], plaza.giro)) < 0.75) { const s = difAng(huecosPlaza[i], plaza.giro) < 0 ? -1 : 1; huecosPlaza[i] = mod(plaza.giro + s * 1.05, TAU); }
+  }
   const plano = {
     forma, R, mitad, seed, calles, arterias, accesos, plazuelas, edificios, casas, zonas, arboles, huecosPlaza, ladosPlaza, centro,
     rejilla: rej, pendiente
   };
+  if (plaza) plano.plaza = plaza;
+  if (castillo) plano.castillo = castillo;
+  if (muralla) plano.muralla = muralla;
+  /** Metros del centro a algo de la plaza que en la redonda está a `r`: en las demás se arrima igual a su borde */
+  plano.enBorde = (a, r) => plaza ? lim(plaza.radio(a) - (RADIO_PLAZA - r), Math.min(r, 9.4), 19) : r;
+  plano.dentroPlaza = (x, z, m = 0) => plaza ? plaza.dentro(x, z, m) : Math.hypot(x, z) < RADIO_PLAZA + m;
   plano.enCalle = (x, z) => { const v = rej.en(x, z); return v === SUELO.CALLE || v === SUELO.PLAZA; };
   return plano;
+}
+
+/**
+ * Las opciones de planificarPueblo a partir de la configuración de un pueblo (`props.cfg`). La usan quien lo dibuja
+ * (js/village-core.js) y quien prepara su terreno (js/pueblo-terreno.js), para que salga el mismo plano.
+ */
+export function opcionesPlano(cfg, extra) {
+  const size = Number(cfg.size) || 3;
+  return Object.assign({
+    size, seed: cfg.seed, forma: cfg.forma, roadWidth: cfg.roadWidth, curve: cfg.curve, houseDensity: cfg.houseDensity,
+    specialCount: cfg.specialCount, treeDensity: cfg.treeDensity, exits: cfg.exits, mitad: Math.max(240, (42 + size * 14 + 65) * 2) / 2,
+    hasWalls: cfg.hasWalls, hasGardens: cfg.hasGardens, hasProps: cfg.hasProps, puente: !!cfg.hasRiver,
+    calido: cfg.style === 'andaluz' || cfg.biome === 'desierto' || cfg.biome === 'mediterraneo',
+    plaza: cfg.plaza, castillo: cfg.castillo, anguloCastillo: cfg.anguloCastillo, trazaMuralla: cfg.trazaMuralla, ceñida: !!muroDe(cfg), foso: !!cfg.foso
+  }, extra);
 }

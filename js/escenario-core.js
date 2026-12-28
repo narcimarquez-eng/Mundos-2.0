@@ -1147,6 +1147,10 @@
     arbustos: 'enebro, coscoja, brezo, retama, avellano y majuelo en laderas, bosques y prados, 0–1 (sin definir = 0.5); no chocan',
     detalleSuelo: 'calvas de tierra con guijarros en los prados y hojas caídas bajo los árboles, 0–1 (sin definir = 0.5)'
   };
+  // Las mismas listas están en js/pueblo-defensas.js; un test comprueba que coinciden
+  const PLAZAS_VILLA = [['redonda', 'Redonda'], ['soportales', 'Rectangular con soportales'], ['triangular', 'Triangular'], ['escalones', 'Con la iglesia sobre una escalinata']];
+  const MURALLAS_VILLA = [['clasica', 'Clásica (redonda)'], ['auto', 'La del estilo, ceñida al pueblo'], ['sillares', 'Sillares, torres redondas con tejado'], ['mamposteria', 'Mampostería con galerías de madera'], ['tapial', 'Tapial, torres cuadradas (alcazaba)'], ['empalizada', 'Empalizada de troncos'], ['marmol', 'Piedra blanca y torres esbeltas'], ['ciclopea', 'Bloques enormes'], ['ladrillo', 'Ladrillo con almenas de golondrina']];
+  const CASTILLOS_VILLA = [['ninguno', 'Ninguno'], ['torre', 'Torre señorial'], ['castillo', 'Castillo']];
   const OPCIONES_PUEBLO = {
     style: { valores: ESTILOS_PUEBLO.map(e => e[0]), nota: 'estilo arquitectónico' },
     size: { min: 2, max: 5, nota: 'de aldea a ciudadela' },
@@ -1161,7 +1165,11 @@
     houseDensity: { min: 0, max: 100, nota: 'densidad de casas' }, treeDensity: { min: 0, max: 100, nota: 'árboles' }, maxFloors: { min: 1, max: 3, nota: 'plantas' },
     specialCount: { min: 0, max: 10, nota: 'edificios singulares' }, roadWidth: { min: 5, max: 10, nota: 'ancho de la calle principal, en m' }, curve: { min: 0, max: 14, nota: 'cuánto serpentean las calles' },
     streetTexture: { valores: ['auto', 'atlas', 't01', 't02', 't03', 't04', 't05', 't06', 't07', 't08', 't09', 't10'], nota: 'atlas: la del estilo; t01 adoquín, t02 loseta, t03 grava, t04 rocoso, t05 musgo, t06 rústico, t07 polvo, t08 antigua, t09 lajas, t10 rota' },
-    rotation: { min: -360, max: 360, nota: 'giro del pueblo en grados (rotY no lo gira)' }
+    rotation: { min: -360, max: 360, nota: 'giro del pueblo en grados (rotY no lo gira)' },
+    plaza: { valores: PLAZAS_VILLA.map(f => f[0]), nota: 'forma de la plaza mayor (villa)' },
+    muralla: { valores: MURALLAS_VILLA.map(f => f[0]), nota: 'con hasWalls (villa): clasica es la redonda de siempre; las demás rodean las casas; auto, la del estilo' },
+    foso: { tipo: 'bool', nota: 'foso con agua alrededor de la muralla (villa, con una muralla que no sea la clasica)' },
+    castillo: { valores: CASTILLOS_VILLA.map(f => f[0]), nota: 'castillo o torre señorial en el borde del pueblo (villa)' }
   };
   registrarTipo({ id: 'pueblo', nombre: 'Pueblo completo', icono: '🏘', grupo: 'casas', forma: 'area', radioDefecto: 100,
     props: { radio: 100, nivel: 1, cfg: null, notas: '' },
@@ -1171,11 +1179,15 @@
       { k: 'cfg.casas', n: 'Modelo de casas', t: 'sel', op: [['variada', 'Variado (entramado, cabañas y piedra)'], ['andaluza', 'Andaluzas encaladas (4 modelos GLB)'], ['glb', 'Solo GLB (entramado + cabaña)'], ['casa_entramado', 'Solo Casa de Entramado (GLB)'], ['cabana', 'Solo Cabaña de Troncos (GLB)'], ['madera', 'Solo Cabañas de Madera artesanal'], ['original', 'Solo Piedra y tejado'], ['mixta', 'Mixto (piedra y madera)']] },
       { k: 'cfg.trazado', n: 'Trazado de calles', t: 'sel', op: [['villa', 'Villa viva (orgánico, con plazuelas, huertos y vecinos)'], ['manzanas', 'Manzanas con parcelas'], ['adosadas', 'Casas unidas en hilera'], ['clasico', 'Clásico orgánico']] },
       { k: 'cfg.forma', n: 'Forma de la villa', t: 'sel', op: [['auto', 'La que salga de la semilla']].concat(FORMAS_VILLA) },
+      { k: 'cfg.plaza', n: 'Plaza mayor (villa)', t: 'sel', op: PLAZAS_VILLA },
+      { k: 'cfg.castillo', n: 'Castillo (villa)', t: 'sel', op: CASTILLOS_VILLA },
       { k: 'cfg.vida', n: 'Vecinos y ganado (villa; se ven en el visor y los juegos)', t: 'bool' },
       { k: 'cfg.fiesta', n: 'Banderines de fiesta en la plaza (villa)', t: 'bool' },
       { k: 'cfg.casaVar', n: 'Variación de casas', t: 'sel', op: [['alta', 'Variada (texturas, tamaños y giros)'], ['libre', 'Orientación libre (90°/360°)'], ['alineada', 'Alineadas a la calle']] },
       { k: 'cfg.seed', n: 'Semilla', t: 'num', min: 1, max: 99999, paso: 1 },
       { k: 'cfg.hasWalls', n: 'Murallas defensivas', t: 'bool' },
+      { k: 'cfg.muralla', n: 'Tipo de muralla (villa)', t: 'sel', op: MURALLAS_VILLA },
+      { k: 'cfg.foso', n: 'Foso con agua (villa; con muralla ceñida)', t: 'bool' },
       { k: 'puertasCaminos', n: 'Puertas donde llegan los caminos', t: 'bool' },
       { k: 'cfg.hasRiver', n: 'Río interior', t: 'bool' },
       NUM('nivel', 'Nivel RPG', 1, 99, 1),
@@ -2498,6 +2510,15 @@
 
   // Nivel del agua en (x, z) combinando mar/plano global, lagos y riachuelos (-Infinity si está seco)
   const cacheNivelesRio = new WeakMap();
+  /** ¿Está (x, z) dentro del foso de un pueblo (o en el solar de su castillo), con m metros de margen? */
+  function enDefensas(el, x, z, m) {
+    const f = el.props && el.props.defensas; if (!f) return false;
+    if (f.solar && Math.hypot(x - f.solar.x, z - f.solar.z) < f.solar.r + m) return true;
+    if (!f.agua) return false;
+    const dx = x - f.x, dz = z - f.z, lx = dx * f.c + dz * f.s, lz = -dx * f.s + dz * f.c;
+    return f.fuera.every(l => l.nx * lx + l.nz * lz < l.h + m);
+  }
+
   function aguaEn(esc, x, z) {
     let nivel = -Infinity;
     const ag = esc.terreno.agua;
@@ -2508,6 +2529,14 @@
       if (Math.hypot(x - el.x, z - el.z) <= r) {
         nivel = Math.max(nivel, alturaEn(esc, el.x, el.z) + (el.props && el.props.nivel || 0) + 0.05);
       }
+    }
+    // foso de un pueblo: entre sus dos contornos (js/pueblo-terreno.js)
+    for (const el of esc.elementos || []) {
+      const f = el.tipo === 'pueblo' && el.props && el.props.defensas; if (!f || !f.agua) continue;
+      const dx = x - f.x, dz = z - f.z; if (dx * dx + dz * dz > 40000) continue;
+      const lx = dx * f.c + dz * f.s, lz = -dx * f.s + dz * f.c; let a = -Infinity, b = -Infinity, k = 0;
+      f.dentro.forEach((l, i) => { const q = l.nx * lx + l.nz * lz; a = Math.max(a, q - l.h); if (q - f.fuera[i].h > b) { b = q - f.fuera[i].h; k = i; } });
+      if (a > 0 && b < 0 && f.agua[k] > alturaEn(esc, x, z)) nivel = Math.max(nivel, f.agua[k]);
     }
     for (const c of esc.caminos || []) {
       if (!esRio(c) || !c.puntos || c.puntos.length < 2) continue;
@@ -6795,7 +6824,7 @@
     crearCamino, muestrearCamino, rasante, ajustarTerrenoACamino, materialCamino, distanciaACamino,
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, alturaCalzadaEn,
-    esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
+    enDefensas, esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
     crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES, MAZMORRA,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
     FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,

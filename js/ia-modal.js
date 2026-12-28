@@ -85,7 +85,7 @@ export function buildBridgePrompt(schema, descripcion = '') {
     '- Da vida al mundo con animales: wildlife (true o 0..1) los reparte solos según el bioma; para un sitio concreto usa POIs type "wildlife" con species (deer, fox, wolf, rabbit, sheep, horse… ver esquema) y count.',
     '- Para precisión usa pos en metros (origen en el centro, x al este, z al sur) también en terrain.zones, y paint para claros, playas y flores.',
     '- Dibuja el relieve con zonas de points: ridge (cresta), valley y coast (con sea y water). Coloca con relativeTo/front/left/faceTo, repite con place (faroles, casas o vallas along un path, corros around, grid) y usa type "set" (farmstead, market_square, camp, pier, ruined_sanctuary, garden_retreat) para rincones completos.',
-    '- Un pueblo es un solo POI village_cluster: no lo montes con casas sueltas. Traduce la descripción a sus props (style, size, form, walls, fences, gardens, paving, buildings, maxFloors, festive, magic… ver village en el esquema), y si un path entra en un pueblo amurallado pon roadGates: true.',
+    '- Un pueblo es un solo POI village_cluster: no lo montes con casas sueltas. Traduce la descripción a sus props (style, size, form, walls, fences, gardens, paving, buildings, maxFloors, festive, magic, plaza, wallStyle, moat, castle… ver village en el esquema), y si un path entra en un pueblo amurallado pon roadGates: true.',
     '- Asegúrate de que el centro del mapa tenga buena luz solar (salvo que pida noche).',
     '',
     descripcion.trim() ? 'EL MUNDO QUE QUIERO:' : 'DESCRIBE AQUÍ EL MUNDO QUE QUIERES:',

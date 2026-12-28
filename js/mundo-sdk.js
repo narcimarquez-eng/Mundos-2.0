@@ -981,8 +981,8 @@ export class MundoSDK {
           const localAng = (b.ux != null && b.uz != null) ? Math.atan2(-b.uz, b.ux) : (b.rotY || b.rot || 0);
           const ang = localAng - rPueblo;
           this._agregarColisionador({
-            id: id + '_c' + i, origen: 'pueblo', tipo: b.wall ? 'muro' : 'edificio', forma: 'obb',
-            x: w.x, z: w.z, yMin, yMax,
+            id: id + '_c' + i, origen: 'pueblo', tipo: b.wall ? 'muro' : 'edificio', forma: b.rampa ? 'rampa' : 'obb', // rampa: sube de yMinLocal a yMaxLocal hacia su +z
+            x: w.x, z: w.z, yMin, yMax, alto: yMax - yMin,
             hx, hz, cos: Math.cos(ang), sin: Math.sin(ang), rotY: ang,
             transitable: !!b.transitable, superficie: b.superficie || 'piedra'
           });
