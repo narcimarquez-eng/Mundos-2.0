@@ -791,6 +791,11 @@ export class MundoSDK {
           this._agregarColisionador({ id: el.id, tipo: 'faro', forma: 'cilindro', x: el.x, z: el.z, yMin: baseY - 2, yMax: baseY + hF * s, radio: rF, transitable: false, superficie: 'piedra' });
           break;
         }
+        case 'vidriera': { // el muro; en la fachada con rosetón, dos paños con la puerta en medio
+          const M = E.medidasVidriera(p), piezas = M.estilo === 'roseton' ? [-1, 1].map(l => { const a = M.puerta.a + 0.2, b = M.W / 2 + 0.9; return [l * (a + b) / 2, (b - a) / 2, 0, M.H * 0.75]; }).concat([[0, M.puerta.a + 0.2, M.puerta.h, M.H]]) : [[0, M.W / 2 + M.W * 0.1, 0, M.H * 0.85]];
+          piezas.forEach(([lx, hx, y0, y1], i) => this._agregarColisionador({ id: el.id + '_' + i, tipo: 'vidriera', forma: 'obb', x: el.x + lx * cos * s, z: el.z - lx * sin * s, yMin: baseY + (y0 ? y0 * s : -1), yMax: baseY + y1 * s, hx: hx * s, hz: (M.T / 2 + 0.2) * s, cos, sin, rotY: ang, transitable: false, superficie: 'piedra' }));
+          break;
+        }
         case 'barca': {
           const grande = p.estilo === 'vela' || p.estilo === 'recogida', L = (grande ? 7.6 : 4.8) * clamp(Number(p.tam) || 1, 0.6, 2) * s, agua = E.aguaEn(esc, el.x, el.z), y = Math.max(baseY, agua > -1e8 ? agua : -1e9);
           this._agregarColisionador({ id: el.id, tipo: 'barca', forma: 'obb', x: el.x, z: el.z, yMin: baseY - 0.5, yMax: y + L * 0.17, hx: L * 0.155, hz: L * 0.49, cos, sin, rotY: ang, transitable: false, superficie: 'madera' });

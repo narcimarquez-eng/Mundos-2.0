@@ -59,6 +59,15 @@ export const BESTIAS = {
     especial: { cada: 4, forma: 'circulo', alcance: 3.4, dano: 12 } },
   varn: { nombre: 'Varn, el Fiador', ia: 'cuerpo', vida: 420, dano: 13, vel: 1.4, velPersigue: 3.9, aggro: 30, rango: 3.6, radio: 4.1, carga: 1, mide: 2.75, ecos: 90, suelta: ['hierro', 4], pesado: true, coraza: 0.32, flanco: true, siervo: 'brack',
     especial: { cada: 3, forma: 'circulo', alcance: 5.4, dano: 17 }, jefe: { truco: 'avaro', llama: [0.5], color: '#5ac8e8', region: 'Todo tiene un precio, y él lo sabe' } },
+  // Claraluz (natal.js): lo que ha subido del lago a por el color. farol: solo le entra el daño desde el charco de luz de su color (catedral-escena.js)
+  demonio_almizclera: { nombre: 'Rata del farol', ia: 'cuerpo', vida: 44, dano: 9, vel: 1.7, velPersigue: 5, aggro: 17, rango: 2.6, radio: 3, carga: 0.78, mide: 1.4, cuadrupedo: true, ecos: 10, suelta: ['eter', 1],
+    especial: { cada: 4, forma: 'circulo', alcance: 3.3, dano: 12 } },
+  demonio_lince: { nombre: 'Lince sin sombra', ia: 'cuerpo', vida: 56, dano: 11, vel: 2, velPersigue: 5.8, aggro: 18, rango: 2.8, radio: 3.1, carga: 0.72, mide: 1.4, cuadrupedo: true, salto: 5.5, ecos: 12, suelta: ['cuero', 1],
+    especial: { cada: 5, forma: 'circulo', alcance: 3.6, dano: 14 } },
+  selenyx: { nombre: 'Polilla del vidrio', ia: 'lejos', vida: 48, dano: 10, vel: 1.4, velPersigue: 3.2, aggro: 18, rango: 12, radio: 3.2, carga: 0.95, mide: 1.9, ecos: 13, suelta: ['eter', 1],
+    especial: { cada: 3, forma: 'alli', alcance: 3, dano: 13 } },
+  nerthul: { nombre: 'Nerthul, el Pescador de Colores', ia: 'cuerpo', vida: 430, dano: 13, vel: 1.3, velPersigue: 3.7, aggro: 34, rango: 3.8, radio: 4.2, carga: 1.05, mide: 3.1, ecos: 90, suelta: ['eter', 4], pesado: true, coraza: 0.22, farol: true, siervo: 'demonio_almizclera',
+    especial: { cada: 3, forma: 'circulo', alcance: 5.6, dano: 17 }, jefe: { truco: 'farol', llama: [0.55], color: '#7ad8e8', region: 'Pesca lo que otros miran' } },
   // Torrevela: lo que despertó en el lago
   sorrel: { ia: 'cuerpo', vida: 80, dano: 15, vel: 1.6, velPersigue: 5.2, aggro: 18, rango: 2.8, radio: 3.3, carga: 0.8, mide: 2, ecos: 16, suelta: ['eter', 1], manada: 2,
     especial: { cada: 5, forma: 'alli', alcance: 3, dano: 17 } },

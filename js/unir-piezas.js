@@ -16,7 +16,7 @@ import * as THREE from 'three';
 // Elementos del motor cuyos constructores marcan sus partes móviles
 export const TIPOS_UNIBLES = new Set([
   'puerta_monumental', 'cueva', 'hoguera', 'antorcha', 'molino', 'monolito', 'ruina', 'arco_roca', 'cascada',
-  'portal_magico', 'cofre_tesoro', 'puente_colgante', 'faro', 'barca'
+  'portal_magico', 'cofre_tesoro', 'puente_colgante', 'faro', 'barca', 'vidriera'
 ]);
 
 const MAX_VERTICES = 400000; // por malla unida: por encima se parte, para no crear búferes enormes

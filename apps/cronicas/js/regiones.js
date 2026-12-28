@@ -11,14 +11,15 @@ import { GENTE_VALLE } from './valle.js';
 import { GENTE_NIEVE, puertaNieve, ALMENARAS, GLACIAR, glaciarAbierto } from './nieve.js';
 import { GENTE_VOLCAN, puertaVolcan, FRAGUAS, CALDERA, calderaAbierta } from './volcan.js';
 import { GENTE_CORRO, CORRO, puertaCorro } from './corro.js';
-import { GENTE_CANTALBA, GENTE_ALTAGUARDA, GENTE_CALALLAVE, puertaNatal, puertaSalida } from './natal.js';
+import { GENTE_CANTALBA, GENTE_ALTAGUARDA, GENTE_CALALLAVE, GENTE_CLARALUZ, puertaNatal, puertaSalida } from './natal.js';
 import { GENTE_DESIERTO, puertaDesierto, RELOJES, TUMBA, tumbaAbierta } from './desierto.js';
 
 export const MAPAS = {
   reino: { nombre: 'El reino del Umbral', puertas: [{ poi: 'puerta_gremios', a: 'gremios', texto: 'Cruzar la puerta de piedra, al Valle de los Gremios' },
     { poi: 'puerta_cantalba', a: 'cantalba', texto: 'Cruzar el arco de ramas, a Cantalba', nombre: 'Arco de ramas', abierta: puertaNatal('cantalba'), dormida: 'Un arco de ramas trenzadas, dormido. Se abrirá para quien venga de su bosque, o vaya con quien nació en él' },
     { poi: 'puerta_altaguarda', a: 'altaguarda', texto: 'Cruzar el arco de la linde, a Altaguarda', nombre: 'Arco de la linde', abierta: puertaNatal('altaguarda'), dormida: 'Un arco sin escudo: alguien lo ha borrado a golpes. Se abrirá para quien lleve esa sangre, o vaya con quien la lleva' },
-    { poi: 'puerta_calallave', a: 'calallave', texto: 'Cruzar el arco del Bastión, a Calallave', nombre: 'Arco sin cerradura', abierta: puertaNatal('calallave'), dormida: 'Un arco con cien llaves talladas y ninguna cerradura. Se abrirá para quien sepa por qué, o vaya con quien lo sabe' }] },
+    { poi: 'puerta_calallave', a: 'calallave', texto: 'Cruzar el arco del Bastión, a Calallave', nombre: 'Arco sin cerradura', abierta: puertaNatal('calallave'), dormida: 'Un arco con cien llaves talladas y ninguna cerradura. Se abrirá para quien sepa por qué, o vaya con quien lo sabe' },
+    { poi: 'puerta_claraluz', a: 'claraluz', texto: 'Cruzar el arco de la vega, a Claraluz', nombre: 'Arco de los colores', abierta: puertaNatal('claraluz'), dormida: 'Un arco de vidrio, transparente del todo. Se teñirá para quien sepa mirar, o vaya con quien sabe' }] },
   gremios: {
     nombre: 'Valle de los Gremios', sub: 'Tres aldeas, tres maneras de pelear', blueprint: '../mundo/valle-de-los-gremios.blueprint.json', nivel: 'Armaduras y contratos',
     llega: 'Tres caminos salen del cruce: el Yunque, el Halcón y el Velo', centro: [0, 40], vista: { x: 0, z: 20, r: 190, alto: 62 },
@@ -218,6 +219,27 @@ export const MAPAS = {
     bestias: [['sthenos', 132, -40, 2], ['velkara', -226, -76, 2], ['strigor', -160, -176, 2], ['sthenos', 262, -92, 1], ['velkara', 110, -186, 2]],
     cofres: [{ id: 'c_cofre_torre', x: 124, z: 104, material: 'propio', n: 2, ecos: 40 }, { id: 'c_cofre_arco', x: -200, z: -112, material: 'propio', n: 2, ecos: 40 }],
     poni: { x: 2, z: 52 }, gente: GENTE_CALALLAVE
+  },
+
+  // El pueblo de Lyra (natal.js; js/natal-escena.js): el de los vidrieros, junto al lago. La mazmorra es de js/catedral-escena.js
+  claraluz: {
+    nombre: 'Claraluz', sub: 'Donde se tiñe la luz del reino', blueprint: '../mundo/claraluz.blueprint.json', nivel: 'Donde nació Lyra',
+    llega: 'El paseo huele a flores recién abiertas', centro: [-92, -32], vista: { x: 20, z: 40, r: 128, alto: 40 },
+    puertas: [{ poi: 'puerta_reino', a: 'reino', texto: 'Cruzar el arco del paseo, al reino del Umbral', nombre: 'Arco del paseo', abierta: puertaSalida('claraluz'), dormida: 'Al otro lado está el reino. Pero aquí todo se está apagando: aún no puedes irte' }],
+    hogueras: [['horno', 'El Horno de Violante'], ['hoguera_lago', 'Hoguera del Lago']],
+    zonas: [
+      { id: 'l_isla', nombre: 'La Isla de la Catedral', sub: 'Lo que queda fuera del agua', x: 132, z: 73, r: 34, aire: 'cascada' },
+      { id: 'l_taller', nombre: 'El Taller de Violante', sub: 'Aquí se cocina el color', x: -4, z: 42, r: 26, aire: 'valle' },
+      { id: 'l_jardines', nombre: 'Los Jardines de Florián', sub: 'Una flor de cada', x: -54, z: 96, r: 30, aire: 'valle' },
+      { id: 'l_paseo', nombre: 'El Paseo de los Siete Colores', sub: 'Un árbol para cada uno', x: 8, z: 108, r: 32, aire: 'valle' },
+      { id: 'l_muelle', nombre: 'El Muelle del Barquero', sub: 'De noche hay una luz debajo', x: 48, z: 46, r: 24, aire: 'cascada' },
+      { id: 'l_salto', nombre: 'El Salto del Vidrio', sub: 'Se oye antes de verse', x: 162, z: -56, r: 36, aire: 'cascada' },
+      { id: 'claraluz', nombre: 'Claraluz', sub: 'Donde se tiñe la luz del reino', x: -92, z: -32, r: 74, aire: 'valle' }
+    ],
+    sitios: {},
+    bestias: [['demonio_almizclera', 70, -96, 2], ['demonio_lince', -196, 24, 2], ['strigor', 176, 150, 2], ['demonio_lince', -110, 166, 1], ['sthenos', -30, -150, 2]],
+    cofres: [{ id: 'l_cofre_isla', x: 158, z: 70, material: 'propio', n: 2, ecos: 40 }, { id: 'l_cofre_tor', x: -146, z: 140, material: 'propio', n: 2, ecos: 40 }],
+    poni: { x: 24, z: 60 }, gente: GENTE_CLARALUZ
   }
 };
 

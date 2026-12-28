@@ -6,7 +6,7 @@ export const PERSONAJES = {
   draconico: { nombre: 'Darian, de Altaguarda', desc: 'Una camisa remendada y la espada de su padre. Pelea de cerca. Las mejores armaduras del Yunque le darán un mandoble.' },
   arquera: { nombre: 'Aelis, del Bosque', desc: 'Elfa cazadora, con ropa de cuero y un arco de madera. Dispara de lejos con el ataque normal.' },
   sombra: { nombre: 'Zuri, de Calallave', desc: 'Un chaleco viejo y dos cuchillos. La más rápida: rodea al enemigo y golpea por la espalda.' },
-  vitral: { nombre: 'Lyra, de la Vega', desc: 'Tejedora, con su vestido de telar y un bastón de camino. Su Lanza Arcana se parte en colores y salta de un enemigo a otro.' }
+  vitral: { nombre: 'Lyra, de Claraluz', desc: 'Tejedora, con su vestido de telar y un bastón de camino. Su Lanza Arcana se parte en colores y salta de un enemigo a otro.' }
 };
 
 export const PERSONAJE_DEFECTO = 'draconico';

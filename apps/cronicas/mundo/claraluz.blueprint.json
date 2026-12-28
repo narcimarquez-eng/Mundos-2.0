@@ -1,0 +1,1340 @@
+{
+ "name": "Claraluz",
+ "size": 640,
+ "res": 257,
+ "biome": "templado",
+ "skyboxPreset": "dynamic_day",
+ "rockStyle": "limestone",
+ "atmosphere": {
+  "timeOfDay": 9.6,
+  "sunAzimuth": 70,
+  "exposure": 1.06,
+  "sunIntensity": 1.3,
+  "ambientLight": 1.12,
+  "fogDensity": 0.2,
+  "clouds": 0.42,
+  "weather": "despejado"
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 612,
+  "reliefScale": 0.5,
+  "zones": [
+   {
+    "mode": "ridge",
+    "points": [
+     [
+      -318,
+      -40,
+      34
+     ],
+     [
+      -262,
+      -120,
+      52
+     ],
+     [
+      -196,
+      -214,
+      70
+     ],
+     [
+      -90,
+      -262,
+      58
+     ],
+     [
+      20,
+      -286,
+      76
+     ],
+     [
+      126,
+      -250,
+      62
+     ],
+     [
+      214,
+      -176,
+      58
+     ],
+     [
+      268,
+      -84,
+      50
+     ],
+     [
+      300,
+      20,
+      62
+     ],
+     [
+      286,
+      130,
+      44
+     ],
+     [
+      318,
+      230,
+      54
+     ]
+    ],
+    "width": 168,
+    "profile": "sharp",
+    "irregular": 0.42
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -40,
+     "z": 236
+    },
+    "radius": 92,
+    "height": 20
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": -236,
+     "z": 122
+    },
+    "radius": 84,
+    "height": 22
+   },
+   {
+    "mode": "raise",
+    "pos": {
+     "x": 176,
+     "z": 232
+    },
+    "radius": 78,
+    "height": 18
+   },
+   {
+    "mode": "cliff",
+    "pos": {
+     "x": 232,
+     "z": -66
+    },
+    "radius": 52,
+    "height": 26,
+    "talud": 0.08,
+    "irregular": 0.18
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -92,
+     "z": -32
+    },
+    "radius": 104,
+    "targetHeight": 9.4
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -4,
+     "z": 48
+    },
+    "radius": 44,
+    "targetHeight": 7
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 8,
+     "z": 112
+    },
+    "radius": 72,
+    "targetHeight": 7.6
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": -46,
+     "z": 88
+    },
+    "radius": 50,
+    "targetHeight": 7.4
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 24,
+     "z": 148
+    },
+    "radius": 26,
+    "targetHeight": 8.2
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 122,
+     "z": 44
+    },
+    "radius": 112,
+    "targetHeight": 6.6
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 122,
+     "z": 44
+    },
+    "radius": 78,
+    "targetHeight": 0.4
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 132,
+     "z": 73
+    },
+    "radius": 41,
+    "targetHeight": 7
+   },
+   {
+    "mode": "flatten",
+    "pos": {
+     "x": 46,
+     "z": 71
+    },
+    "radius": 22,
+    "targetHeight": 7
+   }
+  ]
+ },
+ "pois": [
+  {
+   "name": "Claraluz",
+   "props": {
+    "cfg": {
+     "style": "trade",
+     "terrainType": "plains",
+     "relief": 42,
+     "seed": 31,
+     "size": 2,
+     "houseDensity": 74,
+     "specialCount": 4,
+     "maxFloors": 3,
+     "roadWidth": 6,
+     "trazado": "villa",
+     "curve": 9,
+     "treeDensity": 46,
+     "hasWalls": false,
+     "hasRiver": false,
+     "hasMagic": false,
+     "hasProps": true,
+     "hasLamps": true,
+     "hasFences": true,
+     "hasGardens": true,
+     "time": "day",
+     "rotation": 20,
+     "vida": false,
+     "forma": "radial",
+     "fiesta": true,
+     "plaza": "triangular"
+    }
+   },
+   "id": "claraluz",
+   "type": "village_cluster",
+   "pos": {
+    "x": -92,
+    "z": -32
+   },
+   "scale": 1,
+   "rotation": 70.82
+  },
+  {
+   "name": "Lago del Vidrio",
+   "radius": 86,
+   "carveBasin": false,
+   "exact": true,
+   "props": {
+    "nivel": 4.8,
+    "color": "#2a7f9c"
+   },
+   "id": "lago",
+   "type": "lake",
+   "pos": {
+    "x": 112,
+    "z": 20
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "name": "El taller de Violante",
+   "exact": true,
+   "props": {
+    "modelo": "piedra_senorial"
+   },
+   "id": "taller",
+   "type": "house",
+   "pos": {
+    "x": -10,
+    "z": 30
+   },
+   "scale": 1,
+   "rotation": 60
+  },
+  {
+   "exact": true,
+   "style": "brasero_piedra",
+   "size": 1.7,
+   "id": "horno",
+   "type": "campfire",
+   "pos": {
+    "x": 2,
+    "z": 52
+   },
+   "scale": 1,
+   "rotation": -177.8
+  },
+  {
+   "exact": true,
+   "props": {
+    "seed": 285,
+    "rooms": 7,
+    "floors": 2,
+    "style": "marble_temple",
+    "cathedrals": 1
+   },
+   "id": "catedral_hundida",
+   "type": "dungeon",
+   "pos": {
+    "x": 146,
+    "z": 74
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "exact": true,
+   "style": "rose",
+   "height": 19,
+   "ruined": true,
+   "id": "roseton",
+   "type": "stained_glass",
+   "pos": {
+    "x": 122,
+    "z": 72
+   },
+   "scale": 1,
+   "rotation": -90
+  },
+  {
+   "exact": true,
+   "style": "triple",
+   "height": 9,
+   "ruined": true,
+   "pattern": 1,
+   "id": "nave_1",
+   "type": "stained_glass",
+   "pos": {
+    "x": 134,
+    "z": 88
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "exact": true,
+   "style": "triple",
+   "height": 10,
+   "ruined": true,
+   "id": "nave_2",
+   "type": "stained_glass",
+   "pos": {
+    "x": 134,
+    "z": 56
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "exact": true,
+   "style": "window",
+   "height": 7,
+   "ruined": true,
+   "pattern": 2,
+   "id": "nave_3",
+   "type": "stained_glass",
+   "pos": {
+    "x": 152,
+    "z": 58
+   },
+   "scale": 1,
+   "rotation": 20
+  },
+  {
+   "exact": true,
+   "style": "window",
+   "height": 6,
+   "id": "vidrio_1",
+   "type": "stained_glass",
+   "pos": {
+    "x": 18,
+    "z": 30
+   },
+   "scale": 1,
+   "rotation": -70
+  },
+  {
+   "exact": true,
+   "style": "triple",
+   "height": 6.5,
+   "pattern": 2,
+   "stone": "granite",
+   "id": "vidrio_2",
+   "type": "stained_glass",
+   "pos": {
+    "x": -26,
+    "z": 62
+   },
+   "scale": 1,
+   "rotation": 30
+  },
+  {
+   "exact": true,
+   "style": "window",
+   "height": 5.5,
+   "pattern": 1,
+   "id": "vidrio_3",
+   "type": "stained_glass",
+   "pos": {
+    "x": -7,
+    "z": 82
+   },
+   "scale": 1,
+   "rotation": 25
+  },
+  {
+   "kind": "puente_piedra",
+   "length": 40,
+   "exact": true,
+   "props": {
+    "estructura": "puente_piedra",
+    "largo": 40,
+    "ancho": 4.6,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 545
+   },
+   "id": "puente",
+   "type": "structure",
+   "pos": {
+    "x": 79,
+    "z": 71
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "kind": "pasarela",
+   "length": 20,
+   "exact": true,
+   "props": {
+    "estructura": "pasarela",
+    "largo": 20,
+    "ancho": 2.6,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 582
+   },
+   "id": "muelle",
+   "type": "structure",
+   "pos": {
+    "x": 52,
+    "z": 40
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "kind": "invernadero",
+   "length": 9,
+   "exact": true,
+   "props": {
+    "estructura": "invernadero",
+    "largo": 9,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 619
+   },
+   "id": "invernadero",
+   "type": "structure",
+   "pos": {
+    "x": -44,
+    "z": 96
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "kind": "cenador",
+   "length": 5,
+   "exact": true,
+   "props": {
+    "estructura": "cenador",
+    "largo": 5,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 656
+   },
+   "id": "cenador",
+   "type": "structure",
+   "pos": {
+    "x": 28,
+    "z": 96
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "kind": "pergola",
+   "length": 10,
+   "exact": true,
+   "props": {
+    "estructura": "pergola",
+    "largo": 10,
+    "ancho": 0,
+    "alto": 0,
+    "curva": 0,
+    "acabado": "fotos",
+    "semilla": 693
+   },
+   "id": "pergola",
+   "type": "structure",
+   "pos": {
+    "x": -60,
+    "z": 74
+   },
+   "scale": 1,
+   "rotation": 15
+  },
+  {
+   "realistic": true,
+   "width": 9,
+   "height": 20,
+   "exact": true,
+   "id": "cascada",
+   "type": "waterfall",
+   "pos": {
+    "x": 175.26,
+    "z": -64.64
+   },
+   "scale": 1,
+   "rotation": 270,
+   "snapToCliff": false
+  },
+  {
+   "color": "#b48cff",
+   "exact": true,
+   "props": {
+    "style": "feerico"
+   },
+   "id": "puerta_reino",
+   "type": "portal",
+   "pos": {
+    "x": 26,
+    "z": 154
+   },
+   "scale": 1,
+   "rotation": 180
+  },
+  {
+   "id": "llegada",
+   "type": "spawn",
+   "pos": {
+    "x": 24,
+    "z": 140
+   },
+   "scale": 1,
+   "rotation": 180
+  },
+  {
+   "species": "cerezo",
+   "exact": true,
+   "id": "p1",
+   "type": "tree",
+   "pos": {
+    "x": 12,
+    "z": 82
+   },
+   "scale": 1,
+   "rotation": -171.67
+  },
+  {
+   "species": "ptt_jacaranda",
+   "exact": true,
+   "id": "p2",
+   "type": "tree",
+   "pos": {
+    "x": -12,
+    "z": 92
+   },
+   "scale": 1,
+   "rotation": 172.57
+  },
+  {
+   "species": "ptt_ginkgo",
+   "exact": true,
+   "id": "p3",
+   "type": "tree",
+   "pos": {
+    "x": 13,
+    "z": 100
+   },
+   "scale": 1,
+   "rotation": -172.59
+  },
+  {
+   "species": "arce_rojo",
+   "exact": true,
+   "id": "p4",
+   "type": "tree",
+   "pos": {
+    "x": -10,
+    "z": 106
+   },
+   "scale": 1,
+   "rotation": 174.61
+  },
+  {
+   "species": "cerezo",
+   "exact": true,
+   "id": "p5",
+   "type": "tree",
+   "pos": {
+    "x": -4,
+    "z": 124
+   },
+   "scale": 1,
+   "rotation": 178.15
+  },
+  {
+   "species": "ptt_jacaranda",
+   "exact": true,
+   "id": "p6",
+   "type": "tree",
+   "pos": {
+    "x": 20,
+    "z": 118
+   },
+   "scale": 1,
+   "rotation": -170.38
+  },
+  {
+   "species": "arce_rojo",
+   "exact": true,
+   "id": "p7",
+   "type": "tree",
+   "pos": {
+    "x": 34,
+    "z": 130
+   },
+   "scale": 1,
+   "rotation": -165.34
+  },
+  {
+   "species": "ptt_ginkgo",
+   "exact": true,
+   "id": "p8",
+   "type": "tree",
+   "pos": {
+    "x": 8,
+    "z": 142
+   },
+   "scale": 1,
+   "rotation": -176.78
+  },
+  {
+   "species": "cerezo",
+   "exact": true,
+   "id": "p9",
+   "type": "tree",
+   "pos": {
+    "x": 42,
+    "z": 146
+   },
+   "scale": 1,
+   "rotation": -163.95
+  },
+  {
+   "species": "cerezo",
+   "exact": true,
+   "id": "isla",
+   "type": "tree",
+   "pos": {
+    "x": 152,
+    "z": 86
+   },
+   "scale": 1,
+   "rotation": -119.5
+  },
+  {
+   "radius": 17,
+   "style": "wildflowers",
+   "id": "flores_1",
+   "type": "flower_meadow",
+   "pos": {
+    "x": -70,
+    "z": 104
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 17,
+    "estilo": "pradera_flores",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 1211
+   }
+  },
+  {
+   "radius": 9,
+   "style": "cottage",
+   "id": "flores_2",
+   "type": "garden",
+   "pos": {
+    "x": -42,
+    "z": 112
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 9,
+    "estilo": "jardin",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 1248
+   }
+  },
+  {
+   "radius": 14,
+   "style": "sunflowers",
+   "id": "girasoles",
+   "type": "flower_meadow",
+   "pos": {
+    "x": -104,
+    "z": 108
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 14,
+    "estilo": "girasoles",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 1285
+   }
+  },
+  {
+   "radius": 9,
+   "style": "wetland",
+   "id": "juncal",
+   "type": "garden",
+   "pos": {
+    "x": 40,
+    "z": 104
+   },
+   "scale": 1,
+   "rotation": 0,
+   "props": {
+    "radio": 9,
+    "estilo": "humedal",
+    "densidad": 1,
+    "tamano": 1,
+    "viento": 0.6,
+    "borde": 0.35,
+    "orientacion": 0,
+    "holgura": 0,
+    "semilla": 1322
+   }
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "yellow"
+   },
+   "id": "barca_1",
+   "type": "boat",
+   "pos": {
+    "x": 56,
+    "z": 34
+   },
+   "scale": 1,
+   "rotation": 80
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "rowboat",
+    "color": "red"
+   },
+   "id": "barca_2",
+   "type": "boat",
+   "pos": {
+    "x": 58,
+    "z": 46
+   },
+   "scale": 1,
+   "rotation": 95
+  },
+  {
+   "exact": true,
+   "props": {
+    "style": "sailboat",
+    "color": "white"
+   },
+   "id": "barca_3",
+   "type": "boat",
+   "pos": {
+    "x": 104,
+    "z": 22
+   },
+   "scale": 1,
+   "rotation": 120
+  },
+  {
+   "exact": true,
+   "id": "hoguera_lago",
+   "type": "campfire",
+   "pos": {
+    "x": 44,
+    "z": 80
+   },
+   "scale": 1,
+   "rotation": -151.19
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_1",
+   "type": "asset",
+   "pos": {
+    "x": -3,
+    "z": 46
+   },
+   "scale": 1,
+   "rotation": 20,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wooden_crate_01",
+   "exact": true,
+   "id": "caja_2",
+   "type": "asset",
+   "pos": {
+    "x": -5.6,
+    "z": 48.4
+   },
+   "scale": 1,
+   "rotation": 55,
+   "source": "polyhaven",
+   "targetHeight": 0.9
+  },
+  {
+   "assetId": "wine_barrel_01",
+   "exact": true,
+   "id": "barril_1",
+   "type": "asset",
+   "pos": {
+    "x": 6,
+    "z": 48
+   },
+   "scale": 1,
+   "rotation": 0,
+   "source": "polyhaven",
+   "targetHeight": 1.05
+  },
+  {
+   "assetId": "painted_wooden_bench",
+   "exact": true,
+   "id": "banco_1",
+   "type": "asset",
+   "pos": {
+    "x": 14,
+    "z": 40
+   },
+   "scale": 1,
+   "rotation": -60,
+   "source": "polyhaven",
+   "targetHeight": 0.92
+  },
+  {
+   "form": "tor",
+   "size": 1.8,
+   "id": "tor_1",
+   "type": "outcrop",
+   "pos": {
+    "x": -150,
+    "z": 150
+   },
+   "scale": 1,
+   "rotation": 135,
+   "props": {
+    "roca": "granito",
+    "forma": "torre",
+    "piedra": "auto",
+    "tam": 1.8,
+    "derrubio": 0.5,
+    "hundir": 0.25,
+    "semilla": 1655
+   }
+  },
+  {
+   "style": "arco_roto",
+   "id": "ruina_1",
+   "type": "ruin",
+   "pos": {
+    "x": 214,
+    "z": 60
+   },
+   "scale": 1,
+   "rotation": 70
+  },
+  {
+   "radius": 44,
+   "density": 0.5,
+   "species": "abedul_real",
+   "id": "b1",
+   "type": "forest",
+   "pos": {
+    "x": -190,
+    "z": 86
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 40,
+   "density": 0.45,
+   "species": "cerezo",
+   "id": "b2",
+   "type": "forest",
+   "pos": {
+    "x": -60,
+    "z": 176
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "density": 0.5,
+   "species": "abedul_real",
+   "id": "b3",
+   "type": "forest",
+   "pos": {
+    "x": 116,
+    "z": 176
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.55,
+   "species": "pinsapo",
+   "id": "b4",
+   "type": "forest",
+   "pos": {
+    "x": 226,
+    "z": 20
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 50,
+   "density": 0.5,
+   "species": "arce_rojo",
+   "id": "b5",
+   "type": "forest",
+   "pos": {
+    "x": 60,
+    "z": -110
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.55,
+   "species": "pinsapo",
+   "id": "b6",
+   "type": "forest",
+   "pos": {
+    "x": 150,
+    "z": -120
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 56,
+   "density": 0.6,
+   "species": "pinsapo",
+   "id": "b7",
+   "type": "forest",
+   "pos": {
+    "x": -40,
+    "z": -190
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 44,
+   "density": 0.5,
+   "species": "ptt_haya",
+   "id": "b8",
+   "type": "forest",
+   "pos": {
+    "x": -220,
+    "z": -60
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "radius": 46,
+   "density": 0.55,
+   "species": "pinsapo",
+   "id": "b9",
+   "type": "forest",
+   "pos": {
+    "x": -150,
+    "z": -180
+   },
+   "scale": 1,
+   "rotation": 0
+  },
+  {
+   "species": "hare",
+   "count": 2,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 2695,
+   "id": "wild_1",
+   "type": "wildlife",
+   "pos": {
+    "x": -251,
+    "z": 77
+   },
+   "scale": 1
+  },
+  {
+   "species": "squirrel",
+   "count": 3,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 9084,
+   "id": "wild_2",
+   "type": "wildlife",
+   "pos": {
+    "x": 177,
+    "z": 105
+   },
+   "scale": 1
+  },
+  {
+   "species": "deer",
+   "count": 5,
+   "radius": 17,
+   "exact": true,
+   "auto": true,
+   "seed": 2503,
+   "id": "wild_3",
+   "type": "wildlife",
+   "pos": {
+    "x": -261,
+    "z": 137
+   },
+   "scale": 1
+  },
+  {
+   "species": "fox",
+   "count": 1,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 5136,
+   "id": "wild_4",
+   "type": "wildlife",
+   "pos": {
+    "x": 42,
+    "z": -129
+   },
+   "scale": 1
+  },
+  {
+   "species": "hare",
+   "count": 2,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 2218,
+   "id": "wild_5",
+   "type": "wildlife",
+   "pos": {
+    "x": -203,
+    "z": 228
+   },
+   "scale": 1
+  },
+  {
+   "species": "squirrel",
+   "count": 3,
+   "radius": 10,
+   "exact": true,
+   "auto": true,
+   "seed": 970,
+   "id": "wild_6",
+   "type": "wildlife",
+   "pos": {
+    "x": -81,
+    "z": 203
+   },
+   "scale": 1
+  },
+  {
+   "species": "deer",
+   "count": 4,
+   "radius": 16,
+   "exact": true,
+   "auto": true,
+   "seed": 6756,
+   "id": "wild_7",
+   "type": "wildlife",
+   "pos": {
+    "x": -206,
+    "z": -235
+   },
+   "scale": 1
+  },
+  {
+   "species": "fox",
+   "count": 1,
+   "radius": 11,
+   "exact": true,
+   "auto": true,
+   "seed": 1815,
+   "id": "wild_8",
+   "type": "wildlife",
+   "pos": {
+    "x": 157,
+    "z": -265
+   },
+   "scale": 1
+  }
+ ],
+ "paint": [
+  {
+   "material": "dirt",
+   "vegetation": "none",
+   "pos": {
+    "x": 0,
+    "z": 46
+   },
+   "radius": 8,
+   "soft": 4
+  }
+ ],
+ "mapEdge": "mountains",
+ "edgeTrees": 0.6,
+ "grassDensity": 0.62,
+ "grassHeight": 0.8,
+ "wildPlants": 0.8,
+ "groundDetail": 0.5,
+ "shrubs": 0.5,
+ "cameras": {
+  "hero": {
+   "pos": [
+    40,
+    26,
+    -34
+   ],
+   "lookAt": [
+    122,
+    8,
+    72
+   ],
+   "relativeToGround": false
+  }
+ },
+ "paths": [
+  {
+   "id": "c_54",
+   "name": "Calle del Vidrio",
+   "style": "adoquin",
+   "width": 4.4,
+   "points": [
+    {
+     "x": -24,
+     "z": 2
+    },
+    {
+     "x": -8,
+     "z": 14
+    },
+    {
+     "x": 8,
+     "z": 34
+    },
+    {
+     "x": 14,
+     "z": 48
+    },
+    {
+     "x": 14,
+     "z": 62
+    }
+   ]
+  },
+  {
+   "id": "c_55",
+   "name": "Paso de la Isla",
+   "style": "adoquin",
+   "width": 4,
+   "points": [
+    {
+     "x": 6.97,
+     "z": 51.34
+    },
+    {
+     "x": 19.06,
+     "z": 61.52
+    },
+    {
+     "x": 28,
+     "z": 69
+    },
+    {
+     "x": 59,
+     "z": 71
+    }
+   ]
+  },
+  {
+   "id": "c_56",
+   "name": "La nave",
+   "style": "piedra",
+   "width": 4,
+   "points": [
+    {
+     "x": 99,
+     "z": 71
+    },
+    {
+     "x": 108,
+     "z": 72
+    },
+    {
+     "x": 118,
+     "z": 72
+    }
+   ]
+  },
+  {
+   "id": "c_57",
+   "name": "Paseo de los Siete Colores",
+   "style": "grava",
+   "width": 3.4,
+   "points": [
+    {
+     "x": -7.91,
+     "z": 92.2
+    },
+    {
+     "x": 2.37,
+     "z": 107.38
+    },
+    {
+     "x": 7,
+     "z": 114
+    },
+    {
+     "x": 19,
+     "z": 132
+    },
+    {
+     "x": 24,
+     "z": 148
+    }
+   ]
+  },
+  {
+   "id": "c_58",
+   "name": "Senda de los Jardines",
+   "style": "tierra",
+   "width": 2.6,
+   "points": [
+    {
+     "x": 2,
+     "z": 75
+    },
+    {
+     "x": -22,
+     "z": 79
+    },
+    {
+     "x": -44,
+     "z": 86
+    },
+    {
+     "x": -66,
+     "z": 88
+    }
+   ]
+  },
+  {
+   "id": "c_59",
+   "name": "Hilo del Vidrio",
+   "style": "riachuelo",
+   "width": 5,
+   "points": [
+    {
+     "x": 168,
+     "z": -64
+    },
+    {
+     "x": 158,
+     "z": -56
+    },
+    {
+     "x": 150,
+     "z": -42
+    },
+    {
+     "x": 144,
+     "z": -22
+    }
+   ]
+  }
+ ]
+}

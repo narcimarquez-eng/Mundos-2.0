@@ -1,4 +1,4 @@
-// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce), ?gremios (al Valle de los Gremios), ?nieve (a Sierra Callada), ?desierto (a las Arenas de Nahir), ?volcan (a la Fragua Honda), ?corro (al Corro de los Doce), ?cantalba (al pueblo de Aelis, desde el principio de su historia), ?altaguarda (al de Darian) y ?calallave (al de Zuri).
+// Enlaces directos: apps/cronicas/?cripta (a la Cripta de los Doce), ?gremios (al Valle de los Gremios), ?nieve (a Sierra Callada), ?desierto (a las Arenas de Nahir), ?volcan (a la Fragua Honda), ?corro (al Corro de los Doce), ?cantalba (al pueblo de Aelis, desde el principio de su historia), ?altaguarda (al de Darian) ?calallave (al de Zuri) y ?claraluz (al de Lyra).
 // El juego es el mismo, pero empieza allí con una partida ya avanzada. Se guarda aparte: la partida de verdad del jugador ni se
 // lee ni se toca.
 import { CLAVE_GUARDADO, SELLOS, MEJORAS, crearPartida } from './estado.js';
@@ -6,7 +6,7 @@ import { JEFES } from './jefes.js';
 import { CLASES, alistar, mejorar } from './armaduras.js';
 import { conseguir } from './arsenal.js';
 
-export const DIRECTOS = { cantalba: { boton: 'Despertar en Cantalba', heroe: 'arquera', partida: () => crearPartida('arquera') }, altaguarda: { boton: 'Despertar en Altaguarda', heroe: 'draconico', partida: () => crearPartida('draconico') }, calallave: { boton: 'Despertar en Calallave', heroe: 'sombra', partida: () => crearPartida('sombra') }, cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios }, nieve: { boton: 'Subir a Sierra Callada', partida: partidaNieve }, desierto: { boton: 'Cruzar a las Arenas de Nahir', partida: partidaDesierto }, volcan: { boton: 'Bajar a la Fragua Honda', partida: partidaVolcan }, corro: { boton: 'Subir al Corro', partida: partidaCorro } };
+export const DIRECTOS = { cantalba: { boton: 'Despertar en Cantalba', heroe: 'arquera', partida: () => crearPartida('arquera') }, altaguarda: { boton: 'Despertar en Altaguarda', heroe: 'draconico', partida: () => crearPartida('draconico') }, calallave: { boton: 'Despertar en Calallave', heroe: 'sombra', partida: () => crearPartida('sombra') }, claraluz: { boton: 'Despertar en Claraluz', heroe: 'vitral', partida: () => crearPartida('vitral') }, cripta: { boton: 'Bajar a la Cripta', partida: partidaCripta }, gremios: { boton: 'Entrar en el Valle', partida: partidaGremios }, nieve: { boton: 'Subir a Sierra Callada', partida: partidaNieve }, desierto: { boton: 'Cruzar a las Arenas de Nahir', partida: partidaDesierto }, volcan: { boton: 'Bajar a la Fragua Honda', partida: partidaVolcan }, corro: { boton: 'Subir al Corro', partida: partidaCorro } };
 export const directoDe = consulta => { const q = new URLSearchParams(consulta); return Object.keys(DIRECTOS).find(k => q.has(k)) || null; };
 export const claveGuardado = directo => (directo ? CLAVE_GUARDADO + '.' + directo : CLAVE_GUARDADO);
 

@@ -51,6 +51,7 @@ import {
   aplicarPostprocesado
 } from './fotorrealismo.js';
 import { PipelinePostprocesado, crearOverlayComparador } from './postprocesado.js';
+import { ColoresMundo } from './colores-mundo.js';
 import { MundoSDK, FISICA_MATERIAL, FISICA_CAMINO } from './mundo-sdk.js';
 import { SistemaClima, AudioEntorno } from './clima-audio.js';
 import { ClimaAllWeather, cieloVolumetricoDisponible } from './clima-allweather.js';
@@ -68,7 +69,7 @@ import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
   crearPuenteColganteReal, crearHogueraReal, crearCristalMagicoReal,
   crearFumarolaLavaReal, crearRuinaReal, crearFaunaReal,
-  crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearFaroMar, crearBarca, crearMolinoReal
+  crearPortalMagicoReal, crearCofreTesoroReal, crearMonolitoReal, crearFaroMar, crearBarca, crearVidriera, crearMolinoReal
 } from './accidentes-geo.js';
 import { assetRegistry, normalizeAsset, extractInstancedParts, CURATED_CC0_CATALOG } from './asset-registry.js';
 export {
@@ -997,6 +998,7 @@ registrarDibujo('monolito', crearMonolitoReal);
 registrarDibujo('molino', crearMolinoReal);
 registrarDibujo('faro', crearFaroMar);
 registrarDibujo('barca', crearBarca);
+registrarDibujo('vidriera', crearVidriera);
 // Plantíos con WeedsJS (huertos, flores, helechos, humedales…)
 registrarDibujo('plantio', crearPlantioWeeds);
 registrarDibujo('afloramiento', crearAfloramiento);
@@ -2199,6 +2201,7 @@ export class Escena3D {
       calidad: this.o.calidad, perfil: this.fotorrealismo.perfil, pixelRatio: this.fotorrealismo.pixelRatio, dia: 1, scene: this.scene
     });
     this.iluminacion = { exposicion: 1.0, intensidadSol: 1.0, intensidadAmbiente: 1.0 };
+    this.colores = new ColoresMundo();
     this.estadoLuzDia = {
       dia: 1, ocaso: 0,
       colorSol: new THREE.Color('#fff4e0'),
@@ -2275,12 +2278,15 @@ export class Escena3D {
     this.setHora(h);
     return a;
   }
+  // Apaga o enciende los colores del mundo por familias (azul, ambar, verde, violeta), en `seg` segundos: js/colores-mundo.js
+  setColores(c, seg) { this.colores.poner(c, seg); }
   setIluminacion(cfg, opts) {
     if (!cfg) return this.getIluminacion();
     const il = this.iluminacion || (this.iluminacion = { exposicion: 1.0, intensidadSol: 1.0, intensidadAmbiente: 1.0 });
     if (cfg.exposicion != null) il.exposicion = THREE.MathUtils.clamp(Number(cfg.exposicion), 0.25, 2.2);
     if (cfg.intensidadSol != null) il.intensidadSol = THREE.MathUtils.clamp(Number(cfg.intensidadSol), 0, 2.5);
     if (cfg.intensidadAmbiente != null) il.intensidadAmbiente = THREE.MathUtils.clamp(Number(cfg.intensidadAmbiente), 0, 2.5);
+    if (cfg.color != null) this.colores.ponerBase(cfg.color);
     if (cfg.acimutSol != null) {
       this.acimutSol = Number.isFinite(Number(cfg.acimutSol)) ? ((Number(cfg.acimutSol) % 360) + 360) % 360 : 0;
     }
@@ -2288,6 +2294,7 @@ export class Escena3D {
       this.esc.ambiente.exposicion = il.exposicion;
       this.esc.ambiente.intensidadSol = il.intensidadSol;
       this.esc.ambiente.intensidadAmbiente = il.intensidadAmbiente;
+      if (cfg.color != null) this.esc.ambiente.color = this.colores.base;
       if (cfg.acimutSol != null) this.esc.ambiente.acimutSol = this.acimutSol;
     }
     const h = this.hora != null ? this.hora : ((this.esc && this.esc.ambiente && this.esc.ambiente.hora != null) ? this.esc.ambiente.hora : 13);
@@ -2418,7 +2425,7 @@ export class Escena3D {
     }
     this.estadoLuzDia = {
       dia: diaLuz, ocaso, horaDorada, mediodia,
-      acimutSol: acimutExtra,
+      acimutSol: acimutExtra, dirSol: sun.clone(),
       colorSol: colSol.clone(),
       colorCielo: this.hemi.color.clone(),
       intensidadSol: mSol,
@@ -2987,6 +2994,7 @@ export class Escena3D {
       ssao: f.ssao,
       vignette: f.post && perf.vignette
     });
+    this.post.colores = this.colores;
     this.post.actualizarAtmosfera(this._dia, this._ocaso, this._calidezTarde, this._mediodia);
   }
 
@@ -3122,6 +3130,7 @@ export class Escena3D {
     if (!camara) return;
     this._ultimaCamara = camara;
     this._ajustarResolucion();
+    const ahora = performance.now(); this.colores.avanzar(Math.min(0.1, (ahora - (this._tColores || ahora)) / 1000)); this._tColores = ahora;
     const dentro = this.interiorEn(camara.position);
     if (dentro) {
       this._asegurarPost(camara);
@@ -3179,6 +3188,7 @@ export class Escena3D {
       intensidadSol: amb.intensidadSol == null ? 1.0 : THREE.MathUtils.clamp(Number(amb.intensidadSol), 0, 2.5),
       intensidadAmbiente: amb.intensidadAmbiente == null ? 1.0 : THREE.MathUtils.clamp(Number(amb.intensidadAmbiente), 0, 2.5)
     };
+    this.colores.ponerBase(amb.color == null ? 1 : amb.color);
     this._construyendoEscena = true;
     this.construirTerreno();
     this.construirAgua();

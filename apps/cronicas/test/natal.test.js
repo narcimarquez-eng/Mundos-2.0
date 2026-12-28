@@ -6,7 +6,7 @@ const json = f => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'mundo',
 test('la historia de Aelis: del pueblo a la mazmorra, y de allí al reino', async () => {
   const O = await js('origenes.js'), N = await js('natal.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js'), { cambiarMundo, MAPAS } = await js('regiones.js'), pasos = O.ORIGENES.arquera.pasos;
   assert.deepStrictEqual(pasos.map(x => x.tipo), ['habla', 'marcas', 'pelea', 'bajar', 'campanas', 'esquirla', 'pelea', 'jefe', 'rescate', 'habla', 'puerta', 'llegar']);
-  let p = crearPartida('arquera'); assert.strictEqual(p.lugar, 'cantalba'); assert.deepStrictEqual(O.inicioPrologo(p), O.ORIGENES.arquera.inicio); assert.strictEqual(crearPartida('vitral').lugar, 'reino'); assert.strictEqual(crearPartida().lugar, 'reino');
+  let p = crearPartida('arquera'); assert.strictEqual(p.lugar, 'cantalba'); assert.deepStrictEqual(O.inicioPrologo(p), O.ORIGENES.arquera.inicio); assert.strictEqual(crearPartida().lugar, 'reino');
   const vuelve = MAPAS.cantalba.puertas[0], i = t => pasos.findIndex(x => x.tipo === t);
   for (let k = 0; k < pasos.length - 1; k++) {
     p = deserializarPartida(serializarPartida(p)); assert.strictEqual(p.prologo.paso, k); assert.strictEqual(p.lugar, 'cantalba');
@@ -22,11 +22,11 @@ test('las partidas de Aelis de antes siguen donde estaban', async () => {
   const O = await js('origenes.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js');
   const p = crearPartida('arquera'); p.lugar = 'reino'; p.prologo = { paso: 1, hechas: [0] }; delete p.natal; const q = deserializarPartida(serializarPartida(p));
   assert.strictEqual(O.pasoPrologo(q).tipo, 'llegar'); assert.strictEqual(q.lugar, 'reino'); assert.strictEqual(q.natal.cantalba.visitada, false); assert.strictEqual(O.aprendidas(q), 1);
-  const r = crearPartida('vitral'); r.prologo = { paso: 1, hechas: [] }; assert.strictEqual(deserializarPartida(serializarPartida(r)).prologo.paso, 1, 'a los demás no se les toca');
+  const r = crearPartida('vitral'); r.lugar = 'reino'; r.prologo = { paso: 1, hechas: [] }; delete r.natal; const l = deserializarPartida(serializarPartida(r)); assert.strictEqual(O.pasoPrologo(l).tipo, 'llegar', 'y las de Lyra'); assert.strictEqual(l.lugar, 'reino');
 });
 
 test('la puerta del reino: para quien nació en Cantalba, o si ya va con el grupo', async () => {
-  const { MAPAS } = await js('regiones.js'), { crearPartida } = await js('estado.js'), q = MAPAS.reino.puertas.find(d => d.a === 'cantalba'), p = crearPartida('vitral'); p.prologo = null;
+  const { MAPAS } = await js('regiones.js'), { crearPartida } = await js('estado.js'), q = MAPAS.reino.puertas.find(d => d.a === 'cantalba'), p = crearPartida('vitral'); p.lugar = 'reino'; p.prologo = null;
   assert.ok(!q.abierta(p)); assert.ok(q.dormida); const a = crearPartida('arquera'); a.lugar = 'reino'; assert.ok(q.abierta(a)); const l = crearPartida('vitral'); l.prologo = null; l.libre = true; assert.ok(q.abierta(l));
 });
 
@@ -123,4 +123,36 @@ test('la gente de Calallave tiene algo que decir en cada momento, y nadie se lla
   const N = await js('natal.js'), otros = [...N.GENTE_CANTALBA, ...N.GENTE_ALTAGUARDA, ...(await js('valle.js')).GENTE_VALLE, ...(await js('nieve.js')).GENTE_NIEVE, ...(await js('desierto.js')).GENTE_DESIERTO, ...(await js('volcan.js')).GENTE_VOLCAN, ...(await js('ciudadanos.js')).CIUDADANOS].map(h => h.id);
   for (const h of N.GENTE_CALALLAVE) { assert.ok(!otros.includes(h.id), h.id); assert.strictEqual(h.frases.length, 3); for (const t of h.frases.flat()) assert.ok(t.length <= 90, t); assert.ok(h.frases.every(l => l.length)); assert.ok(h.voz); }
   const { crearEstadoJugador } = await js('estado.js'); assert.strictEqual(N.abrirCofreNatal(N.natalNuevo().calallave, { id: 'c2', rico: true }, 'calallave').reliquia, 'ganzua'); assert.strictEqual(crearEstadoJugador({ reliquias: ['ganzua'] }).esenciaMax, crearEstadoJugador({}).esenciaMax + 15);
+});
+
+test('la historia de Lyra: tres gotas de color, tres vidrieras, y los colores se van y vuelven', async () => {
+  const O = await js('origenes.js'), N = await js('natal.js'), { crearPartida, serializarPartida, deserializarPartida } = await js('estado.js'), { cambiarMundo, MAPAS } = await js('regiones.js'), pasos = O.ORIGENES.vitral.pasos, i = t => pasos.findIndex(x => x.tipo === t);
+  assert.deepStrictEqual(pasos.map(x => x.tipo), ['habla', 'marcas', 'pelea', 'bajar', 'luces', 'esquirla', 'pelea', 'jefe', 'vidriera', 'habla', 'puerta', 'llegar']);
+  let p = crearPartida('vitral'); assert.strictEqual(p.lugar, 'claraluz'); const vuelve = MAPAS.claraluz.puertas[0], suma = q => q.azul + q.ambar + q.verde;
+  for (let k = 0; k < pasos.length - 1; k++) {
+    p = deserializarPartida(serializarPartida(p)); assert.strictEqual(p.prologo.paso, k); assert.strictEqual(vuelve.abierta(p), pasos[k].tipo === 'puerta'); assert.strictEqual(N.bocaAbierta(p, 'claraluz'), k >= i('bajar')); assert.strictEqual(N.callado(p, 'claraluz'), k <= i('vidriera')); assert.strictEqual(O.aprendidas(p), k > i('esquirla') ? 1 : 0);
+    const q = N.coloresDe(p); if (k > i('vidriera')) assert.strictEqual(q, null, 'todo como siempre'); else { assert.strictEqual(q.violeta, 1, 'el violeta no se va'); if (k > i('marcas') && k < i('luces')) assert.ok(suma(q) < 0.3, 'sin color'); if (k > i('luces')) assert.ok(suma(q) > 2.5); }
+    if (pasos[k].tipo === 'puerta') break; const n = O.CUANTAS(pasos[k]); if (!n) { O.avanzarPrologo(p); continue; }
+    assert.strictEqual(pasos[k].dichos.length, n); for (let m = 0; m < n; m++) { const antes = N.coloresDe(p)[N.COLORES[m].tono]; O.tocarMarca(p, m); const luego = N.coloresDe(p)[N.COLORES[m].tono]; assert.ok(pasos[k].tipo === 'luces' ? luego > antes || m === 2 : luego < antes, `${pasos[k].tipo} ${m}`); }
+  }
+  assert.ok(O.cruzaPrologo(p, 'reino')); assert.ok(cambiarMundo(p, 'reino', { x: 224.6, z: 12.8 })); assert.strictEqual(O.pasoPrologo(p).tipo, 'llegar'); assert.strictEqual(O.escenaPrologo(p), O.ORIGENES.vitral.llegaEscena); assert.strictEqual(N.coloresDe(crearPartida('arquera')), null);
+  const q = MAPAS.reino.puertas.find(d => d.a === 'claraluz'), z = crearPartida('sombra'); z.prologo = null; assert.ok(!q.abierta(z)); assert.ok(q.abierta(p)); assert.ok(json('cronicas-umbral-roto.blueprint.json').pois.some(o => o.id === q.poi));
+});
+
+test('La Catedral Hundida: todo se alcanza, y en cada sala cabe su rompecabezas de luz', async () => {
+  const N = await js('natal.js'), P = json('catedral-hundida.plano.json'), { Rejilla } = await motor('mazmorras/rejilla.js'), { tender, trazar } = await motor('espejos.js'), { BESTIAS } = await js('bestiario.js'), { SUELTA } = await js('arsenal.js'), R = new Rejilla(P);
+  const c = N.salasToque(P), s = N.sima(P), j = N.sala(P), en = q => ({ x: q.x, y: (q.y || 0) - (q.piso || 0) * 12, z: q.z }), va = q => R.ruta(en(P.puntos.inicio), en(q), { abrePuertas: () => true }); assert.strictEqual(c.length, 3); assert.strictEqual(N.VIDRIOS.length, 3); assert.strictEqual(j.rol, 'catedral');
+  for (const e of [...c, s, j]) assert.ok(va(N.centroDe(e)), 'se llega a la sala ' + e.id); for (const q of P.puntos.cofres) assert.ok(va(q), 'se llega al cofre ' + q.id); assert.strictEqual(P.puntos.cofres.filter(q => q.rico).length, 1); assert.strictEqual(P.puntos.cofres.filter(q => q.llave).length, 1);
+  c.forEach((e, n) => { const y = en(N.centroDe(e)).y, libre = (a, b) => R.libre(a.x, y + 1.3, a.z, b.x, y + 1.3, b.z), vale = (x, z) => !R.resolver({ x, y, z }, null, { radio: 0.85 }).choco; const t = tender(e.rects[0], n + 1, { semilla: 5, libre, vale }); assert.ok(t, 'sala ' + n); assert.ok(!trazar(t, { libre }).llega); });
+  // los tres charcos caben en la nave, entre las columnas, y dan la vuelta
+  const m = { ...N.centroDe(j) }; m.z -= 11; for (let t = 0; t < 20; t += 0.7) for (const q of N.charcos(m, t, true)) assert.ok(q.x > j.rects[0][0] + 7 && q.x < j.rects[0][2] - 7); assert.strictEqual(new Set(N.COLORES.map(q => q.tono)).size, 3);
+  const todos = N.poblacion(P, 'claraluz'), luego = N.poblacion(P, 'claraluz', [], true); assert.ok(todos.length >= 6 && !N.poblacion(P, 'claraluz', [0, 1, 2]).length); assert.ok(luego.every(q => q.tipo === 'demonio_almizclera'));
+  for (const t of [...N.NATALES.claraluz.tipos, ...N.oleada('claraluz')]) { assert.ok(BESTIAS[t], t); assert.ok(SUELTA[t], t); } const v = BESTIAS.nerthul; assert.ok(v.coraza < 0.5 && v.farol && v.jefe.truco === 'farol' && BESTIAS[v.siervo]);
+  const pois = json('claraluz.blueprint.json').pois; assert.strictEqual(pois.find(q => q.id === 'catedral_hundida').type, 'dungeon'); assert.ok(pois.filter(q => q.type === 'stained_glass').length > 4);
+});
+
+test('la gente de Claraluz tiene algo que decir en cada momento, y nadie se llama como otro', async () => {
+  const N = await js('natal.js'), otros = [...N.GENTE_CANTALBA, ...N.GENTE_ALTAGUARDA, ...N.GENTE_CALALLAVE, ...(await js('valle.js')).GENTE_VALLE, ...(await js('nieve.js')).GENTE_NIEVE, ...(await js('desierto.js')).GENTE_DESIERTO, ...(await js('volcan.js')).GENTE_VOLCAN, ...(await js('ciudadanos.js')).CIUDADANOS].map(h => h.id);
+  for (const h of N.GENTE_CLARALUZ) { assert.ok(!otros.includes(h.id), h.id); assert.strictEqual(h.frases.length, 3); for (const t of h.frases.flat()) assert.ok(t.length <= 90, t); assert.ok(h.frases.every(l => l.length)); assert.ok(h.voz); }
+  const { crearEstadoJugador } = await js('estado.js'); assert.strictEqual(N.abrirCofreNatal(N.natalNuevo().claraluz, { id: 'c5', rico: true }, 'claraluz').reliquia, 'prisma'); assert.ok(crearEstadoJugador({ reliquias: ['prisma'] }, 'vitral').multHabilidad > crearEstadoJugador({}, 'vitral').multHabilidad);
 });

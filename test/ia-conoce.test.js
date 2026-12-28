@@ -93,3 +93,12 @@ test('faros y barcas: la IA los conoce, se entienden en inglés y la cala se mon
   assert.ok(r.ok, r.error); const a = el(ctx, 'f').props, b = el(ctx, 'b').props; assert.strictEqual(el(ctx, 'f').tipo, 'faro'); assert.deepStrictEqual([a.alto, a.franja, a.encendido], [22, 'azul', false]); assert.deepStrictEqual([b.estilo, b.color], ['vela', 'roja']);
   assert.strictEqual(ctx.esc.elementos.filter(e => e.tipo === 'barca').length, 5); assert.doesNotMatch(r.report.warnings.map(w => w.message).join('\n'), /no existe/);
 });
+
+test('vidrieras y color del mundo: la IA los conoce y se guardan con el mapa', async () => {
+  const { getBlueprintSchema } = await cargar('world-api.js'), m = await cargar('ia-modal.js'), q = getBlueprintSchema(E), p = m.buildBridgePrompt(q, 'una abadía en ruinas');
+  assert.ok(JSON.stringify(q).includes('stained_glass')); assert.ok(p.includes('stained_glass')); assert.ok(p.includes('atmosphere.color')); assert.match(q.properties.pois.itemShape.poiProps.stained_glass, /roseton/);
+  const { api, ctx } = await nueva(), r = api.loadBlueprint({ ...BASE, atmosphere: { ...BASE.atmosphere, color: 0.4 }, pois: [{ id: 'v', type: 'stained_glass', pos: [0, 0], rotation: 30, exact: true, style: 'rose', height: 14, ruined: true, stone: 'granite' }] });
+  assert.ok(r.ok, r.error); const v = el(ctx, 'v'); assert.strictEqual(v.tipo, 'vidriera'); assert.deepStrictEqual([v.props.estilo, v.props.alto, v.props.rota, v.props.piedra, v.rotY], ['roseton', 14, true, 'granito', 30]); assert.strictEqual(ctx.esc.ambiente.color, 0.4);
+  const b = api.getCurrentBlueprint(); assert.strictEqual(b.atmosphere.color, 0.4); assert.ok(api.loadBlueprint(b).ok); assert.strictEqual(el(ctx, 'v').props.estilo, 'roseton'); assert.ok(api.patch({ atmosphere: { color: 1.2 } }).ok); assert.strictEqual(ctx.esc.ambiente.color, 1.2);
+  assert.ok(E.medidasVidriera({ estilo: 'triple', alto: 8 }).ventanas.length === 3 && E.radioElemento(v) > 4);
+});

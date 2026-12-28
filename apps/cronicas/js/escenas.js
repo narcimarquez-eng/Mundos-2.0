@@ -100,6 +100,11 @@ export const ESCENAS = {
     { jefe: true, lejos: true, texto: 'Doscientos años de pie, delante de un libro abierto. No preguntó quién era: preguntó de quién.' },
     { jefe: true, texto: 'Vharek les había dicho que volvería. Quien llevara su sangre tendría que demostrarlo.' }
   ],
+  // Nerthul, en La Catedral Hundida (catedral-escena.js)
+  nerthul: [
+    { jefe: true, lejos: true, texto: 'En la nave no había más luz que la suya. Colgaba de una caña, y cambiaba de color.' },
+    { jefe: true, texto: 'Un día fue el pez de la vidriera. Después alguien quitó el centro del rosetón, y se quedó a oscuras.' }
+  ],
   // Varn, en La Caja Honda (caja-escena.js)
   varn: [
     { jefe: true, lejos: true, texto: 'Contaba monedas sin mirarlas. Sabía cuántas eran. Lo que le gustaba era contarlas.' },
@@ -162,6 +167,10 @@ export const escenaFinal = (clases, compas) => [...ESCENAS.final.slice(0, -1), .
 
 // La primera vez que se entra en otro mapa (regiones.js). En el Valle, después llama quien dirige el gremio del héroe
 export const LLEGADAS = {
+  claraluz: [
+    { de: [60, 30, 22], a: [40, 52, 15], mira: [122, 72, 13], texto: 'Claraluz, el pueblo de los vidrieros. Aquí se tiñe la luz que entra por las ventanas del reino.' },
+    { de: [96, 60, 10], a: [104, 66, 10], mira: [122, 72, 15], texto: 'Su catedral se hundió en el lago una noche. Queda la fachada, y alguien que ya no teme a lo oscuro.' }
+  ],
   calallave: [ // para quien no nació aquí, o vuelve de visita
     { de: [40, 150, 34], a: [4, 132, 24], mira: [-84, 6, 10], texto: 'Calallave, el pueblo de los cerrajeros. Hace las llaves de todo el reino y no cierra una puerta.' },
     { de: [-146, 138, 26], a: [-158, 132, 24], mira: [-192, 118, 12], texto: 'Su faro vuelve a girar cada noche. Durante un año lo tuvo guardado un prestamista.' }

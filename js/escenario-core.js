@@ -1032,6 +1032,20 @@
     campos: [{ k: 'estilo', n: 'Clase', t: 'sel', op: [['remos', 'De remos'], ['vela', 'De vela latina'], ['recogida', 'De vela, recogida']] },
       { k: 'color', n: 'Pintura', t: 'sel', op: [['azul', 'Azul'], ['roja', 'Roja'], ['verde', 'Verde'], ['blanca', 'Blanca'], ['amarilla', 'Amarilla'], ['madera', 'Sin pintar']] },
       NUM('tam', 'Tamaño', 0.6, 2, 0.05), NUM('semilla', 'Semilla', 1, 99999, 1)] });
+  // Vidriera al aire libre (js/geo/vidriera.js): sus medidas las comparten el dibujo y los choques (js/mundo-sdk.js)
+  registrarTipo({ id: 'vidriera', nombre: 'Vidriera', icono: '💠', grupo: 'construcciones', props: { estilo: 'ojival', alto: 7, dibujo: 0, piedra: 'caliza', rota: false, encendido: true, semilla: 1 },
+    campos: [{ k: 'estilo', n: 'Clase', t: 'sel', op: [['ojival', 'Una ventana'], ['triple', 'Tres ventanas'], ['roseton', 'Fachada con rosetón y puerta']] },
+      NUM('alto', 'Altura (m)', 3, 24, 0.5), NUM('dibujo', 'Dibujo (figuras, medallones, hojas)', 0, 2, 1), { k: 'piedra', n: 'Piedra', t: 'sel', op: [['caliza', 'Caliza dorada'], ['granito', 'Granito claro'], ['oscura', 'Piedra oscura'], ['musgo', 'Con musgo']] },
+      { k: 'rota', n: 'En ruinas', t: 'bool' }, { k: 'encendido', n: 'Encendida de noche', t: 'bool' }, NUM('semilla', 'Semilla', 1, 99999, 1)] });
+  const altoVidriera = p => { const v = Number(p && p.alto) || 7; return Math.max(3, Math.min(24, v)); };
+  function medidasVidriera(p) {
+    const H = altoVidriera(p), estilo = p && ['triple', 'roseton'].includes(p.estilo) ? p.estilo : 'ojival', T = Math.max(0.4, Math.min(1.3, H * 0.07));
+    if (estilo === 'roseton') return { estilo, H, T, W: H * 0.66, R: H * 0.2, yR: H * 0.62, puerta: { a: H * 0.1, h: H * 0.3, f: H * 0.12 } };
+    const y = H * 0.11, ventanas = estilo === 'triple' ? [{ x: 0, y, a: H * 0.095, d: 0 }, { x: -H * 0.245, y, a: H * 0.078, d: 1 }, { x: H * 0.245, y, a: H * 0.078, d: 2 }] : [{ x: 0, y, a: H * 0.115, d: 0 }];
+    // lo más bajo que puede quedar el muro roto en cada sitio para no dejar una ventana sin marco
+    const techo = x => Math.max(y, ...ventanas.map(v => (Math.abs(x - v.x) < v.a * 1.45 ? v.y + v.a * 6.6 : 0)));
+    return { estilo, H, T, W: H * (estilo === 'triple' ? 0.76 : 0.42), ventanas, techo };
+  }
   // ----- Elementos del juego de plataformas (los lee el juego tal cual; ver docs/FORMATO-ESCENARIO.md) -----
   // Trampolín: sólido elíptico de radio (o ancho × fondo) de la base a la base + alto; al pisarlo lanza hasta impulso m
   registrarTipo({ id: 'trampolin', nombre: 'Trampolín', icono: '🍄', grupo: 'juego', props: { radio: 1.4, alto: 0.6, impulso: 6, forma: 'seta' },
@@ -2345,6 +2359,7 @@
       case 'molino': return Math.max((p.radioAspas || 5.6) * 1.15, (p.alto || 12.5) * 0.48) * (el.escala || 1);
       case 'faro': return 3.6 * Math.sqrt((p.alto || 16) / 16) * (el.escala || 1);
       case 'barca': return (p.estilo === 'vela' || p.estilo === 'recogida' ? 3.8 : 2.4) * (p.tam || 1) * (el.escala || 1);
+      case 'vidriera': return (medidasVidriera(p).W / 2 + altoVidriera(p) * 0.07) * (el.escala || 1);
       case 'roca': return (p.tam || 3) * (el.escala || 1);
       case 'asset_cc0': return Math.max(0.65, Number(p._radioCol) || ((Number(p.targetHeight) || 1.6) * 0.45)) * (el.escala || 1);
       case 'meta': case 'checkpoint': return (p.ancho || 12) / 2;
@@ -6836,7 +6851,7 @@
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, sobreAgua, alturaCalzadaEn,
     enDefensas, esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,
-    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES, MAZMORRA,
+    crearElemento, buscarElemento, buscarCamino, quitar, duplicarElemento, radioElemento, prepararPueblo, copiaProfunda, medidasVidriera, AFLORAMIENTOS, CONSTRUCCIONES, ANIMALES, MAZMORRA,
     generarBovedasCueva, aplicarEstiloMoriaCueva, obtenerBovedasCueva, calcularEspinaCueva, calcularColumnasCueva, calcularPuentesCueva, esSueloAbismo, orientarCuevaEnLadera, envolverCuevaConMontana, colocarPuentesNaturales,
     FOTORREALISMO_DEFECTO, normalizarFotorrealismo, normalizarMaterialesCC0,
     serializar, deserializar, remuestrear, bytesABase64, base64ABytes

@@ -50,7 +50,8 @@ a nivel 2 (`js/directo.js`). Se guarda aparte: no toca la partida normal.
 
 **Directo a la Fragua Honda (el volcán):** `apps/cronicas/?volcan`, igual.
 
-**Directo a los pueblos natales, desde el principio de su historia:** `apps/cronicas/?cantalba` (Aelis), `apps/cronicas/?altaguarda` (Darian) y `apps/cronicas/?calallave` (Zuri).
+**Directo a los pueblos natales, desde el principio de su historia:** `apps/cronicas/?cantalba` (Aelis), `apps/cronicas/?altaguarda` (Darian),
+`apps/cronicas/?calallave` (Zuri) y `apps/cronicas/?claraluz` (Lyra).
 
 **Directo al Corro de los Doce (el examen del grado SR):** `apps/cronicas/?corro`, igual.
 
@@ -231,15 +232,15 @@ Se elige al empezar una partida y se cambia en la pausa, con efecto inmediato. E
 
 ## Las cuatro historias (`js/origenes.js`, `js/prologo.js`, `js/companeros.js`)
 
-Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable. Los de Aelis, Darian y Zuri pasan en su
-pueblo, con su mazmorra (unos diez minutos); el de Lyra, en el reino, y dura dos o tres:
+Cada héroe empieza en un sitio, a una hora distinta y con su propio prólogo jugable, en su pueblo y con su mazmorra (unos diez
+minutos):
 
 | Héroe | Prólogo | Dónde empieza | Qué hace |
 |---|---|---|---|
 | Darian | La última guardia | Altaguarda, su pueblo, en otro mapa | Subir a la fortaleza, relevar a la guardia de Vharek en una mazmorra, y cruzar al reino (ver abajo) |
 | Aelis | El bosque callado | Cantalba, su pueblo, en otro mapa | Buscar a los pájaros y a Ivo en una mazmorra, y cruzar al reino (unos diez minutos; ver abajo) |
 | Zuri | La deuda | Calallave, su pueblo, en otro mapa | Saldar la deuda con el Fiador, forzar su caja fuerte y cruzar al reino (ver abajo) |
-| Lyra | El color que falta | Vega de Levante | Recoger tres colores y defenderlos de los acólitos |
+| Lyra | El color que falta | Claraluz, su pueblo, en otro mapa | Llevar la luz a tres vidrieras bajo el lago, devolver los colores y cruzar al reino (ver abajo) |
 
 Los cuatro encuentran una **esquirla** del Sello Mayor y la siguen hasta la Ciudadela. Ahí empieza el capítulo I, que es el mismo para todos.
 
@@ -308,6 +309,25 @@ por la espalda a las dos cobradoras de la cala y baja a **La Caja Honda**.
 El arco del reino está al oeste, al pie del Bastión. Con la deuda saldada solo quedan ratas, cinco cofres y la *Ganzúa de Marina* (+15 de
 esencia). Las partidas de Zuri de antes siguen en el reino. El mapa es `mundo/calallave.blueprint.json` y el plano,
 `mundo/caja-honda.plano.json` (`herramientas/caja/plano.mjs --nueva`; tampoco se rehace sin querer).
+
+### Claraluz, el pueblo de Lyra (`js/catedral-escena.js`)
+
+Un pueblo de vidrieros junto a un lago. Una mañana los colores empiezan a irse: el mundo pierde de verdad el azul, el ámbar y el verde, y solo
+queda el violeta, el que Lyra teje. Habla con Violante, su abuela, recoge las tres últimas gotas de color (cada una se lleva un color del mundo),
+las defiende en la orilla, cruza el puente a la isla y baja a **La Catedral Hundida**.
+
+1. **Tres vidrieras apagadas.** En cada sala, un foco y uno, dos o tres cristales: se giran de octavo en octavo hasta que la luz llega a la
+   vidriera, y con ella vuelve un color a todo el mundo.
+2. **La esquirla**, dentro de una flor de vidrio. Al cogerla se aprende su primera habilidad.
+3. **Nerthul, el Pescador de Colores**, en la nave, de 34 m de alto. Su farol tiene un color y en el suelo hay tres charcos de luz: solo le hace
+   daño quien pega desde el del color de su farol (`farol` en el bestiario, `CHARCO` en `natal.js`). Al rato se le rompe el color, queda aturdido
+   y le entra todo. A media vida los charcos giran y llama a las ratas del farol.
+4. **El rosetón.** Lyra teje el centro que faltaba y la catedral se enciende entera.
+
+El arco del reino está al este. Con los colores en su sitio quedan ratas, siete cofres y el *Prisma de Violante* (las habilidades hacen un 6 % más
+de daño). Las partidas de Lyra de antes siguen en el reino. El mapa es `mundo/claraluz.blueprint.json` y el plano,
+`mundo/catedral-hundida.plano.json` (`herramientas/catedral/plano.mjs --nueva`; tampoco se rehace sin querer). Qué colores faltan en cada
+momento sale de `coloresDe` (`natal.js`).
 
 ### Cómo están hechos, y cómo añadir otro
 
@@ -680,7 +700,7 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `ayuda.js` | Qué hace cada botón y cada habilidad, con sus números (`test/ayuda.test.js`) |
 | `habilidades.js`, `habilidades-escena.js` | Las tres habilidades de cada arma: datos y reglas puras (`test/habilidades.test.js`), y objetivo, movimiento, daño y efectos |
 | `jefes.js`, `jefes-ia.js`, `jefes-gromak.js` | Jefes de los Sellos: reglas puras, y modelos y comportamiento |
-| `natal.js`, `natal-escena.js`, `mazmorra-natal.js`, `raices-escena.js`, `guardia-escena.js`, `caja-escena.js` | Los pueblos natales: reglas (lógica pura), su mapa, y sus mazmorras (lo común, la de Cantalba, la de Altaguarda y la de Calallave) |
+| `natal.js`, `natal-escena.js`, `mazmorra-natal.js`, `raices-escena.js`, `guardia-escena.js`, `caja-escena.js`, `catedral-escena.js` | Los pueblos natales: reglas (lógica pura), su mapa, y sus mazmorras (lo común, la de Cantalba, la de Altaguarda, la de Calallave y la de Claraluz) |
 | `cerradura.js` | Abrir una cerradura con ganzúa: reglas y el aro que se dibuja en pantalla |
 | `mazmorra-escena.js` | Clase `Mazmorra`: lo común a las mazmorras del juego. La usan la Cripta y Las Raíces Hondas |
 | `cripta.js`, `cripta-escena.js`, `cripta-enemigos.js`, `jefes-velador.js` | La Cripta de los Doce: reglas, escena, enemigos bajo tierra y su jefe |

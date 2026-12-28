@@ -338,6 +338,11 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
   - `maderaPolyHaven` (`'dark_wood'`), `piedraPolyHaven` (`''`)
   - `antorchas` (`true`), `balanceo` (`true`), `semilla` (`1`)
 
+### `vidriera` — Vidriera en ruinas
+- **Forma**: Punto (`x`, `z`, `rotY`). WorldAPI: `stained_glass`.
+- **Propiedades**: `estilo` (`'ojival'` un paño de muro con una ventana, `'triple'` tres, `'roseton'` una fachada con puerta que se cruza), `alto` (3–24 m), `dibujo` (0–2), `piedra` (`'caliza'`, `'granito'`, `'oscura'`, `'musgo'`), `rota` (muro caído a medias), `encendido` (de noche brilla sola), `semilla`.
+- De día la atraviesa el sol: el vidrio se enciende y deja su mancha de colores en el suelo, que se mueve con la hora. Choca por sus pilares y su muro.
+
 ### `construccion` — Construcción (KonstruktJS)
 - **Grupo**: `construcciones`. WorldAPI: POI `structure` (`kind` acepta el id del catálogo o el *kind* de KonstruktJS, p. ej. `archBridge`).
 - **Forma**: `punto`. Las de tramo (vallas, muros, puentes, pérgolas…) van **a lo largo de `X` local**, de `-largo/2` a `+largo/2`; las de centro (`cenador`, `templete`, `laberinto`) se centran en el punto y su entrada mira a `+X`.
@@ -447,6 +452,7 @@ Dirección hacia la que apunta el **eje local `+Z`** según `rotY`:
 - **`terreno.sinBloques`** (`Array<[x0, x1, z0, z1]>`, opcional): lista de rectángulos en coordenadas de mundo `XZ` donde el motor no coloca bloques rocosos de acantilado (`_construirBloquesAcantilado`). Coexiste con cualquier filtro propio de los juegos (p. ej. `esc.juego.sinRocas`) y se suma a la exclusión automática bajo elementos `agua` y `lago`.
 - **`ambiente.cielo`** (`'dinamico'` | `'volumetrico'` | `'islas'` | `'foto'` | `'procedural'`): modo de domo celeste. `'volumetrico'` usa AllWeatherJS (`js/clima-allweather.js`, copia local en `js/vendor/allweatherjs/`): nubes volumétricas que siguen al clima (cubierta, lluvia, tormenta, nieve, viento), crepúsculo, luna y estrellas; las nubes atenúan el sol del motor y proyectan su sombra real sobre el terreno. Se carga bajo demanda y necesita WebGL 2 con `EXT_color_buffer_float` (si no lo hay, se usa `'dinamico'`). En WorldAPI: `skyboxPreset: 'volumetric_clouds'`. `'islas'` activa el cielo PBR de islas flotantes (`assets/cielos/islas/{albedo,normal,roughness,depth}.jpg`) con Sol HDR dinámico que se oculta tras las islas según el mapa de profundidad, rayos crepusculares, reiluminación por normales, brillos especulares en cascadas y estrellas nocturnas.
 - **`ambiente.climaRealista`** (`boolean`, opcional; ausente = `false`): con `clima` `'lluvia'`, `'tormenta'` o `'nieve'` la precipitación la hace AllWeatherJS: gotas y copos alrededor de la cámara llevados por el viento, que chocan con el suelo real (salpicaduras; anillos solo sobre el agua), no caen bajo techo (colisionadores de casas, ruinas…) y, en tormenta, rayos visibles con destello y trueno que llega con el retraso del sonido. `'polvo'`, `'ceniza'` y `'luciernagas'` siguen con las partículas clásicas. En WorldAPI: `atmosphere.realisticWeather: true`.
+- **`ambiente.color`** (`0–1,5`, opcional; ausente = `1`): cuánto color tiene la imagen. `0`, blanco y negro; más de `1`, más vivo (WorldAPI `atmosphere.color`). En un juego, `escena.setColores({ azul, ambar, verde, violeta }, segundos)` apaga o devuelve cada familia de tonos por separado (`null`, todos). Necesita la pasada de efectos; sin ella se aplica un filtro al lienzo con la media.
 - **`ambiente.fotorrealismo.pixelRatio`** (`'auto'` | `0.5–3` | `'nativo'`, opcional): tope de `devicePixelRatio` independiente del perfil de rendimiento (por defecto `'auto'`, que usa `1.25` en *Móvil*, `1.6` en *Equilibrado* y `2.0` en *Cinematográfico*). También se puede ajustar en vivo con `escena.setPixelRatio(valor)`.
 
 

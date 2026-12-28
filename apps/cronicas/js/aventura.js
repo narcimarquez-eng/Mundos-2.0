@@ -35,7 +35,7 @@ import { GENTE_NIEVE } from './nieve.js';
 import { GENTE_DESIERTO } from './desierto.js';
 import { GENTE_VOLCAN } from './volcan.js';
 import { GENTE_CORRO, acompanan } from './corro.js';
-import { GENTE_CANTALBA, GENTE_ALTAGUARDA, GENTE_CALALLAVE } from './natal.js';
+import { GENTE_CANTALBA, GENTE_ALTAGUARDA, GENTE_CALALLAVE, GENTE_CLARALUZ } from './natal.js';
 import { Aliados } from './aliados.js';
 import { AMPARO, CIMA } from './auxilios.js';
 import { ESCENAS, escenaDe, PLAZA, MAESTROS_FINAL, escenaFinal, duracion } from './escenas.js';
@@ -112,7 +112,7 @@ const AL_CRUZAR = {
   corro: { sabe: p => p.corro.visitada, titulo: 'La puerta violeta', dicho: 'No sale aire, ni calor, ni frío. Solo se oye hablar bajo a mucha gente, y al acercarte se callan. Es el Corro, donde los Doce votaban quién subía a la cumbre.', que: '✦ El examen de los Doce',
     como: 'Tres rondas con los otros tres héroes a tu lado, y un duelo a solas. Cada ronda da tres votos: con los doce se forja el grado SR, y tus compañeros subirán contigo a la cumbre' }
 };
-const delMapa = id => [...GENTE_CANTALBA, ...GENTE_ALTAGUARDA, ...GENTE_CALALLAVE, ...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN, ...GENTE_CORRO].find(h => h.id === id); // quien habla en una escena y no es del reino
+const delMapa = id => [...GENTE_CANTALBA, ...GENTE_ALTAGUARDA, ...GENTE_CALALLAVE, ...GENTE_CLARALUZ, ...GENTE_VALLE, ...GENTE_NIEVE, ...GENTE_DESIERTO, ...GENTE_VOLCAN, ...GENTE_CORRO].find(h => h.id === id); // quien habla en una escena y no es del reino
 const cap0 = a => (a ? a.n : CAPITULOS.length);
 const CLAVE_BASICO = 'cronicas-umbral-roto.basico', leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 export class ModoAventura {

@@ -216,6 +216,7 @@ function brotar(G, e, dt, jugador) {
 export function filtroCoraza(G, e, dano, fuente) {
   if (e.estado === 'mareado') return Math.round(dano * 1.25);
   const jp = G._jp || (G.heroe && G.heroe.pos); if (e.def.flanco && jp && (G.clave === 'paso' || porLaEspalda(e.yaw, e.pos.x - jp.x, e.pos.z - jp.z))) return dano; // por detrás no lleva nada
+  if (e.def.farol && G.al.farol) { const k = G.al.farol(e, dano); if (k) return Math.round(dano * k); } // desde el charco de su color (catedral-escena.js)
   if (fuente !== 'quema') { G.vfx.chispas({ x: e.pos.x, y: e.pos.y + e.modelo.userData.altura * 0.6, z: e.pos.z }, '#ffe0b0', 6); if (G.audio) G.audio.impactoMetal(false); }
   return Math.max(1, Math.round(dano * e.def.coraza));
 }

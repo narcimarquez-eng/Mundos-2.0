@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ColoresMundo, GLSL_COLORES } from './colores-mundo.js';
 
 let _softwareGlCache = null;
 // gl: el contexto del renderer. Se mira el que ya existe: crear otro solo para preguntar cuesta caro al arrancar.
@@ -30,7 +31,8 @@ const GradacionVignetteShader = {
     uVignette: { value: 0.22 },
     uContraste: { value: 1.04 },
     uSaturacion: { value: 1.06 },
-    uCalidez: { value: 0.02 } // positivo en atardecer, ligeramente negativo de noche
+    uCalidez: { value: 0.02 }, // positivo en atardecer, ligeramente negativo de noche
+    uTonos: { value: new THREE.Vector4(1, 1, 1, 1) }, uApagado: { value: 0 } // js/colores-mundo.js
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -40,7 +42,7 @@ const GradacionVignetteShader = {
     }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float uVignette, uContraste, uSaturacion, uCalidez;
+    uniform float uVignette, uContraste, uSaturacion, uCalidez, uApagado;${GLSL_COLORES}
     varying vec2 vUv;
     void main() {
       vec4 tex = texture2D(tDiffuse, vUv);
@@ -49,7 +51,9 @@ const GradacionVignetteShader = {
       col = (col - 0.5) * uContraste + 0.5;
       // Saturación equilibrada (luma Rec.709)
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(luma), col, uSaturacion);
+      float sat = uSaturacion;
+      if (uApagado > 0.0) sat *= saturacionDeTono(tex.rgb);
+      col = mix(vec3(luma), col, sat);
       // Split-toning sutil: sombras ligeramente frías, luces cálidas según hora del día
       vec3 tinteSombras = vec3(0.97, 0.99, 1.03);
       vec3 tinteLuces = vec3(1.0 + uCalidez * 1.4, 1.0 + uCalidez * 0.4, 1.0 - uCalidez * 1.1);
@@ -85,6 +89,7 @@ export class PipelinePostprocesado {
     this._alto = 0;
     this._pr = 0;
     this._falloComposer = false;
+    this.colores = new ColoresMundo(); // Escena3D pone el suyo
     this.dibujarEscena = null; // (camara, destino) => true si ya ha dibujado la escena (agua realista)
 
     if (!this.softwareGl) this._inicializar();
@@ -253,7 +258,9 @@ export class PipelinePostprocesado {
     const cam = camara || this.camara;
     if (!cam) return;
     this.sincronizarTamano(cam);
-    if (this.usaComposer()) {
+    const C = this.colores, efectos = this.usaComposer(); C.lienzo(this.renderer.domElement, efectos);
+    if (efectos) {
+      if (this.gradePass) { const u = this.gradePass.uniforms, b = C.base; u.uApagado.value = C.normal ? 0 : 1; u.uTonos.value.set(C.k[0] * b, C.k[1] * b, C.k[2] * b, C.k[3] * b); this.gradePass.enabled = this.o.activo && (this.o.vignette || !C.normal); }
       try {
         this.composer.render();
         return;

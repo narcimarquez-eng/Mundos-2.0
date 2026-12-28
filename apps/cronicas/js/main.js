@@ -25,7 +25,7 @@ async function iniciar() {
   // en qué mapa está la partida (regiones.js): el reino o uno de los demás
   const directo = directoDe(location.search), partida = deserializarPartida(localStorage.getItem(claveGuardado(directo))) || (directo && DIRECTOS[directo].partida());
   const lugar = (partida && partida.lugar) || 'reino';
-  const juego = new ({ reino: ModoAventura, nieve: ModoNieve, desierto: ModoDesierto, volcan: ModoVolcan, corro: ModoCorro, cantalba: ModoNatal, altaguarda: ModoNatal, calallave: ModoNatal }[lugar] || ModoRegion)({
+  const juego = new ({ reino: ModoAventura, nieve: ModoNieve, desierto: ModoDesierto, volcan: ModoVolcan, corro: ModoCorro, cantalba: ModoNatal, altaguarda: ModoNatal, calallave: ModoNatal, claraluz: ModoNatal }[lugar] || ModoRegion)({
     lugar,
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,

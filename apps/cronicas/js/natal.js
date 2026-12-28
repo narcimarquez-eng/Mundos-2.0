@@ -1,6 +1,6 @@
 // Los pueblos donde nacieron los héroes: su gente, su mazmorra y lo que pasa allí. Datos y reglas (sin Three.js ni DOM), probado en
 // test/natal.test.js. Los pasos de la historia de cada uno están en origenes.js; el mapa, en regiones.js; lo que se ve, en
-// natal-escena.js (el pueblo); lo común a sus mazmorras, en mazmorra-natal.js, y lo de cada una, en raices-escena.js, guardia-escena.js y caja-escena.js.
+// natal-escena.js (el pueblo); lo común a sus mazmorras, en mazmorra-natal.js, y lo de cada una, en raices-escena.js, guardia-escena.js, caja-escena.js y catedral-escena.js.
 //
 // Un héroe con pueblo empieza en él (ORIGENES[heroe].lugar) y su prólogo se juega allí. Con el prólogo acabado, o con otro héroe, el
 // pueblo está en paz y se puede visitar por su puerta del reino.
@@ -22,6 +22,10 @@ export const NATALES = {
   calallave: {
     heroe: 'sombra', de: 'Calallave', paz: 'prendas', arca: 'ganzua', hora: 18.1, tipos: ['varn', 'brack', 'skrit', 'demonio_nutria'],
     mazmorra: { id: 'caja_honda', nombre: 'La Caja Honda', lema: 'Aquí se guarda lo que nadie puede pagar', icono: '🗝️', aviso: 'en la Cala del Fiador' }
+  },
+  claraluz: {
+    heroe: 'vitral', de: 'Claraluz', paz: 'vidriera', arca: 'prisma', hora: 9.2, tipos: ['nerthul', 'selenyx', 'demonio_lince', 'demonio_almizclera'],
+    mazmorra: { id: 'catedral_hundida', nombre: 'La Catedral Hundida', lema: 'La luz también se puede ahogar', icono: '💠', aviso: 'en la isla del lago' }
   }
 };
 
@@ -60,15 +64,17 @@ export const centroDe = e => { const r = e.rects[0]; return { x: (r[0] + r[2]) /
 export const CAMPANAS = ['La campana del alba', 'La campana del mediodía', 'La campana del relevo'];
 export const CADENAS = ['La cadena de la prima', 'La cadena de la modorra', 'La cadena del alba'];
 export const CERROJOS = ['La cerradura de la risa', 'La cerradura de las deudas', 'La cerradura de tu nombre'];
-export const salasToque = plano => plano.espacios.filter(e => e.tipo === 'sala' && !['inicio', 'pozo', 'jefe', 'tesoro'].includes(e.rol)).slice(0, 3);
+export const VIDRIOS = ['La vidriera de la Pescadora', 'La vidriera del Farol', 'La vidriera de las Gracias'];
+export const salasToque = plano => plano.espacios.filter(e => e.tipo === 'sala' && !['inicio', 'pozo', 'jefe', 'tesoro', 'catedral'].includes(e.rol)).slice(0, 3);
 export const sima = plano => salaDe(plano, 'pozo');
-export const sala = plano => salaDe(plano, 'jefe');
+export const sala = plano => salaDe(plano, 'jefe') || plano.espacios.find(e => e.jefe); // una catedral hace de salón final
 // Quién espera en cada sala: [tipo, …]. Con la historia en marcha, donde ya ha sonado la campana (o ha caído la cadena) no vuelve nadie.
 // `luego`: quien ronda cuando ya está todo contado; sin él, los de siempre
 const RONDAS = {
   cantalba: { sala: [['sporul', 'dionae'], ['sthenos', 'dionae', 'dionae'], ['sthenos', 'sthenos']], oleada: ['strigor', 'strigor', 'strigor'] },
   altaguarda: { sala: [['leonid', 'leonid'], ['leonid', 'demonio_labrador', 'leonid'], ['leonid', 'leonid', 'leonid']], luego: [['mordek'], ['mordek', 'mordek'], ['mordek', 'mordek']], oleada: ['leonid', 'leonid', 'leonid'] },
-  calallave: { sala: [['skrit', 'skrit'], ['brack', 'skrit', 'brack'], ['demonio_nutria', 'skrit', 'demonio_nutria']], luego: [['skrit'], ['skrit', 'skrit'], ['skrit', 'skrit']], oleada: ['brack', 'demonio_nutria', 'brack'] }
+  calallave: { sala: [['skrit', 'skrit'], ['brack', 'skrit', 'brack'], ['demonio_nutria', 'skrit', 'demonio_nutria']], luego: [['skrit'], ['skrit', 'skrit'], ['skrit', 'skrit']], oleada: ['brack', 'demonio_nutria', 'brack'] },
+  claraluz: { sala: [['demonio_almizclera', 'demonio_almizclera'], ['selenyx', 'demonio_almizclera'], ['demonio_lince', 'selenyx']], luego: [['demonio_almizclera'], ['demonio_almizclera', 'demonio_almizclera'], ['demonio_almizclera', 'demonio_almizclera']], oleada: ['demonio_lince', 'selenyx', 'demonio_lince'] }
 };
 export const oleada = mapa => RONDAS[mapa].oleada;
 export function poblacion(plano, mapa, hechas = [], paz = false) {
@@ -148,6 +154,40 @@ export const GENTE_CALALLAVE = [
     ['Empeñé el nombre de mi barca. La llamo «eh, tú» y no se da por aludida.', 'El Fiador no roba. Presta. Es lo que dice siempre, y nos reíamos. Antes.'],
     ['¡Golondrina! ¡Se llamaba Golondrina! Esta noche salimos los dos.', 'Encontré mi pagaré en la orilla, mojado. No se leía nada. Qué lástima.'],
     ['He ido hasta el reino por mar. Llegué el primero y no había nadie. Qué mal cálculo.']] }
+];
+// ---- Los colores de Claraluz (js/colores-mundo.js; los pone natal-escena.js). Se apagan de verdad en la pantalla: al empezar, a medias; cada
+// gota que Lyra recoge se lleva su color, y cada vidriera a la que llega la luz lo devuelve. El violeta no se va nunca: es el que une a los demás.
+// null: como siempre
+export const COLORES = [{ tono: 'azul', color: '#4aa8ff', nombre: 'azul' }, { tono: 'ambar', color: '#ffa63a', nombre: 'ámbar' }, { tono: 'verde', color: '#5adf7a', nombre: 'verde' }];
+export function coloresDe(p) {
+  const x = pasoNatal(p, 'claraluz'); if (!x || pasado(p, 'claraluz', 'vidriera')) return null;
+  const van = x.tipo === 'marcas' || x.tipo === 'luces' ? p.prologo.hechas : [], q = { violeta: 1 }, fuera = pasado(p, 'claraluz', 'marcas'), dentro = pasado(p, 'claraluz', 'luces');
+  COLORES.forEach((c, i) => { q[c.tono] = dentro ? 0.9 : fuera ? (van.includes(i) ? 1 : 0.06) : van.includes(i) ? 0.06 : 0.55; }); return q;
+}
+// Los charcos de luz de la nave, por color: con el que lleve en el farol se le hace daño de verdad a Nerthul. radio: m; rompe: la parte de su vida
+// que aguanta cada color; k: cuánto daño entra desde el charco que toca; con menos de media vida, los charcos dan vueltas a `gira` rad/s
+export const CHARCO = { radio: 2.7, aro: 6.7, rompe: 0.13, k: 1.3, gira: 0.16, cambia: 15 };
+export const charcos = (c, t, girando) => COLORES.map((q, i) => { const a = i * Math.PI * 2 / 3 + (girando ? t * CHARCO.gira : 0); return { ...q, i, x: c.x + Math.sin(a) * CHARCO.aro, z: c.z + Math.cos(a) * CHARCO.aro }; });
+
+// ---- La gente de Claraluz. frases: sin colores, con los colores de vuelta y cuando la grieta ya se ha cerrado ----
+export const GENTE_CLARALUZ = [
+  { id: 'violante', nombre: 'Violante, maestra vidriera', corto: 'Violante', modelo: 'tejedora', falda: true, papel: 'quieto', trasnocha: true, x: -1.8, z: 37.6, mira: [6, 46], pelo: [148, 146, 150], voz: { tono: 162, garganta: 1.04, ritmo: 0.86 }, frases: [
+    ['Sesenta años haciendo rojo. Esta mañana no me acordaba de cómo era.', 'Mi abuela decía que el lago tenía dueño. Los mayores decimos esas cosas.'],
+    ['He vuelto a encender el horno. El primer vidrio me ha salido rojo. He llorado, sí.', 'Al lago le pondremos una luz cada noche. Por si a lo de abajo le da miedo.'],
+    ['¿Ya está hecha la vidriera de la plaza? Mándame un trozo. Yo te digo si vale.', 'La cumbre se ve de su color. No sabría decirte cuál. El suyo.']] },
+  { id: 'agueda', nombre: 'Águeda, tintorera', modelo: 'panadera', falda: true, casa: { x: -68.5, z: -24.6 }, sitios: [{ x: -84, z: -26, mira: [-92, -32] }, { x: -98, z: -24, mira: [-92, -32] }], voz: { tono: 200, garganta: 1.12, ritmo: 0.98 }, frases: [
+    ['Tiño una tela y sale gris. Tiño otra y sale gris. Se venden igual. Qué raro.', '¿Mi vestido? Era… No sé. Creo que me gustaba.'],
+    ['¡Granate! ¡Mi vestido era granate! ¡Llevo un mes vestida de granate!', 'He colgado todas las telas en la calle. Que se vean. Que se harten.'],
+    ['Me han pedido del reino cien banderas. Todas de colores distintos.']] },
+  { id: 'florian', nombre: 'Florián, jardinero', modelo: 'mozo', papel: 'quieto', x: -51, z: 90.5, mira: [-44, 97], voz: { tono: 142, garganta: 1, ritmo: 0.92 }, frases: [
+    ['Las rosas siguen oliendo. Pero ya no viene nadie. Ni las abejas.', 'Planté el paseo árbol a árbol, uno de cada color. Ahora es un paseo de árboles.'],
+    ['Las abejas han vuelto antes que la gente. Son más listas.', 'He puesto violetas en la puerta de tu abuela. Me pareció lo suyo.'], ['Este esqueje es para la grieta. A la hierba nueva le gusta tener compañía.']] },
+  { id: 'casto', nombre: 'Casto, barquero', modelo: 'carretero', papel: 'quieto', trasnocha: true, x: 33, z: 37, mira: [60, 40], pelo: [170, 168, 160], voz: { tono: 100, garganta: 0.92, ritmo: 0.84 }, frases: [
+    ['De noche hay una luz debajo de la barca. Va a donde voy. No me gusta.', 'La catedral estaba en la orilla. Se hundió en una noche, con las campanas sonando.'],
+    ['Esta noche la luz ha pasado por debajo y ha seguido. Iba despacio. Iba contenta.', 'El lago es azul. Lo digo por si alguien quiere venir a verlo.'], ['Ahora traigo gente a ver la isla. Cobro poco. Les cuento lo del pez y pago yo.']] },
+  { id: 'mencia', nombre: 'Mencía, aprendiza del horno', corto: 'Mencía', modelo: 'hortelana', falda: true, alto: 0.95, casa: { x: -108.6, z: -51.1 }, sitios: [{ x: -86, z: -40, mira: [-92, -32] }, { x: -95, z: -41, mira: [-92, -32] }], pelo: [64, 27, 11], voz: { tono: 238, garganta: 1.22, ritmo: 1.1 }, frases: [
+    ['Me sé los colores de memoria. Rojo, azul, verde… Pero no sé cuál es cuál.', 'A los que se apagan del todo no les duele nada. Eso es lo que me da miedo.'],
+    ['¡El cielo es ENORME de azul! ¿Siempre era así de azul? ¿Y nadie decía nada?', 'He soplado una botella. Está torcida. Es la botella más verde del mundo.'], ['He hecho una canica para cada sello. La tuya es la violeta.']] }
 ];
 export const momentoNatal = (p, mapa) => (callado(p, mapa) ? 0 : p.jefeDerrotado ? 2 : 1);
 export const fraseNatal = (h, p, mapa, i = 0) => { const l = (h.frases && h.frases[momentoNatal(p, mapa)]) || []; return l.length ? l[i % l.length] : ''; };

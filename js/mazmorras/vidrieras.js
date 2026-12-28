@@ -156,8 +156,10 @@ ${FIN}}` });
       fragmentShader: `precision highp float; uniform sampler2D uVidrio; uniform vec3 uCielo; uniform float uDensidad, uTiempo; varying vec2 vUv; varying float vZ, vF;
 void main(){ vec3 c = (texture2D(uVidrio, vUv, 2.2).rgb + texture2D(uVidrio, vUv + vec2(0.0016, 0.003), 2.2).rgb + texture2D(uVidrio, vUv - vec2(0.0016, 0.003), 2.2).rgb) / 3.0;
 gl_FragColor = vec4(pow(c, vec3(0.8)) * uCielo * vF * (0.93 + 0.07 * sin(uTiempo * 0.4)) * ${NIEBLA}, 1.0); }` });
-    this.lista = [this.cristal, this.resplandor, this.mancha];
+    this.lista = [this.cristal, this.resplandor, this.mancha]; this.tono = tono.clone();
   }
+  // Cuánta luz entra de fuera: 0 noche cerrada, 1 lo normal. En un juego: maz.vidrieras.brillo(k)
+  brillo(k) { this.uniforms.uCielo.value.copy(this.tono).multiplyScalar(k); }
   // `ventanas`: [{ x, y, z, r, a, alto, trozo, sol: [dx, dy, dz] | null }], con (x, y, z) en el centro de abajo y `suelo` la altura del piso
   resplandores(ventanas) {
     const pos = [], uv = [], sitio = [], idx = [];

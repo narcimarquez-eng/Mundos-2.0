@@ -16,7 +16,7 @@ export const NOMBRE = { draconico: 'Darian', arquera: 'Aelis', sombra: 'Zuri', v
 export const VOZ_HEROE = { draconico: { tono: 108, ritmo: 0.95 }, arquera: { tono: 208, garganta: 1.16 }, sombra: { tono: 186, garganta: 1.12, ritmo: 1.12 }, vitral: { tono: 226, garganta: 1.18, ritmo: 0.94 } };
 
 // Pasos del prólogo: marcas (sitios que se tocan), pelea (enemigos: [tipo, dx, dz, modelo] alrededor de `en`), esquirla y llegar.
-// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas o cadenas, cerrojos, jefe, rescate, relevo o prendas, y puerta (al reino).
+// Quien tiene pueblo natal (natal.js) lleva además: habla (con alguien: `a`), bajar (a su mazmorra), campanas, cadenas, cerrojos o luces, jefe, rescate, relevo, prendas o vidriera, y puerta (al reino).
 // Los planos con `en` se encuadran donde esté ese héroe, o ese vecino (encuadre); con `quien`, habla él
 const GOLPEA = 'Defiéndete con tu nueva habilidad: ';
 export const PUERTA = { x: 1, z: 212, r: 17 };
@@ -185,29 +185,53 @@ export const ORIGENES = {
     dichos: ['He contado las cerraduras de la plaza. Por costumbre. No he abierto ninguna.', 'Hay tres maneras de entrar en la cumbre sin que te vean. Ninguna nos sirve.', 'Siglos de guardia sin cobrar. Yo no habría aguantado ni una noche.', 'Casilda me ha fiado el pan. Fiado. A mí.']
   },
   vitral: {
-    titulo: 'El color que falta', hora: 11, inicio: { x: 230, z: 12, yaw: -1.7 },
-    resumen: 'Teje vidrieras con la luz, y una se le ha apagado sola. Empieza en la Vega de Levante, buscando el color que falta.',
-    intro: 'Lyra teje vidrieras con la luz de la Vega de Levante. La última se apagó sola, y el hilo la ha traído hasta aquí.',
+    // Con pueblo propio (natal.js): su historia pasa en Claraluz y en La Catedral Hundida (catedral-escena.js)
+    titulo: 'El color que falta', hora: 9.6, lugar: 'claraluz', inicio: { x: 0.4, z: 46.2, yaw: 3.4 }, llega: { x: 224.6, z: 12.8, yaw: -1.7 }, despeja: [[230, 12], [214, 12], [198, 14], [182, 16]],
+    resumen: 'Teje vidrieras en Claraluz, el pueblo de los vidrieros. Empieza en casa, la mañana en que el mundo pierde el color.',
+    intro: 'En Claraluz se tiñe el vidrio de todo el reino. Pero cada mañana amanece un poco más gris, y del fondo del lago sube una luz que no es suya.',
     pasos: [
-      { tipo: 'marcas', clase: 'luz', icono: '💠', accion: 'Tejer la luz', texto: 'Recoge los colores perdidos en la vega', colores: ['#5ab8ff', '#ffb04a', '#7ae08a'], sitios: [[222, 6], [214, 12], [220, 20]],
-        dichos: ['Un azul frío: viene del fondo del lago', 'Un ámbar que quema. Es fuego, y muy viejo', 'Un verde que huele a savia. Cada color tiene un dueño'] },
-      { tipo: 'pelea', texto: 'Los acólitos quieren esa luz: detenlos', dicho: '¡Acólitos! Esquiva sus orbes y no dejes de atacar', en: [212, 16], enemigos: [['acolito', -6, 5], ['centinela', -8, -3, 'orco']] },
-      { tipo: 'esquirla', icono: '✧', accion: 'Tocar la esquirla', texto: 'Los tres colores rodean algo', sitios: [[218, 12]] },
-      { tipo: 'pelea', texto: GOLPEA, usa: true, dicho: 'La luz se ve desde lejos. Vienen más', en: [208, 12], enemigos: [['centinela', -7, 4, 'orco'], ['centinela', -9, -3, 'orco']] },
+      { tipo: 'habla', a: 'violante', icono: '💠', texto: 'Habla con Violante, tu abuela', escena: [
+        { en: 'violante', cuadro: 'cara', texto: 'Violante levantó el vidrio contra la ventana. Toda la vida había sido rojo. Esa mañana era gris.' },
+        { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«No es el vidrio, abuela. Es el pueblo entero. Se nos está yendo el color».' },
+        { en: 'violante', cuadro: 'perfil', quien: 'violante', texto: '«Pues recoge lo que quede: en el lago, en el horno y en el jardín. Antes de que lo pesque otro».' }] },
+      { tipo: 'marcas', clase: 'luz', icono: '💠', accion: 'Recoger el color', texto: 'Recoge las últimas gotas de color', colores: ['#5ab8ff', '#ffb04a', '#7ae08a'], sitios: [[35, 45], [5.4, 54.4], [-38, 91]],
+        dichos: ['El azul se viene contigo. Detrás de ti, el lago se ha quedado de ceniza', 'El último ámbar del horno. El fuego sigue quemando, pero ya no dice de qué color', 'El verde cabe en la palma de la mano. El jardín entero, también'] },
+      { tipo: 'pelea', texto: 'Algo ha olido los colores que llevas: defiéndelos', dicho: 'Vienen a por el color. Esquiva y no dejes de atacar', en: [44, 72], enemigos: [['demonio_almizclera', 5, -3], ['demonio_lince', 6, 4]] },
+      { tipo: 'bajar', icono: '💠', texto: 'Cruza el puente y baja a La Catedral Hundida' },
+      { tipo: 'luces', dentro: true, n: 3, icono: '💠', texto: 'Lleva la luz hasta las tres vidrieras',
+        dichos: ['Una mujer pesca estrellas con una caña. Tiene la nariz de tu abuela', 'Abajo hay algo escrito: «Que no le falte luz a lo que duerme en el fondo»', 'El último dibujo es un pez con un farol. A sus pies, gente que le da las gracias'] },
+      { tipo: 'esquirla', dentro: true, icono: '✧', texto: 'Coge lo que guardaba la flor de vidrio' },
+      { tipo: 'pelea', dentro: true, usa: true, texto: GOLPEA },
+      { tipo: 'jefe', dentro: true, icono: '⚔', texto: 'Quítale al Pescador lo que ha pescado' },
+      { tipo: 'vidriera', dentro: true, icono: '🌈', texto: 'Teje el centro de la gran vidriera', escena: [
+        { en: 'vitral', cuadro: 'espalda', texto: 'Al rosetón le faltaba el centro. Alguien lo había quitado hacía mucho, y lo de abajo se quedó sin luz.' },
+        { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«Azul, ámbar, verde. Y en medio, este: el que los une. No tenía hambre. Tenía miedo a la oscuridad».' },
+        { en: 'vitral', cuadro: 'lejos', texto: 'La luz entró por el rosetón como si llevara doscientos años esperando en la puerta.' }] },
+      { tipo: 'habla', a: 'violante', icono: '💠', texto: 'Vuelve con tu abuela', escena: [
+        { en: 'violante', cuadro: 'lejos', texto: 'Aquella mañana, en Claraluz, nadie abrió el taller. Estaban todos en la calle, mirando las cosas.' },
+        { en: 'violante', cuadro: 'cara', quien: 'violante', texto: '«El centro lo quitó mi abuela. Dijo que era demasiado bonito para dejarlo bajo el agua. Ya ves».' },
+        { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«He tejido otro igual. Este hay que devolverlo entero: es la cuarta parte de algo, y viene del reino».' },
+        { en: 'violante', cuadro: 'perfil', quien: 'violante', texto: '«Entonces ve por el arco del paseo. Y fíjate en todo, niña. Alguien tendrá que hacer la vidriera».' }] },
+      { tipo: 'puerta', poi: 'puerta_reino', icono: '⛩', texto: 'Cruza el arco del paseo, al reino de la grieta' },
       LLEGAR
     ],
     inicioEscena: [
-      { en: 'vitral', cuadro: 'lejos', texto: 'En la Vega de Levante, el sol cruza la bruma del lago y cae al suelo hecho pedazos de colores.' },
-      { en: 'vitral', cuadro: 'espalda', texto: 'Lyra teje vidrieras con ellos. La última se apagó sola, y el hilo la ha traído hasta aquí.' },
+      { de: [60, 30, 22], a: [40, 52, 15], mira: [122, 72, 13], texto: 'En Claraluz se tiñe el vidrio de todo el reino. Dicen que los colores nacen en su lago.' },
+      { de: [-30, -2, 16], a: [-44, -10, 13], mira: [-92, -32, 12], texto: 'Este otoño, las flores amanecen grises. Y quien pierde el color deja de echarlo de menos.' },
       { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«Falta un color. No es el rojo, ni el azul… Falta el que los une a todos».' }
     ],
+    llegaEscena: [
+      { en: 'vitral', cuadro: 'lejos', texto: 'El arco daba a la Vega de Levante. Allí el sol cae al suelo hecho pedazos, y nadie los recoge.' },
+      { en: 'vitral', cuadro: 'espalda', texto: 'Sobre la cumbre, el cielo estaba roto. Por la grieta no salía negro: salía todo lo que falta.' },
+      { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«Así que era esto. No se lo estaba bebiendo el pez. Se lo estaba bebiendo el cielo».' }
+    ],
     esquirla: [
-      { en: 'vitral', cuadro: 'lejos', texto: 'Al juntar los tres colores, en el aire quedó un hueco. Y en el hueco, una esquirla.' },
+      { en: 'vitral', cuadro: 'lejos', texto: 'La flor de vidrio se abrió pétalo a pétalo. Dentro no había polen: había una esquirla violeta.' },
       { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«Este es el color que faltaba. Y no está entero: es la cuarta parte de algo».' }
     ],
     encuentro: [
       { en: 'vitral', cuadro: 'lejos', texto: 'El lago ha callado, pero alguien sigue mirando el agua, con los ojos llenos de colores.' },
-      { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«Soy Lyra. Ondina no era un monstruo: había olvidado su canción. Gracias por devolvérsela».' },
+      { en: 'vitral', cuadro: 'cara', quien: 'vitral', texto: '«Soy Lyra, de Claraluz. Ondina no era un monstruo: había olvidado su canción. Gracias por devolvérsela».' },
       { en: 'vitral', cuadro: 'perfil', quien: 'vitral', texto: '«Tu esquirla y la mía son del mismo cristal. Encajan, pero falta algo. Búscame en la plaza».' }
     ],
     junto: '«Y el mío es el color que une a los otros tres. Mirad: al acercarlos, vuelven a ser uno».',
@@ -293,7 +317,7 @@ export function capituloPrologo(p, hab) {
   return {
     num: 'Prólogo', nombre: O.titulo, intro: O.intro, encargos: [], prologo: true,
     pasos: O.pasos.map((x, i) => ({
-      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas', 'cadenas', 'cerrojos'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
+      texto: () => x.texto + (x.usa ? hab || 'pruébala' : '') + (['marcas', 'campanas', 'cadenas', 'cerrojos', 'luces'].includes(x.tipo) ? ` (${i === n && p.prologo ? p.prologo.hechas.length : CUANTAS(x)}/${CUANTAS(x)})` : ''),
       destino: { tipo: 'prologo' }, hecho: () => i < n
     }))
   };

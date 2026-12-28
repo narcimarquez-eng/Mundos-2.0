@@ -6,16 +6,17 @@ import { Prologo } from './prologo.js';
 import { Raices } from './raices-escena.js';
 import { Guardia } from './guardia-escena.js';
 import { Caja } from './caja-escena.js';
-import { NATALES, pasoNatal, callado, fraseNatal } from './natal.js';
+import { Catedral } from './catedral-escena.js';
+import { NATALES, pasoNatal, callado, fraseNatal, coloresDe } from './natal.js';
 import { inicioPrologo, escenaPrologo } from './origenes.js';
 import { pasoActual, diario } from './historia.js';
 import { LLEGADAS } from './escenas.js';
 import { Bandada } from '../../../js/bandada.js';
 
-const MAZMORRAS = { cantalba: Raices, altaguarda: Guardia, calallave: Caja };
+const MAZMORRAS = { cantalba: Raices, altaguarda: Guardia, calallave: Caja, claraluz: Catedral };
 const VUELOS = { cantalba: [{ x: -146, z: 112, sube: 27, radio: 34, n: 44 }, { x: -20, z: -208, sube: 40, radio: 26, n: 40 }],
   calallave: [{ x: -64, z: 122, sube: 15, radio: 40, n: 22, tam: 1.1, color: '#e4e6e6', siempre: true }, { x: -196, z: 134, sube: 26, radio: 26, n: 14, tam: 1.1, color: '#e4e6e6', siempre: true }] }; // gaviotas
-const OLAS = { calallave: [[-64, 92, 120], [-150, 128, 90], [196, 92, 90]] };
+const OLAS = { calallave: [[-64, 92, 120], [-150, 128, 90], [196, 92, 90]], claraluz: [[40, 44, 90], [168, -62, 110]] };
 
 export class ModoNatal extends ModoRegion {
   constructor(ctx) { super(ctx); this.N = NATALES[ctx.lugar]; this._listaTipos = [...new Set([...this._listaTipos, ...this.N.tipos])]; this.bandadas = []; }
@@ -24,12 +25,13 @@ export class ModoNatal extends ModoRegion {
   get callado() { return callado(this.partida, this.ctx.lugar); }
 
   _muestras(g) {
-    super._muestras(g); this.enemigos.al.flauta = (e, empieza) => this.cripta.flauta && this.cripta.flauta(e, empieza); this.enemigos.al.llama = e => { const t = { sir_malrec: '«¡Guardia, a mí!» No se le puede tocar mientras quede uno en pie', varn: '«¡A cobrar!» No se le puede tocar mientras le quede un deudor en pie' }[e.tipo]; if (t) this.hud.aviso(t, 3); };
+    super._muestras(g); this.enemigos.al.flauta = (e, empieza) => this.cripta.flauta && this.cripta.flauta(e, empieza); this.enemigos.al.llama = e => { const t = { sir_malrec: '«¡Guardia, a mí!» No se le puede tocar mientras quede uno en pie', varn: '«¡A cobrar!» No se le puede tocar mientras le quede un deudor en pie', nerthul: 'Ha llamado a las ratas del farol. No se le puede tocar mientras quede una en pie' }[e.tipo]; if (t) this.hud.aviso(t, 3); };
+    this.enemigos.al.farol = (e, dano) => (this.cripta.daFarol ? this.cripta.daFarol(e, dano) : 0);
     this.enemigos.al.cuenta = e => this.cripta.cuenta && this.cripta.cuenta(e);
     for (const v of VUELOS[this.ctx.lugar] || []) { const b = new Bandada({ ...v, y: this.E.alturaEn(this.esc, v.x, v.z) + v.sube }); b.siempre = !!v.siempre; this.scene.add(b.malla); this.bandadas.push(b); }
   }
   _saludo() {
-    this._primera = false; this._capVisto = undefined; for (const b of this.bandadas) if (this.callado && !b.siempre) b.recoger(); else b.posar(); this._faro(true);
+    this._primera = false; this._capVisto = undefined; for (const b of this.bandadas) if (this.callado && !b.siempre) b.recoger(); else b.posar(); this._faro(true); this.colores(0);
     this._llegada = !this.paso && !this.partida.sitios[this.ctx.lugar] && !this.partida.natal[this.ctx.lugar].llegado; this.partida.natal[this.ctx.lugar].llegado = true;
     if (!this.paso) setTimeout(() => { if (this.activo && this.estado === 'juego') this.hud.aviso(this.R.llega, 3.4); }, 4600);
   }
@@ -45,6 +47,8 @@ export class ModoNatal extends ModoRegion {
     const o = this.R.gente[0], x = o.x + 2.1, z = o.z - 1.9; return { x, z, yaw: Math.atan2(o.x - x, o.z - z) };
   }
 
+  // Los colores de Claraluz (natal.js): los que faltan, en `seg` segundos. todos: como si ya hubieran vuelto
+  colores(seg, todos) { if (this.ctx.lugar !== 'claraluz') return; const q = todos ? null : coloresDe(this.partida), k = JSON.stringify(q); if (seg && k === this._tonos) return; this._tonos = k; this.escena.setColores(q, seg); }
   // El faro de Calallave no se enciende hasta que su luz vuelve
   _faro(ya) { const el = this.esc.elementos.find(e => e.tipo === 'faro'), g = el && this.escena.objetos.get(el.id); if (g) g.traverse(o => { if (o.userData.faro) o.userData.faro.encender(!this.callado, ya); }); }
   _dice(h, texto, parar) { // quien ha perdido la voz escribe: no se le oye
@@ -92,6 +96,6 @@ export class ModoNatal extends ModoRegion {
     if (nuevo) for (const [i, v] of (VUELOS[this.ctx.lugar] || []).entries()) if (!v.siempre) L.poner({ id: 'pajaros_' + i, tipo: 'pajaros', x: v.x, z: v.z, alcance: 120, volumen: 0.3, k: 0 });
     if (this._cantan !== (this._cantan = !this.callado && !this.ciclo.esNoche) || nuevo) for (const [i, b] of this.bandadas.entries()) if (!b.siempre) L.nivel('pajaros_' + i, this._cantan ? 1 : 0);
   }
-  actualizar(dt) { super.actualizar(dt); if (this.activo) for (const b of this.bandadas) b.actualizar(Math.min(0.05, dt)); }
-  salir() { for (const b of this.bandadas) b.destruir(); this.bandadas.length = 0; super.salir(); }
+  actualizar(dt) { super.actualizar(dt); if (this.activo && this.partida && this.cripta && !this.cripta._tejido) this.colores(2.4); if (this.activo) for (const b of this.bandadas) b.actualizar(Math.min(0.05, dt)); }
+  salir() { this.escena.setColores(null); for (const b of this.bandadas) b.destruir(); this.bandadas.length = 0; super.salir(); }
 }

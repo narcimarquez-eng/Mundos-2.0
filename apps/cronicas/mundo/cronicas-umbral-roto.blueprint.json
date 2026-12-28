@@ -512,6 +512,21 @@
       }
     },
     {
+      "id": "puerta_claraluz",
+      "type": "portal",
+      "exact": true,
+      "pos": {
+        "x": 230,
+        "z": 12
+      },
+      "scale": 0.9,
+      "rotation": 270,
+      "color": "#b48cff",
+      "props": {
+        "style": "feerico"
+      }
+    },
+    {
       "id": "puerta_gremios",
       "type": "portal",
       "exact": true,

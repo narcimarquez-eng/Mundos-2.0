@@ -113,7 +113,7 @@ export function crearEstadoJugador(guardado, heroe) {
     multLanza: (est.lanza || 1) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')),
     arma,
     // las habilidades suben con el grado y con las mejoras, pero no cargan con lo que cada arma quita a los tajos
-    multHabilidad: multMaestria(g, heroe) * (mago ? (1 + (suyo.lanza || 0)) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')) : (1 + (suyo.espada || 0)) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo'))),
+    multHabilidad: (rel.includes('prisma') ? 1.06 : 1) * multMaestria(g, heroe) * (mago ? (1 + (suyo.lanza || 0)) * (1 + MEJORAS.arcano.porNivel * nivelDe(g, 'arcano')) : (1 + (suyo.espada || 0)) * (1 + MEJORAS.filo.porNivel * nivelDe(g, 'filo'))),
     multRecarga: multRecarga(g), // con las cuatro esquirlas juntas, vuelven antes (origenes.js)
     recargas: [0, 0, 0],
     armadura: (est.armadura || 1) * (rel.includes('escama') ? 0.9 : 1), // multiplica el daño recibido

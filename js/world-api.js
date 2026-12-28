@@ -265,6 +265,10 @@ const POI_SPECS = {
     nativeType: 'faro', levelGround: true, baseRadius: 6.5, focalWeight: 93,
     defaults: () => ({ alto: 16, franja: 'roja', encendido: true })
   },
+  stained_glass: {
+    nativeType: 'vidriera', levelGround: true, baseRadius: 5, focalWeight: 86,
+    defaults: (seed) => ({ estilo: 'ojival', alto: 7, dibujo: 0, piedra: 'caliza', rota: false, encendido: true, semilla: seed })
+  },
   boat: {
     nativeType: 'barca', levelGround: false, aquatic: true, prefer: 'offshore', focalWeight: 48,
     defaults: (seed) => ({ estilo: 'remos', color: 'azul', tam: 1, semilla: seed })
@@ -434,7 +438,7 @@ const ZONE_ANCHORS = {
 
 const LEVEL_TYPES_NATIVE = new Set([
   'monolito', 'ruina', 'portal_magico', 'molino', 'puerta_monumental',
-  'casa_pueblo', 'hoguera', 'cofre_tesoro', 'inicio', 'faro'
+  'casa_pueblo', 'hoguera', 'cofre_tesoro', 'inicio', 'faro', 'vidriera'
 ]);
 const AQUATIC_TYPES_NATIVE = new Set(['lago', 'agua', 'puente', 'puente_colgante', 'cascada', 'construccion', 'barca']);
 const FLOATING_OK_NATIVE = new Set(['fauna', 'animales', 'camara', 'viento', 'plataforma', 'trampolin', 'anillo']);
@@ -574,7 +578,7 @@ function extractAtmosphere(cfg) {
   const merged = {};
   const keys = [
     'timeOfDay', 'sunAzimuth', 'exposure', 'sunIntensity',
-    'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind', 'realisticWeather'
+    'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind', 'color', 'realisticWeather'
   ];
   for (const k of keys) {
     if (atm[k] !== undefined) merged[k] = atm[k];
@@ -965,7 +969,7 @@ function deconflictPosition(E, esc, x, z, radius, placedSolids, isArea, isAquati
 }
 
 // Una clave que no existe se ignora, pero se dice: si no, la IA cree que la ha aplicado
-const CLAVES_ATM = ['timeOfDay', 'sunAzimuth', 'exposure', 'sunIntensity', 'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind', 'realisticWeather'];
+const CLAVES_ATM = ['timeOfDay', 'sunAzimuth', 'exposure', 'sunIntensity', 'ambientLight', 'fogDensity', 'clouds', 'weather', 'weatherIntensity', 'wind', 'color', 'realisticWeather'];
 const CLAVES_RAIZ = new Set([...CLAVES_ATM, 'name', 'size', 'res', 'seed', 'biome', 'skyboxPreset', 'skyboxStyle', 'water', 'waterActive', 'waterLevel', 'rockStyle', 'atmosphere', 'terrain', 'terrainZones', 'pois', 'addPois', 'updatePois', 'removePois',
   'paths', 'addPaths', 'updatePaths', 'replacePaths', 'place', 'sets', 'grassDensity', 'grassHeight', 'wildPlants', 'groundDetail', 'shrubs', 'wildlife', 'mapEdge', 'edgeTrees', 'paint', 'cameras', 'version', 'description']);
 function clavesDesconocidas(bp) {
@@ -1736,6 +1740,7 @@ function applyEnvironmentToScenario(esc, cfg, isInitialLoad) {
   }
   if (Number.isFinite(Number(atm.fogDensity))) amb.niebla = clamp(Number(atm.fogDensity), 0, 1);
   if (Number.isFinite(Number(atm.exposure))) amb.exposicion = clamp(Number(atm.exposure), 0.25, 2.2);
+  if (atm.color != null && Number.isFinite(Number(atm.color))) amb.color = clamp(Number(atm.color), 0, 1.5);
   if (Number.isFinite(Number(atm.ambientLight))) amb.intensidadAmbiente = clamp(Number(atm.ambientLight), 0, 2.5);
   if (Number.isFinite(Number(atm.sunIntensity))) amb.intensidadSol = clamp(Number(atm.sunIntensity), 0, 2.5);
   if (Number.isFinite(Number(atm.clouds))) amb.nubes = clamp(Number(atm.clouds), 0, 1);
@@ -2186,7 +2191,7 @@ function checkDirectSunlightOnCenter(E, esc, escena) {
 
 // --- Esquema JSON autodescriptivo para agentes IA ---
 const TIPOS_BP = [
-  'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel', 'lighthouse', 'boat', 'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
+  'stone_arch', 'fountain', 'portal', 'shrine', 'waterfall', 'windmill', 'waterwheel', 'lighthouse', 'boat', 'stained_glass', 'totem', 'house', 'village_cluster', 'ruin', 'watchtower', 'gate', 'guardian_statue',
   'stone_circle', 'campfire', 'chest', 'tree', 'forest', 'garden', 'flower_meadow', 'outcrop', 'structure', 'lake', 'cave', 'dungeon', 'bridge', 'crystals', 'lava_vent', 'wildlife', 'asset', 'set', 'spawn'
 ];
 const NATIVOS_JUEGO = new Set(['trampolin', 'geiser', 'tirolina', 'potenciador', 'checkpoint', 'meta', 'moneda', 'gema', 'peligro', 'cartel', 'luz', 'antorcha', 'roca', 'rocas', 'riscos', 'trigger', 'zona', 'enemigo']);
@@ -2288,6 +2293,7 @@ export function getBlueprintSchema(E) {
           sunIntensity: { type: 'number (0..2.5)', default: 1.0 },
           ambientLight: { type: 'number (0..2.5)', default: 1.0 },
           fogDensity: { type: 'number (0..1)', default: 0.25 },
+          color: { type: 'number (0..1.5)', default: 1.0, description: 'Color del mundo entero: 0 = blanco y negro, 0.5 = apagado y triste, 1 = normal, 1.3 = vivo, de cuento.' },
           clouds: { type: 'number (0..1)', default: 0.42 },
           weather: { type: 'enum', values: ['clear', 'rain', 'storm', 'snow', 'dust', 'ash', 'fireflies'], default: 'clear' },
           weatherIntensity: { type: 'number (0..1)', description: 'Intensidad de la lluvia, nieve, polvo…' },
@@ -2600,11 +2606,12 @@ export function crearWorldAPI(ctx) {
     if ((forceAll || atm.sunAzimuth != null) && typeof escena.setAcimutSol === 'function') {
       escena.setAcimutSol(amb.acimutSol, { persistir: false });
     }
-    if ((forceAll || atm.exposure != null || atm.ambientLight != null || atm.sunIntensity != null) && typeof escena.setIluminacion === 'function') {
+    if ((forceAll || atm.exposure != null || atm.ambientLight != null || atm.sunIntensity != null || atm.color != null) && typeof escena.setIluminacion === 'function') {
       escena.setIluminacion({
         exposicion: amb.exposicion,
         intensidadAmbiente: amb.intensidadAmbiente,
-        intensidadSol: amb.intensidadSol
+        intensidadSol: amb.intensidadSol,
+        color: amb.color == null ? 1 : amb.color
       }, { persistir: false });
     }
     if ((forceAll || atm.timeOfDay != null || skyPreset) && typeof escena.setHora === 'function') {
@@ -2644,6 +2651,7 @@ export function crearWorldAPI(ctx) {
         fogDensity: round2(amb.niebla),
         clouds: round2(amb.nubes == null ? 0.42 : amb.nubes),
         weather: amb.clima || 'despejado',
+        ...(amb.color != null && amb.color !== 1 ? { color: round2(amb.color) } : {}),
         ...(amb.climaRealista ? { realisticWeather: true } : {})
       },
       terrain: {
@@ -2857,6 +2865,7 @@ export function crearWorldAPI(ctx) {
         esc.ambiente.exposicion = 1.0;
         esc.ambiente.intensidadSol = 1.0;
         esc.ambiente.intensidadAmbiente = 1.0;
+        delete esc.ambiente.color;
 
         const buildWarnings = clavesDesconocidas(bp), zonasConjuntos = [];
         const nivelBp = bp.water && typeof bp.water === 'object' && bp.water.level != null ? Number(bp.water.level) : NaN;
