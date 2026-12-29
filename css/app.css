@@ -70,6 +70,8 @@ code { background: #0f1319; padding: 1px 4px; border-radius: 4px; }
 .item { display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--borde); border-radius: 8px; padding: 6px 8px; }
 .item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .t small { display: block; color: var(--tenue); }
+.coleccion .item img { width: 72px; height: 72px; border-radius: 6px; flex: none; }
+#mod-colecciones h3 { margin: 10px 0 6px; font-size: 1em; }
 .item.sel { border-color: var(--acento); }
 .item button { padding: 4px 8px; }
 .aviso { background: #2b2414; border: 1px solid #6b5420; border-radius: 8px; padding: 8px; color: #f0d9a0; font-size: 12.5px; margin: 8px 0; }

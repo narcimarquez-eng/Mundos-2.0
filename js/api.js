@@ -2,6 +2,7 @@
 // desde scripts, consolas, integraciones de juegos o herramientas externas.
 import { PRESETS_EZ_TREE, crearArbolEzGroup } from './arboles-ez.js';
 import { PRESETS_PROC_TREE, crearArbolProcGroup, listarCatalogoProcThreeTree } from './arboles-procthree.js';
+import { COLECCIONES } from './colecciones.js';
 import { materialXZ } from './world-medicion.js';
 import { crearWorldAPI } from './world-api.js';
 import { asentarSiCambia, taparTodo } from './pueblo-terreno.js';
@@ -49,6 +50,7 @@ export function obtenerCapacidades(E) {
     opcionesPueblo: E.OPCIONES_PUEBLO || {},
     vegetacionAuto: E.VEGETACION_AUTO || {},
     terrenoNatural: E.TERRENO_NATURAL || {},
+    colecciones: COLECCIONES.map(c => ({ id: c.id, nombre: c.nombre, modelos: c.modelos.map(m => ({ id: m.id, nombre: m.nombre, ruta: m.ruta, alto: m.alto })) })),
     praderaAuto: ['hierba', 'flores', 'hierbaAlta', 'juncos', 'trigo', 'bambu'],
     interaccionesModoPrueba: [
       'puerta_monumental (abrir/cerrar con [E])',

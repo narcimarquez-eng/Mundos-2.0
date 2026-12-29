@@ -8,6 +8,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { prepararFarol, focoDeFarol, crearHalos } from './farolas.js';
+import { ASSETS_COLECCION, modeloDeColeccion } from './colecciones.js';
 import { anexarSencilla, sombraSencilla } from './pieza-sencilla.js';
 
 export const POLYHAVEN_API_BASE = 'https://api.polyhaven.com';
@@ -294,7 +295,7 @@ export function normalizeAsset(object3D, options = {}) {
     pivot.scale.setScalar(scaleFactor);
     pivot.position.set(
       -center.x * scaleFactor,
-      -rawBox.min.y * scaleFactor,
+      -(rawBox.min.y + (Number(opts.hunde) || 0)) * scaleFactor, // hunde: metros del modelo que van bajo tierra
       -center.z * scaleFactor
     );
     root.add(pivot);
@@ -396,6 +397,9 @@ export class AssetRegistry {
 
     for (const item of CURATED_CC0_CATALOG) {
       this.entries.set(item.id, Object.assign({}, item));
+    }
+    for (const m of ASSETS_COLECCION) { // js/colecciones.js
+      this.registerAsset(m.id, { name: m.nombre, source: 'local', url: m.ruta, targetHeight: m.alto, tags: m.tags, thumbnail: (globalThis.MUNDOS_BASE || '') + m.mini, license: m.coleccion });
     }
   }
 
@@ -719,7 +723,7 @@ export class AssetRegistry {
         } else {
           const url = descriptor.url;
           if (!url) return null;
-          gltf = await this._getBaseLoader().loadAsync(url);
+          gltf = await this._getBaseLoader().loadAsync(/^glb\//.test(url) ? (globalThis.MUNDOS_BASE || '') + url : url);
         }
 
         if (!gltf || !gltf.scene) return null;
@@ -729,8 +733,9 @@ export class AssetRegistry {
         gltf.scene.traverse(n => { if (n.isMesh && Number.isInteger(n.geometry.userData.sombra) && !n.geometry.userData.nCompleta) conSombra.push(n.geometry); });
         for (const g of new Set(conSombra)) anexarSencilla(g, (await gltf.parser.getDependency('accessor', g.userData.sombra)).array);
 
+        const col = modeloDeColeccion(descriptor.url);
         const normalized = normalizeAsset(gltf.scene, {
-          targetHeight,
+          targetHeight, hunde: col && col.hunde,
           castShadow: options.castShadow !== false,
           receiveShadow: options.receiveShadow !== false,
           envMapIntensity,
@@ -738,7 +743,7 @@ export class AssetRegistry {
         });
         const parts = extractInstancedParts(normalized);
         const size = normalized.userData.normalizedSize || { x: 1, y: 1, z: 1 };
-        const radius = normalized.userData.normalizedRadius || 0.75;
+        const radius = (col && col.radio * (targetHeight > 0 ? targetHeight / col.alto : 1)) || normalized.userData.normalizedRadius || 0.75;
 
         return {
           cacheKey,
