@@ -67,6 +67,7 @@ import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { partirEnLosetas, medirLosetas } from './losetas-terreno.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
 import { escalaPagina } from './escala-pagina.js';
+import { nombrar } from './diagnostico-grafico.js';
 import { muroDe, verticesDe, esFortaleza } from './pueblo-defensas.js';
 import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
@@ -3024,7 +3025,8 @@ export class Escena3D {
       activo: f.post,
       bloom: f.bloom,
       ssao: f.ssao,
-      vignette: f.post && perf.vignette
+      vignette: f.post && perf.vignette,
+      directo: this.o.efectos === false // sin búferes de efectos
     });
     this.post.colores = this.colores;
     this.post.actualizarAtmosfera(this._dia, this._ocaso, this._calidezTarde, this._mediodia);
@@ -3039,6 +3041,8 @@ export class Escena3D {
     let tFase = performance.now();
     const fase = n => { const t = performance.now(); tiempos[n] = Math.round(t - tFase); tFase = t; if (this.o.alFasePreparar) this.o.alFasePreparar(n); };
     const ceder = () => new Promise(r => setTimeout(r, 0));
+    const testigo = this.o.testigo || null; // js/diagnostico-grafico.js: vigila la carga paso a paso
+    if (testigo) testigo('completar pueblos, hierba y animales');
     camara.updateMatrixWorld();
     this.actualizar(0.05, camara);
     this._montesAlDia(camara);
@@ -3080,17 +3084,30 @@ export class Escena3D {
     this.scene.traverse(o => { if (o.isMesh && !o.visible && (o.renderOrder <= -500 || o === this.cielo) && o.material) cielos.push([o, o.material]); });
     let listos;
     for (const [o] of cielos) o.material = null;
-    try { listos = r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); for (const [o, m] of cielos) o.material = m; }
+    try { listos = testigo ? this._compilarUnoAUno(camara, testigo) : r.compileAsync(this.scene, camara); } finally { r.setRenderTarget(antes); for (const [o, m] of cielos) o.material = m; }
     await Promise.race([listos, new Promise(res => setTimeout(res, maximo))]);
     if (bufferAgua) bufferAgua.dispose();
     fase('programas');
 
-    await cola.subir(r, ceder);
+    await cola.subir(r, ceder, testigo);
     fase('texturas');
-    this._calentar(camara);
+    if (testigo) testigo('calentar');
+    if (this.o.calentar !== false) this._calentar(camara);
     fase('sombras');
+    if (testigo) testigo('acabar la carga');
     if (conAgua) { w._mostrarClasicos(new Set(w.activos)); w._clasicas = false; }
     if (retirarHierba) retirarHierba();
+  }
+  // Con testigo: un material cada vez, para saber cuál falla
+  _compilarUnoAUno(camara, testigo) {
+    const vistos = new Set(), objetos = [];
+    this.scene.traverse(o => { if (o.material && !o.isLight) objetos.push(o); });
+    for (const o of objetos) {
+      const m = [].concat(o.material)[0], clave = [m.uuid, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, !!o.receiveShadow].join();
+      if (vistos.has(clave)) continue; vistos.add(clave);
+      const hijos = o.children; o.children = [];
+      try { testigo('programa ' + nombrar(o, m)); this.renderer.compile(o, camara, this.scene); } finally { o.children = hijos; }
+    }
   }
   // Espera a que terminen de llegar las piezas que se cargan aparte (casas y farolas de los pueblos, modelos) y a que
   // la hierba esté sembrada alrededor

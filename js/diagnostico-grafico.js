@@ -3,9 +3,10 @@
 // segundos: nada (por si se cae de lo que hizo la carga), la pantalla vacía, el cielo, el suelo, el resto por grupos y, al
 // final, las sombras, el agua realista y los efectos. En cada fotograma espera a que la gráfica acabe: si se cae, el
 // último paso es el culpable.
-//   const prueba = new PruebaGrafica(mundo, { alPaso({ n, total, grupo }), alAcabar(texto) });
+//   const prueba = new PruebaGrafica(mundo, { alPaso({ n, total, grupo }), alAcabar(texto, aguanta, grafica) });
 //   mundo.alFotograma(() => prueba.actualizar());   y, en crearMundo({ alPerderGraficos }), prueba.perdido()
-// Ejemplo: apps/cronicas (?prueba-grafica).
+// Si se cae antes, durante la carga, TestigoGrafico dice en qué paso: programa, textura o dibujo.
+// Ejemplo de las dos: apps/cronicas (?prueba-grafica, js/prueba-grafica.js).
 
 // Nombre de la gráfica. Hay que pedirlo antes de perderla
 export function nombreGrafica(renderer) {
@@ -21,6 +22,71 @@ function triangulosDe(g, o) {
 }
 const millones = t => (t / 1e6).toFixed(2).replace('.', ',') + ' M';
 
+// ¿Sigue viva la gráfica? Pinta un punto de un color distinto cada vez y lo lee: obliga a acabar todo lo pedido antes y,
+// si se ha caído, lo que vuelve no es ese color (el navegador puede tardar en decir que el contexto se ha perdido)
+export class Latido {
+  constructor(renderer) { this.renderer = renderer; this.gl = renderer.getContext(); this.n = 0; this.p = new Uint8Array(4); this.programas = 0; }
+  vivo() {
+    const gl = this.gl;
+    if (!gl.readPixels) return true;
+    if (gl.isContextLost()) return false;
+    // los programas se compilan aparte: preguntar por ellos espera a que terminen
+    const lista = (this.renderer.info && this.renderer.info.programs) || [];
+    if (lista.length < this.programas) this.programas = 0;
+    for (; this.programas < lista.length; this.programas++) gl.getProgramParameter(lista[this.programas].program, gl.LINK_STATUS);
+    const dib = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING), lee = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    if (!this.fb) {
+      const antes = gl.getParameter(gl.RENDERBUFFER_BINDING), rb = gl.createRenderbuffer(); this.fb = gl.createFramebuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1); gl.bindRenderbuffer(gl.RENDERBUFFER, antes);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    const v = 1 + this.n++ % 250, corte = gl.isEnabled(gl.SCISSOR_TEST), mascara = gl.getParameter(gl.COLOR_WRITEMASK);
+    if (corte) gl.disable(gl.SCISSOR_TEST);
+    gl.colorMask(true, true, true, true);
+    gl.clearBufferfv(gl.COLOR, 0, [v / 255, 0, 0, 1]);
+    this.p[0] = 0; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.p);
+    if (corte) gl.enable(gl.SCISSOR_TEST);
+    if (mascara) gl.colorMask(...mascara);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dib); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, lee);
+    return this.p[0] === v;
+  }
+}
+
+// Vigila la carga del mundo paso a paso. Se crea nada más crear el mundo:
+//   const testigo = new TestigoGrafico(mundo, { alCaer(donde), alPaso(nombre) });
+// Escena3D avisa de cada programa y cada textura (escena.o.testigo) y aquí se vigila cada dibujo. Va mucho más lento que una
+// carga normal. Con `fino` a false solo apunta por dónde va.
+export class TestigoGrafico {
+  constructor(mundo, { alCaer, alPaso } = {}) {
+    Object.assign(this, { alCaer, alPaso, fino: true, actual: 'montar el mapa', antes: '', caido: false, pasos: 0 });
+    this.latido = new Latido(mundo.renderer);
+    const r = mundo.renderer, original = r.renderBufferDirect, yo = this;
+    r.renderBufferDirect = function (camara, escena, geometria, material, objeto, grupo) {
+      if (yo.fino) yo.paso(`${escena ? 'dibujar' : 'sombra de'} ${nombrar(objeto, material)}`);
+      return original.call(r, camara, escena, geometria, material, objeto, grupo);
+    };
+    mundo.escena.o.testigo = n => this.paso(n);
+  }
+  // Va a empezar `nombre`: lo anterior tiene que haber acabado bien
+  paso(nombre) {
+    if (this.caido || !this.fino) return;
+    if (!this.latido.vivo()) { this.caer(); return; }
+    this.pasos++; if (nombre !== this.actual) { this.antes = this.actual; this.actual = nombre; }
+    if (this.alPaso) this.alPaso(nombre);
+  }
+  caer() {
+    if (this.caido) return;
+    this.caido = true;
+    if (this.alCaer) this.alCaer(`«${this.actual}»${this.antes ? `, después de «${this.antes}»` : ''}`);
+  }
+}
+export function nombrar(o, m) {
+  m = [].concat(m || (o && o.material) || [])[0] || {};
+  let n = ''; for (let q = o; q && !n; q = q.parent) n = q.name || '';
+  return [n, m.name || m.type].filter(Boolean).join(' · ') + (o && o.isInstancedMesh ? ' (repetida)' : '') + (o && o.isSkinnedMesh ? ' (con huesos)' : '');
+}
+
 const CARGADO = 'lo que hizo la carga', VACIA = 'la pantalla vacía', SOMBRAS = 'sombras', AGUA = 'agua realista', BLOOM = 'resplandor (bloom)', SSAO = 'oclusión (SSAO)';
 
 export class PruebaGrafica {
@@ -31,7 +97,7 @@ export class PruebaGrafica {
     this.dentro = null;        // pasos ya añadidos; null, se está contando y no se dibuja nada
     this.orden = []; this.n = 0; this.t = 0; this.tri = 0; this.antes = 0; this.ultimo = null; this.fin = false; this.fotogramas = 0;
     this._tri = this._vistos = 0;
-    this._de = new WeakMap(); this._pixel = new Uint8Array(4);
+    this._de = new WeakMap(); this._latido = new Latido(mundo.renderer);
     const r = mundo.renderer, original = r.renderBufferDirect, yo = this, info = r.info.render, E = mundo.escena;
     r.renderBufferDirect = function (camara, escena, geometria, material, objeto, grupo) {
       const g = yo.grupoDe(objeto), sombra = !escena; // en los mapas de sombra Three.js no pasa la escena
@@ -77,12 +143,7 @@ export class PruebaGrafica {
     return nombre || (o.isSkinnedMesh ? 'personajes' : (o.isInstancedMesh ? 'repetidas ' : 'sueltas ') + (m.name || m.type || ''));
   }
   // Espera a que la gráfica termine lo pedido y dice si sigue viva: así una caída se ve en su paso y no varios después
-  _viva() {
-    const gl = this.mundo.renderer.getContext();
-    if (!gl.readPixels) return true;
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this._pixel);
-    return !gl.isContextLost();
-  }
+  _viva() { return this._latido.vivo(); }
   // Cada fotograma, antes de dibujar. Cuenta tiempo de reloj: el dt de los juegos va recortado y aquí importa el de verdad
   actualizar() {
     if (this.fin) return;
@@ -99,7 +160,7 @@ export class PruebaGrafica {
     if (this._vistos > 2 && this.t >= (this.n < this.orden.length ? this.segundos : this.final)) this._siguiente();
   }
   _siguiente() {
-    if (this.n >= this.orden.length) { this._acabar(`No se ha caído: con todo a la vista aguanta ${millones(this.tri)} de triángulos.`); return; }
+    if (this.n >= this.orden.length) { this._acabar(`No se ha caído: con todo a la vista aguanta ${millones(this.tri)} de triángulos.`, true); return; }
     this.ultimo = this.orden[this.n++]; this.antes = this.tri; this.dentro.add(this.ultimo); this.t = 0; this._vistos = 0;
     this.mundo.dibujar = this.ultimo !== CARGADO;
     const extra = this.extras.find(q => q[0] === this.ultimo); if (extra) extra[1]();
@@ -111,9 +172,9 @@ export class PruebaGrafica {
     else this._acabar(`Se cayó ${this.t.toFixed(1).replace('.', ',')} s después de añadir «${this.ultimo}» (paso ${this.n} de ${this.orden.length}). Había ${millones(this.tri || this._tri)} de triángulos; antes de añadirlo, ${millones(this.antes)}.` +
       (this.n > 1 ? ` Justo antes: ${this.orden.slice(Math.max(0, this.n - 4), this.n - 1).join(', ')}.` : ''));
   }
-  _acabar(texto) {
+  _acabar(texto, ok = false) {
     if (this.fin) return;
     this.fin = true; this._restaurar();
-    if (this.alAcabar) this.alAcabar(`${texto} Gráfica: ${this.grafica}.`);
+    if (this.alAcabar) this.alAcabar(texto, ok, this.grafica);
   }
 }

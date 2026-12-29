@@ -46,11 +46,13 @@ export class ColaTexturas {
         .catch(() => null); // se sube como siempre
     }
   }
-  async subir(renderer, ceder) {
+  // testigo(nombre): se le avisa antes de cada una (js/diagnostico-grafico.js)
+  async subir(renderer, ceder, testigo) {
     let t0 = performance.now();
     for (const j of this.trabajos) {
       const m = j.mapa && await j.mapa, fuente = j.t.source, original = fuente.data, d = j.medida || { ancho: original && original.width, alto: original && original.height };
       if (m && m.width === d.ancho && m.height === d.alto) fuente.data = m;
+      if (testigo) testigo(`textura ${d.ancho}×${d.alto} ${j.t.name || String((original && original.src) || '').slice(-40)}`);
       try { renderer.initTexture(j.t); } finally { fuente.data = original; }
       if (m) m.close();
       if (j.mapa) { j.mapa = null; this.vivos--; }

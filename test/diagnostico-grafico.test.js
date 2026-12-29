@@ -19,7 +19,7 @@ test('la prueba gráfica añade el mundo por partes y dice con cuál se cayó', 
   const { PruebaGrafica, nombreGrafica } = await import('../js/diagnostico-grafico.js');
   const { m, original, pinta } = mundo(), pasos = []; let texto = '';
   assert.equal(nombreGrafica(m.renderer), 'Mali-G57');
-  const p = new PruebaGrafica(m, { segundos: 0, final: 0, alPaso: q => pasos.push(q.grupo), alAcabar: t => { texto = t; } });
+  const p = new PruebaGrafica(m, { segundos: 0, final: 0, alPaso: q => pasos.push(q.grupo), alAcabar: (t, ok, g) => { texto = t + ' ' + g; } });
   assert.deepEqual(pinta(), [], 'mientras cuenta no dibuja nada');
   for (let i = 0; i < 3; i++) { p.actualizar(); pinta(); }
   assert.deepEqual(p.orden, ['lo que hizo la carga', 'la pantalla vacía', 'cielo', 'suelo', 'nubes', 'pueblo', 'sombras', 'resplandor (bloom)']);
@@ -38,7 +38,7 @@ test('la prueba gráfica añade el mundo por partes y dice con cuál se cayó', 
 test('si la gráfica muere durante la carga, no culpa a ninguna pieza', async () => {
   const { PruebaGrafica } = await import('../js/diagnostico-grafico.js');
   const { m, pinta } = mundo(); let texto = '', muerta = false;
-  m.renderer.getContext = () => ({ getExtension: () => null, getParameter: () => 'x', readPixels() {}, isContextLost: () => muerta });
+  m.renderer.getContext = () => ({ getParameter: () => null, isContextLost: () => muerta, getExtension: () => null, bindFramebuffer() {}, createFramebuffer: () => 1, createRenderbuffer: () => 1, bindRenderbuffer() {}, renderbufferStorage() {}, framebufferRenderbuffer() {}, isEnabled: () => false, colorMask() {}, clearBufferfv(a, b, c) { this.v = Math.round(c[0] * 255); }, readPixels(x, y, w, h, f, t, p) { p[0] = this.v; } });
   const p = new PruebaGrafica(m, { alAcabar: t => { texto = t; } });
   for (let i = 0; i < 4; i++) { pinta(); p.actualizar(); }
   muerta = true; p.actualizar(); assert.match(texto, /por lo que hizo la carga/);

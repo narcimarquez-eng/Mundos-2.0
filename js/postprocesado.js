@@ -92,7 +92,7 @@ export class PipelinePostprocesado {
     this.colores = new ColoresMundo(); // Escena3D pone el suyo
     this.dibujarEscena = null; // (camara, destino) => true si ya ha dibujado la escena (agua realista)
 
-    if (!this.softwareGl) this._inicializar();
+    if (!this.softwareGl && !this.o.directo) this._inicializar();
   }
 
   _inicializar() {
