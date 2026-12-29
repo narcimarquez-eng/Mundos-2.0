@@ -34,7 +34,7 @@ export const COLECCIONES = [
     ].map(m => Object.assign(m, { ruta: `glb/valle/${m.archivo}.glb`, mini: `glb/valle/mini/${m.archivo}.webp` }))
   },
   {
-    id: 'cruce_umbral', nombre: 'El cruce de caminos: la Escalera', icono: '🌀', carpeta: 'glb/umbral/',
+    id: 'cruce_umbral', nombre: 'El cruce de caminos: la Escalera y La Cumbre', icono: '🌀', carpeta: 'glb/umbral/',
     modelos: [
       { id: 'cruce_peldanos', archivo: 'peldanos', nombre: 'Tramo de escalera de 4 m', alto: 2.63, hunde: 0.27, radio: 3.2, tags: ['stairs', 'steps', 'stone', 'ruins'] },
       { id: 'cruce_pretil', archivo: 'pretil', nombre: 'Antepecho de piedra', alto: 1.44, hunde: 0.36, radio: 2, tags: ['parapet', 'railing', 'stone', 'wall', 'ruins'] },
@@ -50,7 +50,15 @@ export const COLECCIONES = [
       { id: 'cruce_isla_1', archivo: 'isla_1', nombre: 'Isla flotante ancha', alto: 10.48, hunde: 9.72, radio: 5.9, tags: ['island', 'floating', 'rock', 'sky'] },
       { id: 'cruce_isla_2', archivo: 'isla_2', nombre: 'Isla flotante alta', alto: 15.65, hunde: 14.68, radio: 5.2, tags: ['island', 'floating', 'rock', 'sky'] },
       { id: 'cruce_peana', archivo: 'peana', nombre: 'Peana con runas', alto: 1.02, hunde: 0.3, radio: 1.2, tags: ['pedestal', 'plinth', 'runes', 'stone'] },
-      { id: 'cruce_quicio', archivo: 'quicio', nombre: 'Rocas de una grieta', alto: 6.86, hunde: 0.86, radio: 3.7, tags: ['rift', 'portal', 'rocks', 'floating', 'magic'] }
+      { id: 'cruce_quicio', archivo: 'quicio', nombre: 'Rocas de una grieta', alto: 6.86, hunde: 0.86, radio: 3.7, tags: ['rift', 'portal', 'rocks', 'floating', 'magic'] },
+      { id: 'cruce_relicario', archivo: 'relicario', nombre: 'Estante de piedra con cosas guardadas', alto: 5.17, hunde: 0.3, radio: 1.8, tags: ['shelf', 'stone', 'storage', 'relic'] },
+      { id: 'cruce_monton', archivo: 'monton', nombre: 'Montón de trastos', alto: 2.71, hunde: 0.15, radio: 2.2, tags: ['pile', 'junk', 'heap', 'treasure'] },
+      { id: 'cruce_puente', archivo: 'puente', nombre: 'Puente de piedra de 12 m', alto: 2.77, hunde: 1.49, radio: 6.2, tags: ['bridge', 'stone'] },
+      { id: 'cruce_balanza', archivo: 'balanza', nombre: 'Balanza gigante', alto: 5.8, hunde: 0.3, radio: 3.4, tags: ['scale', 'balance', 'bronze', 'puzzle'] },
+      { id: 'cruce_pesa', archivo: 'pesa', nombre: 'Pesa de bronce con runa', alto: 0.83, hunde: 0, radio: 0.3, tags: ['weight', 'bronze', 'runes', 'puzzle'] },
+      { id: 'cruce_prision', archivo: 'prision', nombre: 'Cárcel de cristal', alto: 2.89, hunde: 0.12, radio: 1.4, tags: ['crystal', 'prison', 'cage', 'dark', 'magic'] },
+      { id: 'cruce_aro_sello', archivo: 'aro_sello', nombre: 'Trozo de un aro de doce sellos', alto: 3.47, hunde: 0, radio: 5.6, tags: ['ring', 'arch', 'segment', 'runes', 'stone'] },
+      { id: 'cruce_coloso', archivo: 'coloso', nombre: 'El Guardián Colosal (animado)', alto: 9.66, hunde: 0.01, radio: 3, tags: ['colossus', 'golem', 'giant', 'boss', 'animated', 'guardian'] }
     ].map(m => Object.assign(m, { ruta: `glb/umbral/${m.archivo}.glb`, mini: `glb/umbral/mini/${m.archivo}.webp` }))
   }
 ];

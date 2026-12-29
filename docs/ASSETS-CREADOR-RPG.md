@@ -198,6 +198,19 @@ Salen en la misma lista del editor y como `asset` (`cruce_peldanos`, `cruce_port
 | `peana.glb` | Peana con runas. Para una estatua o una armadura | 988 |
 | `quicio.glb` | Rocas de una grieta. Rodean un hueco de 2,8 por 5,4 m | 1.360 |
 
+De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
+
+| Archivo | Qué es | Triángulos |
+|---|---|---|
+| `relicario.glb` | Estante de piedra con arcos y cosas guardadas. 3,5 m de ancho y 5 de alto | 3.800 |
+| `monton.glb` | Montón de trastos: ruedas, tarros, cascos. Unos 4 m | 5.200 |
+| `puente.glb` | Puente de piedra de 6 por 12 m; el piso, en Y = 0 | 3.000 |
+| `balanza.glb` | Balanza de bronce de 5,8 m, con sus dos platos | 7.528 |
+| `pesa.glb` | Pesa de bronce con runa. 0,8 m | 900 |
+| `prision.glb` | Cárcel de cristal oscuro, con sitio para una persona | 796 |
+| `aro_sello.glb` | Un doceavo de un aro de 21 m de radio | 1.500 |
+| `coloso.glb` | El Guardián Colosal, 9,6 m, con esqueleto y doce animaciones: `Idle`, `Walk`, `Duerme`, `Despierta`, `Attack`, `SpecialSkill`, `Llama`, `Guarda`, `Rodilla`, `Hit`, `Death` y `Rendido` | 16.988 |
+
 ## Casas GLB del pueblo (glb/pueblo)
 
 `tools/preparar-casas-glb.mjs` los genera a partir de los originales de `tools/datos/casas-origen/`

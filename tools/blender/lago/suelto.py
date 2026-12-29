@@ -6,7 +6,7 @@ from taller import *
 ENTRA, TEX, SALE = sys.argv[1:4]; limpiar(); TROZOS = []
 for e in ENTRA.split("+"):
     e, *en = e.split(","); en = [float(c) for c in en] + [0] * 4; ya = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.abspath(e))
-    t = next(x for x in bpy.data.objects if x.type == 'MESH' and x not in ya)
+    t = max((x for x in bpy.data.objects if x.type == 'MESH' and x not in ya), key=lambda x: len(x.data.vertices))
     if len(TROZOS): t.matrix_world = Matrix.Translation((en[0], -en[2], en[1])) @ Matrix.Rotation(math.radians(en[3]), 4, 'Y') @ t.matrix_world
     TROZOS.append(t)
 o = TROZOS[0]
@@ -15,10 +15,10 @@ if len(TROZOS) > 1:
     for t in TROZOS: t.select_set(True)
     bpy.ops.object.join()
 VIDRIO = tuple(float(c) for c in sys.argv[4].split(",")) if len(sys.argv) > 4 else (1.0, .45, .06); IMG = {}
-COLOR = {"cristal_umbra": ((.06, .02, .16), .12, .3), "plomo": ((.05, .053, .06), .5, .8), "bronce": ((.30, .16, .05), .36, .85), "hierro": ((.02, .02, .022), .5, .7), "soga": ((.11, .06, .025), .9, 0), "corcho": ((.15, .065, .022), .9, 0), "espejo": ((.86, .90, .95), .05, 1), "nenufar": ((.016, .06, .007), .35, 0), "petalo": ((.70, .27, .42), .6, 0), "polen": ((.89, .34, .007), .8, 0), "lente": ((.9, .8, .55), .05, 0), "runa": ((.022, .013, .033), .5, 0), "luz_torre": ((.13, .13, .16), .15, 0), "mOscuro": ((.003, .003, .004), .9, 0), "sopa": ((.17, .04, .005), .2, 0), "brasa": ((.05, .005, .001), .9, 0)}
-BRILLO = {"cristal_umbra": ((.13, .02, .65, 1), .35), "lente": ((1, .7, .22, 1), .4), "runa": ((.39, .095, 1, 1), 1.5), "luz_torre": ((1, .64, .21, 1), 1.2), "brasa": ((1, .095, .007, 1), 2.0)}
+COLOR = {"papel": ((.62, .50, .32), .9, 0), "corazon": ((.55, .22, .03), .4, 0), "cristal_umbra": ((.06, .02, .16), .12, .3), "plomo": ((.05, .053, .06), .5, .8), "bronce": ((.30, .16, .05), .36, .85), "hierro": ((.02, .02, .022), .5, .7), "soga": ((.11, .06, .025), .9, 0), "corcho": ((.15, .065, .022), .9, 0), "espejo": ((.86, .90, .95), .05, 1), "nenufar": ((.016, .06, .007), .35, 0), "petalo": ((.70, .27, .42), .6, 0), "polen": ((.89, .34, .007), .8, 0), "lente": ((.9, .8, .55), .05, 0), "runa": ((.022, .013, .033), .5, 0), "luz_torre": ((.13, .13, .16), .15, 0), "mOscuro": ((.003, .003, .004), .9, 0), "sopa": ((.17, .04, .005), .2, 0), "brasa": ((.05, .005, .001), .9, 0)}
+BRILLO = {"corazon": ((1, .5, .11, 1), 1.6), "cristal_umbra": ((.13, .02, .65, 1), .35), "lente": ((1, .7, .22, 1), .4), "runa": ((.39, .095, 1, 1), 1.5), "luz_torre": ((1, .64, .21, 1), 1.2), "brasa": ((1, .095, .007, 1), 2.0)}
 VASO = {"ambar": (.70, .18, .006), "verde": (.01, .15, .022), "azul": (.005, .028, .34), "violeta": (.095, .013, .27), "rojo": (.45, .005, .003)}
-FOTO = {"sillar_viejo": ("revoco", (.36, .34, .37), .9), "pena_umbral": ("roca", (.62, .50, .74), .5), "madera": ("madera", (.62, .46, .34), 1.0), "talla": ("revoco", (.56, .54, .49), .45), "sillar": ("revoco", (.50, .48, .45), .55), "revoco": ("revoco", (.80, .74, .63), .5), "carbon": ("corteza", (.36, .30, .27), 1.0), "piedra": ("piedra", (.80, .79, .80), .5), "trim": ("piedra", (.95, .93, .90), .5), "pizarra": ("pizarra", (.66, .70, .78), .38)}
+FOTO = {"coloso": ("roca", (.62, .59, .60), .9), "coloso_claro": ("roca", (.86, .82, .76), .9), "sillar_viejo": ("revoco", (.36, .34, .37), .9), "pena_umbral": ("roca", (.62, .50, .74), .5), "madera": ("madera", (.62, .46, .34), 1.0), "talla": ("revoco", (.56, .54, .49), .45), "sillar": ("revoco", (.50, .48, .45), .55), "revoco": ("revoco", (.80, .74, .63), .5), "carbon": ("corteza", (.36, .30, .27), 1.0), "piedra": ("piedra", (.80, .79, .80), .5), "trim": ("piedra", (.95, .93, .90), .5), "pizarra": ("pizarra", (.66, .70, .78), .38)}
 def imagen(f, datos=False, lado=512):
     if f not in IMG:
         i = bpy.data.images.load(os.path.abspath(os.path.join(TEX, f))); i.scale(lado, lado); i.pack(); IMG[f] = i
@@ -39,8 +39,11 @@ for m in o.data.materials:
     else:
         c, r_, me = COLOR[n]; b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = r_; b.inputs['Metallic'].default_value = me
         if n in BRILLO: b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = BRILLO[n]
-a = o.data.color_attributes[0]; o.data.color_attributes.active_color = a
-for c in a.data: c.color = (*c.color[:3], 1)
+if o.data.color_attributes:
+    a = o.data.color_attributes[0]; o.data.color_attributes.active_color = a
+    for c in a.data: c.color = (*c.color[:3], 1)
 activar(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=os.path.abspath(SALE), export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_image_format='AUTO', export_jpeg_quality=85, export_animations=False)
+H = next((x for x in bpy.data.objects if x.type == 'ARMATURE'), None)   # con esqueleto: se llevan también sus animaciones
+if H: H.select_set(True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(SALE), export_format='GLB', use_selection=True, export_yup=True, export_vertex_color='ACTIVE', export_image_format='AUTO', export_jpeg_quality=85, export_animations=bool(H), export_animation_mode='ACTIONS')
 print(os.path.basename(SALE), os.path.getsize(SALE) // 1024, "KB", [m.name for m in o.data.materials])
