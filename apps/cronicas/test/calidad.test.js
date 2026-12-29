@@ -5,7 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const cargar = () => import(pathToFileURL(path.join(__dirname, '..', 'js', 'calidad.js')).href);
-const almacen = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+const almacen = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
 
 test('Automática: Baja en táctil, Media en escritorio; un nivel explícito se respeta', async () => {
   const C = await cargar();
@@ -93,4 +93,34 @@ test('el texto de carga reparte el tiempo por etapas', async () => {
   assert.strictEqual(C.textoCarga(null), '');
   assert.strictEqual(C.textoCarga({ codigo: 1200, mundo: 9000 }), '');
   assert.strictEqual(C.textoCarga({ codigo: 1200, mundo: 9000, titulo: 12500 }), 'Carga: 12,5 s (programa 1,2 · mundo 7,8 · gráficos y personajes 3,5)');
+});
+
+test('texturas: enteras en un ordenador, más pequeñas en móviles y en Baja', async () => {
+  const C = await cargar();
+  assert.strictEqual(C.texturasDe('media'), 0);
+  assert.strictEqual(C.texturasDe('alta', { tactil: true }), 0, 'una tableta en Alta las conserva');
+  assert.strictEqual(C.texturasDe('media', { tactil: true }), 1024);
+  assert.strictEqual(C.texturasDe('media', { tactil: true, movil: true }), 512);
+  assert.strictEqual(C.texturasDe('alta', { tactil: true, movil: true }), 1024);
+  assert.strictEqual(C.texturasDe('baja'), 512);
+  assert.strictEqual(C.texturasDe('alta', { ligero: true }), 512);
+  assert.strictEqual(C.esMovil(true, { width: 393, height: 851 }), true);
+  assert.strictEqual(C.esMovil(true, { width: 1163, height: 800 }), false);
+  assert.strictEqual(C.esMovil(false, { width: 393, height: 851 }), false);
+});
+
+test('si el dispositivo retira la gráfica: primero texturas ligeras, luego Baja y luego parar', async () => {
+  const C = await cargar(), a = almacen();
+  C.guardarPreferencia('alta', a);
+  assert.strictEqual(C.apuntarPerdida(true, a, 1000), 'repetir');
+  assert.strictEqual(C.leerLigero(a), false, 'en segundo plano no es culpa de la memoria');
+  assert.strictEqual(C.apuntarPerdida(false, a, 2000), 'ligero');
+  assert.strictEqual(C.leerLigero(a), true); assert.strictEqual(C.leerPreferencia(a), 'alta');
+  assert.strictEqual(C.apuntarPerdida(false, a, 3000), 'baja');
+  assert.strictEqual(C.leerPreferencia(a), 'baja');
+  assert.strictEqual(C.apuntarPerdida(false, a, 4000), 'parar');
+  C.olvidarPerdidas(a);
+  assert.strictEqual(C.leerLigero(a), false); assert.strictEqual(C.apuntarPerdida(false, a, 5000), 'ligero');
+  for (const q of ['repetir', 'ligero', 'baja', 'parar']) assert.ok(C.TEXTO_PERDIDA[q]);
+  assert.strictEqual(C.apuntarPerdida(false, { getItem() { return null; }, setItem() { throw new Error('lleno'); } }), 'parar', 'sin almacenamiento no se entra en un bucle');
 });

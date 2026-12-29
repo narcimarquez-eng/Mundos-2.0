@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Escena3D } from './escena-3d.js';
 import { crearMundoAPI } from './api.js';
+import { limitarTexturas, soltarGraficos, graficosSoltados } from './memoria-grafica.js';
 import { calidadDispositivo } from './calidad-dispositivo.js';
 
 export const VERSION_RUNTIME = '1.0.0';
@@ -32,6 +33,8 @@ export async function crearMundo(opciones) {
     arbolesRealistas: true,
     orbita: false,           // crea unos OrbitControls (desactivados si la app controla la cámara)
     fov: 60,
+    texturas: 0,             // tamaño máximo de las fotos que se repiten, para gastar menos memoria (js/memoria-grafica.js); 0, sin límite
+    alPerderGraficos: null,  // ({ oculta }) el dispositivo ha retirado la gráfica: guarda y recarga la página. Sin ella, recarga el motor
     alAviso: null,           // (texto) avisos del motor
     alCargarModelos: null    // (n) modelos .glb pendientes de cargar
   }, opciones || {});
@@ -46,6 +49,7 @@ export async function crearMundo(opciones) {
   const E = window.Escenario, A = window.Almacen;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
+  limitarTexturas(renderer, o.texturas);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, o.calidad === 'alta' ? 2 : 1.5));
   renderer.shadowMap.enabled = o.calidad !== 'baja';
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -126,6 +130,27 @@ export async function crearMundo(opciones) {
   }
   raf = requestAnimationFrame(bucle);
 
+  // El dispositivo retira la gráfica (falta de memoria, o la página lleva un rato en segundo plano): ya no se puede dibujar
+  let tOculta = document.hidden ? performance.now() : -1e9;
+  const alCambiarVista = () => { tOculta = performance.now(); };
+  const alPerder = () => {
+    if (graficosSoltados(renderer)) return;
+    parar();
+    const oculta = document.hidden || performance.now() - tOculta < 4000;
+    console.warn('[runtime] El dispositivo ha retirado la gráfica' + (oculta ? ' en segundo plano' : ': memoria agotada'));
+    if (o.alPerderGraficos) { o.alPerderGraficos({ oculta }); return; }
+    // sin nadie que lo atienda: se recarga, salvo que acabe de pasar (no entrar en un bucle)
+    let ultima = 0; try { ultima = +sessionStorage.getItem('mundos.graficos') || 0; sessionStorage.setItem('mundos.graficos', Date.now()); } catch (e) { return; }
+    if (Date.now() - ultima > 60000) setTimeout(() => location.reload(), 600);
+  };
+  // Al irse a otra página se devuelve la memoria enseguida; si se vuelve con «atrás», hay que empezar de nuevo
+  const alIrse = () => { parar(); soltarGraficos(renderer); };
+  const alVolver = ev => { if (ev.persisted) location.reload(); };
+  function parar() { vivo = false; cancelAnimationFrame(raf); }
+  renderer.domElement.addEventListener('webglcontextlost', alPerder);
+  document.addEventListener('visibilitychange', alCambiarVista);
+  addEventListener('pagehide', alIrse); addEventListener('pageshow', alVolver);
+
   const mundo = {
     version: VERSION_RUNTIME,
     THREE, E, renderer, scene, camara, orbita, escena,
@@ -169,13 +194,18 @@ export async function crearMundo(opciones) {
     // Registra la lógica de la aplicación; se llama cada fotograma con dt (s). Devuelve la función para quitarla.
     alFotograma(fn) { suscriptores.add(fn); return () => suscriptores.delete(fn); },
 
+    // Deja de dibujar y devuelve la memoria de la gráfica: llámalo antes de recargar la página
+    soltarGraficos() { parar(); soltarGraficos(renderer); },
+
     destruir() {
-      vivo = false;
-      cancelAnimationFrame(raf);
+      parar();
+      document.removeEventListener('visibilitychange', alCambiarVista);
+      removeEventListener('pagehide', alIrse); removeEventListener('pageshow', alVolver);
       suscriptores.clear();
       observador.disconnect();
       if (orbita) orbita.dispose();
       renderer.dispose();
+      soltarGraficos(renderer);
       renderer.domElement.remove();
     }
   };

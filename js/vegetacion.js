@@ -5,6 +5,8 @@
 //   lejos  → un impostor: una tarjeta que mira a la cámara con la foto del árbol hecha desde 8 ángulos
 // Cada 0,1 s se reparte cada árbol en su nivel y se descartan los que quedan fuera de la vista.
 import * as THREE from 'three';
+import { ColaTexturas } from './subir-texturas.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { generarEspecieEzTreeAsync } from './arboles-ez.js';
 import { generarEspecieProcTreeAsync } from './arboles-procthree.js';
 const rutaMundos = r => (typeof r === 'string' && r && !/^([a-z][a-z0-9+.-]*:|\/)/i.test(r) ? (globalThis.MUNDOS_BASE || '') : '') + r; // MUNDOS_BASE: carpeta de esta copia (p. ej. 'vendor/mundos/')
@@ -357,6 +359,10 @@ export class Vegetacion {
         cerca: [[geos.tronco, matTronco], [geos.copa, matCopa]],
         medio: [[geos.tronco_medio || geos.tronco, matTronco], [geos.copa_medio || geos.copa, matCopa]]
       };
+      // sus fotos se suben aquí, al hacerle la suya: descomprimidas antes y con el límite de memoria que haya
+      const fotos = new Set();
+      for (const m of [matTronco, matCopa]) for (const k in m) if (m[k] && m[k].isTexture) fotos.add(m[k]);
+      await new ColaTexturas(fotos, this.o.renderer).subir(this.o.renderer, () => new Promise(r => setTimeout(r, 0)));
       esp.impostor = this._fotografiar(esp);
       this.sucio = true;
       if (this.o.alCambiar) this.o.alCambiar();
@@ -372,7 +378,10 @@ export class Vegetacion {
     const r = this.o.renderer;
     const W = esp.ancho * 1.04, H = 1.02;
     const fh = this.d.frame, fw = Math.max(32, Math.round(fh * W / H));
-    const rt = new THREE.WebGLRenderTarget(fw * FRAMES, fh, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    // La foto se hace con bordes suavizados (samples) y se pasa a una textura normal: el búfer de hacerla, con unos
+    // 30 MB, se devuelve al acabar
+    const rt = new THREE.WebGLRenderTarget(fw * FRAMES, fh, { type: THREE.HalfFloatType, samples: 4, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const foto = new THREE.WebGLRenderTarget(fw * FRAMES, fh, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     const escena = new THREE.Scene();
     // materiales opacos para la foto (con alphaToCoverage la transparencia de las hojas acabaría en la textura)
     for (const [g, m] of esp.cerca) { const mf = m.clone(); mf.alphaToCoverage = false; mf.onBeforeCompile = m.onBeforeCompile; mf.customProgramCacheKey = () => m.customProgramCacheKey() + 'foto'; escena.add(new THREE.Mesh(g, mf)); }
@@ -393,19 +402,26 @@ export class Vegetacion {
       r.setRenderTarget(rt);
       r.render(escena, cam);
     }
-    rt.scissorTest = false;
+    if (!this._copia) {
+      this._copia = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, blending: THREE.NoBlending, depthTest: false, depthWrite: false, toneMapped: false,
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+        fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main() { gl_FragColor = texture2D( t, vUv ); }' }));
+    }
+    this._copia.material.uniforms.t.value = rt.texture;
+    r.setRenderTarget(foto); this._copia.render(r);
+    this._copia.material.uniforms.t.value = null; rt.dispose();
     this.ambienteFrio.value = antes.desat;
     r.setRenderTarget(antes.rt); r.setClearColor(antes.color, antes.alfa); r.autoClear = antes.auto; r.shadowMap.enabled = antes.sombras;
     const mat = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMapa: { value: null }, uF: { value: FRAMES }, uW: { value: W }, uH: { value: H }, uBorde: { value: null }, uSol: { value: null } }]),
       vertexShader: VERT_IMPOSTOR, fragmentShader: FRAG_IMPOSTOR, fog: true
     });
-    mat.uniforms.uMapa.value = rt.texture;
+    mat.uniforms.uMapa.value = foto.texture;
     mat.uniforms.uLuz = this.luz; mat.uniforms.uBorde = this.borde; mat.uniforms.uSol = this.sol;
     mat.uniforms.uDesatFrio = this.ambienteFrio;
     mat.userData.sinSSAO = true;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-    return { mat, geo, rt };
+    return { mat, geo, rt: foto };
   }
 
   // --- Registro de árboles. arboles: [{ e: especie, x, y, z, alto (m, 0 = el del modelo), rot (rad), tinte,

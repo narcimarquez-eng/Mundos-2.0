@@ -3074,7 +3074,7 @@ export class Escena3D {
         if (m.uniforms) for (const k in m.uniforms) { const t = m.uniforms[k] && m.uniforms[k].value; if (t && t.isTexture) texturas.add(t); }
       }
     });
-    const cola = new ColaTexturas(texturas); // las fotos se van descomprimiendo mientras se compila
+    const cola = new ColaTexturas(texturas, r); // las fotos se van descomprimiendo mientras se compila
     // compile() también compila lo oculto: los otros cielos no van a salir, se dejan fuera
     this.scene.traverse(o => { if (o.isMesh && !o.visible && (o.renderOrder <= -500 || o === this.cielo) && o.material) cielos.push([o, o.material]); });
     let listos;

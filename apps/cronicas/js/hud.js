@@ -100,7 +100,7 @@ export class HUD {
   // lugar: el mapa al que se llega, en vez del lema
   mostrarTitulo(botones, lugar) {
     const m = this.$.menu, sub = this.$.titulo.querySelector('.av-sub'); m.innerHTML = '';
-    this._lema = this._lema || sub.textContent; sub.textContent = lugar || this._lema;
+    this._lema = this._lema || sub.textContent; sub.textContent = lugar || this._lema; sub.classList.toggle('av-largo', (lugar || '').length > 60);
     for (const b of botones) {
       const x = el('button', 'av-btn' + (b.secundario ? ' av-sec' : ''), b.texto);
       x.addEventListener('click', ev => { ev.stopPropagation(); b.accion(); });

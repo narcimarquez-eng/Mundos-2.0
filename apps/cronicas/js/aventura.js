@@ -21,7 +21,7 @@ import { Companeros } from './companeros.js';
 import { PERSONAJES, leerPersonaje, guardarPersonaje } from './personajes.js';
 import { GestorEnemigos, CAMPEONES, crearFlecha } from './enemigos.js';
 import { HUD } from './hud.js';
-import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga } from './calidad.js';
+import { NIVELES, OPCIONES, resolverCalidad, calidadMedida, leerPreferencia, guardarPreferencia, requiereRecarga, aplicarCalidad, leerVerFps, guardarVerFps, textoCarga, olvidarPerdidas, leerLigero } from './calidad.js';
 import { ControlesTactiles, pantallaCompleta, pantallaCompletaDisponible, enPantallaCompleta } from './tactil.js';
 import { MapaReino, marcadoresMapa } from './mapa.js';
 import { Navegacion } from '../../../js/navegacion.js';
@@ -366,6 +366,8 @@ export class ModoAventura {
   menuTitulo() {
     const botones = [];
     let llega = null; try { llega = sessionStorage.getItem('cronicas.llega'); sessionStorage.removeItem('cronicas.llega'); } catch (e) { /* sin almacenamiento */ }
+    let aviso = null; try { aviso = sessionStorage.getItem('cronicas.aviso'); sessionStorage.removeItem('cronicas.aviso'); } catch (e) { /* sin almacenamiento */ }
+    if (aviso && this.guardado) { this.hud.mostrarTitulo([{ texto: 'Seguir', accion: () => this.comenzar(false) }, { texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() }], aviso); return; }
     if (llega && this.guardado && this.guardado.lugar === llega) { this.hud.mostrarTitulo([{ texto: 'Entrar', accion: () => this.comenzar(false) }], this._mapa().titulo); return; }
     const D = DIRECTOS[this.ctx.directo];
     if (D) {
@@ -617,11 +619,11 @@ export class ModoAventura {
       return `<li data-op="${op}"${op === pref ? ' class="av-sel"' : ''}><b>${op === pref ? '✓ ' : ''}${titulo}</b><br><span>${desc}</span></li>`;
     }).join('');
     // Los datos y el botón de FPS van arriba: en un móvil en horizontal el final del panel queda fuera de la vista
-    const html = `<p class="av-datos">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>${this.fpsMedio ? ` · ${this.fpsMedio} FPS` : ''}` +
+    const html = `<p class="av-datos">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>${leerLigero() ? ' (texturas ligeras)' : ''}${this.fpsMedio ? ` · ${this.fpsMedio} FPS` : ''}` +
       `<button class="av-mini av-b-fps">${this.fpsVisible ? 'Ocultar FPS' : 'Mostrar FPS'}</button><br><small>${textoCarga(this.ctx.tiempos)}</small></p>` +
       `<ul class="av-calidad">${filas}</ul><p class="av-datos">Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).<br><button class="av-mini av-b-prueba">Hacer la prueba de rendimiento</button></p>`;
     const elegir = op => {
-      guardarPreferencia(op);
+      guardarPreferencia(op); olvidarPerdidas();
       const nuevo = resolverCalidad(op, tactil);
       if (requiereRecarga(this.nivelCalidad, nuevo) && this.ctx.recargar) {
         if (!enTitulo) this.guardar();

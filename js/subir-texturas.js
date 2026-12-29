@@ -3,6 +3,8 @@
 //   const cola = new ColaTexturas(texturas);   empieza ya a descomprimir (mientras se compilan los programas, por ejemplo)
 //   await cola.subir(renderer, ceder);
 // La textura se queda con su imagen original; el mapa de bits solo vive hasta que se sube.
+import { limiteTexturas, medidaFoto } from './memoria-grafica.js';
+
 const A_LA_VEZ = 10; // descomprimidas y sin subir: 4 MB por cada foto de 1024 × 1024
 
 const lista = t => !(t.isRenderTargetTexture || t.isVideoTexture || t.isDepthTexture || !t.version || !t.image || Array.isArray(t.image) || t.image.complete === false || !(t.image.width > 0));
@@ -14,9 +16,15 @@ export function adelantable(t, origen) {
 }
 
 export class ColaTexturas {
-  constructor(texturas) {
+  // renderer: para respetar su límite de tamaño (limitarTexturas), si lo tiene
+  constructor(texturas, renderer) {
+    const lim = renderer ? limiteTexturas(renderer) : 0;
     const puede = typeof createImageBitmap === 'function' && typeof fetch === 'function';
     this.trabajos = [...texturas].filter(lista).map(t => ({ t, src: puede ? adelantable(t, location.origin) : null, mapa: null }));
+    for (const j of this.trabajos) {
+      const im = j.t.image; j.bits = typeof ImageBitmap === 'function' && im instanceof ImageBitmap; // los .glb traen las suyas ya descomprimidas
+      if (j.src || j.bits) j.medida = medidaFoto(j.t, im.width, im.height, lim);
+    }
     // la misma foto en varias texturas se sube una sola vez: basta con descomprimirla para la primera
     const vistas = new Set();
     for (const j of this.trabajos) { const k = j.t.source.uuid + (j.t.flipY ? 'v' : ''); if (vistas.has(k)) j.src = null; vistas.add(k); }
@@ -26,18 +34,23 @@ export class ColaTexturas {
   _llenar() {
     while (this.vivos < A_LA_VEZ && this.siguiente < this.trabajos.length) {
       const j = this.trabajos[this.siguiente++];
+      if (j.bits && j.medida) {
+        this.vivos++;
+        j.mapa = createImageBitmap(j.t.image, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: j.medida.ancho, resizeHeight: j.medida.alto, resizeQuality: 'medium' }).catch(() => null);
+      }
       if (!j.src) continue;
       this.vivos++;
       j.mapa = fetch(j.src, { cache: 'force-cache' }).then(r => (r.ok ? r.blob() : Promise.reject(new Error(r.status))))
-        .then(b => createImageBitmap(b, { imageOrientation: j.t.flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+        .then(b => createImageBitmap(b, Object.assign({ imageOrientation: j.t.flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' },
+          j.medida && { resizeWidth: j.medida.ancho, resizeHeight: j.medida.alto, resizeQuality: 'medium' })))
         .catch(() => null); // se sube como siempre
     }
   }
   async subir(renderer, ceder) {
     let t0 = performance.now();
     for (const j of this.trabajos) {
-      const m = j.mapa && await j.mapa, fuente = j.t.source, original = fuente.data;
-      if (m && m.width === original.width && m.height === original.height) fuente.data = m;
+      const m = j.mapa && await j.mapa, fuente = j.t.source, original = fuente.data, d = j.medida || { ancho: original && original.width, alto: original && original.height };
+      if (m && m.width === d.ancho && m.height === d.alto) fuente.data = m;
       try { renderer.initTexture(j.t); } finally { fuente.data = original; }
       if (m) m.close();
       if (j.mapa) { j.mapa = null; this.vivos--; }

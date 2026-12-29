@@ -10,6 +10,7 @@
 //    lagos (WateryJS; el lago clásico en Baja).
 // Sin Three.js ni DOM: se puede probar con node --test.
 
+import { trasPerder } from '../../../js/memoria-grafica.js';
 import { calidadDispositivo, medidaDispositivo } from '../../../js/calidad-dispositivo.js';
 
 export const MAPA = 'apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json';
@@ -96,6 +97,37 @@ export function aplicarAguaRealista(escena, activa) {
   if (cambios && lw) { lw._firma = '#'; if (!encendidos) lw.activos = []; }
   return encendidos;
 }
+
+// Memoria: tamaño máximo de las texturas (crearMundo({ texturas })). En un móvil los mapas grandes no caben con las fotos
+// enteras y en su pantalla no se nota; 0, sin límite.
+export const CLAVE_LIGERO = 'cronicas-umbral-roto.ligero', CLAVE_PERDIDA = 'cronicas-umbral-roto.perdida';
+export function texturasDe(nivel, { tactil = false, movil = false, ligero = false } = {}) {
+  if (ligero || nivel === 'baja') return 512;
+  if (movil) return nivel === 'alta' ? 1024 : 512;
+  return tactil && nivel === 'media' ? 1024 : 0;
+}
+// Un teléfono y no una tableta, por el lado corto de su pantalla
+export const esMovil = (tactil, pantalla = globalThis.screen) => !!(tactil && pantalla && Math.min(pantalla.width, pantalla.height) <= 600);
+export function leerLigero(almacen = globalThis.localStorage) { try { return almacen.getItem(CLAVE_LIGERO) === '1'; } catch (e) { return false; } }
+// Lo que elija el jugador empieza de cero
+export function olvidarPerdidas(almacen = globalThis.localStorage) { try { almacen.removeItem(CLAVE_LIGERO); almacen.removeItem(CLAVE_PERDIDA); } catch (e) { /* sin almacenamiento */ } }
+// La gráfica se ha caído: apunta los ajustes con los que volver. Devuelve qué hacer ('repetir', 'ligero', 'baja', 'parar')
+export function apuntarPerdida(oculta, almacen = globalThis.localStorage, ahora = Date.now()) {
+  try {
+    let antes = null; try { antes = JSON.parse(almacen.getItem(CLAVE_PERDIDA)); } catch (e) { /* dañado */ }
+    const r = trasPerder(antes, ahora, oculta);
+    almacen.setItem(CLAVE_PERDIDA, JSON.stringify({ n: r.n, cuando: r.cuando }));
+    if (r.que === 'ligero' || r.que === 'baja') almacen.setItem(CLAVE_LIGERO, '1');
+    if (r.que === 'baja') guardarPreferencia('baja', almacen);
+    return r.que;
+  } catch (e) { return 'parar'; } // sin dónde apuntarlo no se sabría cuándo parar
+}
+export const TEXTO_PERDIDA = {
+  repetir: 'El móvil cerró los gráficos mientras no mirabas. Tu partida está guardada.',
+  ligero: 'El dispositivo se quedó sin memoria gráfica. Tu partida está guardada y ahora gasto menos.',
+  baja: 'Volvió a faltar memoria gráfica. Tu partida está guardada y he puesto la calidad Baja.',
+  parar: 'Este dispositivo se queda sin memoria gráfica. Tu partida está guardada: cierra otras pestañas y aplicaciones y vuelve a intentarlo.'
+};
 
 // Contador de FPS en pantalla: apagado por defecto en móviles (tapa), encendido en ordenador. Se cambia en «Calidad gráfica».
 export const CLAVE_FPS = 'cronicas-umbral-roto.fps';

@@ -2,7 +2,7 @@
 // toda la lógica del juego vive en esta carpeta (apps/cronicas/).
 import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
-import { leerPreferencia, resolverCalidad, NIVELES } from './calidad.js';
+import { leerPreferencia, resolverCalidad, NIVELES, texturasDe, esMovil, leerLigero, apuntarPerdida, TEXTO_PERDIDA } from './calidad.js';
 import { esTactil } from './tactil.js';
 import { ModoRegion } from './expedicion.js';
 import { ModoNieve } from './nieve-escena.js';
@@ -20,12 +20,28 @@ async function iniciar() {
   const tiempos = { codigo: performance.now() }; // para «Calidad gráfica»: cuánto tarda en cargar
   // Calidad gráfica elegida en el menú (o automática: la que midió rendimiento.html; si no, Baja en táctil y Media en el resto)
   const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
-  const mundo = await crearMundo({ contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base });
+  const tactil = esTactil();
+  let juego = null;
+  // El dispositivo se ha quedado sin gráfica: se guarda y se vuelve a entrar gastando menos memoria (calidad.js)
+  const alPerderGraficos = ({ oculta }) => {
+    try { if (juego && juego.estado !== 'titulo') juego.guardar(); } catch (e) { console.error(e); }
+    const que = apuntarPerdida(oculta);
+    if (que === 'parar') { fallo(TEXTO_PERDIDA.parar); return; }
+    try { sessionStorage.setItem('cronicas.aviso', TEXTO_PERDIDA[que]); } catch (e) { /* sin almacenamiento */ }
+    const volver = () => setTimeout(() => location.reload(), 700);
+    if (document.hidden) document.addEventListener('visibilitychange', volver, { once: true }); else volver();
+  };
+  const mundo = await crearMundo({
+    contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base, alPerderGraficos,
+    texturas: texturasDe(nivelCalidad, { tactil, movil: esMovil(tactil), ligero: leerLigero() })
+  });
+  // recargar soltando antes la gráfica: si no, los dos mundos comparten memoria un momento y un móvil no puede con ellos
+  const recargar = () => { mundo.soltarGraficos(); setTimeout(() => location.reload(), 250); };
   mundo.dibujar = false; // hasta el título, tras la pantalla de carga, no hay nada que ver
   // en qué mapa está la partida (regiones.js): el reino o uno de los demás
   const directo = directoDe(location.search), partida = deserializarPartida(localStorage.getItem(claveGuardado(directo))) || (directo && DIRECTOS[directo].partida());
   const lugar = (partida && partida.lugar) || 'reino';
-  const juego = new ({ reino: ModoAventura, nieve: ModoNieve, desierto: ModoDesierto, volcan: ModoVolcan, corro: ModoCorro, cantalba: ModoNatal, altaguarda: ModoNatal, calallave: ModoNatal, claraluz: ModoNatal }[lugar] || ModoRegion)({
+  juego = new ({ reino: ModoAventura, nieve: ModoNieve, desierto: ModoDesierto, volcan: ModoVolcan, corro: ModoCorro, cantalba: ModoNatal, altaguarda: ModoNatal, calallave: ModoNatal, claraluz: ModoNatal }[lugar] || ModoRegion)({
     lugar,
     escena: mundo.escena, camara: mundo.camara, renderer: mundo.renderer, orbita: null,
     getEsc: () => mundo.esc,
@@ -37,8 +53,8 @@ async function iniciar() {
     preparar: () => mundo.preparar(),
     dibujar: v => { mundo.dibujar = v; },
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)
-    recargar: () => location.reload(), // cambiar la calidad base exige recrear el mundo
-    alSalir: () => location.reload()   // volver al título = recargar la app (la partida ya está guardada)
+    recargar, // cambiar la calidad base exige recrear el mundo
+    alSalir: recargar   // volver al título = recargar la app (la partida ya está guardada)
   });
   mundo.alFotograma(dt => { if (juego.activo) juego.actualizar(dt); });
   aviso.remove();
@@ -46,8 +62,13 @@ async function iniciar() {
   window.__cronicas = { mundo, juego };   // depuración y pruebas automatizadas
 }
 
+function fallo(texto) {
+  aviso.classList.add('error'); aviso.textContent = texto;
+  const b = document.createElement('button'); b.textContent = 'Volver a intentarlo'; b.addEventListener('click', () => location.reload());
+  aviso.append(b); document.body.append(aviso);
+}
 iniciar().catch(err => {
   console.error('[Crónicas]', err);
-  aviso.classList.add('error');
-  aviso.textContent = 'No se pudo iniciar el juego: ' + (err && err.message || err);
+  const m = String(err && err.message || err);
+  fallo(/webgl context/i.test(m) ? TEXTO_PERDIDA.parar : 'No se pudo iniciar el juego: ' + m);
 });
