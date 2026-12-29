@@ -32,6 +32,26 @@ export const COLECCIONES = [
       { id: 'cruce_quemado_3', archivo: 'quemado_3', nombre: 'Tocón quemado', alto: 3.48, hunde: 0.41, radio: 0.45, tags: ['burnt', 'stump', 'charred', 'forest'] },
       { id: 'cruce_olla', archivo: 'olla', nombre: 'Olla de sopa al fuego', alto: 1.88, hunde: 0.11, radio: 0.8, tags: ['cauldron', 'pot', 'soup', 'campfire', 'cooking'] }
     ].map(m => Object.assign(m, { ruta: `glb/valle/${m.archivo}.glb`, mini: `glb/valle/mini/${m.archivo}.webp` }))
+  },
+  {
+    id: 'cruce_umbral', nombre: 'El cruce de caminos: la Escalera', icono: '🌀', carpeta: 'glb/umbral/',
+    modelos: [
+      { id: 'cruce_peldanos', archivo: 'peldanos', nombre: 'Tramo de escalera de 4 m', alto: 2.63, hunde: 0.27, radio: 3.2, tags: ['stairs', 'steps', 'stone', 'ruins'] },
+      { id: 'cruce_pretil', archivo: 'pretil', nombre: 'Antepecho de piedra', alto: 1.44, hunde: 0.36, radio: 2, tags: ['parapet', 'railing', 'stone', 'wall', 'ruins'] },
+      { id: 'cruce_muro', archivo: 'muro', nombre: 'Muro en ruinas con arco ciego', alto: 5.63, hunde: 0.4, radio: 2, tags: ['wall', 'ruins', 'arch', 'stone'] },
+      { id: 'cruce_columna', archivo: 'columna', nombre: 'Columna con capitel', alto: 7.25, hunde: 0.4, radio: 0.8, tags: ['column', 'pillar', 'ruins', 'stone'] },
+      { id: 'cruce_columna_rota', archivo: 'columna_rota', nombre: 'Columna rota', alto: 3.12, hunde: 0.4, radio: 1.6, tags: ['column', 'broken', 'ruins', 'stone'] },
+      { id: 'cruce_silla', archivo: 'silla', nombre: 'Trono de piedra', alto: 3.21, hunde: 0.11, radio: 0.8, tags: ['throne', 'chair', 'seat', 'stone', 'runes'] },
+      { id: 'cruce_rosa', archivo: 'rosa', nombre: 'Medallón de los Doce', alto: 0.26, hunde: 0.2, radio: 4.6, tags: ['medallion', 'floor', 'circle', 'runes', 'plaza'] },
+      { id: 'cruce_portal', archivo: 'portal', nombre: 'Portal de cuatro cerrojos', alto: 8.61, hunde: 0.5, radio: 3.4, tags: ['gate', 'portal', 'door', 'runes', 'dungeon'] },
+      { id: 'cruce_portal_hoja', archivo: 'portal_hoja', nombre: 'Hoja del portal', alto: 7.07, hunde: 0, radio: 2, tags: ['door', 'gate', 'leaf', 'wood', 'iron'] },
+      { id: 'cruce_prisma', archivo: 'prisma', nombre: 'Cristal oscuro en su pedestal', alto: 2.6, hunde: 0.3, radio: 0.7, tags: ['crystal', 'prism', 'dark', 'magic'] },
+      { id: 'cruce_losa_hora', archivo: 'losa_hora', nombre: 'Losa de reloj flotante', alto: 0.94, hunde: 0.92, radio: 1.3, tags: ['slab', 'clock', 'platform', 'floating'] },
+      { id: 'cruce_isla_1', archivo: 'isla_1', nombre: 'Isla flotante ancha', alto: 10.48, hunde: 9.72, radio: 5.9, tags: ['island', 'floating', 'rock', 'sky'] },
+      { id: 'cruce_isla_2', archivo: 'isla_2', nombre: 'Isla flotante alta', alto: 15.65, hunde: 14.68, radio: 5.2, tags: ['island', 'floating', 'rock', 'sky'] },
+      { id: 'cruce_peana', archivo: 'peana', nombre: 'Peana con runas', alto: 1.02, hunde: 0.3, radio: 1.2, tags: ['pedestal', 'plinth', 'runes', 'stone'] },
+      { id: 'cruce_quicio', archivo: 'quicio', nombre: 'Rocas de una grieta', alto: 6.86, hunde: 0.86, radio: 3.7, tags: ['rift', 'portal', 'rocks', 'floating', 'magic'] }
+    ].map(m => Object.assign(m, { ruta: `glb/umbral/${m.archivo}.glb`, mini: `glb/umbral/mini/${m.archivo}.webp` }))
   }
 ];
 export const MODELOS_COLECCION = COLECCIONES.flatMap(c => c.modelos.map(m => Object.assign(m, { coleccion: c.nombre })));
