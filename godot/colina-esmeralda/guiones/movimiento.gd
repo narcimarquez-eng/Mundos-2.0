@@ -100,7 +100,7 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	elif objetivo: a = FRENA * 0.4
 	if absf(vx) > CORRER + 0.05 and vx * objetivo >= 0.0: a = 2.2 if objetivo else 7.0     # la velocidad ganada se conserva
 	if pista >= 0 and suelo:
-		if cuesta * vx <= 0.0 and absf(cuesta) > 0.15 and vx * objetivo >= 0.0 and (not objetivo or absf(vx) > absf(objetivo)): a = 0.0   # cuesta abajo se desliza
+		if cuesta * vx <= 0.0 and absf(cuesta) > 0.15 and vx * objetivo >= 0.0 and (not objetivo or absf(vx) >= absf(objetivo) - 0.01): a = 0.0   # cuesta abajo se desliza
 		vx -= CUESTA * (1.0 if cuesta * vx <= 0.0 else 0.35) * cuesta / (1.0 + cuesta * cuesta) * dt
 	vx = clampf(move_toward(vx, objetivo, a * dt), -TOPE, TOPE)
 	if memoria > 0.0 and coyote > 0.0:

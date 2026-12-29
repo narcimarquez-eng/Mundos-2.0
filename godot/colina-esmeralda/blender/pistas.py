@@ -1,7 +1,9 @@
 """Tobogán de tablas; rampa, lomas y loops hechos del propio terreno (camino, hierba y roca), y la flor turbo. Escribe pistas.json, que usan la física y el montaje."""
+import relieve
 def haz(g):
     globals().update(g); limpia(); LARGO = .30
     c2 = lambda s: .5*(1+np.cos(np.pi*s))
+    y_juego = lambda x: relieve.y_juego(x, False)   # las pistas pasan por encima de los arroyos
     PISTAS = {   # nombre: x0, x1, altura(s, x)  (absoluta)
         'tobogan': (8.35, 14.0, lambda s, x: y_juego(x)*(1-c2(s))+3.41*c2(s)+.07*(1-c2(s))),
         'rampa': (22.9, 26.0, lambda s, x: y_juego(x)+.05+1.75*s**1.7),

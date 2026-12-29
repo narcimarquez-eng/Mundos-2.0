@@ -6,12 +6,15 @@ const M := preload("res://guiones/movimiento.gd")
 const REBOTE := 8.0              # ficha de Mariquín: pisable.reboteMs
 const ALTO_BICHO := 0.84; const RADIO_BICHO := 0.50
 const SIN_DANO := 1.8; const ESTRELLA := 30.0; const PIERDE := 20; const RENACE := 14.0
-const MUERE := 1.7
+const MUERE := 1.7; const REMOJO := 0.95
+const PUNTO2 := 59.2; const META := 109.6
 
 var m: M
 var anillos := 0; var gemas := 0; var vidas := 3; var piezas := 0; var vencidos := 0
-var punto := -19.3; var activo := false
+var punto := -19.3; var activo := false; var activo2 := false
 var protegido := 0.0; var estrella := 0.0; var aturdido := 0.0; var muerto := 0.0
+var secretos := 0; var tiempo := 0.0; var fin := -1.0      # fin: segundos desde la meta
+var rios := []; var orilla := -19.3; var mojado := false    # rios: [centro, medio ancho con orilla, nivel]
 var cosas: Array[Dictionary] = []      # tipo (anillo, gema, pieza), x, y (centro), ida
 var bichos: Array[Dictionary] = []     # x, dir, x0, x1, vencido (segundos desde el pisotón; -1 si está vivo)
 var bloques := {}                      # índice en m.solidos -> {tipo: ladrillo|estrella, gema, usado}
@@ -21,11 +24,15 @@ var sucesos: Array[Array] = []
 
 func di(que: String, x := 0.0, y := 0.0, extra = null) -> void: sucesos.append([que, x, y, extra])
 
-func objetivo(d: float) -> float: return 0.0 if muerto > 0.0 else (m.vx if aturdido > 0.0 else d)
+func objetivo(d: float) -> float:
+	if fin >= 0.0: return M.ANDAR if m.x < META + 1.0 else 0.0
+	return 0.0 if muerto > 0.0 else (m.vx if aturdido > 0.0 else d)
 
 func paso() -> void:
 	## Va justo detrás de m.paso().
 	var dt := M.PASO
+	if fin >= 0.0: fin += dt; return
+	tiempo += dt
 	if muerto > 0.0:
 		muerto -= dt
 		if muerto <= 0.0: _renace()
@@ -36,10 +43,26 @@ func paso() -> void:
 		if estrella <= 0.0: estrella = 0.0; di("sin_estrella"); _repone_estrella()
 	m.doble = estrella > 0.0
 	if m.cabezazo >= 0: _cabezazo(m.cabezazo); m.cabezazo = -1
+	_agua()
+	if muerto > 0.0: return
 	_bichos(dt); _sueltos(dt); _premio(dt)
+	if m.x >= PUNTO2 and punto < PUNTO2: punto = PUNTO2; activo2 = true; di("punto2"); di("aviso", 0, 0, "¡Punto de control!")
+	if m.x >= META: fin = 0.0; protegido = 0.0; aturdido = 0.0; sueltos.clear(); di("meta", m.x, m.y); return
 	for i in cosas.size():
 		var c := cosas[i]
 		if not c.ida and _toca(c.x, c.y, 0.30): c.ida = true; _coge(c, i)
+
+func _agua() -> void:
+	## Caer al agua cuesta como un golpe, pero te devuelve a la orilla.
+	for r in rios:
+		var d: float = absf(m.x - r[0]) - r[1]
+		if d < 0.0 and m.y < r[2] - 0.45:
+			mojado = true; m.vx = 0.0; di("agua", m.x, r[2])
+			if anillos > 0: var n := mini(anillos, PIERDE); anillos -= n; muerto = REMOJO
+			else: vidas -= 1; muerto = MUERE; mojado = false; di("ahogo")
+			return
+		if d < 0.7: return
+	if m.suelo and m.soporte < 0 and m.rulo < 0 and absf(m.y - m.terreno.call(m.x)) < 0.05: orilla = m.x
 
 func _toca(x: float, y: float, r: float) -> bool:
 	if m.rulo >= 0: return Vector2(x - m.x + sin(m.angulo) * 0.8, y - m.y - cos(m.angulo) * 0.8).length() < 0.75 + r
@@ -50,9 +73,10 @@ func _coge(c: Dictionary, i: int) -> void:
 	match c.tipo:
 		"anillo": _suma()
 		"gema": gemas += 1; di("aviso", 0, 0, "¡Gema %d de 3!" % gemas)
+		"corazon": secretos += 1; vidas += 1; di("aviso", 0, 0, "¡Secreto %d de 3! Una vida más" % secretos)
 		"pieza":
 			piezas += 1
-			if piezas == 4: activo = true; punto = -4.3; di("punto"); di("aviso", 0, 0, "¡Punto de control!")
+			if piezas == 4: activo = true; punto = punto if activo2 else -4.3; di("punto"); di("aviso", 0, 0, "¡Punto de control!")
 
 func _suma() -> void:
 	anillos += 1
@@ -116,8 +140,9 @@ func _sueltos(dt: float) -> void:
 		elif s.t > 4.5: sueltos.remove_at(i)
 
 func _renace() -> void:
-	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo else "principio"))
-	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.angulo = 0.0; m.x = punto; m.y = m.terreno.call(punto); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
+	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo or activo2 else "principio"))
+	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
+	if mojado: mojado = false; di("renace", m.x, m.y); return
 	_repone_estrella()
 	if not premio.is_empty(): premio = {}; di("pierde_estrella")
 	for e in bichos: if e.vencido >= 0.0: e.vencido = -1.0; di("vuelve", e.x, 0, bichos.find(e))

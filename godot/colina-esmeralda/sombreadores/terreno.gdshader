@@ -21,7 +21,9 @@ void fragment() {
 	vec3 col = mix(hierba, tierra, c);
 	vec3 nm = texture(camino_n, wp.xz * 0.23).xyz * 2.0 - 1.0; n = normalize(n + vec3(nm.x, 0.0, -nm.y) * 0.75 * c);
 	float orilla = smoothstep(0.62, 0.50, m.g); col = mix(col, L(texture(roca, wp.xz * 0.3).rgb, OUTPUT_IS_SRGB) * vec3(0.62, 0.58, 0.46), orilla * 0.85);
-	float empinado = smoothstep(0.72, 0.55, wn.y); col = mix(col, L(texture(roca, wp.xy * 0.2).rgb, OUTPUT_IS_SRGB) * vec3(0.8, 0.74, 0.62), empinado);
+	vec3 cara = cross(dFdx(wp), dFdy(wp)); cara /= length(cara) + 1e-6;   // la cara real: la normal suavizada engaña en los cantos
+	float lado = smoothstep(0.45, 0.62, abs(cara.x) / (abs(cara.x) + abs(cara.z) + 0.001)); vec3 pared = L(mix(texture(roca, wp.xy * 0.2), texture(roca, wp.zy * 0.2), lado).rgb, OUTPUT_IS_SRGB);
+	float empinado = smoothstep(0.72, 0.55, wn.y); col = mix(col, pared * vec3(1.0, 0.92, 0.78), empinado);
 	ALBEDO = S(col * mix(0.62, 1.0, m.b), OUTPUT_IS_SRGB); AO = COLOR.r * m.b; AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = mix(0.95, 0.55, orilla); SPECULAR = 0.25;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

@@ -10,7 +10,7 @@ func bota() -> void: salta = 1.0
 func _process(dt: float) -> void:
 	salta = maxf(salta - dt * 5.0, 0.0); t_aviso = maxf(t_aviso - dt, 0.0)
 	var meta := 1.0 if j.muerto > 0.0 and j.muerto < 0.45 else 0.0; telon = move_toward(telon, meta, dt * 3.0)
-	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size]
+	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size, clampf(j.fin, 1.0, 1.8), j.fin > 2.5]
 	if a != _antes: _antes = a; queue_redraw()
 
 func _texto(p: Vector2, t: String, tam: float, col := Color.WHITE) -> void:
@@ -29,6 +29,8 @@ func corazon(c: Vector2, e: float) -> void:
 	for i in 28: var a := TAU * i / 28.0; p.append([pow(sin(a), 3.0), -(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) / 16.0])
 	_figura(c, p, e, Color(0.96, 0.24, 0.30)); draw_circle(c + Vector2(-.42, -.38) * e, e * 0.17, Color(1, 1, 1, 0.8), true, -1, true)
 
+func _centro(o: Vector2, w: float, y: float, t: String, tam: float, col: Color) -> void: _texto(o + Vector2((w - LETRA.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tam)).x) / 2, y), t, tam, col)
+
 func _draw() -> void:
 	var s := get_viewport_rect().size; var e := clampf(minf(s.x * 0.62, s.y) / 460.0, 0.6, 3.0); var x := 26 * e; var y := 34 * e
 	corazon(Vector2(x, y), 14 * e); _texto(Vector2(x + 21 * e, y + 10 * e), str(j.vidas), 28 * e)
@@ -43,8 +45,15 @@ func _draw() -> void:
 		for i in 10: var a := i * PI / 5; var q := 1.0 if i % 2 == 0 else 0.5; p.append([sin(a) * q, -cos(a) * q])
 		if j.estrella > 5.0 or fmod(j.estrella, 0.5) > 0.22: _figura(c, p, 14 * e, Color(1.0, 0.82, 0.2))
 		draw_line(c + Vector2(24, 0) * e, c + Vector2(108, 0) * e, Color(0.05, 0.15, 0.14, 0.8), 12 * e); draw_line(c + Vector2(26, 0) * e, c + Vector2(26 + 80 * j.estrella / 30.0, 0) * e, Color(1.0, 0.82, 0.2), 7 * e)
-	if t_aviso > 0.0:
+	if t_aviso > 0.0 and j.fin < 0.0:
 		var f := minf(1.0, t_aviso / 0.35); var tam := 34 * e; var an := LETRA.get_string_size(aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tam)).x
 		if an > s.x * 0.92: tam *= s.x * 0.92 / an; an = s.x * 0.92
 		_texto(Vector2((s.x - an) / 2, maxf(s.y * 0.27, 162 * e) - (1 - f) * 14 * e), aviso, tam, Color(1, 0.95, 0.72, f))
+	if j.fin > 1.2:
+		var f := smoothstep(1.2, 1.7, j.fin); var w := 330 * e; var h := 262 * e; var o := Vector2(s.x * 0.05 if s.x > s.y * 1.3 else (s.x - w) / 2, maxf((s.y - h) * (0.56 if s.x > s.y * 1.3 else 0.24), 8 * e) + (1 - f) * 24 * e)
+		var caja := StyleBoxFlat.new(); caja.bg_color = Color(0.05, 0.20, 0.15, 0.86 * f); caja.set_corner_radius_all(int(20 * e)); caja.border_color = Color(1.0, 0.82, 0.3, f); caja.set_border_width_all(int(3 * e)); draw_style_box(caja, Rect2(o, Vector2(w, h)))
+		_centro(o, w, 44 * e, "¡Colina superada!", 31 * e, Color(1, 0.92, 0.55, f)); var y1 := 84 * e
+		for q in [["Anillos", str(j.anillos)], ["Gemas", "%d de 3" % j.gemas], ["Secretos", "%d de 3" % j.secretos], ["Tiempo", "%d:%02d" % [int(j.tiempo) / 60, int(j.tiempo) % 60]]]:
+			_texto(o + Vector2(34 * e, y1), q[0], 23 * e, Color(1, 1, 1, f)); var an := LETRA.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(23 * e)).x; _texto(o + Vector2(w - 34 * e - an, y1), q[1], 23 * e, Color(1, 0.95, 0.72, f)); y1 += 34 * e
+		if j.fin > 2.5: _centro(o, w, 240 * e, "Salta para jugar otra vez", 20 * e, Color(1, 1, 1, 0.95))
 	if telon > 0.0: draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.16, 0.14, telon))

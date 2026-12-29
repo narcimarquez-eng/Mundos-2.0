@@ -13,21 +13,34 @@ const LISTA := [
 	["cesta", 0.0, 0.0, 0.62], ["cesta", 1.0, 0.0, 0.62], ["cesta", 2.0, 0.0, 0.62], ["cesta", 3.0, 0.0, 0.62],
 	["nube", -5.55, 4.35, 0.72], ["nube", -3.95, 4.25, 0.72],
 	["islote", 2.5, 3.35, 0.82],
-	["hoja", 1.25, 5.1, 0.70], ["hoja", 2.95, 6.2, 0.70], ["hoja", 4.65, 7.1, 0.70]]
-const TURBOS := [15.3, 21.9, 38.9]; const TURBO := 12.5     # flores que te lanzan hacia donde miras
+	["hoja", 1.25, 5.1, 0.70], ["hoja", 2.95, 6.2, 0.70], ["hoja", 4.65, 7.1, 0.70],
+	# colina: seta y nubes hacia el primer corazón
+	["seta", 51.2, 0.98, 0.62], ["nube", 53.2, 3.45, 0.72], ["nube", 55.0, 3.7, 0.72],
+	# desfiladero: por arriba, nubes e islote; abajo, nenúfares y una seta que te devuelve arriba (alturas absolutas)
+	["nube", 65.0, 5.15, 0.72], ["islote", 68.0, 5.3, 0.82], ["nube", 71.0, 5.2, 0.72],
+	["nenufar", 64.9, -0.24, 0.66], ["nenufar", 67.2, -0.24, 0.66], ["nenufar", 69.4, -0.24, 0.66], ["nenufar", 71.5, -0.24, 0.66], ["seta", 71.5, 0.68, 0.62, 18.4],
+	# río del valle
+	["nenufar", 91.4, -3.49, 0.66], ["nenufar", 94.5, -3.49, 0.66], ["nenufar", 97.6, -3.49, 0.66],
+	["seta", 102.6, 0.98, 0.62], ["nube", 104.4, 3.7, 0.72], ["nube", 106.2, 4.1, 0.72]]
+const RIOS := [[27.4, 1.15, -0.55], [68.0, 4.8, -0.35], [94.5, 4.3, -3.6]]   # como en blender/relieve.py: centro, medio ancho, nivel
+const ORILLA := 0.3
+static func en_rio(x: float) -> int:
+	for i in RIOS.size(): if absf(x - RIOS[i][0]) < RIOS[i][1] + ORILLA: return i
+	return -1
+const TURBOS := [15.3, 21.9, 38.9, 88.95]; const TURBO := 12.5     # flores que te lanzan hacia donde miras
 const VAIVEN := 1.25                     # el islote va y viene
 const TALLO := Vector4(-1.9, 1.2, 3.9, 99.0)   # pisar aquí (x0, x1, y0, y1) lo hace brotar
 
 var m: M; var t := 0.0; var brote := -1.0     # segundos desde que brotó; -1 = aún semilla
 var todas: Array[Dictionary] = []
 var sucesos: Array[Array] = []
-var gasta := [0.0, 0.0, 0.0]
+var gasta := [0.0, 0.0, 0.0, 0.0]
 
 func prepara(mov: M) -> void:
 	m = mov
 	for l in LISTA:
-		var p := {"tipo": l[0], "x": l[1], "y": l[2], "w": l[3], "k": m.solidos.size(), "pisada": 0.0, "ida": 0.0, "hunde": 0.0, "fase": l[1]}
-		if l[0] in ["seta", "nube"]: p.y += m.terreno.call(l[1])
+		var p := {"tipo": l[0], "x": l[1], "y": l[2], "w": l[3], "k": m.solidos.size(), "pisada": 0.0, "ida": 0.0, "hunde": 0.0, "fase": l[1], "bote": l[4] if l.size() > 4 else SALTO_SETA}
+		if l[0] in ["seta", "nube"] and en_rio(l[1]) < 0: p.y += m.terreno.call(l[1])
 		p.x0 = p.x; p.y0 = p.y; todas.append(p); m.solidos.append(LEJOS)
 	_coloca()
 
@@ -37,6 +50,7 @@ func _coloca() -> void:
 		match p.tipo:
 			"cesta": var a: float = p.fase * PI / 2 - t * VUELTA; p.x = NORIA.x + cos(a) * RADIO_NORIA; p.y = eje + sin(a) * RADIO_NORIA
 			"islote": p.x = p.x0 + sin(t * 0.8) * VAIVEN; p.y = p.y0 + sin(t * 1.3) * 0.12
+			"nenufar": p.x = p.x0 + (sin(t * 0.7 + p.x0) * 0.35 if p.x0 > 80.0 else 0.0); p.y = p.y0 + sin(t * 1.5 + p.x0) * 0.03
 			_: p.y = p.y0
 		p.y -= p.hunde
 		var hay: bool = p.ida <= 0.0 and (p.tipo != "hoja" or brote > BROTA * (p.y0 - 3.6) / 3.5)
@@ -51,7 +65,7 @@ func antes() -> void:
 	var x0: float = sobre.x if sobre else 0.0
 	for p in todas:
 		var encima: bool = sobre and sobre.k == p.k
-		p.hunde = lerpf(p.hunde, 0.10 if encima and p.tipo != "seta" else 0.0, 0.07)
+		p.hunde = lerpf(p.hunde, (0.03 if p.tipo == "nenufar" else 0.10) if encima and p.tipo != "seta" else 0.0, 0.07)
 		if p.tipo == "nube":
 			if p.ida > 0.0:
 				p.ida -= M.PASO
@@ -67,8 +81,8 @@ func despues() -> void:
 	for i in TURBOS.size():
 		gasta[i] = maxf(gasta[i] - M.PASO, 0.0)
 		if gasta[i] == 0.0 and m.suelo and m.rulo < 0 and m.soporte < 0 and m.pista < 0 and absf(m.x - TURBOS[i]) < 0.5 and absf(m.vx) > 0.5:
-			m.vx = signf(m.vx) * TURBO; gasta[i] = 0.6; sucesos.append(["turbo", {"i": i, "x": TURBOS[i]}])
+			m.vx = signf(m.vx) * maxf(absf(m.vx), TURBO); gasta[i] = 0.6; sucesos.append(["turbo", {"i": i, "x": TURBOS[i]}])
 	if m.suelo and m.soporte >= 0:
 		for p in todas:
-			if p.k == m.soporte and p.tipo == "seta": m.rebota(SALTO_SETA); m.saltando = false; m.golpe = 0.0; sucesos.append(["bota", p])
+			if p.k == m.soporte and p.tipo == "seta": m.rebota(p.bote); m.saltando = false; m.golpe = 0.0; sucesos.append(["bota", p])
 	if brote < 0.0 and m.suelo and m.x > TALLO.x and m.x < TALLO.y and m.y > TALLO.z: brote = 0.0; sucesos.append(["brota", null])

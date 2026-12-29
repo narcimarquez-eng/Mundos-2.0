@@ -82,7 +82,7 @@ if toca('terreno'):
     v = np.c_[X.ravel(), Y.ravel(), Z.ravel()]; nx, nz = len(xs), len(zs)
     ter = malla('terreno', v, rejilla(nx, nz)[:, ::-1], m='terreno')
     # acantilado
-    us = np.arange(-62, 98, .42); vs = np.linspace(-.12, 1.35, 84)
+    us = np.arange(-62, 160, .42); vs = np.linspace(-.12, 1.35, 84)
     U, V = np.meshgrid(us, vs); H = alto_pared(U); yb = -.8
     Yc = yb + np.clip(V, None, 1) * H
     zp = plano_pared(U)
@@ -396,3 +396,5 @@ if toca('plataformas'):
     import plataformas; plataformas.haz(globals())
 if toca('pistas'):
     import pistas; pistas.haz(globals())
+if toca('final'):
+    import final; final.haz(globals())

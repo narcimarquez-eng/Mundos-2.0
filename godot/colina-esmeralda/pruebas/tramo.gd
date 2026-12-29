@@ -13,14 +13,14 @@ func _initialize() -> void:
 	ok("la cabeza da en los bloques", absf(tope + M.ALTO - 3.0) < 0.03, tope)
 	# de izquierda a derecha por el suelo, saltando al chocar
 	m.x = e.INICIO; m.y = e.alto_camino(m.x); m.vx = 0; m.vy = 0; m.suelo = true; var i := 0
-	while m.x < e.LIMITES.y - 0.01 and i < 3600:
-		if m.suelo and m.vx < 0.2 and i > 60: m.pulsa_salto()
+	while m.x < 47.0 and i < 3600:
+		if m.suelo and (m.vx < 0.2 and i > 60 or e.plat.en_rio(m.x + 0.4) >= 0): m.pulsa_salto()
 		m.paso(M.ANDAR, true); i += 1
 	for k in 60: m.paso(0, false)
-	ok("cruza hasta el extremo derecho", is_equal_approx(m.x, e.LIMITES.y) and m.suelo, [m.x, i / 120.0])
-	for k in 1800:
-		if m.suelo and m.vx > -0.2: m.pulsa_salto()
-		m.paso(-M.CORRER, true)
+	ok("cruza hasta el extremo derecho", m.x > 46.9 and m.suelo, [m.x, i / 120.0])
+	for k in 3600:
+		if m.suelo and (m.vx > -0.2 or e.plat.en_rio(m.x - 0.9) >= 0): m.pulsa_salto()
+		m.paso(-M.ANDAR, true)
 	for k in 60: m.paso(0, false)
 	ok("y vuelve al izquierdo", m.suelo and is_equal_approx(m.x, e.LIMITES.x), [m.x, m.y])
 	# gema de la isla derecha: solo con la estrella

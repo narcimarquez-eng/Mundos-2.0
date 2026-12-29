@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>1-2 · Colina Esmeralda</title>
-<meta name="claude:search" content="Muestra visual jugable de un juego de plataformas 2.5D hecho en Godot: un tramo de valle con cascada, luna, cerezos, un gato héroe y una mariquita en un sendero curvo. Al abrir se ve un vídeo en bucle desde la cámara de juego, sin marcadores; al tocarlo se carga la escena para andar, correr y saltar.">
+<meta name="claude:search" content="Nivel jugable de un juego de plataformas 2.5D hecho en Godot: un gato héroe cruza una colina con loops de tierra, un desfiladero, ríos con cascadas, secretos y una meta, con música y sonido. Al abrir se ve un vídeo en bucle desde la cámara de juego, sin marcadores; al tocarlo se carga la escena para andar, correr y saltar.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
 :root{color-scheme:light}
@@ -20,12 +20,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
 #medidor{position:fixed;top:12px;right:12px;min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:#123f2bb8;color:#fff;font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}#medidor[hidden]{display:none}#medidor:focus-visible{outline:3px solid #ffd04a}
 #teclas{position:fixed;left:50%;top:68px;transform:translateX(-50%);width:max-content;max-width:90vw;margin:0;padding:10px 18px;border-radius:12px;background:#123f2be0;text-align:center;transition:opacity .8s;pointer-events:none}#teclas[hidden]{display:none}#teclas.oculto{opacity:0}
 @media(prefers-reduced-motion:reduce){#carga,#aviso{transition:none}}
+#sonido{position:fixed;top:64px;right:12px;min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:#123f2bb8;color:#fff;font:inherit;font-size:15px;cursor:pointer}#sonido[hidden]{display:none}#sonido:focus-visible{outline:3px solid #ffd04a}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Escena jugable de Colina Esmeralda: flechas para andar, Mayús para correr, espacio para saltar"></canvas>
 <div id="carga"><video id="escena" src="escena.mp4" poster="poster.jpg" muted loop playsinline preload="auto" aria-label="Colina Esmeralda desde la cámara de juego"></video><button id="aviso"><span id="texto" role="status">Toca la escena para jugarla</span><span id="barra" hidden><i></i></span></button></div>
-<button id="medidor" hidden>Fluidez</button><p id="teclas" hidden></p>
+<button id="sonido" hidden aria-pressed="true">Sonido: sí</button><button id="medidor" hidden>Fluidez</button><p id="teclas" hidden></p>
 <script src="colina.js"></script>
 <script>
 {
@@ -41,8 +42,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
   window.fetch = async (url, op) => {
     const n = String(url.url || url).split('/').pop().split('?')[0], p = PESOS[n];
     if (!p) return pedir(url, op);
-    const r = await pedir(p.archivo);
-    if (!r.ok) throw new Error('No se pudo descargar ' + p.archivo);
+    // Un archivo grande llega en partes: se piden a la vez y se leen seguidas.
+    const partes = p.archivos.map((a) => pedir(a));
+    const r = { body: new ReadableStream({ async start(c) {
+      try { for (const [i, q] of partes.entries()) { const s = await q; if (!s.ok) throw new Error('No se pudo descargar ' + p.archivos[i]);
+        const l = s.body.getReader(); for (let t; !(t = await l.read()).done;) c.enqueue(t.value); } c.close(); } catch (e) { c.error(e); } } }) };
     const cuenta = new TransformStream({ transform(t, c) {
       recibido += t.byteLength; barra.style.width = Math.min(100, recibido / total * 100) + '%';
       if (recibido >= total) texto.textContent = 'Preparando la escena…';
@@ -57,7 +61,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
       if (a - ini >= 1000) { medidor.textContent = `${Math.round(n * 1000 / (a - ini))} fps · peor ${Math.round(peor)} ms · motor ${(motor / n).toFixed(1)} ms · calidad ${5 - nivel} de 5`; n = 0; peor = 0; motor = 0; ini = a; }
       pide(cuadro); }; pide(cuadro); };
   medidor.addEventListener('click', () => { midiendo = !midiendo; medidor.textContent = midiendo ? 'Midiendo…' : 'Fluidez'; if (midiendo) mide(); document.getElementById('canvas').focus(); });
-  const empieza = () => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); medidor.hidden = false; teclas.hidden = false;
+  const empieza = () => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); medidor.hidden = false; sonido.hidden = false; teclas.hidden = false;
     teclas.textContent = matchMedia('(pointer:coarse)').matches ? 'Izquierda: desliza para moverte, más lejos para correr. Derecha: salta, mantén para llegar más alto.' : 'Flechas para andar, Mayús para correr, espacio para saltar (mantén para llegar más alto).';
     let n = 0; const espera = () => ++n < 10 ? requestAnimationFrame(espera) : setTimeout(() => teclas.classList.add('oculto'), 7000); espera(); };
   // En pantallas muy densas no se pinta a resolución completa: por encima de 2,3 millones de píxeles no se nota y cuesta mucho.
@@ -71,6 +75,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
   // Lo que tarda el procesador en cada fotograma, para saber si el límite es él o la gráfica.
   let motor = 0; const pide = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => pide((a) => { const t = performance.now(); f(a); motor += performance.now() - t; });
+  // Todo el audio pasa por un volumen propio: el botón lo calla y, al cambiar de pestaña, se duerme.
+  const sonido = document.getElementById('sonido'); let suena = true; const salidas = new Map();
+  { const une = AudioNode.prototype.connect; AudioNode.prototype.connect = function (d, ...r) {
+      if (!(d instanceof AudioDestinationNode)) return une.call(this, d, ...r);
+      let g = salidas.get(d.context); if (!g) { g = d.context.createGain(); g.gain.value = suena ? 1 : 0; salidas.set(d.context, g); une.call(g, d); }
+      une.call(this, g, ...r); return d; }; }
+  sonido.addEventListener('click', () => { suena = !suena; for (const g of salidas.values()) g.gain.value = suena ? 1 : 0; sonido.textContent = 'Sonido: ' + (suena ? 'sí' : 'no'); sonido.setAttribute('aria-pressed', suena); document.getElementById('canvas').focus(); });
+  document.addEventListener('visibilitychange', () => { for (const c of salidas.keys()) document.hidden ? c.suspend() : c.resume(); });
   const falla = (e) => { console.error(e); cargando = false; document.getElementById('barra').hidden = true; texto.textContent = 'Aquí no se puede abrir la versión jugable. Sigue el vídeo.'; esconde(); };
   carga.addEventListener('click', () => {
     if (cargando) return;

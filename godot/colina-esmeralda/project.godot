@@ -8,6 +8,10 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.55, 0.75, 0.88, 1)
 
+[audio]
+
+general/default_playback_type.web=1
+
 [display]
 
 window/size/viewport_width=1920

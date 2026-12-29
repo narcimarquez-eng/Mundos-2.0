@@ -13,10 +13,12 @@ const M := preload("res://guiones/movimiento.gd")
 const Seguimiento := preload("res://guiones/seguimiento.gd")
 const Mandos := preload("res://guiones/mandos.gd")
 const Partida := preload("res://guiones/partida.gd")
+const Sonido := preload("res://guiones/sonido.gd")
 const Plataformas := preload("res://guiones/plataformas.gd")
 const INICIO := -19.3        # se juega de izquierda a derecha
 const REFERENCIA := 0.2      # donde se ajustó el encuadre
-const LIMITES := Vector2(-20.6, 47.0)
+const LIMITES := Vector2(-20.6, 113.0)
+const LADERA := Vector2(75.4, 88.4)   # aquí el propio camino resbala
 const ESCALA := 0.92
 @export var pistas: Array
 @export var rulos: Array
@@ -27,7 +29,7 @@ var lado := 0.0; var inclino := 0.0     # en los loops el héroe pasa de detrás
 @export var mata_fina: Mesh
 var densidad: Array = [1.0, 0.75, 0.6, 0.48, 0.38]
 var m := M.new(); var plat := Plataformas.new(); var seg := Seguimiento.new(); var mandos: Control
-var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
+var son: Node; var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
 var perfil := PackedVector2Array()        # altura y z del camino cada 10 cm
 var polvo: CPUParticles3D; var giro_heroe := 0.62
 var t := 0.0; var anim := ""
@@ -49,17 +51,26 @@ func en_carril(px: float) -> Vector3:
 
 func en_perfil(px: float) -> Vector3:
 	var u := clampf((px - LIMITES.x + 1.0) * 10.0, 0, perfil.size() - 1.001); var i := int(u); var q := perfil[i].lerp(perfil[i + 1], u - i); return Vector3(px, q.x, q.y)
-func alto_camino(px: float) -> float: return en_perfil(px).y
+func alto_camino(px: float) -> float:
+	var r := plat.en_rio(px)
+	if r >= 0: return plat.RIOS[r][2] - 1.3
+	return en_perfil(px).y
+
+func _ladera() -> Array:
+	var h := PackedFloat32Array(); var n := roundi((LADERA.y - LADERA.x) * 10.0)
+	for i in n + 1: h.append(alto_camino(LADERA.x + i * 0.1))
+	return [LADERA.x, LADERA.y, h]
 
 func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	demo = "--demo" in OS.get_cmdline_user_args()
 	for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
-	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.solidos.append_array(muros); m.limites = LIMITES; plat.prepara(m); m.pistas = pistas; m.rulos = rulos; m.x = INICIO
+	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.solidos.append_array(muros); m.limites = LIMITES; plat.prepara(m); m.pistas = pistas + [_ladera()]; m.rulos = rulos; m.x = INICIO
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--en="): m.x = float(a.substr(5))
 	m.y = m.apoyo(m.x, 99.0 if m.x != INICIO else 0.5); antes = Vector2(m.x, m.y)
-	seg.limites = Vector2(-16.8, 43.6); seg.coloca(m.x, m.y, en_perfil(m.x).z)
-	mandos = Mandos.new(); mandos.salto.connect(m.pulsa_salto); var capa := CanvasLayer.new(); add_child(capa)
+	seg.limites = Vector2(-16.8, 109.4); seg.coloca(m.x, m.y, en_perfil(m.x).z)
+	son = Sonido.new(); add_child(son)
+	mandos = Mandos.new(); mandos.salto.connect(_salta); var capa := CanvasLayer.new(); add_child(capa)
 	polvo = emisor({"n": 9, "vida": 0.5, "vel": Vector2(0.5, 1.5), "tam": 0.42, "col": Color(0.93, 0.80, 0.58, 0.55), "g": -0.6, "abre": 75.0})
 	partida = Partida.new(); add_child(partida); partida.prepara(self, capa); capa.add_child(mandos)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility": ajusta_web()
@@ -76,14 +87,14 @@ func _ready() -> void:
 		var ap: AnimationPlayer = p.find_children("*", "AnimationPlayer", true, false)[0]; bases[p] = ap
 		for a in ["Idle", "Walk", "Run", "Fall"]: if ap.has_animation(a): ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	pon_anim("Idle")
-	for g in [$Objetos/PiezasAzules, $Objetos/Anillos, $Objetos/Gema]: for n in g.get_children(): n.set_meta("y", n.position.y)
+	for g in [$Objetos/PiezasAzules, $Objetos/Anillos, $Objetos/Gema, $Objetos/Corazones]: for n in g.get_children(): n.set_meta("y", n.position.y)
 
+static var hechos := {}     # los materiales se comparten al volver a empezar
 func ajusta_web() -> void:
 	# El motor web no tiene SSIL ni translucidez: se compensa con la luz y el contraste.
 	var en: Environment = $Ambiente/Entorno.environment
 	en.tonemap_mode = Environment.TONE_MAPPER_LINEAR; en.adjustment_contrast = 1.06; en.adjustment_saturation = 1.16; en.ambient_light_energy = 0.60; en.tonemap_exposure = 1.0; en.ssil_enabled = false
 	(en.sky.sky_material as ShaderMaterial).set_shader_parameter("web", true)
-	var hechos := {}
 	for m in $Objetos.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			var o = m.mesh.surface_get_material(i)
@@ -135,6 +146,10 @@ func emisor(o: Dictionary) -> CPUParticles3D:
 func renace() -> void:
 	antes = Vector2(m.x, m.y); seg.coloca(m.x, m.y, en_perfil(m.x).z); mira = 1.0; pon_anim("Idle", 0.0)
 
+func _salta() -> void:
+	if partida.j.fin > 2.5: get_tree().reload_current_scene()
+	elif partida.j.fin < 0.0 and partida.j.muerto <= 0.0: m.pulsa_salto()
+
 func levanta(p: Vector3) -> void: polvo.position = p + Vector3(0, 0.06, 0.12); polvo.restart()
 
 func mando() -> float:
@@ -151,13 +166,14 @@ func _process(dt: float) -> void:
 	var v := antes.lerp(Vector2(m.x, m.y), acum / M.PASO); var p := en_perfil(v.x); p.y = v.y
 	var vivo: bool = partida.j.muerto <= 0.0; if d and vivo and partida.j.aturdido <= 0.0: mira = signf(d)
 	if m.lanzado: m.lanzado = false; anim = ""; pon_anim("DoubleJump", 0.06); levanta(p)
-	if m.voltereta: m.voltereta = false; pon_anim("DoubleJump", 0.04); aplasta = -0.10; levanta(p)
-	if m.despega: m.despega = false; pon_anim("Jump", 0.05); aplasta = -0.10; levanta(p)
+	if m.voltereta: m.voltereta = false; son.toca("salto", 1.25); pon_anim("DoubleJump", 0.04); aplasta = -0.10; levanta(p)
+	if m.despega: m.despega = false; son.toca("salto"); pon_anim("Jump", 0.05); aplasta = -0.10; levanta(p)
 	if m.golpe > 0.0:
 		if m.golpe > 5.0: aplasta = 0.16; levanta(p); if absf(m.vx) < 1.0: pon_anim("Land", 0.04)
 		m.golpe = 0.0
 	var r := absf(m.vx)
 	if not vivo or partida.j.aturdido > 0.0: pass
+	elif partida.j.fin > 0.0 and m.suelo and r < 0.3: pon_anim("Victory", 0.15); mira = 0.35
 	elif not m.suelo:
 		if m.vy < -1.0 and (anim != "DoubleJump" or m.vy < -5.0): pon_anim("Fall", 0.14)
 	elif m.rulo >= 0: pon_anim("Run", 0.1); bases[heroe].speed_scale = clampf(absf(m.vr) / 5.0, 1.0, 2.0)
@@ -188,7 +204,10 @@ func _process(dt: float) -> void:
 	var cer: Dictionary = partida.j.bichos[0]
 	for b in partida.j.bichos: if absf(b.x - v.x) < absf(cer.x - v.x): cer = b
 	mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", en_perfil(cer.x) if cer.vencido < 0.0 else Vector3(0, -99, 0))
-	flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
+	var cerca := 0.6 * smoothstep(16.0, 2.0, absf(v.x - 7.5))
+	for q in plat.RIOS: cerca = maxf(cerca, smoothstep(15.0, 0.0, absf(v.x - q[0]) - q[1]) * (0.5 if q[1] < 2.0 else 1.0))
+	son.oye(dt, cerca, partida.j.fin >= 0.0)
+	flota($Objetos/Corazones, 0.09, 1.3); flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
 	if m.rulo >= 0: var c: Array = rulos[m.rulo]; seg.sigue(dt, lerpf(c[0], v.x, 0.3), lerpf(c[1], v.y, 0.35), en_perfil(c[0]).z, signf(m.vr) * 5.0, true, M.CORRER)
 	else: seg.sigue(dt, v.x, v.y, p.z - lado, m.vx, m.suelo, M.CORRER)
 	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * 0.62 + minf(seg.y - o.y, 0.0)

@@ -27,3 +27,12 @@ Los guiones nuevos hay que añadirlos a `export_files` en `export_presets.cfg`, 
 La letra del marcador es Baloo 2 (licencia OFL, en `letra/OFL.txt`).
 Se juega de izquierda a derecha: empieza en x −19,3 y el punto de control está en x −4,3.
 Tramo de la derecha (x 8 a 47): `blender/pistas.py` hace el tobogán, la rampa, las lomas y los loops de terreno, y la flor turbo y escribe `modelos/pistas.json`, que usa la física de `movimiento.gd`. Se prueba en `pruebas/pistas.gd`; fotos con `pruebas/fotos_pistas.gd`.
+
+## Fase 4: nivel completo
+
+- **Recorrido nuevo (x 47–113):** colina de 5 m, desfiladero, ladera de 8 m que se baja deslizando, valle y meta. La forma está en `blender/relieve.py` (`desnivel`, `RIOS`); saltos de agua, nenúfar, corazón y arco, en `blender/final.py`.
+- **Ríos:** centro, ancho y nivel se repiten en `guiones/plataformas.gd` (`RIOS`); el montaje comprueba que coinciden con `modelos/rios.json`. Caer al agua quita 20 anillos (o una vida, si no hay) y devuelve a la orilla.
+- **Secretos:** tres corazones, una vida cada uno. **Meta:** `juego.gd` (`META`, `fin`); saltar tras el cartel vuelve a empezar.
+- **Sonido:** `sonidos/crear.py` sintetiza música y efectos (nada grabado ni ajeno); los toca `guiones/sonido.gd`.
+- **Pruebas:** `pruebas/final.gd` (sin pantalla), `pruebas/fotos_final.gd` y `pruebas/otra_vez.gd` (con fotos).
+- **Web:** el paquete pasa de 32 MB y `pagina/preparar.sh` lo parte en dos; la página lo une al cargar.

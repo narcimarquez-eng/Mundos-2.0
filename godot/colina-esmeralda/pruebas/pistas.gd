@@ -36,12 +36,12 @@ func _initialize() -> void:
 	pon(47.0)
 	for i in 3600:
 		if m.x < 8.5: break
-		if m.suelo and absf(m.vx) < 0.2 and i > 60: m.pulsa_salto()
+		if m.suelo and (absf(m.vx) < 0.2 and i > 60 or e.plat.en_rio(m.x + 0.4 * signf(m.vx)) >= 0): m.pulsa_salto()
 		tic(-M.ANDAR, true)
 	ok("se puede volver, saltando los cortados", m.x < 8.5, m.x)
-	pon(26.6)
+	pon(28.9)
 	for i in 1500:
-		if m.suelo and absf(m.vx) < 0.2 and i > 60: m.pulsa_salto()
+		if m.suelo and (absf(m.vx) < 0.2 and i > 60 or e.plat.en_rio(m.x + 0.4 * signf(m.vx)) >= 0): m.pulsa_salto()
 		tic(M.ANDAR, true)
 	ok("sin volar, también se sube a las lomas", m.x > 38.0, m.x)
 	print("FALLOS: ", fallos); quit(int(fallos > 0))
