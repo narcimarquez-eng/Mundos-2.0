@@ -1,0 +1,222 @@
+extends SceneTree
+## Monta escenas/colina.tscn a partir de los modelos y la siembra.
+## godot --headless --path . -s guiones/montaje.gd   (después de --import)
+
+var raiz: Node3D
+var valle: Dictionary
+var materiales := {}
+const T := "res://texturas/"
+
+func tex(n: String) -> Texture2D: return load(T + n)
+
+func sh(nombre: String, par := {}, orden := 0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://sombreadores/%s.gdshader" % nombre)
+	for k in par: m.set_shader_parameter(k, par[k])
+	m.render_priority = orden
+	return m
+
+func pbr(color: Color, rug: float, metal := 0.0, tx := "", nor := "") -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color; m.roughness = rug; m.metallic = metal
+	m.vertex_color_use_as_albedo = true   # oclusión horneada en Blender
+	if tx: m.albedo_texture = tex(tx)
+	if nor: m.normal_enabled = true; m.normal_texture = tex(nor); m.normal_scale = 0.7
+	return m
+
+func prepara_materiales() -> void:
+	var roca := {"roca": tex("roca.jpg"), "roca_n": tex("roca_n.jpg"), "musgo": tex("musgo.jpg")}
+	var con := func(extra: Dictionary) -> Dictionary: var d := roca.duplicate(); d.merge(extra, true); return d
+	var pie: Array = leer("cascada.json")["pie"]
+	var lad := pbr(Color(0.88, 0.70, 0.62), 0.82, 0.0, "ladrillo.jpg")
+	lad.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var oro := pbr(Color(1.0, 0.60, 0.10), 0.26, 0.72); oro.emission_enabled = true; oro.emission = Color(1.0, 0.45, 0.03); oro.emission_energy_multiplier = 0.22
+	var astro := pbr(Color(1.0, 0.80, 0.22), 0.3, 0.15); astro.emission_enabled = true; astro.emission = Color(1.0, 0.66, 0.10); astro.emission_energy_multiplier = 0.45
+	var ambar := pbr(Color(0.86, 0.34, 0.10), 0.5); ambar.emission_enabled = true; ambar.emission = Color(1.0, 0.5, 0.08); ambar.emission_energy_multiplier = 0.10
+	var h_n := {"mascara": tex("mascara.png")}
+	materiales = {
+		"terreno": sh("terreno", {"mascara": tex("mascara.png"), "cesped": tex("cesped.jpg"), "camino": tex("camino.jpg"), "camino_n": tex("camino_n.jpg"), "roca": tex("roca.jpg")}),
+		"acantilado": sh("roca", con.call({"escala": 0.17, "verde": 0.62, "mojado": Vector3(pie[0], pie[1], pie[2]), "tinte": Color(1.12, 1.04, 0.95)})),
+		"roca": sh("roca", con.call({"escala": 0.42, "verde": 0.80, "tinte": Color(1.08, 1.04, 1.0)})),
+		"isla": sh("roca", con.call({"escala": 0.48, "verde": 0.92, "ao_fuerza": 0.75, "tinte": Color(1.18, 1.05, 0.92)})),
+		"cesped": sh("cesped_isla", {"musgo": tex("musgo.jpg")}),
+		"hierba": sh("hierba", h_n), "hierba_isla": sh("hierba", {"mascara": tex("mascara.png"), "isla": 1.0}),
+		"ladrillo": lad, "mortero": pbr(Color(0.80, 0.70, 0.58), 0.95), "oro": oro, "ambar": ambar, "estrella": astro,
+		"madera": pbr(Color(1.05, 0.98, 0.9), 0.8, 0.0, "madera.jpg"), "piedra": pbr(Color(1.25, 1.18, 1.06), 0.9, 0.0, "roca.jpg"),
+		"tela": sh("tela", {"tela": tex("tela.jpg")}),
+		"pie": pbr(Color(0.96, 0.89, 0.74), 0.75), "laminas": pbr(Color(0.90, 0.78, 0.60), 0.85), "sombrero": pbr(Color(0.80, 0.10, 0.07), 0.34), "motas": pbr(Color(1.0, 0.96, 0.87), 0.6),
+		"gema": sh("cristal", {"color": Color(0.0, 0.50, 0.22), "borde": Color(0.62, 1.0, 0.80), "brillo": 0.36}),
+		"azul": sh("cristal", {"color": Color(0.05, 0.30, 0.98), "borde": Color(0.55, 0.90, 1.0), "brillo": 0.55}),
+		"petalo_blanco": sh("flor", {"color": Color(1.0, 0.98, 0.94), "fondo": Color(0.95, 0.88, 0.6)}), "petalo_rosa": sh("flor", {"color": Color(0.96, 0.38, 0.52), "fondo": Color(0.7, 0.1, 0.25)}),
+		"petalo_lila": sh("flor", {"color": Color(0.62, 0.50, 0.96), "fondo": Color(0.95, 0.9, 1.0)}), "tallo": sh("flor", {"color": Color(0.25, 0.48, 0.12), "fondo": Color(0.25, 0.48, 0.12)}),
+		"centro": pbr(Color(0.98, 0.76, 0.16), 0.7), "corteza": sh("corteza", {"corteza": tex("corteza.jpg"), "corteza_n": tex("corteza_n.jpg")}),
+		"flor": sh("follaje", {"hoja": tex("flor_cerezo.png"), "claro": Color(1.0, 0.95, 0.97), "hondo": Color(0.80, 0.50, 0.66)}),
+		"roble": sh("follaje", {"hoja": tex("hoja_roble.png"), "claro": Color(0.80, 0.90, 0.72), "hondo": Color(0.30, 0.46, 0.42)}),
+		"fresno": sh("follaje", {"hoja": tex("hoja_fresno.png"), "claro": Color(0.84, 0.94, 0.80), "hondo": Color(0.30, 0.48, 0.46)}),
+		"hiedra": sh("follaje", {"hoja": tex("hiedra.png"), "claro": Color(0.95, 1.0, 0.75), "hondo": Color(0.5, 0.65, 0.5), "mece": 0.6}),
+		"agua": sh("agua", {"mascara": tex("mascara.png"), "ondas": tex("agua_n.jpg"), "pie": Vector3(pie[0], pie[1], pie[2])}),
+	}
+	materiales["mortero"].vertex_color_use_as_albedo = true
+	for n in ["centro"]: materiales[n].vertex_color_use_as_albedo = false
+
+func leer(n: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string("res://modelos/" + n))
+
+func mallas(archivo: String) -> Dictionary:
+	var r := {}; var e: Node = (load("res://modelos/%s.glb" % archivo) as PackedScene).instantiate()
+	for n in e.find_children("*", "MeshInstance3D", true, false):
+		var me: Mesh = n.mesh
+		me.resource_name = n.name; r[String(n.name)] = me
+		r[String(n.name) + "#t"] = n.transform
+	e.free(); return r
+
+func viste(me: Mesh, cambio := {}) -> Mesh:
+	for i in me.get_surface_count():
+		var o := me.surface_get_material(i); var n := String(o.resource_name) if o else "mat"
+		n = cambio.get(n, n)
+		if materiales.has(n): me.surface_set_material(i, materiales[n])
+		else: push_warning("sin material: " + n)
+	return me
+
+func pon(nodo: Node, padre: Node, nombre := "") -> Node:
+	if nombre: nodo.name = nombre
+	padre.add_child(nodo, true); nodo.owner = raiz; return nodo
+
+func pieza(me: Mesh, padre: Node, nombre: String, pos := Vector3.ZERO, giro := 0.0, esc := 1.0, sombra := true) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); m.mesh = me; m.position = pos; m.rotation.y = giro; m.scale = Vector3.ONE * esc
+	if not sombra: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pon(m, padre, nombre); return m
+
+func grupo(nombre: String) -> Node3D: return pon(Node3D.new(), raiz, nombre)
+
+func multi(me: Mesh, filas: Array, padre: Node, nombre: String, sombra := true) -> MultiMeshInstance3D:
+	# filas: [Transform3D, Color]
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = filas.size()
+	for i in filas.size(): mm.set_instance_transform(i, filas[i][0]); mm.set_instance_custom_data(i, filas[i][1])
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm
+	if not sombra: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pon(n, padre, nombre); return n
+
+func siembra(n: String) -> Array:
+	var a := FileAccess.get_file_as_bytes("res://modelos/s_%s.bin" % n).to_float32_array(); var r := []
+	for i in range(0, a.size(), 6):
+		var b := Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4]); r.append([Transform3D(b, Vector3(a[i], a[i + 1], a[i + 2])), Color(a[i + 5], 0, 0, 0)])
+	return r
+
+func halo(padre: Node, pos: Vector3, tam: float, color: Color, fuerza: float) -> void:
+	var q := QuadMesh.new(); q.size = Vector2(tam, tam); q.material = sh("halo", {"color": color, "fuerza": fuerza}, 2); pieza(q, padre, "Halo", pos, 0, 1, false)
+
+func _init() -> void:
+	valle = leer("valle.json"); prepara_materiales()
+	raiz = Node3D.new(); raiz.name = "ColinaEsmeralda"; raiz.set_script(load("res://guiones/colina.gd"))
+	var h := FileAccess.get_file_as_bytes("res://modelos/alturas.bin").to_float32_array()
+	raiz.alturas = h; raiz.nx = valle.nx; raiz.origen = Vector2(valle.x0, valle.z0); raiz.paso = valle.paso
+	var c := PackedVector2Array(); for p in valle.carril: c.append(Vector2(p[0], p[1]))
+	raiz.carril = c
+	ambiente(); mundo(); vegetacion(); juego_(); agua(); personajes()
+	var ps := PackedScene.new(); ps.pack(raiz)
+	var e := ResourceSaver.save(ps, "res://escenas/colina.scn", ResourceSaver.FLAG_COMPRESS); print("escena: ", error_string(e))
+	raiz.free(); quit()
+
+func ambiente() -> void:
+	var g := grupo("Ambiente"); var we := WorldEnvironment.new(); var en := Environment.new()
+	var sk := Sky.new(); sk.sky_material = sh("cielo", {"nubes": tex("cielo.jpg"), "luna": tex("luna.png")}); sk.radiance_size = Sky.RADIANCE_SIZE_256; sk.process_mode = Sky.PROCESS_MODE_QUALITY
+	en.background_mode = Environment.BG_SKY; en.sky = sk
+	en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color(0.70, 0.80, 0.95); en.ambient_light_energy = 0.50; en.ambient_light_sky_contribution = 0.45
+	en.tonemap_mode = Environment.TONE_MAPPER_ACES; en.tonemap_exposure = 0.98; en.tonemap_white = 6.0
+	en.ssao_enabled = true; en.ssao_radius = 1.1; en.ssao_intensity = 2.0; en.ssao_power = 1.4; en.ssao_light_affect = 0.12
+	en.ssil_enabled = true; en.ssil_radius = 4.0; en.ssil_intensity = 0.9
+	en.glow_enabled = true; en.glow_intensity = 0.55; en.glow_bloom = 0.04; en.glow_hdr_threshold = 1.05; en.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if false else Environment.GLOW_BLEND_MODE_SCREEN
+	en.fog_enabled = true; en.fog_mode = Environment.FOG_MODE_DEPTH; en.fog_light_color = Color(0.60, 0.77, 0.94); en.fog_light_energy = 0.95; en.fog_sun_scatter = 0.12; en.fog_density = 0.88; en.fog_depth_begin = 19.0; en.fog_depth_end = 200.0; en.fog_depth_curve = 0.74; en.fog_sky_affect = 0.0
+	en.adjustment_enabled = true; en.adjustment_saturation = 1.10; en.adjustment_contrast = 1.10
+	we.environment = en; pon(we, g, "Entorno")
+	var sol := DirectionalLight3D.new(); sol.light_color = Color(1.0, 0.91, 0.76); sol.light_energy = 1.75; sol.light_angular_distance = 0.6; sol.shadow_enabled = true; sol.shadow_blur = 1.3; sol.shadow_opacity = 0.93
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sol.directional_shadow_max_distance = 75.0; sol.directional_shadow_split_1 = 0.18; sol.directional_shadow_split_2 = 0.32; sol.directional_shadow_split_3 = 0.55; sol.shadow_normal_bias = 1.4
+	sol.look_at_from_position(Vector3.ZERO, Vector3(0.66, -0.66, -0.36)); pon(sol, g, "Sol")
+	var re := DirectionalLight3D.new(); re.light_color = Color(0.72, 0.82, 1.0); re.light_energy = 0.30; re.light_specular = 0.2; re.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; re.look_at_from_position(Vector3.ZERO, Vector3(-0.7, 0.18, -0.65)); pon(re, g, "Relleno")
+
+func mundo() -> void:
+	var g := grupo("Escenario"); var t := mallas("terreno")
+	pieza(viste(t["terreno"]), g, "Terreno"); pieza(viste(t["acantilado"], {"roca": "acantilado"}), g, "Acantilado")
+	var mo := mallas("montes"); var k := 0
+	for n in ["monte0", "monte1"]:
+		var m: Mesh = mo[n]; m.surface_set_material(0, sh("monte", [{"bajo": Color(0.20, 0.36, 0.22), "alto": Color(0.50, 0.52, 0.56), "cota": 30.0}, {"bajo": Color(0.30, 0.42, 0.42), "alto": Color(0.78, 0.82, 0.90), "cota": 46.0}][k])); pieza(m, g, "Monte%d" % k, Vector3.ZERO, 0, 1, false); k += 1
+	var r := mallas("rocas"); for n in r: if not n.ends_with("#t"): viste(r[n])
+	var gr: Node3D = pon(Node3D.new(), g, "Rocas")
+	for s in valle.sitios.roca: pieza(r["roca%d" % (int(s[5]) % 8)], gr, "Roca", Vector3(s[0], s[1] - 0.09 * s[4], s[2]), s[3], s[4])
+	var il := viste(mallas("isla_lejos")["isla_lejos"], {"roca": "isla"})
+	for s in [[-3.4, 13.2, -47.0, 0.4, 1.7]]: pieza(il, g, "IslaLejana", Vector3(s[0], s[1], s[2]), s[3], s[4])
+
+func vegetacion() -> void:
+	var g := grupo("Vegetacion"); var a := mallas("arboles"); for n in a: if not n.ends_with("#t"): viste(a[n])
+	for t in ["cerezo", "roble", "fresno", "mata_roble", "mata_flor"]:
+		for s in valle.sitios[t]: pieza(a[t], g, t.to_pascal_case(), Vector3(s[0], s[1], s[2]), s[3], s[4])
+	pieza(a["fresno"], g, "FresnoIsla", Vector3(-3.6, 13.3, -47.0), 1, .52); pieza(a["mata_flor"], g, "MataIsla", Vector3(-2.2, 13.35, -46.6), 1, 1.0)
+	var rn := RandomNumberGenerator.new(); rn.seed = 5
+	# pinsapos del repositorio en la ladera del fondo
+	var p := mallas("pinsapo"); var q := [[-13.5, -33.5, .55], [-17, -35.5, .72], [-21, -33, .62], [-25, -35, .8], [-30, -31, .75], [17, -33, .62], [20.5, -35, .8], [24.5, -32, .7], [29, -30, .8], [-34, -27, .8], [33, -26, .85], [-9.8, -35.5, .5]]
+	for n in ["tronco_medio", "copa_medio"]:
+		var m: Mesh = p[n]; var o: BaseMaterial3D = m.surface_get_material(0); var mt: Material
+		if n == "copa_medio": mt = sh("follaje", {"hoja": o.albedo_texture, "claro": Color(1.25, 1.35, 0.95), "hondo": Color(1.0, 1.15, 0.95), "corte": 0.35, "mece": 0.5})
+		else: o.roughness = 1.0; mt = o
+		m.surface_set_material(0, mt)
+		for s in q: 
+			var tr: Transform3D = Transform3D(Basis(Vector3.UP, s[0]).scaled(Vector3.ONE * s[2]), Vector3(s[0], raiz.altura(s[0], s[1]) - .1, s[1])) * p[n + "#t"]
+			var mi := pieza(m, g, "Pinsapo"); mi.transform = tr
+	var hb := mallas("hierba"); for n in hb: if not n.ends_with("#t"): viste(hb[n])
+	var cesped: Node3D = pon(Node3D.new(), g, "Hierba")
+	multi(hb["mata_a"], siembra("mata_a"), cesped, "Cerca", false); multi(hb["mata_b"], siembra("mata_b"), cesped, "Alta"); multi(hb["mata_lejos"], siembra("mata_lejos"), cesped, "Lejos", false)
+	for f in ["margarita", "amapola", "campanilla"]: multi(hb[f], siembra(f), cesped, f.capitalize())
+	# césped sobre la isla de la gema
+	var ma: Mesh = hb["mata_a"].duplicate(); ma.surface_set_material(0, materiales["hierba_isla"]); var fi := []
+	for i in 620:
+		var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .97; var b := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
+		fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.42, .72)), Vector3(cos(an) * rr * b * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * b * 1.15) + ISLA), Color(rn.randf(), 0, 0, 0)])
+	multi(ma, fi, cesped, "Isla", false)
+	# matas, hiedra y pinsapos en la cornisa del acantilado
+	var co: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/cornisa.json"))
+	for c in co:
+		if absf(c[0] - 7.5) < 2.6 or absf(c[0]) > 34: continue
+		var v := Vector3(c[0], c[1], c[2]); var az := rn.randf()
+		if az < .55: pieza(a["mata_roble"], g, "MataCornisa", v + Vector3(0, -.25, -.6), rn.randf() * 6., rn.randf_range(1.1, 2.0))
+		if az > .4 and az < .8: pieza(a["hiedra"], g, "Hiedra", v + Vector3(0, .15, .25), rn.randf_range(-.3, .3), rn.randf_range(.9, 1.5))
+		if az > .8 and absf(c[0] - 7.5) > 5: pieza(a["fresno"], g, "FresnoCornisa", v + Vector3(0, -.3, -2.6), rn.randf() * 6., rn.randf_range(.55, .8))
+
+const ISLA := Vector3(6.55, 3.3, -1.0)
+
+func juego_() -> void:
+	var g := grupo("Objetos"); var pz := mallas("piezas"); for n in pz: if not n.ends_with("#t"): viste(pz[n])
+	var bl := mallas("bloque"); for n in bl: if not n.ends_with("#t"): viste(bl[n])
+	var xb := [-2.35, -1.33, -.31]; var zb: float = raiz.en_carril(-1.3).z
+	for i in 3: pieza(bl["estrella" if i == 1 else "ladrillos"], g, "Bloque", Vector3(xb[i], 3.0, zb), 0, 1)
+	var bd := mallas("bandera"); var s: Array = valle.sitios.bandera[0]; viste(bd["poste"]); viste(bd["tela"])
+	pieza(bd["poste"], g, "Poste", Vector3(s[0], s[1] - .03, s[2])); pieza(bd["tela"], g, "Bandera", Vector3(s[0], s[1] - .03, s[2]))
+	var az: Node3D = pon(Node3D.new(), g, "PiezasAzules")
+	for i in 4:
+		var x := -6.8 + i * .5; var p: Vector3 = raiz.en_carril(x) + Vector3(0, .95 + .42 * sin((i + .5) / 4. * PI), 0); pieza(pz["pieza"], az, "Pieza", p, i * .5); halo(az, p + Vector3(0, .32, 0), 1.35, Color(.22, .58, 1.0), .34)
+	var se := viste(mallas("seta")["seta"]); var an: Node3D = pon(Node3D.new(), g, "Anillos")
+	for q in valle.sitios.seta:
+		pieza(se, g, "Seta", Vector3(q[0], q[1], q[2]), q[3], q[4]); var p := Vector3(q[0], q[1] + .74 * q[4] + .52, q[2] + .1); pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
+	pieza(viste(mallas("isla")["isla"], {"roca": "isla"}), g, "Isla", ISLA)
+	var ge: Node3D = pon(Node3D.new(), g, "Gema"); pieza(pz["gema"], ge, "Gema", ISLA + Vector3(-.1, .62, .15), 0, 1.25); halo(ge, ISLA + Vector3(-.1, 1.0, .15), 2.1, Color(.25, 1.0, .58), .30)
+	mancha(g, ISLA + Vector3(-.1, .17, .15), .7, .55, "SombraGema")
+
+func mancha(padre: Node, pos: Vector3, tam: float, fuerza: float, nombre: String) -> MeshInstance3D:
+	var q := PlaneMesh.new(); q.size = Vector2(tam, tam); q.material = sh("sombra", {"fuerza": fuerza}, 1); return pieza(q, padre, nombre, pos, 0, 1, false)
+
+func agua() -> void:
+	var g := grupo("Agua"); var a := PlaneMesh.new(); a.size = Vector2(66, 24); a.material = materiales["agua"]; pieza(a, g, "Poza", Vector3(-14, valle.nivel, -27), 0, 1, false)
+	var j := leer("cascada.json"); var m := mallas("cascada"); var i := 0
+	for n in ["caida", "velo_i", "velo_d"]:
+		var me: Mesh = m[n]; var y: float = j.labio[1] - j.pie[1] + 5.0; me.surface_set_material(0, sh("cascada", {"largo": y, "ancho": [3.2, .9, .95][i], "densidad": [1.0, .55, .55][i]}, 1)); pieza(me, g, n.to_pascal_case(), Vector3.ZERO, 0, 1, false); i += 1
+	var q := QuadMesh.new(); q.size = Vector2(2, 2); q.material = sh("bruma", {}, 3); var f := []; var rn := RandomNumberGenerator.new(); rn.seed = 3
+	for k in 26: f.append([Transform3D(Basis(), Vector3(j.pie[0] + rn.randf_range(-2.4, 2.4), j.pie[1] + .1, j.pie[2] + rn.randf_range(.2, 1.4))), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
+	var b := multi(q, f, g, "Bruma", false); b.custom_aabb = AABB(Vector3(-8, 0, -45), Vector3(30, 14, 20))
+	var p := QuadMesh.new(); p.size = Vector2(.105, .075); p.material = sh("petalos"); f = []
+	for k in 90: f.append([Transform3D(Basis(), Vector3(rn.randf_range(-14, -5.5), rn.randf_range(3.4, 6.4), rn.randf_range(-8, 1.5))), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
+	b = multi(p, f, g, "Petalos", false); b.custom_aabb = AABB(Vector3(-20, -3, -12), Vector3(45, 14, 24))
+
+func personajes() -> void:
+	var g := grupo("Personajes")
+	for d in [["Miko", "miko", .2, .92], ["Mariquin", "mariquin", 2.7, .95]]:
+		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = raiz.en_carril(d[2]); n.scale = Vector3.ONE * d[3]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, .03, 0), [1.15, 1.45][int(d[2] > 1)], .62, "Sombra" + d[0])
+	var c := Camera3D.new(); c.fov = 36; c.near = .3; c.far = 400; c.current = true; c.position = Vector3(0, 3.7, 15.2); var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 24.0; ca.dof_blur_far_transition = 30.0; ca.dof_blur_near_enabled = true; ca.dof_blur_near_distance = 9.0; ca.dof_blur_near_transition = 4.0; ca.dof_blur_amount = 0.007; c.attributes = ca; pon(c, raiz, "Camara")

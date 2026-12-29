@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>1-2 · Colina Esmeralda</title>
+<meta name="claude:search" content="Muestra visual jugable de un juego de plataformas 2.5D hecho en Godot: un tramo de valle con cascada, luna, cerezos, un gato héroe y una mariquita en un sendero curvo. Al abrir se ve un vídeo en bucle desde la cámara de juego, sin marcadores; al tocarlo se carga la escena para andar y saltar.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 "Baloo 2","Trebuchet MS",sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+#canvas{position:fixed;inset:0;display:block;outline:none}
+#carga{position:fixed;inset:0;cursor:pointer;transition:opacity .9s}
+#carga.fuera{opacity:0;pointer-events:none}
+#carga video{width:100%;height:100%;object-fit:cover;display:block}
+#aviso{position:absolute;left:50%;bottom:5vh;transform:translateX(-50%);width:max-content;max-width:86vw;padding:12px 20px;border:0;border-radius:14px;background:#123f2be0;color:#fff;font:inherit;text-align:center;cursor:pointer;transition:opacity .6s}
+#aviso.oculto{opacity:0}#aviso:focus-visible{opacity:1;outline:3px solid #ffd04a}
+#barra{display:block;height:8px;margin-top:10px;border-radius:4px;background:#ffffff38;overflow:hidden}#barra[hidden]{display:none}
+#barra i{display:block;height:100%;width:0;background:#ffd04a;border-radius:4px}
+@media(prefers-reduced-motion:reduce){#carga,#aviso{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Escena jugable de Colina Esmeralda: flechas para andar, espacio para saltar"></canvas>
+<div id="carga"><video id="escena" src="escena.mp4" poster="poster.jpg" muted loop playsinline preload="auto" aria-label="Colina Esmeralda desde la cámara de juego"></video><button id="aviso"><span id="texto" role="status">Toca la escena para jugarla</span><span id="barra" hidden><i></i></span></button></div>
+<script src="colina.js"></script>
+<script>
+{
+  // Al abrir se ve un vídeo grabado con el motor de escritorio; al tocarlo se carga la escena jugable.
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) escena.play().catch(() => {});
+  let cargando = false; const esconde = () => setTimeout(() => cargando || aviso.classList.add('oculto'), 5000); esconde();
+  // El motor y la escena van comprimidos: se descomprimen al vuelo y la barra cuenta bytes recibidos.
+  const PESOS = /*PESOS*/{};
+  const total = Object.values(PESOS).reduce((a, p) => a + p.gz, 0);
+  const barra = document.querySelector('#barra i'), texto = document.getElementById('texto'), carga = document.getElementById('carga'), aviso = document.getElementById('aviso'), escena = document.getElementById('escena');
+  let recibido = 0;
+  const pedir = window.fetch.bind(window);
+  window.fetch = async (url, op) => {
+    const n = String(url.url || url).split('/').pop().split('?')[0], p = PESOS[n];
+    if (!p) return pedir(url, op);
+    const r = await pedir(p.archivo);
+    if (!r.ok) throw new Error('No se pudo descargar ' + p.archivo);
+    const cuenta = new TransformStream({ transform(t, c) {
+      recibido += t.byteLength; barra.style.width = Math.min(100, recibido / total * 100) + '%';
+      if (recibido >= total) texto.textContent = 'Preparando la escena…';
+      c.enqueue(t);
+    } });
+    return new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': n.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
+  };
+  const falla = (e) => { console.error(e); cargando = false; document.getElementById('barra').hidden = true; texto.textContent = 'Aquí no se puede abrir la versión jugable. Sigue el vídeo.'; esconde(); };
+  carga.addEventListener('click', () => {
+    if (cargando) return;
+    cargando = true; recibido = 0; aviso.classList.remove('oculto'); document.getElementById('barra').hidden = false; texto.textContent = 'Cargando la versión jugable…';
+    if (Engine.getMissingFeatures({ threads: false }).length) return falla('sin WebGL2');
+    new Engine({ args: [], canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'colina', mainPack: 'colina.pck', focusCanvas: true, gdextensionLibs: [], fileSizes: Object.fromEntries(Object.entries(PESOS).map(([n, p]) => [n, p.bytes])) })
+      .startGame().then(() => { setTimeout(() => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); }, 400); document.getElementById('canvas').focus(); }, falla);
+  });
+}
+</script>
+</body>
+</html>

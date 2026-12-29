@@ -1,0 +1,51 @@
+"""Reparte hierba, flores, árboles y rocas, y pinta la máscara del suelo (camino, agua, sombra de contacto)."""
+import os, sys, json
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from relieve import *
+PROY = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); rng = np.random.default_rng(11)
+sitios = {  # x, z, giro, escala
+ 'cerezo': [(-10.4, -6.2, .4, 1.12), (16.5, -13, 2.4, 1.15), (-17, -17, 1.2, 1.0)],
+ 'roble': [(12.8, -5.6, 1.3, 1.02), (-15.5, -10.5, 2.0, 1.2), (21, -17, .3, 1.3), (-7.5, -14.2, 3.3, .9), (-24, -14, 5, 1.4), (17.5, -24, 4, 1.25), (-19, -27, 2.2, 1.2)],
+ 'fresno': [(-13.2, -15.5, .5, 1.05), (14.4, -18.5, 2.5, 1.1), (-10, -26.5, 1, 1.1), (-22, -21, 4, 1.35), (22, -26, 3, 1.35), (17.4, -29.5, 5, 1.0), (-28, -24, 5, 1.4), (28, -21, 0, 1.4), (-5.6, -31.5, .2, .95)],
+ 'mata_roble': [(-7.6, -4.0, 0, 1.0), (-6.7, -4.7, 2, .8), (9.4, -4.3, 1, 1.05), (10.8, -3.4, 3, 1.2), (4.6, -6.2, 4, .8), (8.6, -16.5, 0, 1.2), (-3.5, -9.5, 2, .9), (-13, -4.6, 1, 1.3), (-6.2, -16.2, 4, 1.1), (12, -12.5, 1, 1.3), (10.4, 4.1, 5, 1.0), (5.0, 7.0, 1, .72), (-9.4, 6.6, 2, .8), (1.4, -8.4, 5, .7)],
+ 'mata_flor': [(8.4, -3.7, 1, 1.0), (-4.7, 7.1, 1, .66), (9.6, 6.4, 1, .8), (-8.8, -3.4, 2, .9), (-2.6, -8.9, 0, .8), (12.3, -2.6, 4, 1.2), (9.8, -17.0, 2, 1.1), (-5.2, -15.6, 1, 1.0), (13.1, -13.4, 3, 1.2)],
+ 'roca': [(-6.9, -.5, .3, .95, 0), (-6.1, -.9, 2.2, .5, 7), (1.9, -2.3, 1.2, .8, 3), (1.2, -2.0, 4, .4, 8), (8.6, 1.6, 2.0, 1.15, 1), (-3.95, 7.0, 1, .5, 3), (4.25, 7.2, 3, .42, 7), (7.7, 2.1, .7, .5, 6), (-8.6, 6.2, 1.7, 1.2, 2), (-1.6, 3.0, 4.1, .42, 9), (3.6, 1.7, .8, .4, 4),
+          (11.5, -6.8, 5, 1.9, 0), (-3.9, -7.4, 3, 1.1, 5), (5.6, -13.0, 1.1, 1.3, 3), (-4.6, -19.2, 2.1, 1.5, 1), (5.4, -19.4, .4, 1.3, 2), (6.6, -19.0, 3, .7, 8), (15.0, -24.6, 3.1, 2.3, 0), (14.6, -30, 1.1, 3.2, 1), (1.6, -35.0, 2.4, 3.6, 2), (4.0, -36.2, 0, 2.2, 4), (11.4, -35.8, 4, 2.8, 5), (4.6, -33.6, 1, 1.1, 3), (10.4, -33.4, 2, 1.3, 8), (2.2, -28.5, 2, 1.3, 6), (11.6, -25.0, 1, 1.1, 9), (-8, -17.2, 2, 1.2, 6)],
+ 'seta': [(4.2, -2.25, 0, 1.0), (5.1, -2.75, 2, 1.32), (5.95, -2.55, 4, .86)],
+ 'bandera': [(-5.0, .25, 0, 1)],
+}
+# máscara: R camino, G distancia al agua (−4..4 m), B sombra de contacto, sobre X0..X1, Z0..Z1
+W = 2048; Hh = int(W*(Z1-Z0)/(X1-X0)); x, z = np.meshgrid(np.linspace(X0, X1, W), np.linspace(Z0, Z1, Hh))
+con = np.ones(x.shape)
+for t, lista in sitios.items():
+    ra = {'cerezo': .75, 'roble': .85, 'fresno': .7, 'mata_roble': .75, 'mata_flor': .7, 'roca': .60, 'seta': .34, 'bandera': .62}[t]
+    for s in lista:
+        r = ra*s[3]; d = np.hypot(x-s[0], z-s[1])/r; con *= 1-.62*np.exp(-np.clip(d-.45, 0, None)**2*3.2)
+Image.fromarray((np.dstack([mascara_camino(x, z), np.clip(dist_agua(x, z)/8+.5, 0, 1), con])*255).astype('uint8')).save(PROY+'/texturas/mascara.png')
+# rejilla de alturas para el juego
+paso = .25; gx = np.arange(X0, X1+.01, paso); gz = np.arange(Z0, Z1+.01, paso); A, B = np.meshgrid(gx, gz)
+altura(A, B).astype('<f4').tofile(PROY+'/modelos/alturas.bin')
+k = (CAMINO[:, 0] > -13) & (CAMINO[:, 0] < 9.4) & (CAMINO[:, 1] > -2.6); json.dump({'x0': X0, 'z0': Z0, 'paso': paso, 'nx': len(gx), 'nz': len(gz), 'nivel': NIVEL, 'poza': POZA,
+  'carril': CAMINO[k][::6].round(3).tolist(), 'sitios': {t: [[float(s[0]), float(altura(np.array([s[0]]), np.array([s[1]]))[0]), *map(float, s[1:])] for s in l] for t, l in sitios.items()}}, open(PROY+'/modelos/valle.json', 'w'))
+def ruido(x, z, e, s): return np.sin(x*e+s)*np.cos(z*e*1.13+s*2)+.6*np.sin(x*e*2.3+z*e*1.7+s)+.4*np.cos(z*e*3.1-x*e*2.2+s)
+def estorbo(px, pz):
+    m = np.ones(px.shape, bool)
+    for t, r in (('roca', .40), ('seta', .17), ('bandera', .50), ('cerezo', .33), ('roble', .36), ('fresno', .3)):
+        for s in sitios[t]: m &= np.hypot(px-s[0], pz-s[1]) > r*s[3]
+    return m
+def siembra(n, dens, xa, xb, za, zb, borde, pred=None, esc=(.75, 1.2)):
+    c = int(dens*(xb-xa)*(zb-za)); px, pz = rng.uniform(xa, xb, c), rng.uniform(za, zb, c); d = dist_camino(px, pz)
+    k = (d+rng.normal(0, .07, c) > borde) & (dist_agua(px, pz) > .45) & estorbo(px, pz)
+    k &= np.abs(px) < 6+(15-pz)*.80                 # solo lo que la cámara puede llegar a ver
+    if pred is not None: k &= pred(px, pz)
+    px, pz, d = px[k], pz[k], d[k]; s = rng.uniform(*esc, len(px))*(.50+.50*ss(borde, borde+.85, d))
+    np.c_[px, altura(px, pz), pz, rng.uniform(0, 6.283, len(px)), s, rng.uniform(0, 1, len(px))].astype('<f4').tofile(PROY+'/modelos/'+n+'.bin'); print(n, len(px))
+siembra('s_mata_a', 92, -17, 17, -6.5, 8.6, 1.02, None, (.62, 1.02))
+siembra('s_mata_b', 22, -17, 17, -7.5, 8.8, 1.35, lambda a, b: ruido(a, b, .8, 1) > .15, (.7, 1.15))
+siembra('s_mata_lejos', 19, -30, 30, -34, -6.0, 1.05, None, (.75, 1.25))
+siembra('s_margarita', 5.5, -16, 16, -9, 8.4, 1.15, lambda a, b: ruido(a, b, .9, 4) > .75, (.8, 1.2))
+siembra('s_amapola', 4.0, -16, 16, -12, 8, 1.25, lambda a, b: ruido(a, b, .75, 2) > .95, (.85, 1.3))
+siembra('s_campanilla', 5.0, -16, 16, -11, 8, 1.2, lambda a, b: ruido(a, b, .85, 6.2) > .95, (.85, 1.3))

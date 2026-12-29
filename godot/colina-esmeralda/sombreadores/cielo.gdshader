@@ -1,0 +1,19 @@
+shader_type sky;
+#include "comun.gdshaderinc"
+uniform sampler2D nubes : source_color, filter_linear, repeat_enable;
+uniform sampler2D luna : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 dir_luna = vec3(-0.112, 0.158, -1.0); uniform float radio = 0.074; uniform bool web = false; uniform float giro = 0.868;
+void sky() {
+	vec3 d = EYEDIR;
+	// El doble de grande que la foto: así las nubes altas caen dentro del encuadre.
+	vec2 uv = vec2(atan(d.x, -d.z) / TAU * 2.0 + giro, 0.462 - asin(clamp(d.y, -1.0, 1.0)) / PI * 2.0); uv.y = clamp(uv.y, 0.004, 0.49);
+	vec3 n = L(textureLod(nubes, uv, 0.0).rgb, web); float nube_ = smoothstep(0.15, 0.02, n.b - n.r);
+	vec3 azul = mix(vec3(0.36, 0.66, 0.94), vec3(0.10, 0.34, 0.80), smoothstep(0.0, 0.45, d.y));
+	vec3 c = mix(azul, mix(vec3(0.40, 0.52, 0.76), vec3(1.0, 0.94, 0.86), smoothstep(0.12, 0.75, dot(n, vec3(0.3, 0.55, 0.15)))), nube_);
+	vec3 eje = normalize(dir_luna), dx = normalize(cross(eje, vec3(0, 1, 0))), dy = cross(dx, eje); vec2 p = vec2(dot(d, dx), dot(d, dy)) / radio;
+	if (!AT_CUBEMAP_PASS && dot(d, eje) > 0.0) {
+		float r = length(p); c += vec3(0.75, 0.85, 1.0) * exp(-max(r - 1.0, 0.0) * 2.6) * 0.16 * step(1.0, r) * (1.0 - nube_);
+		if (r < 1.04) { vec4 l = texture(luna, p * vec2(0.5, -0.5) / 1.06 + 0.5); c = mix(c, azul * 0.30 + L(l.rgb, web) * vec3(0.86, 0.80, 0.70), l.a * (1.0 - nube_ * 0.18)); }
+	}
+	COLOR = S(mix(c, vec3(0.92, 0.86, 0.80), exp(-max(d.y, 0.0) * 16.0) * 0.45), web);
+}
