@@ -1,0 +1,24 @@
+{
+  "name": "Ribera de los Abedules",
+  "description": "Un pueblo sin murallas partido por un arroyo, con un puente en cada calle, iglesia gótica, paseo arbolado y casas floridas por los cuatro costados.",
+  "size": 512,
+  "res": 257,
+  "biome": "templado",
+  "skyboxPreset": "dynamic_day",
+  "mapEdge": "hills",
+  "grassDensity": 0.6,
+  "wildlife": 0.4,
+  "atmosphere": {"timeOfDay": 10, "sunAzimuth": 140, "fogDensity": 0.08, "exposure": 1.05},
+  "terrain": {"preset": "plains", "seed": 12, "amplitude": 5},
+  "pois": [
+    {"id": "inicio", "type": "spawn", "pos": {"x": 50, "z": 205}},
+    {"id": "ribera", "name": "Ribera de los Abedules", "type": "village_cluster", "pos": {"x": 0, "z": 0}, "props": {"style": "european", "size": 3, "seed": 31, "walls": false, "stream": "brook", "church": "gothic", "avenue": "trees", "richSides": true, "festive": true}},
+    {"id": "bosque_n", "type": "forest", "pos": {"x": -180, "z": -170}, "radius": 50, "density": 0.5},
+    {"id": "bosque_e", "type": "forest", "pos": {"x": 190, "z": 120}, "radius": 45, "density": 0.5}
+  ],
+  "paths": [
+    {"name": "Camino del valle", "from": "inicio", "to": "ribera", "style": "dirt", "width": 5, "route": "gentle"},
+    {"name": "Camino del norte", "points": [{"x": -60, "z": -235}, {"x": -40, "z": -150}, {"x": 0, "z": 0}], "style": "dirt", "width": 5}
+  ],
+  "cameras": {"hero": {"pos": [-13.9, 23.6, 41], "lookAt": [10.7, 23, 29.8]}}
+}

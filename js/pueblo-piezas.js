@@ -13,6 +13,9 @@ import { levantarCasa, CUERPO, DETALLE } from './pueblo-casas.js';
 import { levantarMuralla } from './pueblo-murallas.js';
 import { levantarCastillo, levantarFortaleza } from './pueblo-castillo.js';
 import { levantarPlaza } from './pueblo-plazas.js';
+import { levantarArroyo } from './pueblo-arroyo-piezas.js';
+import { levantarIglesia } from './pueblo-iglesias.js';
+import { levantarPaseo } from './pueblo-paseos.js';
 import { levantarCerca, levantarSeto, cancela, arcoFlorido, bolaBoj } from './pueblo-cercas.js';
 
 const CELDA = 78, LEJOS = 125, LEJOS_CAMPO = 340;
@@ -598,6 +601,7 @@ export function construirPiezasPueblo(ctx) {
 
   // Edificios nuevos (los de siempre los hace js/village-core.js)
   plano.edificios.forEach(e => {
+    if (e.modelo) { if (!(ctx.sinEdificio && ctx.sinEdificio(e.id))) levantarIglesia(t, e, ctx, caja); return; }
     const f = EDIFICIOS_3D[e.type]; if (!f || ctx.sinEdificio && ctx.sinEdificio(e.id)) return;
     let y = altura(e.x, e.z); const s = t.sitio(e.x, e.z, e.rot, { grande: true });
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) y = Math.max(y, s.suelo(a * e.hx * 0.8, b * e.hz * 0.8) + s.y - 0.35);
@@ -611,6 +615,8 @@ export function construirPiezasPueblo(ctx) {
   if (plano.castillo && !(ctx.sinEdificio && ctx.sinEdificio('castillo'))) { levantarCastillo(t, plano, ctx, pared); decor.push({ id: 'castillo', x: plano.castillo.x, z: plano.castillo.z, r: plano.castillo.hx, label: plano.castillo.tipo === 'torre' ? 'Torre señorial' : 'Castillo', especial: true }); }
   if (plano.fortaleza) levantarFortaleza(t, plano, ctx, pared, decor);
   if (plano.plaza) levantarPlaza(t, plano, ctx, pared);
+  if (plano.arroyo) levantarArroyo(t, plano, ctx, pared, api);
+  if (plano.paseo) levantarPaseo(t, plano, ctx, pared, banco);
 
   // Centro de la plaza y plazuelas
   if (plano.centro !== 'fuente' && plano.centro !== 'libre' && !quitado('fuente_central')) {

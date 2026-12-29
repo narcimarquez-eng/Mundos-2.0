@@ -4,8 +4,7 @@ import { PRESETS_EZ_TREE, crearArbolEzGroup } from './arboles-ez.js';
 import { PRESETS_PROC_TREE, crearArbolProcGroup, listarCatalogoProcThreeTree } from './arboles-procthree.js';
 import { materialXZ } from './world-medicion.js';
 import { crearWorldAPI } from './world-api.js';
-import { asentarSiCambia } from './pueblo-terreno.js';
-import { taparFoso } from './pueblo-defensas.js';
+import { asentarSiCambia, taparTodo } from './pueblo-terreno.js';
 
 export const API_VERSION = '2.0.0';
 
@@ -210,7 +209,7 @@ export function crearMundoAPI(ctx) {
         if (idx < 0) return false;
         const [el] = esc.elementos.splice(idx, 1);
         const s = getEscena();
-        if (el.tipo === 'pueblo' && taparFoso(E, esc, el) && s) s.actualizarTerreno();
+        if (el.tipo === 'pueblo' && taparTodo(E, esc, el) && s) s.actualizarTerreno();
         if (s) {
           s.quitarElemento(id);
           if (s.sdk) s.sdk.reconstruir();

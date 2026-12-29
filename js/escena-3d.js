@@ -5263,7 +5263,7 @@ export class Escena3D {
       if (!g) continue;
       try {
         const rs = reservasDePueblo(this.esc, el, E.dentroTerrenoPueblo);
-        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null, { arbolesFuera: true, aguaFoso: el.props.defensas && el.props.defensas.agua ? this.crearMaterialAgua({ colorHondo: '#1f3a2e', colorSomero: '#62714e', hondura: 1.3, clave: 'foso' }) : null });
+        const p = construirPueblo(window.VillageLib, el, g, (x, z) => E.alturaEn(this.esc, x, z), THREE, rs.pols, this.esc.terreno && this.esc.terreno.bioma, el.props.puertasCaminos ? this._caminosDePueblo(el) : null, { arbolesFuera: true, aguaFoso: el.props.defensas && el.props.defensas.agua ? this.crearMaterialAgua({ colorHondo: '#1f3a2e', colorSomero: '#62714e', hondura: 1.3, clave: 'foso' }) : null, aguaArroyo: el.props.defensas && el.props.defensas.arroyo ? this.crearMaterialAgua({ flujo: [0.05, -1], colorHondo: '#234a40', colorSomero: '#6f8a6a', hondura: 1.1, clave: 'arroyo' }) : null });
         p.firmaReservas = rs.firma;
         unaPasada(p.grupo);
         p._ver = (this._verPueblos = (this._verPueblos || 0) + 1);

@@ -8,18 +8,21 @@
  */
 import { planificarPueblo, opcionesPlano } from './pueblo-plano.js';
 import { taparFoso, cavarFoso, muroDe, esFortaleza, fueraDe, CASTILLOS } from './pueblo-defensas.js';
+import { ARROYOS, cavarArroyo, taparArroyo } from './pueblo-arroyo.js';
 import { reservasDePueblo } from './pueblos3d.js';
 
 const CLAVES = ['style', 'size', 'seed', 'forma', 'roadWidth', 'curve', 'houseDensity', 'specialCount', 'hasWalls', 'hasGardens', 'hasProps', 'plaza', 'muralla', 'foso', 'castillo', 'rotation'];
 /** Firma de lo que cambia el trazado: si no coincide, lo apuntado en el.props.defensas ya no vale. */
-export const firmaDefensas = (el, cfg = el.props.cfg) => CLAVES.map(k => cfg[k]).concat((cfg.exits || []).map(e => Math.round(e.angle)), Math.round(el.x), Math.round(el.z)).join('|');
+const NUEVAS = ['arroyo', 'iglesia', 'paseo']; // solo cuentan si se usan: la firma de un pueblo guardado antes no cambia
+export const firmaDefensas = (el, cfg = el.props.cfg) => CLAVES.map(k => cfg[k]).concat(NUEVAS.filter(k => cfg[k] && cfg[k] !== 'ninguno').map(k => k + ':' + cfg[k]), (cfg.exits || []).map(e => Math.round(e.angle)), Math.round(el.x), Math.round(el.z)).join('|');
 /** Lo que el generador necesita saber del terreno ya preparado: { anguloCastillo, trazaMuralla } */
 export function defensasDe(el) {
   const d = el.props.defensas; if (!d || d.firma !== firmaDefensas(el)) return null;
-  return Object.assign({}, d.castillo != null ? { anguloCastillo: d.castillo } : null, d.lados ? { trazaMuralla: d.lados } : null);
+  return Object.assign({}, d.castillo != null ? { anguloCastillo: d.castillo } : null, d.lados ? { trazaMuralla: d.lados } : null, d.arroyo ? { trazaArroyo: d.arroyo } : null);
 }
 
-const quiere = cfg => cfg && cfg.trazado === 'villa' && (esFortaleza(cfg) || (cfg.foso && muroDe(cfg)) || CASTILLOS.indexOf(cfg.castillo) > 0);
+const conArroyo = cfg => cfg.trazado === 'villa' && !esFortaleza(cfg) && ARROYOS.indexOf(cfg.arroyo) > 0 && !(cfg.foso && muroDe(cfg));
+const quiere = cfg => cfg && cfg.trazado === 'villa' && (esFortaleza(cfg) || conArroyo(cfg) || (cfg.foso && muroDe(cfg)) || CASTILLOS.indexOf(cfg.castillo) > 0);
 /** Lo mismo, solo si algo ha cambiado desde la última vez. Devuelve si ha tocado el terreno. */
 export function asentarSiCambia(E, esc, el) {
   const d = el.props.defensas; if (!quiere(el.props.cfg) && !d) return false;
@@ -28,9 +31,9 @@ export function asentarSiCambia(E, esc, el) {
 
 export function asentarDefensas(E, esc, el) {
   const cfg = el && el.tipo === 'pueblo' && el.props.cfg; if (!cfg) return false;
-  const habia = taparFoso(E, esc, el), villa = cfg.trazado === 'villa', foso = villa && cfg.foso && muroDe(cfg), sola = esFortaleza(cfg), cast = villa && !sola && CASTILLOS.indexOf(cfg.castillo) > 0;
+  const habia = taparTodo(E, esc, el), riega = conArroyo(cfg), villa = cfg.trazado === 'villa', foso = villa && cfg.foso && muroDe(cfg), sola = esFortaleza(cfg), cast = villa && !sola && CASTILLOS.indexOf(cfg.castillo) > 0;
   delete el.props.defensas;
-  if (!foso && !cast && !sola) return habia;
+  if (!foso && !cast && !sola && !riega) return habia;
   const r = (cfg.rotation || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), mundo = (x, z) => ({ x: el.x + x * c - z * s, z: el.z + x * s + z * c }), h0 = E.alturaEn(esc, el.x, el.z);
   const altura = (x, z) => { const m = mundo(x, z); return E.alturaEn(esc, m.x, m.z) - h0; };
   const pols = reservasDePueblo(esc, el, E.dentroTerrenoPueblo).pols.map(p => p.map(q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * c + dz * s, z: -dx * s + dz * c }; }));
@@ -42,22 +45,28 @@ export function asentarDefensas(E, esc, el) {
     }
     return dentro || d < m;
   });
-  const planear = mas => planificarPueblo(opcionesPlano(cfg, Object.assign({ altura, vetado }, mas)));
-  let plano = planear({ anguloCastillo: null, trazaMuralla: null });
+  const planear = mas => planificarPueblo(opcionesPlano(cfg, Object.assign({ altura, vetado, celda: esc.terreno.tam / (esc.terreno.res - 1) }, mas)));
+  let plano = planear({ anguloCastillo: null, trazaMuralla: null, trazaArroyo: null });
   const d = el.props.defensas = { firma: firmaDefensas(el) };
   if (plano.castillo) {
     d.castillo = plano.castillo.a; explanar(E, esc, plano.castillo, mundo);
     const m = mundo(plano.castillo.x, plano.castillo.z); d.solar = { x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10, r: Math.round(Math.hypot(plano.castillo.hx, plano.castillo.hz)) + 6 };
-    if (foso) plano = planear({ anguloCastillo: d.castillo, trazaMuralla: null });
+    if (foso || riega) plano = planear({ anguloCastillo: d.castillo, trazaMuralla: null, trazaArroyo: null });
   }
   if (sola) { // el recinto entero, llano
     d.lados = plano.muralla.lados; d.solar = { x: el.x, z: el.z, r: plano.R + 8 }; explanarRecinto(E, esc, el, d.lados, c, s);
     const F = plano.fortaleza; d.obra = [F.torre && { x: F.torre.x, z: F.torre.z, w: F.torre.r * 2, d: F.torre.r * 2, h: F.torre.alto, rot: F.torre.rot }, ...[F.palacio, F.cuartel].map(q => q && { x: q.x, z: q.z, w: q.w, d: q.d, h: q.h + 2, rot: q.rot })].filter(Boolean); // para la maqueta de lejos
   }
   if (foso) { d.lados = plano.muralla.lados; cavarFoso(E, esc, el, plano.muralla); }
+  if (plano.arroyo) { // otra vez con el trazo ya fijo: así saldrá el mismo plano cuando el cauce esté cavado
+    plano = planear({ anguloCastillo: d.castillo != null ? d.castillo : null, trazaMuralla: null, trazaArroyo: plano.arroyo }); cavarArroyo(E, esc, el, plano.arroyo);
+  }
   if (E.olvidarRango) E.olvidarRango(esc);
   return true;
 }
+
+/** Rellena lo que se cavó para el pueblo la última vez (foso y arroyo). */
+export function taparTodo(E, esc, el) { const a = taparFoso(E, esc, el), b = taparArroyo(E, esc, el); return a || b; }
 
 // Llana lo que queda dentro de la muralla, más cerca de lo alto que de lo bajo (domina el terreno), con un talud alrededor
 function explanarRecinto(E, esc, el, lados, c, s) {

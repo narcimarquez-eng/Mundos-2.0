@@ -1173,6 +1173,9 @@
   const PLAZAS_VILLA = [['redonda', 'Redonda'], ['soportales', 'Rectangular con soportales'], ['triangular', 'Triangular'], ['escalones', 'Con la iglesia sobre una escalinata']];
   const MURALLAS_VILLA = [['clasica', 'Clásica (redonda)'], ['auto', 'La del estilo, ceñida al pueblo'], ['sillares', 'Sillares, torres redondas con tejado'], ['mamposteria', 'Mampostería con galerías de madera'], ['tapial', 'Tapial, torres cuadradas (alcazaba)'], ['empalizada', 'Empalizada de troncos'], ['marmol', 'Piedra blanca y torres esbeltas'], ['ciclopea', 'Bloques enormes'], ['ladrillo', 'Ladrillo con almenas de golondrina']];
   const CASTILLOS_VILLA = [['ninguno', 'Ninguno'], ['torre', 'Torre señorial'], ['castillo', 'Castillo']];
+  const ARROYOS_VILLA = [['ninguno', 'Ninguno'], ['arroyo', 'Arroyo con piedras y cañas'], ['canal', 'Canal de piedra']];
+  const IGLESIAS_VILLA = [['clasica', 'La de siempre'], ['auto', 'La del estilo'], ['romanica', 'Románica (ábside y torre)'], ['gotica', 'Gótica (aguja y contrafuertes)'], ['cupula', 'De cúpula'], ['espadana', 'Ermita con espadaña'], ['madera', 'De madera, con tejados en escalera']];
+  const PASEOS_VILLA = [['ninguno', 'Ninguno'], ['alameda', 'Alameda (árboles y bancos)'], ['setos', 'Setos recortados y árboles'], ['flores', 'Arriates de flores']];
   const OPCIONES_PUEBLO = {
     style: { valores: ESTILOS_PUEBLO.map(e => e[0]), nota: 'estilo arquitectónico' },
     size: { min: 2, max: 5, nota: 'de aldea a ciudadela' },
@@ -1191,7 +1194,11 @@
     plaza: { valores: PLAZAS_VILLA.map(f => f[0]), nota: 'forma de la plaza mayor (villa)' },
     muralla: { valores: MURALLAS_VILLA.map(f => f[0]), nota: 'con hasWalls (villa): clasica es la redonda de siempre; las demás rodean las casas; auto, la del estilo' },
     foso: { tipo: 'bool', nota: 'foso con agua alrededor de la muralla (villa, con una muralla que no sea la clasica)' },
-    castillo: { valores: CASTILLOS_VILLA.map(f => f[0]), nota: 'castillo o torre señorial en el borde del pueblo (villa)' }
+    castillo: { valores: CASTILLOS_VILLA.map(f => f[0]), nota: 'castillo o torre señorial en el borde del pueblo (villa)' },
+    arroyo: { valores: ARROYOS_VILLA.map(f => f[0]), nota: 'agua que cruza el pueblo, con un puente en cada calle (villa; no con foso). Excava su cauce en el terreno' },
+    iglesia: { valores: IGLESIAS_VILLA.map(f => f[0]), nota: 'forma de la iglesia (villa)' },
+    paseo: { valores: PASEOS_VILLA.map(f => f[0]), nota: 'la calle principal, con franjas plantadas a los dos lados (villa)' },
+    costados: { tipo: 'bool', nota: 'casas con ventanas, trepadoras, leñeras y anejos en los costados y por detrás (villa)' }
   };
   registrarTipo({ id: 'pueblo', nombre: 'Pueblo completo', icono: '🏘', grupo: 'casas', forma: 'area', radioDefecto: 100,
     props: { radio: 100, nivel: 1, cfg: null, notas: '' },
@@ -1203,6 +1210,10 @@
       { k: 'cfg.forma', n: 'Forma de la villa', t: 'sel', op: [['auto', 'La que salga de la semilla']].concat(FORMAS_VILLA) },
       { k: 'cfg.plaza', n: 'Plaza mayor (villa)', t: 'sel', op: PLAZAS_VILLA },
       { k: 'cfg.castillo', n: 'Castillo (villa)', t: 'sel', op: CASTILLOS_VILLA },
+      { k: 'cfg.iglesia', n: 'Iglesia (villa)', t: 'sel', op: IGLESIAS_VILLA },
+      { k: 'cfg.arroyo', n: 'Arroyo o canal con puentes (villa; sin foso)', t: 'sel', op: ARROYOS_VILLA },
+      { k: 'cfg.paseo', n: 'Paseo en la calle principal (villa)', t: 'sel', op: PASEOS_VILLA },
+      { k: 'cfg.costados', n: 'Casas con más detalle a los lados (villa)', t: 'bool' },
       { k: 'cfg.vida', n: 'Vecinos y ganado (villa; se ven en el visor y los juegos)', t: 'bool' },
       { k: 'cfg.fiesta', n: 'Banderines de fiesta en la plaza (villa)', t: 'bool' },
       { k: 'cfg.casaVar', n: 'Variación de casas', t: 'sel', op: [['alta', 'Variada (texturas, tamaños y giros)'], ['libre', 'Orientación libre (90°/360°)'], ['alineada', 'Alineadas a la calle']] },
@@ -2555,6 +2566,17 @@
       if (Math.hypot(x - el.x, z - el.z) <= r) {
         nivel = Math.max(nivel, alturaEn(esc, el.x, el.z) + (el.props && el.props.nivel || 0) + 0.05);
       }
+    }
+    // arroyo de un pueblo: a lo largo de su cauce, menos bajo los puentes (js/pueblo-arroyo.js)
+    for (const el of esc.elementos || []) {
+      const f = el.tipo === 'pueblo' && el.props && el.props.defensas && el.props.defensas.arroyo; if (!f) continue;
+      const dx = x - f.x, dz = z - f.z; if (dx * dx + dz * dz > 40000) continue;
+      const lx = dx * f.c + dz * f.s, lz = -dx * f.s + dz * f.c; let d = Infinity, y = 0;
+      for (let i = 0; i < f.pts.length - 1; i++) {
+        const a = f.pts[i], b = f.pts[i + 1], vx = b.x - a.x, vz = b.z - a.z, u = clamp(((lx - a.x) * vx + (lz - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1), q = Math.hypot(lx - a.x - vx * u, lz - a.z - vz * u) - a.m - (b.m - a.m) * u;
+        if (q < d) { d = q; y = a.y + (b.y - a.y) * u; }
+      }
+      if (d < f.orilla * 0.5 && y > alturaEn(esc, x, z)) nivel = Math.max(nivel, y);
     }
     // foso de un pueblo: entre sus dos contornos (js/pueblo-terreno.js)
     for (const el of esc.elementos || []) {

@@ -125,6 +125,13 @@ export function disenarCasa(h, cfg) {
   f.balcon = n > 1 && !f.galeria && r.si(E.balcon * (0.6 + rico * 0.6)) ? (E.marco === 'cal' || rico > 0.6 ? 'hierro' : 'madera') : null;
   f.altoTotal = Math.max(...f.cuerpos.map(c => c.plantas * alto + (c.tejado === 'azotea' ? 1 : (c.tejado === 'z' ? c.x1 - c.x0 : c.z1 - c.z0) / 2 * c.pend)));
   f.chimenea = r.si(E.chimenea);
+  if (cfg.costados) { // costados trabajados: con su propio azar, para que la casa siga siendo la misma
+    const q = azar(semilla(h.id + 'lado', cfg.seed || 1)), libres = ['d', 'i'].filter(k => (!p.medianera || p.libre[k]) && p.cobertizo !== (k === 'd' ? 1 : -1)); f.costados = {};
+    libres.forEach(k => { f.costados[k] = { cosas: q.pick(h.adosada ? ['hiedra', 'banco', 'barriles', 'espaldera', 'nada'] : ['lena', 'hiedra', 'espaldera', 'barriles', 'horno', 'banco']), lado: q.si(0.5) ? 1 : -1, sem: q.int(1, 1e6) }; });
+    const conTiro = libres.filter(k => p.tejado === 'x' && !p.saledizo); if (f.chimenea && !f.paja && conTiro.length && q.si(0.55)) f.tiro = q.pick(conTiro); // la chimenea sube por fuera del costado
+    if (f.tiro && f.costados[f.tiro].cosas === 'horno') f.costados[f.tiro].cosas = 'lena';
+    f.trasera = !p.medianera && q.si(0.5) ? 'puerta' : null;
+  }
   f.zona = h.zona; f.oficio = h.oficio || null; f.sem = semilla(h.id + '!', cfg.seed || 1);
   return f;
 }
@@ -137,6 +144,8 @@ export function cajasCasa(f) {
   });
   if (f.cobertizo && !f.cobertizo.abierto) { const k = f.cobertizo; out.push({ x: (k.x0 + k.x1) / 2, z: (k.z0 + k.z1) / 2, hx: (k.x1 - k.x0) / 2, hz: (k.z1 - k.z0) / 2, h: 2.4 }); }
   if (f.cobertizo && f.cobertizo.abierto) { const k = f.cobertizo; [k.z0 + 0.15, k.z1 - 0.15].forEach(z => out.push({ x: k.lado > 0 ? k.x1 - 0.12 : k.x0 + 0.12, z, hx: 0.12, hz: 0.12, h: 2.4 })); }
+  if (f.tiro) { const c = f.cuerpos[0], s = f.tiro === 'd' ? 1 : -1; out.push({ x: (s > 0 ? c.x1 : c.x0) + s * 0.3, z: (c.z0 + c.z1) / 2, hx: 0.34, hz: 0.86, h: f.altoTotal }); }
+  for (const k in f.costados) { const q = f.costados[k], c = f.cuerpos[0], s = k === 'd' ? 1 : -1, m = { lena: [0.42, 0.95], barriles: [0.4, 0.95], horno: [0.75, 0.85], banco: [0.3, 0.85] }[q.cosas]; if (m) out.push({ x: (s > 0 ? c.x1 : c.x0) + s * m[0], z: (c.z0 + c.z1) / 2 - s * q.lado * (c.z1 - c.z0) / 2 * 0.52, hx: m[0], hz: m[1], h: 1.2 }); }
   if (f.soportal) pilares(f).forEach(x => out.push({ x, z: f.D - 0.22, hx: 0.24, hz: 0.24, h: 2.6 }));
   return out;
 }
@@ -219,7 +228,8 @@ export function levantarCasa(t, h, f) {
   for (let k = 0; k < n; k++) P.caja('cPiedra', 1.45 - k * 0.02, 0.2 + 0.25, 0.3 * (n - k), px, -0.02 - k * 0.2 - 0.2, zs + 0.15 * (n - k), { col: f.colorPiedra, uv: 2 });
   // Chimenea: en la cumbrera, cerca de una medianera
   const c = f.cuerpos[0];
-  if (f.chimenea) {
+  if (f.tiro) salida.chimenea = tiro(T, c, f.tiro, h, y);
+  else if (f.chimenea) {
     const az = c.tejado === 'azotea', ancho = (c.tejado === 'z' ? c.x1 - c.x0 : c.z1 - c.z0) / 2, yc = c.plantas * alto + (az ? 0 : ancho * c.pend), s = r.si(0.5) ? 1 : -1;
     const x = c.tejado === 'z' ? s * 0.75 + (c.x0 + c.x1) / 2 : (s > 0 ? c.x1 - 0.95 : c.x0 + 0.95), z = c.tejado === 'z' ? c.z0 + 1.3 : (c.z0 + c.z1) / 2 - 0.55;
     const q = c.tejado === 'cuatro' ? (c.x0 + c.x1) / 2 + s * 0.5 : x, top = yc + (az ? 1.9 : 0.75), mat = f.muro === 'cMuro' && r.si(0.5) ? 'cMuro' : 'cPiedra', col = mat === 'cMuro' ? f.color : f.colorPiedra;
@@ -281,6 +291,33 @@ function cuerpo(T, c, indice) {
   if (f.soportal && princ) soportal(T, c);
   if (princ && f.hiedra && !f.soportal && !f.entramado) enredadera(T, c, cara(o, xm, c.z1 + sal, 0), w / 2, top);
   tejado(T, c, princ);
+  if (princ && f.costados) for (const k in f.costados) costado(T, c, cara(o, caras[k].x, caras[k].z, caras[k].g), k, caras[k].L / 2);
+}
+
+// Chimenea que sube por fuera del costado, de piedra y con hombros
+function tiro(T, c, k, h, y) {
+  const { f, o, S, P } = T, s = k === 'd' ? 1 : -1, x = (k === 'd' ? c.x1 : c.x0) + s * 0.3, z = (c.z0 + c.z1) / 2, cum = c.plantas * f.alto + (c.z1 - c.z0) / 2 * c.pend, top = cum + 0.7, b = T.base, col = f.colorPiedra, h1 = f.alto * 0.95, uv = 2.2;
+  S.caja('cPiedra', 0.66, h1 - b, 1.7, x, (h1 + b) / 2, z, { col, uv }).caja('cPiedra', 0.6, 0.62, 1.32, x - s * 0.03, h1 + 0.24, z, { col, uv }).caja('cPiedra', 0.56, top - h1, 0.92, x - s * 0.05, (top + h1) / 2, z, { col, uv }).caja('cPiedra', 0.76, 0.14, 1.12, x - s * 0.05, top, z, { col, uv });
+  for (const q of [-1, 1]) S.caja('cPiedra', 0.62, 0.5, 0.36, x, h1 + 0.06, z + q * 0.66, { col, uv, rx: q * 0.75 });
+  for (const q of [-0.2, 0.2]) P.tubo('color', 0.12, 0.34, x - s * 0.05, top + 0.2, z + q, { col: '#a5593a', r2: 0.8, n: 7 });
+  const X = x - s * 0.05; return { x: h.x + X * o.c + z * o.s, y: y + top + 0.35, z: h.z - X * o.s + z * o.c };
+}
+
+// Lo que hay arrimado a un costado: leña, barriles, un horno, un banco, hiedra o una espaldera con flores
+function costado(T, c, F, k, L) {
+  const { f, P, S, o } = T, q = f.costados[k], r = azar(q.sem), u0 = q.lado * L * 0.52, a = F.giro, suelo = (u, d) => { const m = F.pos(u, d); return T.suelo(m.x, m.z); }, pon = (mat, w, h, p, u, y, d, x) => { const m = F.pos(u, d); P.caja(mat, w, h, p, m.x, y, m.z, Object.assign({ ry: a, uv: 1.4 }, x)); };
+  const g0 = suelo(u0, 0.4); if (g0 > 0.7 || g0 < -1.6) return;
+  // canalón y bajante de cobre en la esquina de atrás
+  { const w = -q.lado * (L - 0.2), top = c.plantas * f.alto - 0.15, y = suelo(w, 0.1); if (f.rico > 0.4) { const m = F.pos(w, 0.09); P.tubo('color', 0.055, top - y, m.x, (top + y) / 2, m.z, { n: 6, col: '#6f5a44' }); pon('color', 0.2, 0.05, 0.05, w, top * 0.35, 0.05, { col: '#3a3027' }); pon('color', 0.2, 0.05, 0.05, w, top * 0.75, 0.05, { col: '#3a3027' }); } }
+  if (q.cosas === 'lena') { const n = 7; for (let j = 0; j < 5; j++) for (let i = 0; i < n - (j % 2); i++) { if (r.si(0.06 * j)) continue; const m = F.pos(u0 + (i - (n - 1) / 2 + (j % 2) * 0.5) * 0.24, 0.36); P.pieza('tubo:6:100', 'cMadera', 0.115, 0.62, 0.115, m.x, g0 + 0.12 + j * 0.205, m.z, { ry: a, rx: PI / 2, col: r.pick(['#c2a07a', '#a98560', '#d2b48c']), uv: 0.8 }); } for (const i of [-1, 1]) pon('cMadera', 0.09, 1.35, 0.09, u0 + i * 0.95, g0 + 0.6, 0.36, { col: f.viga }); { const m = F.pos(u0, 0.4); P.caja(T.teja, 2.2, 0.07, 0.95, m.x, g0 + 1.42, m.z, { ry: a, rx: 0.32, col: f.tonoTeja, uv: 2.4 }); } }
+  else if (q.cosas === 'barriles') { for (const [i, e] of [[-0.42, 1], [0.32, 0.85]]) { const m = F.pos(u0 + i, 0.4); P.tubo('cMadera', 0.29 * e, 0.8 * e, m.x, g0 + 0.4 * e, m.z, { n: 10, col: '#a07a52', uv: 0.9 }); for (const y of [0.18, 0.62]) P.tubo('color', 0.3 * e, 0.05, m.x, g0 + y * e, m.z, { n: 10, col: '#33302c' }); } pon('cMadera', 0.62, 0.5, 0.5, u0 + 0.95, g0 + 0.25, 0.36, { col: '#b8946a' }); }
+  else if (q.cosas === 'banco') { pon('cPiedra', 1.7, 0.1, 0.42, u0, g0 + 0.46, 0.3, { col: '#e6ddcf' }); for (const i of [-0.62, 0.62]) pon('cPiedra', 0.24, 0.42, 0.34, u0 + i, g0 + 0.21, 0.28, { col: '#d8cfbf' }); for (const i of [-1.15, 1.15]) { const m = F.pos(u0 + i, 0.32); P.tubo('color', 0.18, 0.34, m.x, g0 + 0.17, m.z, { r2: 1.35, col: '#a4552f' }).bola('color', 0.25, m.x, g0 + 0.5, m.z, { det: 1, col: '#5f8a3c' }); for (let j = 0; j < 5; j++) P.bola('color', 0.07, m.x + Math.cos(j * 2.4) * 0.17, g0 + 0.62 + (j % 2) * 0.08, m.z + Math.sin(j * 2.4) * 0.17, { col: r.pick(FLOR) }); } }
+  else if (q.cosas === 'horno') { const m = F.pos(u0, 0.75), b = Math.min(g0, suelo(u0, 1.4)) - 0.2; S.caja('cPiedra', 1.7, 0.95 - b + g0, 1.5, m.x, (g0 + 0.95 + b) / 2, m.z, { ry: a, col: f.colorPiedra, uv: 2 }).pieza('bola:2', 'cMuro', 0.78, 0.68, 0.72, m.x, g0 + 0.95, m.z, { col: '#e9dcc4', uv: 2 }); pon('color', 0.46, 0.36, 0.14, u0, g0 + 1.13, 1.4, { col: '#1d1713' }); pon('cPiedra', 0.72, 0.12, 0.2, u0, g0 + 1.38, 1.38, { col: f.colorPiedra }); }
+  else if (q.cosas === 'hiedra' || q.cosas === 'espaldera') {
+    const flor = q.cosas === 'espaldera', H = Math.min(c.plantas * f.alto - 0.3, flor ? 2.3 : r.range(2.6, 4.6)), w = flor ? 0.75 : r.range(0.7, 1), nx = Math.sin(o.rot + a), nz = Math.cos(o.rot + a), tono = r.pick(['#d6405f', '#f0a0b8', '#f4eee2', '#e8b840']);
+    if (flor) { for (const i of [-1, -0.33, 0.33, 1]) pon('cMadera', 0.05, H, 0.04, u0 + i * w, g0 + H / 2, 0.06, { col: f.viga }); for (let j = 1; j < 6; j++) pon('cMadera', 2 * w + 0.1, 0.05, 0.04, u0, g0 + H * j / 6, 0.09, { col: f.viga }); }
+    hojas(T.t, DETALLE, o.x, o.z, Math.round(H * 26), () => { const y = Math.pow(r.next(), 0.85), an = flor ? w : w * (0.45 + 0.75 * Math.sin(Math.min(1, y * 1.1) * 2.7)), p = F.p(u0 + (r.next() * 2 - 1) * an, g0 + y * H, 0.08 + r.next() * 0.1), fl = flor && r.si(0.4), b = (r.next() - 0.5) * 0.9, d = Math.hypot(1, 0.35, b); return { p: [o.x + p[0] * o.c + p[2] * o.s, o.y + p[1], o.z - p[0] * o.s + p[2] * o.c], n: [(nx + nz * b) / d, 0.35 / d, (nz - nx * b) / d], tam: fl ? 0.32 : 0.4, flor: fl, col: fl ? tono : r.si(0.5) ? '#8fbf5e' : '#6f9f4a', luz: 0.7 + r.next() * 0.35 }; });
+  }
 }
 
 // Hiedra o buganvilla que sube por una esquina de la fachada
@@ -310,6 +347,15 @@ function reparto(T, c, k, p, L, princ, y0, F) {
   const hv = p === 2 ? f.altoV * 0.82 : f.altoV, yv = y0 + (p === 2 ? 0.95 : 0.98);
   const cuantas = frente ? Math.max(1, Math.floor((2 * L - 0.7) / f.paso)) : k === 't' ? Math.max(1, Math.floor((2 * L) / (f.paso * 1.45))) : (L > 2.6 ? 2 : 1);
   if (f.galeria && frente && p === 1 && princ) return out;
+  if (f.costados && !frente && princ) { // costados y trasera trabajados: ventanas en orden y, detrás, la puerta del corral
+    if (k === 't' && p === 0 && f.trasera && !vetado(L * 0.45) && Math.abs(T.suelo(F.pos(L * 0.45).x, F.pos(L * 0.45).z)) < 0.5) out.push({ puerta: true, u: L * 0.45, y: 0, w: 0.95, h: 2, prof: 0.22 });
+    const m = k === 't' ? Math.max(2, Math.floor(2 * L / (f.paso * 1.15))) : f.tiro === k ? 2 : Math.max(2, Math.round(2 * L / 2.5)), q = azar(f.sem + p * 7 + k.charCodeAt(0));
+    for (let i = 0; i < m; i++) {
+      const u = f.tiro === k ? (i ? 1 : -1) * L * 0.58 : ((i + 0.5) / m * 2 - 1) * L, e = p && i % 3 === 1 && q.si(0.3) ? 0.62 : 1; if (q.si(p ? 0.06 : 0.16) || vetado(u) || !libre(u, w, f.contra ? 0.42 : 0.2) || Math.abs(u) + w / 2 > L - 0.25) continue;
+      const a = F.pos(u); if (T.suelo(a.x, a.z) > yv - 0.15) continue; out.push({ u, y: yv + (1 - e) * hv * 0.5, w: w * e, h: hv * e, prof: 0.2 });
+    }
+    return out;
+  }
   for (let i = 0; i < cuantas; i++) {
     const u = (i + 0.5) / cuantas * 2 * L - L;
     const quiere = frente ? 1 : k === 't' ? 0.8 : 0.62; if (!r.si(quiere) || vetado(u) || !libre(u, w, f.contra ? 0.42 : 0.2) || u - w / 2 < u0 - 0.1 || u + w / 2 > u1 + 0.1) continue;
@@ -355,7 +401,7 @@ function ventana(T, F, g, ctx) {
       for (const q of [0.16, 0.84]) pon(P, 'cMadera', hw - 0.06, 0.09, 0.03, u, yb + g.h * q, z + 0.03, { col: f.contra });
     }
   }
-  if (f.flores && ctx.k === 'f' && !g.balcon && !(f.reja && ctx.piso === 0) && r.si(0.6)) jardinera(T, F, g.u, yb - 0.06, g.w);
+  if (f.flores && (ctx.k === 'f' || f.costados) && !g.balcon && !(f.reja && ctx.piso === 0) && r.si(0.6)) jardinera(T, F, g.u, yb - 0.06, g.w);
 }
 
 const FLOR = ['#c8302c', '#e0708f', '#eab43a', '#f2ece0', '#8a4fb0', '#dd6428'];

@@ -12,8 +12,7 @@ import {
 import { ModoPrueba } from './modo-prueba.js';
 import { crearMundoAPI } from './api.js';
 import { initModalIA } from './ia-modal.js';
-import { asentarSiCambia } from './pueblo-terreno.js';
-import { taparFoso } from './pueblo-defensas.js';
+import { asentarSiCambia, taparTodo } from './pueblo-terreno.js';
 import { initModalCC0 } from './cc0-modal.js';
 
 const E = window.Escenario, A = window.Almacen, CAT = window.CatalogoRPG || [];
@@ -693,7 +692,7 @@ function terrenoCambiado() { E.olvidarRango(esc); escena.actualizarTerreno(); es
 function asentarPueblo(el) { if (el.tipo === 'pueblo' && asentarSiCambia(E, esc, el)) terrenoCambiado(); }
 function borrar(id) {
   const el = E.buscarElemento(esc, id);
-  if (el && el.tipo === 'pueblo' && taparFoso(E, esc, el)) terrenoCambiado();
+  if (el && el.tipo === 'pueblo' && taparTodo(E, esc, el)) terrenoCambiado();
   E.quitar(esc, id);
   if (el) escena.quitarElemento(id); else escena.construirCaminos();
   if (sel === id) seleccionar(null);
@@ -1309,7 +1308,7 @@ function panelSeleccion() {
       ], v => {
         puntoDeshacer();
         el.props.cfg.terrenoModo = v;
-        taparFoso(E, esc, el); delete el.props.defensas;
+        taparTodo(E, esc, el); delete el.props.defensas;
         const reg = E.prepararPueblo(esc, el, { modo: v });
         escena.actualizarTerreno();
         tocarZona(reg);
@@ -1318,7 +1317,7 @@ function panelSeleccion() {
       }),
       ayuda('Conserva las pendientes naturales ≤20%. Donde el terreno supera el 20%, excava terrazas en la ladera con muros de piedra y rodeos en las calles.'),
       botones(
-        boton('⛏ Adaptar terreno aquí', () => { puntoDeshacer(); taparFoso(E, esc, el); delete el.props.defensas; const reg = E.prepararPueblo(esc, el); escena.actualizarTerreno(); tocarZona(reg); rehacerEl(); programarGuardado(); }),
+        boton('⛏ Adaptar terreno aquí', () => { puntoDeshacer(); taparTodo(E, esc, el); delete el.props.defensas; const reg = E.prepararPueblo(esc, el); escena.actualizarTerreno(); tocarZona(reg); rehacerEl(); programarGuardado(); }),
         boton('👁 Activar pueblo 3D real', () => { escena.setPueblosReales(true); rehacerEl(); enfocar(el.x, el.z, Math.max(70, (el.props.radio || 80) * 1.4)); })
       ),
       ayuda((el.props.cfg.exits || []).length ? 'Salidas: ' + el.props.cfg.exits.map(x => Math.round(x.angle) + '° → ' + (x.to || '')).join(' · ') : 'Sin salidas. Haz llegar un camino al pueblo y pulsa «Crear salidas».'),

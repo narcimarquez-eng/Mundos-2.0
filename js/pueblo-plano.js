@@ -11,12 +11,24 @@
  * la hierba del mapa no crezca sobre calles, casas ni huertos (`plano.rejilla.en(x, z)`, códigos en SUELO).
  */
 
-import { trazarPlaza, sitioCastillo, enCastillo, ceñirMuralla, enFoso, fueraDe, muroDe, medidasPueblo, PLAZAS, CASTILLOS } from './pueblo-defensas.js';
+import { trazarPlaza, sitioCastillo, enCastillo, ceñirMuralla, enFoso, fueraDe, verticesDe, muroDe, medidasPueblo, PLAZAS, CASTILLOS } from './pueblo-defensas.js';
 import { planificarFortaleza } from './pueblo-fortaleza.js';
+import { ARROYOS, trazarArroyo, pasosArroyo, enCauce, enPaso, sinCauce } from './pueblo-arroyo.js';
 
 export const FORMAS = ['aldea', 'calle_mayor', 'radial', 'anillos', 'ladera'];
 export const SUELO = { LIBRE: 0, CALLE: 1, EDIFICIO: 2, PLAZA: 3, CESPED: 4, LABOR: 5, MARGEN: 6 };
 export const RADIO_PLAZA = 15.65;
+/** Iglesias (cfg.iglesia; las levanta js/pueblo-iglesias.js): media huella de cada una. `clasica` es la de js/village-core.js */
+export const IGLESIAS = ['clasica', 'auto', 'romanica', 'gotica', 'cupula', 'espadana', 'madera'];
+const TALLA_IGLESIA = { romanica: { hx: 6.8, hz: 10 }, gotica: { hx: 7, hz: 10.6 }, cupula: { hx: 7.4, hz: 10 }, espadana: { hx: 5.4, hz: 8.2 }, madera: { hx: 5.6, hz: 7.8 } };
+const IGLESIA_DE = { andaluz: ['espadana', 'cupula'], european: ['gotica', 'romanica'], l2_fantasy: ['gotica', 'cupula'], frontier: ['madera'], elven: ['cupula', 'gotica'], dwarven: ['romanica'], fortified: ['romanica', 'gotica'], trade: ['cupula', 'romanica'] };
+/** La iglesia que toca a un pueblo: null si es la clásica. `auto`: la de su estilo; en una aldea, la más modesta. */
+export function iglesiaDe(tipo, estilo, seed, size) {
+  if (tipo !== 'auto') return IGLESIAS.indexOf(tipo) > 1 ? tipo : null;
+  const l = IGLESIA_DE[estilo] || IGLESIA_DE.european; return size <= 2 && estilo !== 'frontier' ? (estilo === 'andaluz' ? 'espadana' : 'romanica') : l[(seed >>> 0) % l.length];
+}
+export const PASEOS = ['ninguno', 'alameda', 'setos', 'flores'];
+const MARGEN_PASEO = 2.5; // metros plantados a cada lado de la calle principal
 
 /** Media huella (x, z) de cada edificio y nombre para el editor. La fachada está en +z. */
 export const EDIFICIOS = {
@@ -151,12 +163,13 @@ export function distPolilinea(pts, x, z) {
  *      mitad (medio lado del terreno del pueblo), altura(x, z), vetado(x, z, margen) → true si ahí no se puede,
  *      exits: [ángulos en grados], hasWalls, hasGardens, hasProps, calido (viñas y olivos),
  *      puente: true si una arteria tiene que salir recta hacia el este (el puente del río),
- *      plaza, castillo (js/pueblo-defensas.js), ceñida: true (la muralla se ajusta a las casas) y foso: true }
+ *      plaza, castillo (js/pueblo-defensas.js), ceñida: true (la muralla se ajusta a las casas) y foso: true,
+ *      arroyo: 'arroyo' o 'canal' (js/pueblo-arroyo.js; no con foso), trazaArroyo: el que ya se cavó, celda: metros entre puntos del terreno }
  */
 export function planificarPueblo(o) {
   const size = lim(Math.round(o.size || 3), 2, 5), R = 42 + size * 14, mitad = o.mitad || Math.max(120, R + 65);
   const seed = (o.seed >>> 0) || 1, rng = azar(seed ^ 0x51ed270b);
-  const altura = o.altura || (() => 0);
+  const altura = o.trazaArroyo && o.altura ? sinCauce(o.trazaArroyo, o.altura) : o.altura || (() => 0); // con el cauce ya cavado, el plano sale igual que antes de cavarlo
   const conCastillo = CASTILLOS.indexOf(o.castillo) > 0 ? o.castillo : null, tipoPlaza = PLAZAS.indexOf(o.plaza) > 0 ? o.plaza : null;
   let castillo = null, plaza = null, muralla = null;
   const vetado = (x, z, m, que) => (o.vetado ? o.vetado(x, z, m, que) : false) || (castillo !== null && enCastillo(castillo, x, z, m + 0.8));
@@ -336,6 +349,10 @@ export function planificarPueblo(o) {
       }
     });
   }
+  if (PASEOS.indexOf(o.paseo) > 0) { // el paseo: la calle del primer camino y la que sigue recta al otro lado de la plaza
+    const l = arterias.filter(c => c && !c.castillo), a = l.find(c => c.salida >= 0) || l[0], b = a && l.filter(c => c !== a).sort((p, q) => Math.abs(difAng(p.angulo, a.angulo + Math.PI)) - Math.abs(difAng(q.angulo, a.angulo + Math.PI)))[0];
+    if (a) a.margen = MARGEN_PASEO; if (b && Math.abs(difAng(b.angulo, a.angulo + Math.PI)) < 1.1) b.margen = MARGEN_PASEO;
+  }
   // Los tramos que caen en terreno vetado (río, solares reservados) se cortan
   for (let i = calles.length - 1; i >= 0; i--) {
     const c = calles[i], tr = [[]];
@@ -351,6 +368,7 @@ export function planificarPueblo(o) {
   // fuera, el camino sigue hasta el borde: que no se ponga nada encima
   if (castillo) rej.pintar(castillo.x, castillo.z, castillo.hx + 1, castillo.hz + 1, castillo.rot, SUELO.EDIFICIO, true);
   arterias.forEach(c => { if (c.castillo) return; for (let r = R - 2; r < mitad * 1.42; r += 1.2) rej.disco(Math.cos(c.angulo) * r, Math.sin(c.angulo) * r, r < R + 14 || c.salida >= 0 ? rw * 0.5 + 1 : 0.5, c.salida >= 0 ? SUELO.CALLE : SUELO.CESPED); });
+  calles.forEach(c => { if (c.margen) repartir(c.pts, 0.6).forEach(p => { if (Math.hypot(p.x, p.z) < R - 3) rej.disco(p.x, p.z, c.width / 2 + c.margen, SUELO.CESPED); }); });
   const vetar = (x, z, m) => vetado(x, z, m, 'edificio');
   const enSuelo = (x, z, hx, hz, rot, rMax) => {
     const c = Math.cos(rot), s = Math.sin(rot);
@@ -367,12 +385,26 @@ export function planificarPueblo(o) {
   };
   const cabe = (x, z, hx, hz, rot, rMax, maxDes) => rej.libre(x, z, hx, hz, rot) && enSuelo(x, z, hx, hz, rot, rMax) && desnivel(x, z, hx, hz, rot) <= maxDes;
   const RI = R - (o.hasWalls ? 6.5 : 3); // hasta dónde se construye
+  // El arroyo o el canal (js/pueblo-arroyo.js): se elige con las calles ya trazadas, y las casas se apartan de él
+  let arroyo = null; const cruces = () => arterias.filter(Boolean).filter(c => !c.castillo).map(c => ({ medio: (c.salida >= 0 ? rw * 0.78 : c.width) / 2, pts: [R - 1, R + 26].map(r => ({ x: Math.cos(c.angulo) * r, z: Math.sin(c.angulo) * r })) })).concat(calles.map(c => ({ medio: c.width / 2, pts: c.pts })));
+  if (ARROYOS.indexOf(o.arroyo) > 0 && !(o.ceñida && o.foso)) {
+    arroyo = o.trazaArroyo ? { tipo: o.trazaArroyo.tipo, medio: o.trazaArroyo.medio, orilla: o.trazaArroyo.orilla, celda: o.trazaArroyo.celda, pts: o.trazaArroyo.pts.map(p => ({ x: p.x, z: p.z, m: p.m })) }
+      : trazarArroyo({ tipo: o.arroyo, R, seed, altura, celda: o.celda, vetado: (x, z, m) => vetado(x, z, m, 'arroyo') || (!!castillo && enCastillo(castillo, x, z, m + 1)), enCalle: (x, z) => rej.en(x, z) === SUELO.CALLE, plaza: (x, z, m) => (plaza ? plaza.dentro(x, z, m) : Math.hypot(x, z) < RADIO_PLAZA + m), salidas: arterias.filter(c => c && !c.castillo).map(c => c.angulo), iglesia: aIglesia, lineas: cruces() });
+    if (arroyo) {
+      arroyo.pasos = pasosArroyo(arroyo, cruces());
+      // un callejón que acabaría dentro del agua, sin llegar a cruzarla, se queda en la orilla
+      const seco = p => enCauce(arroyo, p.x, p.z).d > arroyo.orilla + 0.6 || arroyo.pasos.some(q => enPaso(q, p.x, p.z) < 0.5);
+      calles.forEach(c => { while (c.pts.length > 2 && !seco(c.pts[c.pts.length - 1])) c.pts.pop(); while (c.pts.length > 2 && !seco(c.pts[0])) c.pts.shift(); });
+      arroyo.pts.forEach((p, i) => { const q = arroyo.pts[i + 1] || p; for (const u of [0, 0.5]) rej.disco(p.x + (q.x - p.x) * u, p.z + (q.z - p.z) * u, p.m + arroyo.orilla + 0.7, SUELO.CESPED); });
+      arroyo.pasos.forEach(p => { const L = Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z); rej.pintar((p.a.x + p.b.x) / 2, (p.a.z + p.b.z) / 2, p.m + 0.4, L / 2 + 0.4, Math.atan2(p.dx, p.dz), SUELO.CALLE, true); });
+    }
+  }
 
   // --- 3. Edificios de la plaza ---
   const edificios = [], casas = [], zonas = [], accesos = [];
-  const hue = t => EDIFICIOS[t];
+  const templo = iglesiaDe(o.iglesia, o.estilo, seed, size), hue = t => (t === 'temple' && templo ? Object.assign({ nombre: 'Iglesia' }, TALLA_IGLESIA[templo]) : EDIFICIOS[t]);
   const ponerEdificio = (type, x, z, rot, extra) => {
-    const e = Object.assign({ id: 'esp_' + type, type, nombre: hue(type).nombre, x, z, rot, hx: hue(type).hx, hz: hue(type).hz }, extra || {});
+    const e = Object.assign({ id: 'esp_' + type, type, nombre: hue(type).nombre, x, z, rot, hx: hue(type).hx, hz: hue(type).hz }, type === 'temple' && templo ? { modelo: templo } : null, extra || {});
     edificios.push(e); rej.pintar(x, z, e.hx + 0.5, e.hz + 0.5, rot, SUELO.EDIFICIO, true);
     return e;
   };
@@ -428,7 +460,7 @@ export function planificarPueblo(o) {
   const frente = (c, lado, s, prof, retiro) => { // sitio a la altura s de la calle, con el fondo dado
     const L = c._L || (c._L = largos(c.pts)), p = enLargo(c.pts, L, s), a = enLargo(c.pts, L, s - 2.6), b = enLargo(c.pts, L, s + 2.6);
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * lado, nz = dx / l * lado;
-    const d = c.width / 2 + retiro + prof;
+    const d = c.width / 2 + (c.margen || 0) + retiro + prof;
     return { x: p.x + nx * d, z: p.z + nz * d, rot: Math.atan2(-nx, -nz), nx, nz, borde: { x: p.x + nx * c.width / 2, z: p.z + nz * c.width / 2 } };
   };
   const enCalle = (type, prefiere, opts) => {
@@ -450,7 +482,7 @@ export function planificarPueblo(o) {
   if (o.hasProps !== false) {
     if (size >= 4) enCalle('lonja', f => Math.abs(Math.hypot(f.x, f.z) - 36) - lejosDeTodo(f) * 0.4);
     // el lavadero, en lo más bajo: es adonde va el agua
-    if (size >= 3 || rng.si(0.5)) enCalle('lavadero', f => altura(f.x, f.z) * 3 - lejosDeTodo(f) * 0.3 + Math.abs(Math.hypot(f.x, f.z) - 48) * 0.4);
+    if (size >= 3 || rng.si(0.5)) enCalle('lavadero', f => arroyo ? Math.max(0, enCauce(arroyo, f.x, f.z).d - 6) * 2 : altura(f.x, f.z) * 3 - lejosDeTodo(f) * 0.3 + Math.abs(Math.hypot(f.x, f.z) - 48) * 0.4);
     enCalle('establo', f => (RI - 14 - Math.hypot(f.x, f.z)) * 0.8 - lejosDeTodo(f) * 0.3);
   }
 
@@ -521,10 +553,10 @@ export function planificarPueblo(o) {
       if (!cabe(f.x, f.z, w / 2 - 0.12 + margen, d / 2, f.rot, RI, unida ? 2.5 : 2.2)) { s += 0.7; fila = 0; continue; }
       const id = c.id + (lado > 0 ? 'd' : 'i') + (n++);
       const casa = ponerCasa(id, f.x, f.z, f.rot, w, d, { adosada: unida, zona: dist < 0.6 ? 'centro' : 'afueras', calle: c.id, retiro: ret, borde: f.borde });
-      if (casa && ret > 1.6) {
+      if (casa && (ret > 1.6 || c.margen)) {
         const a = { x: f.x - f.nx * d / 2, z: f.z - f.nz * d / 2 };
         accesos.push({ id: 'acceso-' + id, pts: [a, { x: f.borde.x + f.nx * -0.4, z: f.borde.z + f.nz * -0.4 }], width: 1.5 });
-        rej.pintar((a.x + f.borde.x) / 2, (a.z + f.borde.z) / 2, 0.9, ret / 2 + 0.3, f.rot, SUELO.CALLE);
+        rej.pintar((a.x + f.borde.x) / 2, (a.z + f.borde.z) / 2, 0.9, (ret + (c.margen || 0)) / 2 + 0.3, f.rot, SUELO.CALLE, !!c.margen);
       }
       s += w + (unida ? 0 : r.range(2.6, 5.4));
       if (unida && ++fila >= tope) { s += r.range(2.4, 4); fila = 0; tope = r.int(3, 6); }
@@ -567,6 +599,11 @@ export function planificarPueblo(o) {
     rej.donde(R + 45, (x, z) => { const d = fueraDe(muralla.lados, x, z).d; return d > -3.4 && d < 6 || (muralla.foso && enFoso(muralla.foso, x, z).d > 0); }, SUELO.EDIFICIO);
   }
 
+  if (arroyo && o.hasWalls) { // la muralla lo cruza sobre un arco: debajo de ella el suelo es firme
+    const N = 48, v = muralla ? verticesDe(muralla.lados) : Array.from({ length: N }, (_, k) => ({ x: Math.cos(k / N * TAU) * (R - 0.6), z: Math.sin(k / N * TAU) * (R - 0.6) }));
+    arroyo.pasos.push(...pasosArroyo(arroyo, v.map((a, i) => ({ medio: muralla ? 1.6 : 2.6, muro: true, pts: [a, v[(i + 1) % v.length]] }))));
+  }
+
   // --- 7. Lo que ocupa más sitio ---
   const iglesia = edificios.find(e => e.type === 'temple');
   // Fuera de la muralla se empieza detrás de ella; sin muralla, donde acaban las casas
@@ -593,12 +630,35 @@ export function planificarPueblo(o) {
   }
 
   // --- 8. Árboles de calle y de los huecos ---
-  const arboles = [];
+  const arboles = [], paseo = calles.some(c => c.margen) ? plantarPaseo() : null;
   const nArb = Math.round((o.treeDensity == null ? 50 : o.treeDensity) / 100 * size * 16);
   for (let k = 0; k < nArb * 6 && arboles.length < nArb; k++) {
     const a = rng.range(0, TAU), r = Math.sqrt(rng.range(20 * 20, RI * RI)), x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!rej.discoLibre(x, z, 1.7) || vetar(x, z, 1.5) || (muralla && fueraDe(muralla.lados, x, z).d > -4) || arboles.some(t => Math.hypot(t.x - x, t.z - z) < 6)) continue;
     arboles.push({ id: 'arb' + arboles.length, x, z });
+  }
+
+  // Las franjas del paseo: lo que queda libre entre puerta y puerta, con un árbol cada pocos metros y algún banco
+  function plantarPaseo() {
+    const tramos = [], bancos = [];
+    calles.filter(c => c.margen).forEach(c => [-1, 1].forEach(lado => {
+      const L = largos(c.pts), T = L[L.length - 1], paso = 0.5; let run = [], ultimo = -9, nb = 0;
+      const en = (s, d) => { const p = enLargo(c.pts, L, s), a = enLargo(c.pts, L, s - 1.2), b = enLargo(c.pts, L, s + 1.2), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * lado, nz = (b.x - a.x) / l * lado; return { x: p.x + nx * d, z: p.z + nz * d, nx, nz, s }; };
+      const cerrar = () => {
+        if (run.length > 4) {
+          const t = { lado, pts: run.slice(0, -1).filter((_, i) => i % 3 === 0).concat(run[run.length - 1]).map(p => ({ x: p.x, z: p.z, nx: p.nx, nz: p.nz })), ancho: c.margen - 0.7 }, L0 = run[0].s, L1 = run[run.length - 1].s; tramos.push(t);
+          for (let s = L0 + 1.1; s < L1 - 1; s += 0.5) if (s - ultimo > 8) { const p = en(s, c.width / 2 + c.margen * 0.55); arboles.push({ id: 'pas' + arboles.length, x: p.x, z: p.z, papel: 'paseo' }); ultimo = s; }
+          if (L1 - L0 > 4.5 && ++nb % 2) { const s = Math.abs(L0 + 1.1 - ultimo) < 2 ? L1 - 1.6 : L0 + 2, p = en(Math.abs(s - ultimo) < 1.8 ? (L0 + L1) / 2 + 2 : s, c.width / 2 + 0.45); if (!arboles.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 1.6)) bancos.push({ x: p.x, z: p.z, rot: Math.atan2(-p.nx, -p.nz) }); }
+        }
+        run = [];
+      };
+      for (let s = 1.5; s < T - 1; s += paso) {
+        const p = en(s, c.width / 2 + c.margen / 2), r = Math.hypot(p.x, p.z), vale = r < R - 7 && !(plaza ? plaza.dentro(p.x, p.z, 2) : r < RADIO_PLAZA + 2) && (!muralla || fueraDe(muralla.lados, p.x, p.z).d < -5) && [0.5, 1.25, 2.1].every(d => { const q = en(s, c.width / 2 + d); return rej.en(q.x, q.z) === SUELO.CESPED; }) && !(arroyo && (enCauce(arroyo, p.x, p.z).d < arroyo.orilla + 1.6 || arroyo.pasos.some(q => enPaso(q, p.x, p.z, q.m - q.medio + 0.6) < 0)));
+        if (vale) run.push(p); else cerrar();
+      }
+      cerrar();
+    }));
+    return { tipo: o.paseo, tramos, bancos };
   }
 
   // Sitios de la plaza entre calle y calle (puestos, bancos) y a los lados de cada calle (jardineras)
@@ -626,6 +686,8 @@ export function planificarPueblo(o) {
   if (plaza) plano.plaza = plaza;
   if (castillo) plano.castillo = castillo;
   if (muralla) plano.muralla = muralla;
+  if (arroyo) plano.arroyo = arroyo;
+  if (paseo) plano.paseo = paseo;
   /** Metros del centro a algo de la plaza que en la redonda está a `r`: en las demás se arrima igual a su borde */
   plano.enBorde = (a, r) => plaza ? lim(plaza.radio(a) - (RADIO_PLAZA - r), Math.min(r, 9.4), 19) : r;
   plano.dentroPlaza = (x, z, m = 0) => plaza ? plaza.dentro(x, z, m) : Math.hypot(x, z) < RADIO_PLAZA + m;
@@ -644,6 +706,7 @@ export function opcionesPlano(cfg, extra) {
     specialCount: cfg.specialCount, treeDensity: cfg.treeDensity, exits: cfg.exits, mitad: medidasPueblo(cfg).mitad,
     hasWalls: cfg.hasWalls, hasGardens: cfg.hasGardens, hasProps: cfg.hasProps, puente: !!cfg.hasRiver,
     calido: cfg.style === 'andaluz' || cfg.biome === 'desierto' || cfg.biome === 'mediterraneo',
-    plaza: cfg.plaza, castillo: cfg.castillo, anguloCastillo: cfg.anguloCastillo, trazaMuralla: cfg.trazaMuralla, ceñida: !!muroDe(cfg), foso: !!cfg.foso
+    plaza: cfg.plaza, castillo: cfg.castillo, anguloCastillo: cfg.anguloCastillo, trazaMuralla: cfg.trazaMuralla, ceñida: !!muroDe(cfg), foso: !!cfg.foso,
+    arroyo: cfg.arroyo, trazaArroyo: cfg.trazaArroyo, iglesia: cfg.iglesia, estilo: cfg.style, paseo: cfg.paseo
   }, extra);
 }

@@ -91,7 +91,7 @@ export function hojas(t, grande, x, z, n, en) {
 const PERFIL = { recortado: [0.95, 0.62], alto: [1.65, 0.7], silvestre: [1.15, 0.95], lavanda: [0.55, 0.62], rosal: [1.0, 0.75] }; // alto y grueso
 /** Un tramo de seto entre p y q. */
 export function levantarSeto(t, p, q, e) {
-  const L = Math.hypot(q.x - p.x, q.z - p.z), rot = Math.atan2(-(q.z - p.z), q.x - p.x), r = azar(p.x + q.x, p.z + q.z), [H, G] = PERFIL[e.tipo];
+  const L = Math.hypot(q.x - p.x, q.z - p.z), rot = Math.atan2(-(q.z - p.z), q.x - p.x), r = azar(p.x + q.x, p.z + q.z), [H, G] = e.medidas || PERFIL[e.tipo];
   const s = t.sitio(p.x, p.z, rot, { grande: 2 }), liso = e.tipo === 'recortado' || e.tipo === 'alto', n = Math.max(1, Math.round(L / 0.7));
   const alto = x => liso ? H : H * (0.82 + 0.2 * Math.sin((x + p.x) * 2.3) + 0.1 * Math.sin((x + p.z) * 5.1)), grueso = x => liso ? G : G * (0.88 + 0.16 * Math.sin((x + p.z) * 3.1));
   const oscuro = '#' + t._c.clone().set(e.col).multiplyScalar(0.85).getHexString();

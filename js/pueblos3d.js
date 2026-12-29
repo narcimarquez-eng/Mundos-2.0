@@ -69,7 +69,7 @@ export function construirPueblo(V, el, grupo, alturaMundo, THREE, reservas, biom
   g.position.y = -(el.y || 0); // el grupo del elemento ya está a la altura del centro + el.y
   grupo.add(g);
   const k = kit(V, cfg.style), def = defensasDe(el);
-  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera), foso: def && el.props.defensas.agua ? { agua: el.props.defensas.agua.map(y => y - h0), material: opts && opts.aguaFoso } : null });
+  const pueblo = k.createVillage(g, { skipGround: true, noLights: true, arbolesFuera: !!(opts && opts.arbolesFuera), foso: def && el.props.defensas.agua ? { agua: el.props.defensas.agua.map(y => y - h0), material: opts && opts.aguaFoso } : null, arroyo: def && el.props.defensas.arroyo ? { agua: el.props.defensas.arroyo.pts.map(p => p.y - h0), material: opts && opts.aguaArroyo } : null });
   // altura del terreno del escenario en coordenadas locales del pueblo, relativa al centro
   pueblo.terrainBase = (lx, lz) => alturaMundo(el.x + lx * cr - lz * sr, el.z + lx * sr + lz * cr) - h0;
   const aLocal = q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * cr + dz * sr, z: -dx * sr + dz * cr }; };
@@ -109,14 +109,14 @@ export function reservasDePueblo(esc, el, dentro) {
 // Especies para cada papel de los árboles de un pueblo «villa» (js/pueblo-piezas.js), según el bioma: pocas, porque cada
 // especie se genera y se dibuja aparte
 const ARBOLEDA = {
-  templado: { calle: ['roble_real', 'abedul_real'], sombra: 'roble_real', flor: 'cerezo', frutal: 'almendro', cipres: 'cipres', centenario: 'roble_real' },
-  otono: { calle: ['arce_rojo', 'abedul_real'], sombra: 'liquidambar', flor: 'arce_rojo', frutal: 'arce_rojo', cipres: 'cipres', centenario: 'roble_real' },
-  desierto: { calle: ['palmera_datilera', 'olivo'], sombra: 'olivo', flor: 'almendro', frutal: 'olivo', cipres: 'cipres', centenario: 'olivo' },
-  tropical: { calle: ['palmera_datilera'], sombra: 'ptt_jacaranda', flor: 'ptt_jacaranda', frutal: 'olivo', cipres: 'palmera_datilera', centenario: 'ptt_jacaranda' },
-  nevado: { calle: ['pinsapo', 'abedul_real'], sombra: 'pinsapo', flor: 'abedul_real', frutal: 'abedul_real', cipres: 'pinsapo', centenario: 'pinsapo' },
-  andaluz: { calle: ['olivo', 'cipres'], sombra: 'olivo', flor: 'almendro', frutal: 'olivo', cipres: 'cipres', centenario: 'olivo' }
+  templado: { paseo: 'abedul_real', calle: ['roble_real', 'abedul_real'], sombra: 'roble_real', flor: 'cerezo', frutal: 'almendro', cipres: 'cipres', centenario: 'roble_real' },
+  otono: { paseo: 'arce_rojo', calle: ['arce_rojo', 'abedul_real'], sombra: 'liquidambar', flor: 'arce_rojo', frutal: 'arce_rojo', cipres: 'cipres', centenario: 'roble_real' },
+  desierto: { paseo: 'palmera_datilera', calle: ['palmera_datilera', 'olivo'], sombra: 'olivo', flor: 'almendro', frutal: 'olivo', cipres: 'cipres', centenario: 'olivo' },
+  tropical: { paseo: 'palmera_datilera', calle: ['palmera_datilera'], sombra: 'ptt_jacaranda', flor: 'ptt_jacaranda', frutal: 'olivo', cipres: 'palmera_datilera', centenario: 'ptt_jacaranda' },
+  nevado: { paseo: 'abedul_real', calle: ['pinsapo', 'abedul_real'], sombra: 'pinsapo', flor: 'abedul_real', frutal: 'abedul_real', cipres: 'pinsapo', centenario: 'pinsapo' },
+  andaluz: { paseo: 'cipres', calle: ['olivo', 'cipres'], sombra: 'olivo', flor: 'almendro', frutal: 'olivo', cipres: 'cipres', centenario: 'olivo' }
 };
-const ALTO = { campo: 10, calle: 7.5, sombra: 7.5, flor: 5.6, frutal: 4.6, frutalito: 3.4, cipres: 8.5, centenario: 13 };
+const ALTO = { paseo: 7.8, campo: 10, calle: 7.5, sombra: 7.5, flor: 5.6, frutal: 4.6, frutalito: 3.4, cipres: 8.5, centenario: 13 };
 /** Árboles del pueblo para Vegetacion.registrar (coordenadas del mundo); `sp` es la especie. */
 export function arbolesDePueblo(p, el, bioma, alturaMundo) {
   const A = el.props.cfg.style === 'andaluz' && bioma !== 'nevado' ? ARBOLEDA.andaluz : ARBOLEDA[bioma] || ARBOLEDA.templado;

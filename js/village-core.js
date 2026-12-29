@@ -5015,7 +5015,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             madera: getWoodMaterialById(archCfg.woodAlt || 't01', '#cdb496'), tejado: getStyleStaticRoofMaterial(), hierro: matIron, brillo: matWarmWindow,
             follaje: getHedgeMaterialById(HEDGE_TEXTURES[cfg.seed % 3].id)
           }, plano.muralla || plano.castillo ? materialesMuro(fortWallFactory, muroDe(cfg) || MURO_CASTILLO[styleKey] || 'sillares', cfg.biome, getStyleStaticRoofMaterial()) : null),
-          muro: muroDe(cfg), muroCastillo: muroDe(cfg) === 'empalizada' ? 'mamposteria' : muroDe(cfg) || MURO_CASTILLO[styleKey], color: styleObj.roofHex || '#b8352c', foso: this.opts.foso,
+          muro: muroDe(cfg), muroCastillo: muroDe(cfg) === 'empalizada' ? 'mamposteria' : muroDe(cfg) || MURO_CASTILLO[styleKey], color: styleObj.roofHex || '#b8352c', foso: this.opts.foso, arroyo: this.opts.arroyo,
           cfg
         });
         v.chimeneas.forEach(c => bocas.push({ x: c.x, y: c.y, z: c.z, fuerza: 0.8 }));
@@ -5024,10 +5024,10 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         v.colisiones.forEach(c => this.colliders.push(c));
         v.decor.forEach(d => this.editables.decor.push(d));
         // Árboles: con vegetación del motor (opts.arbolesFuera) los pone el escenario; si no, los del propio generador
-        const lista = v.arboles.concat(plano.arboles.filter(a => !edit.removedTrees.has(a.id)).map((a, i) => ({ id: a.id, x: a.x, z: a.z, papel: 'calle', v: hash01(a.x, a.z) })));
+        const lista = v.arboles.concat(plano.arboles.filter(a => !edit.removedTrees.has(a.id)).map((a, i) => ({ id: a.id, x: a.x, z: a.z, papel: a.papel || 'calle', v: a.papel ? 0.35 + hash01(a.x, a.z) * 0.25 : hash01(a.x, a.z) })));
         plano.arboles.forEach(a => { if (!edit.removedTrees.has(a.id)) this.colliders.push({ type: 'circle', x: a.x, z: a.z, r: 0.45 }); });
         if (this.opts.arbolesFuera) { this.arbolesVilla = lista.concat(this._bosqueVilla || []); this._bosqueVilla = null; return; }
-        const talla = { calle: 1.15, sombra: 1.1, flor: 0.95, frutal: 0.75, frutalito: 0.55, cipres: 0.9, centenario: 1.7 };
+        const talla = { calle: 1.15, paseo: 1.05, sombra: 1.1, flor: 0.95, frutal: 0.75, frutalito: 0.55, cipres: 0.9, centenario: 1.7 };
         lista.forEach((a, i) => trees.push({
           id: a.id || 'va' + i, x: a.x, y: this.getTerrainHeight(a.x, a.z), z: a.z, scale: talla[a.papel] * (0.85 + a.v * 0.3), isPine: a.papel === 'cipres',
           color: styleObj.treeColors[i % styleObj.treeColors.length], especie: a.papel === 'cipres' ? 'pino' : 'roble'
@@ -6008,7 +6008,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         let builtSpecials = 0;
         if (villa) plano.edificios.forEach(e => {
           if (edit.removedSpecials && edit.removedSpecials.has(e.id)) return;
-          if (SPECIAL_LABELS[e.type]) this.buildSpecialBuilding(e.type, e.x, e.z, e.rot, specialsGroup, e.alza || 0);
+          if (SPECIAL_LABELS[e.type] && !e.modelo) this.buildSpecialBuilding(e.type, e.x, e.z, e.rot, specialsGroup, e.alza || 0);
           this.editables.specials.push({ id: e.id, type: e.type, label: e.nombre, x: e.x, z: e.z, r: Math.max(e.hx, e.hz) + 0.6 });
           builtSpecials++;
         });

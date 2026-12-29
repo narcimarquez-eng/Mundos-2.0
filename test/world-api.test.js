@@ -704,6 +704,17 @@ test('paths: junto al camino se pinta tierra pisada, salvo en el desierto, donde
   assert.ok(await tierra('templado') > 0); assert.strictEqual(await tierra('desierto'), 0);
 });
 
+test('village_cluster: arroyo, iglesia, paseo y costados llegan al pueblo, se guardan y se quitan con un patch', async () => {
+  const { api, ctx } = await nuevaAPI(), pu = () => ctx.esc.elementos.find(e => e.tipo === 'pueblo');
+  const props = { style: 'european', size: 2, seed: 5, layout: 'organic', stream: 'brook', church: 'auto', avenue: 'hedges', richSides: true };
+  assert.ok(api.loadBlueprint(Object.assign({}, BASE, { size: 420, terrain: { preset: 'plains', seed: 5 }, pois: [{ id: 'villa', type: 'village_cluster', pos: { x: 0, z: 0 }, props }], paths: [] })).ok);
+  const mira = () => { const c = pu().props.cfg; return [c.arroyo, c.iglesia, c.paseo, c.costados]; };
+  assert.deepStrictEqual(mira(), ['arroyo', 'auto', 'setos', true]); assert.ok(pu().props.defensas.arroyo.pts.length > 20);
+  assert.ok(api.loadBlueprint(JSON.parse(JSON.stringify(api.getCurrentBlueprint()))).ok); assert.deepStrictEqual(mira(), ['arroyo', 'auto', 'setos', true]); assert.ok(pu().props.defensas.arroyo);
+  assert.ok(api.patch({ updatePois: [{ id: 'villa', props: { stream: 'none', church: 'gothic', avenue: 'flowers' } }] }).ok);
+  assert.deepStrictEqual(mira(), ['ninguno', 'gotica', 'flores', true]); assert.ok(!(pu().props.defensas || {}).arroyo);
+});
+
 test('village_cluster: plaza, muralla ceñida, foso y castillo llegan al pueblo, se guardan y se cambian con un patch', async () => {
   const { api, ctx } = await nuevaAPI(), pu = () => ctx.esc.elementos.find(e => e.tipo === 'pueblo');
   const props = { style: 'european', size: 2, seed: 5, layout: 'organic', walls: true, plaza: 'arcaded', wallStyle: 'auto', moat: true, castle: 'tower' };
