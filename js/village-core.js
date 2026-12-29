@@ -7203,6 +7203,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
           dMat.compose(dPos, dQuat, dScale);
           iRock.setMatrixAt(idx, dMat);
           cVeg.setHex(r.color);
+          { const l = cVeg.r * 0.3 + cVeg.g * 0.59 + cVeg.b * 0.11; cVeg.setRGB(l * 1.1, l * 1.01, l * 0.88).lerp(new THREE.Color(l, l, l), 0.2); } // gris de piedra: su azul se encendía con la luz del cielo
           iRock.setColorAt(idx, cVeg);
         });
 

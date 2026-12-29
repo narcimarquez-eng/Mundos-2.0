@@ -9,9 +9,10 @@ import sharp from 'sharp';
 import { aligerarGLB, anadirSombra } from './aligerar-glb.mjs';
 
 // Modelos que se repiten decenas de veces en un mapa: triángulos por pieza
-const LIGEROS = { street_lamp_01: 5000, boulder_01: 8000, namaqualand_boulder_02: 8000, rock_moss_set_01: 4000, rock_moss_set_02: 4000 };
+const LIGEROS = { street_lamp_01: 5000, boulder_01: 8000, namaqualand_boulder_02: 8000, rock_moss_set_01: 4000, rock_moss_set_02: 4000,
+  wine_barrel_01: 3200, wooden_crate_01: 1800, wooden_lantern_01: 3000, wooden_picnic_table: 2500 };
 // Y de estos, cuántos lleva la versión que solo se usa para su sombra
-const SOMBRA = { street_lamp_01: 400 };
+const SOMBRA = { street_lamp_01: 400, wine_barrel_01: 350, wooden_crate_01: 250, wooden_lantern_01: 300, painted_wooden_bench: 300, wooden_picnic_table: 400 };
 
 const fuente = fs.readFileSync('js/asset-registry.js', 'utf8');
 const lista = fuente.match(/MODELOS_LOCALES = new Set\(\[([\s\S]*?)\]\)/)[1];

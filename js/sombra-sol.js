@@ -32,8 +32,17 @@ const FUNCION = `
 #endif
 `;
 
+// Las luces con alcance (hogueras, faroles, focos): donde no llegan, Three.js calcula igual todo el brillo del material
+// para multiplicarlo por cero. Con cuatro o cinco luces casi siempre lejos, eso era una parte de cada píxel.
+const SUMA = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+export const saltarLejanas = glsl => {
+  const fin = glsl.search(/#if \( NUM_(SUN|DIR)_LIGHTS > 0 \) && defined\( RE_Direct \)/);
+  return fin < 0 ? glsl : glsl.slice(0, fin).replaceAll(SUMA, 'if ( directLight.visible ) ' + SUMA) + glsl.slice(fin);
+};
+
 const C = THREE.ShaderChunk, BUCLE = 'for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {';
 if (!C.lights_fragment_begin.includes('sombraSol')) {
+  C.lights_fragment_begin = saltarLejanas(C.lights_fragment_begin);
   const partes = C.lights_fragment_begin.split(/(?=#pragma unroll_loop_start\s+for \( int i = 0; i < NUM_DIR_LIGHTS; i \+\+ \) \{)/);
   const fin = partes[1] ? partes[1].indexOf('#pragma unroll_loop_end') + '#pragma unroll_loop_end'.length : -1;
   if (fin > 30) {

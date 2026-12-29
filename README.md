@@ -124,7 +124,7 @@ Todos los árboles individuales (`arbol`) y bosques (`bosque`) se renderizan med
 | `js/unir-piezas.js` | Une las piezas quietas de cada objeto (puertas, cuevas, molinos…) que comparten material: menos órdenes de dibujo sin cambiar la imagen. |
 | `js/pradera.js` + `js/pradera-atlas.js` | Pradera orgánica con selección de especies automáticas (`praderaAuto`), flores en racimos, juncos y sotobosque. |
 | `js/matorral-desierto.js` + `js/saguaro.js` | Cactus y matorral del desierto con el atlas de fotos de `assets/desierto/`, y saguaro 3D con piel texturizada. |
-| `js/fotorrealismo.js` + `js/postprocesado.js` | 5 pilares de fotorrealismo, Poly Haven 2K, CSM, Bloom, SSAO y comparador dividido. |
+| `js/fotorrealismo.js` + `js/postprocesado.js` + `js/oclusion.js` | 5 pilares de fotorrealismo, Poly Haven 2K, CSM, Bloom, SSAO y comparador dividido. |
 | `js/mundo-sdk.js` + `js/modo-prueba.js` | SDK físico/colisiones/triggers y controlador jugable a pie y en vehículo 4×4. |
 | `js/agua.js`, `js/cielo-dinamico.js`, `js/clima.js`, `js/audio-mundo.js` | Agua reflectante, cielo dinámico HDR, partículas climáticas y sonido procedural. |
 | `js/almacen.js` | Persistencia local en IndexedDB (escenarios y modelos `.glb`). |

@@ -634,6 +634,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
       ${GLSL_MOJADA}
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
+      float delanteBoca = 0.0; // 1 en el suelo de fuera, pegado a la boca de una cueva
       if (uNumCuevas > 0.5) {
         for (int ci = 0; ci < 8; ci++) {
           if (float(ci) >= uNumCuevas) break;
@@ -644,6 +645,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
           highp float cs = cos(cp.w), sn = sin(cp.w);
           highp float lx = dC.x * cs - dC.y * sn;
           highp float lz = dC.x * sn + dC.y * cs;
+          if (lz > 0.0 && lz < cd.x * 1.6 && abs(lx) < cd.x * 1.6) delanteBoca = 1.0;
           highp float zMin = cd.w > 0.5 ? (-cd.z - 0.85) : (-cd.z + 0.35);
           if (lz <= 1.65 && lz >= zMin && abs(lx) < cd.x * 1.04) {
             highp float uC = lx / max(0.5, cd.x * 1.04);
@@ -670,7 +672,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
             highp float yT = rawH < 0.0
               ? (cc.y + hCam * (0.66 + 0.40 * pow(max(0.0, 1.0 - uR), 0.72)))
               : (cc.y + hCam * 1.05 * pow(max(0.0, 1.0 - uR * uR), 0.48));
-            if (vPosMundo.y >= cc.y - 0.85 && vPosMundo.y <= yT) discard;
+            if (vPosMundo.y >= cc.y + (delanteBoca > 0.5 ? 0.14 : -0.85) && vPosMundo.y <= yT) discard; // fuera, el suelo se queda
           }
         }
       }

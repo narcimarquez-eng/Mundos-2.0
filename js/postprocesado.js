@@ -1,14 +1,14 @@
-// Pipeline de postprocesado real (EffectComposer: SSAO + UnrealBloom + OutputPass + Color Grading / Vignette)
+// Pipeline de postprocesado real (EffectComposer: oclusión ambiental + UnrealBloom + OutputPass + Color Grading / Vignette)
 // + comparador interactivo en pantalla dividida (Sin Realismo vs Fotorrealista) en tiempo real.
 // Reutilizable por el Editor, el Visor, el Creador de Pueblos y cualquier juego basado en Escena3D.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ColoresMundo, GLSL_COLORES } from './colores-mundo.js';
+import { OclusionPass } from './oclusion.js';
 
 let _softwareGlCache = null;
 // gl: el contexto del renderer. Se mira el que ya existe: crear otro solo para preguntar cuesta caro al arrancar.
@@ -62,7 +62,7 @@ const GradacionVignetteShader = {
       vec2 p = vUv - 0.5;
       float vig = 1.0 - dot(p, p) * 1.65 * uVignette;
       col *= clamp(vig, 0.65, 1.0);
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), tex.a);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0); // las hojas dejan transparencia en el búfer: que no se vea la página detrás
     }`
 };
 
@@ -102,7 +102,10 @@ export class PipelinePostprocesado {
       const w = Math.max(2, Math.floor(size.x));
       const h = Math.max(2, Math.floor(size.y));
 
-      this.composer = new EffectComposer(this.renderer);
+      // Los búferes guardan la profundidad en una textura: de ella sale la oclusión ambiental (js/oclusion.js)
+      const lienzo = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+      lienzo.texture.name = 'EffectComposer.rt1';
+      this.composer = new EffectComposer(this.renderer, lienzo);
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(w, h);
 
@@ -110,50 +113,17 @@ export class PipelinePostprocesado {
       // Si dibujarEscena se encarga (agua realista de WateryJS), pinta la escena en el búfer del composer
       const renderOriginal = this.renderPass.render.bind(this.renderPass);
       this.renderPass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
-        if (this.dibujarEscena && this.dibujarEscena(this.renderPass.camera, this.renderPass.renderToScreen ? null : readBuffer)) return;
+        this._profundidad = null;
+        const agua = this.dibujarEscena && this.dibujarEscena(this.renderPass.camera, this.renderPass.renderToScreen ? null : readBuffer);
+        if (agua) { this._profundidad = agua.isTexture ? agua : null; return; }
         renderOriginal(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
       };
       this.composer.addPass(this.renderPass);
 
-      // SSAO en espacio de pantalla (esquinas de edificios, calles, rocas y troncos)
-      this.ssaoPass = new SSAOPass(this.scene, this.camara, w, h);
-      this.ssaoPass.kernelRadius = 11;
-      this.ssaoPass.minDistance = 0.0035;
-      this.ssaoPass.maxDistance = 0.075;
+      // Oclusión ambiental (opción `ssao`): esquinas de edificios, calles, rocas, troncos y pies
+      this.ssaoPass = new OclusionPass(this.camara, w, h);
+      this.ssaoPass.fuenteProfundidad = () => this._profundidad;
       this.ssaoPass.enabled = !!this.o.ssao;
-      // Evitar tarjetas fantasma en SSAO: normalMaterial ignora transparent/alphaTest/alphaMap,
-      // por lo que humo, sprites, copas de árboles recortadas, impostores y cielos se excluyen del pase de normales/profundidad
-      const esMatSinSSAO = (m) => {
-        if (!m) return false;
-        if (m.userData && m.userData.sinSSAO) return true;
-        if (m.transparent || m.depthWrite === false || m.depthTest === false) return true;
-        if (m.blending && m.blending !== THREE.NormalBlending) return true;
-        if ((m.alphaTest && m.alphaTest > 0) || m.alphaMap) return true;
-        return false;
-      };
-      this.ssaoPass._overrideVisibility = () => {
-        const cache = this.ssaoPass._visibilityCache;
-        this.scene.traverseVisible((obj) => {
-          let ocultar = false;
-          if (obj.isPoints || obj.isLine || obj.isLine2 || obj.isSprite) {
-            ocultar = true;
-          } else if (obj.userData && (obj.userData.esAtmosferaVol || obj.userData.esContactoAO || obj.userData.sinSSAO)) {
-            ocultar = true;
-          } else if (obj.isMesh) {
-            if (obj.renderOrder <= -500) {
-              ocultar = true;
-            } else if (obj.material) {
-              ocultar = Array.isArray(obj.material)
-                ? (obj.material.length > 0 && obj.material.every(esMatSinSSAO))
-                : esMatSinSSAO(obj.material);
-            }
-          }
-          if (ocultar) {
-            obj.visible = false;
-            cache.push(obj);
-          }
-        });
-      };
       this.composer.addPass(this.ssaoPass);
       this.ssaoPass.setSize(w, h); // addPass la deja a la resolución del composer; ver sincronizarTamano
 
@@ -244,7 +214,7 @@ export class PipelinePostprocesado {
       this.composer.setPixelRatio(pr);
       this.composer.setSize(w, h);
       if (this.bloomPass) this.bloomPass.resolution.set(Math.max(2, Math.floor(w / 2)), Math.max(2, Math.floor(h / 2)));
-      // el SSAO va a 1× aunque la imagen vaya a 2×; con resolución dinámica baja con ella
+      // la oclusión va a 1× aunque la imagen vaya a 2×; con resolución dinámica baja con ella
       const f = this.factorResolucion || 1;
       if (this.ssaoPass) this.ssaoPass.setSize(Math.max(2, Math.floor(w * f)), Math.max(2, Math.floor(h * f)));
     }

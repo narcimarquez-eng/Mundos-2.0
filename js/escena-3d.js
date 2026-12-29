@@ -2063,6 +2063,8 @@ class Troncos {
 const SIN_ESTORBO = new Set(['arbol', 'bosque', 'roca', 'rocas', 'riscos', 'agua', 'lago', 'cascada', 'cueva', 'puente', 'animales', 'fauna', 'camara', 'luz', 'trigger', 'viento', 'zona', 'zona_deslizar', 'inicio']);
 
 const RELLENO_DIA = 0.66; // ver Escena3D._relleno
+const _cieloLuna = new THREE.Color('#8fa6da'), _sueloLuna = new THREE.Color('#5c6a8e');
+const _vistaFocos = new THREE.Frustum(), _mFocos = new THREE.Matrix4(), _esferaFocos = new THREE.Sphere();
 
 export class Escena3D {
   // opts: { scene, renderer, editor, calidad: 'baja'|'media'|'alta', cargarModeloLocal(id) → Promise<ArrayBuffer>, alCambiar() }
@@ -2368,13 +2370,13 @@ export class Escena3D {
     if (this.climaAW) this.climaAW.setHora(h);
     this._baseSolColor = colSol.clone();
     this._baseSolInt = this._intensidadSol;
-    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche + 0.55 * claridad) : 0) * fAmbMediodia * fRelleno * mAmb;
+    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche + 1.6 * claridad) : 0) * fAmbMediodia * fRelleno * mAmb;
     this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz + 0.2 * noche + 0.5 * claridad)) * fAmbMediodia * mAmb;
     if (this.csm) this.csm.aplicarLuz(colSol, this._intensidadSol);
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
     this.hemi.intensity = this._baseHemiInt;
     this.luzPlana.intensity = this._basePlanaInt;
-    this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8), this.dirSol);
+    this.vegetacion.setLuz(THREE.MathUtils.clamp((0.12 + 0.88 * diaLuz + 0.06 * noche + 0.16 * claridad) * (0.45 * mAmb * fAmbMediodia + 0.55 * mSol), 0.05, 1.8), this.dirSol);
     if (!(opts && opts.suave) || this._horaEntorno == null || Math.abs(h - this._horaEntorno) >= 0.25) { this._entornoPendiente = true; this._horaEntorno = h; }
     if (this.matsAgua) for (const m of this.matsAgua) m.envMapIntensity = (ibl ? (0.12 + 0.22 * diaLuz) : 0.02) * fAmbMediodia * mAmb;
     // Relleno azulado suave en sombras durante la hora dorada (15:30-17:30) para contrastar con el sol cálido #ffd29d
@@ -2384,6 +2386,12 @@ export class Escena3D {
     const bioma = this.esc && this.esc.terreno && this.esc.terreno.bioma;
     const sueloHemi = bioma === 'nevado' ? '#9bb2c9' : bioma === 'desierto' ? '#8f724d' : bioma === 'otono' ? '#7a5c3c' : bioma === 'volcanico' ? '#494240' : '#4f6443';
     this.hemi.groundColor.set(sueloHemi).lerp(new THREE.Color('#4a5e78'), horaDorada * 0.22).lerp(new THREE.Color('#161b26'), 1 - diaLuz);
+    // La luna no solo da sombra: su claridad llena lo que queda a contraluz. El reflejo del cielo nocturno es casi negro y,
+    // sin esto, un personaje de espaldas a ella era una silueta
+    if (noche > 0) {
+      const k = Math.min(1, 0.4 * noche + 0.75 * claridad);
+      this.hemi.color.lerp(_cieloLuna, k); this.hemi.groundColor.lerp(_sueloLuna, k);
+    }
     this._dia = diaLuz; this._ocaso = ocaso; this._calidezTarde = calidezTarde;
     setLuzPueblos(setLuzFaroles(encendidoPorDia(dia)));
     this._horaDorada = horaDorada; this._mediodia = mediodia;
@@ -2935,6 +2943,20 @@ export class Escena3D {
   }
 
   // Presupuesto dinámico de luces puntuales/foco activas para no exceder jamás MAX_FRAGMENT_UNIFORM_VECTORS (256) en WebGL
+  // Un foco con sombra (la boca de una cueva) rehace su mapa en cada fotograma, esté donde esté: solo si se ve lo que alumbra
+  _sombrasDeFocos(camara) {
+    let vista = null;
+    for (const l of this._lucesSpot || []) {
+      if (!l.castShadow) continue;
+      let ver = l.visible && l.intensity > 0.005;
+      if (ver && l.distance > 0 && !this.o.editor && !this._calentando) {
+        if (!vista) { camara.updateMatrixWorld(); vista = _vistaFocos.setFromProjectionMatrix(_mFocos.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse)); }
+        _esferaFocos.center.setFromMatrixPosition(l.matrixWorld); _esferaFocos.radius = l.distance;
+        ver = vista.intersectsSphere(_esferaFocos) && _esferaFocos.center.distanceTo(camara.position) < l.distance * 4 + 40;
+      }
+      l.shadow.autoUpdate = ver;
+    }
+  }
   _aplicarPresupuestoLuces(camara) {
     if (!this.scene) return;
     const ahora = this.reloj || 0;
@@ -3081,8 +3103,12 @@ export class Escena3D {
   }
   // Un fotograma que no se ve: pasa por la gráfica una malla de cada material, también las que ahora quedan fuera de
   // cuadro, sin dibujar ningún triángulo. Compila lo que compile() no alcanza (los programas de las sombras y los del agua)
+  // El recorte por distancia se aparta mientras tanto: volvería a ocultar las muestras y, al devolverles su máscara, se
+  // quedarían a la vista para siempre
   _calentar(camara) {
-    const r = this.renderer, muestra = new Map(), vistos = new Set();
+    const r = this.renderer, muestra = new Map(), vistos = new Set(), recorta = this.o.recorteLejano;
+    if (this.recorte) this.recorte.restaurar();
+    this.o.recorteLejano = false; this._calentando = true;
     this.scene.traverseVisible(o => {
       if (!o.isMesh || !o.material) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -3107,6 +3133,7 @@ export class Escena3D {
       console.warn('[Escena3D] preparar:', e);
     } finally {
       if (this.lagosWatery) this.lagosWatery.siempre = false;
+      this.o.recorteLejano = recorta; this._calentando = false;
       r.renderBufferDirect = dibujar;
       for (const [o, a] of muestra) { o.layers.mask = a.mascara; o.frustumCulled = a.recorte; }
       if (this.csm) this.csm._turnoForzado = true; // las sombras de ese fotograma salen incompletas: se rehacen todas
@@ -3148,6 +3175,7 @@ export class Escena3D {
     }
     this._montesAlDia(camara);
     this._aplicarPresupuestoLuces(camara);
+    this._sombrasDeFocos(camara);
     this._asegurarPost(camara);
     if (this.o.recorteLejano && !this.o.editor) {
       if (!this.recorte) { this.recorte = new RecorteLejano(this.scene, this.gElementos); if (this.csm) this.csm.luces.forEach(ajustarRecorte); }

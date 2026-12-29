@@ -27,3 +27,11 @@ test('las cascadas llevan todo el sol en la primera luz', async () => {
   assert.deepEqual(s.luces.map(l => l.castShadow), [true, true, true]);
   assert.ok(s.luces[1].visible && s.luces[2].visible, 'aunque valgan 0, sus mapas hacen falta');
 });
+
+test('las luces que no llegan a un píxel no se calculan, y las direccionales siempre', async () => {
+  const THREE = await import('three');
+  await import('../js/sombra-sol.js');
+  const c = THREE.ShaderChunk.lights_fragment_begin;
+  assert.equal(c.split('if ( directLight.visible ) RE_Direct(').length - 1, 2, 'puntuales y focos');
+  assert.ok(c.lastIndexOf('if ( directLight.visible ) RE_Direct(') < c.indexOf('NUM_DIR_LIGHTS > 0 ) && defined'), 'el sol no lleva condición');
+});

@@ -562,21 +562,29 @@ export class LagosWatery {
     return !tapada;
   }
 
-  // Dibuja la escena con el agua compuesta encima. Devuelve false si no toca (el motor dibuja como siempre).
+  // Dibuja la escena con el agua compuesta encima. Devuelve false si no toca (el motor dibuja como siempre) y, si no,
+  // la profundidad de la escena, que se ha quedado en el búfer de WateryJS (la usa js/oclusion.js).
   dibujar(scene, camara, destino) {
     if (this.estado !== 'listo' || !(this.activos.length || this._lamina) || !camara || !camara.isPerspectiveCamera) return false;
     // Sin efectos (destino nulo) se dibuja siempre: directo a la pantalla, la niebla y los bordes salen algo distintos y
     // se notaría el salto al girar. `siempre` lo pone Escena3D._calentar al preparar la escena
     if (destino && !this.siempre && !this.aLaVista(camara)) return false;
-    const info = this.e.renderer.info, auto = info.autoReset;
+    const info = this.e.renderer.info, auto = info.autoReset, alDibujar = scene.onBeforeRender;
+    let profundidad = null;
     try {
+      scene.onBeforeRender = function (r, s, cam, destinoR) {
+        if (cam === camara && !profundidad && destinoR && destinoR.depthTexture) profundidad = destinoR.depthTexture;
+        return alDibujar.apply(this, arguments);
+      };
       // cuenta el fotograma entero (escena + pasadas del agua) en renderer.info, no solo la última pasada
       if (auto) info.reset();
       info.autoReset = false;
       this.agua.render(scene, camara, this._tiempo, destino);
+      scene.onBeforeRender = alDibujar;
       info.autoReset = auto;
-      return true;
+      return profundidad || true;
     } catch (err) {
+      scene.onBeforeRender = alDibujar;
       info.autoReset = auto;
       console.warn('WateryJS falló al dibujar; se vuelve al agua clásica:', err);
       this.estado = 'fallido'; this.error = String(err && err.message || err);
