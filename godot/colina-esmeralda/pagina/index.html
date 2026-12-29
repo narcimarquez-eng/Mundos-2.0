@@ -63,6 +63,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
   // En pantallas muy densas no se pinta a resolución completa: por encima de 2,3 millones de píxeles no se nota y cuesta mucho.
   const densidad = window.devicePixelRatio || 1;
   Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(densidad, Math.max(1, Math.sqrt(2.3e6 / (innerWidth * innerHeight)))) });
+  // El motor pregunta en cada fotograma si está activo el recorte, y esa pregunta detiene al procesador hasta que acaba la gráfica.
+  { const P = WebGL2RenderingContext.prototype, R = 0x0C11, si = new WeakMap(), { enable, disable, getParameter } = P;
+    P.enable = function (q) { if (q === R) si.set(this, true); enable.call(this, q); };
+    P.disable = function (q) { if (q === R) si.set(this, false); disable.call(this, q); };
+    P.getParameter = function (q) { return q === R ? si.get(this) ?? false : getParameter.call(this, q); }; }
   // Lo que tarda el procesador en cada fotograma, para saber si el límite es él o la gráfica.
   let motor = 0; const pide = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (f) => pide((a) => { const t = performance.now(); f(a); motor += performance.now() - t; });

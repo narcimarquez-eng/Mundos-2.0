@@ -13,7 +13,7 @@ void sky() {
 	vec3 eje = normalize(dir_luna), dx = normalize(cross(eje, vec3(0, 1, 0))), dy = cross(dx, eje); vec2 p = vec2(dot(d, dx), dot(d, dy)) / radio;
 	if (!AT_CUBEMAP_PASS && dot(d, eje) > 0.0) {
 		float r = length(p); c += vec3(0.75, 0.85, 1.0) * exp(-max(r - 1.0, 0.0) * 2.6) * 0.16 * step(1.0, r) * (1.0 - nube_);
-		if (r < 1.04) { vec4 l = texture(luna, p * vec2(0.5, -0.5) / 1.06 + 0.5); c = mix(c, azul * 0.30 + L(l.rgb, web) * vec3(0.86, 0.80, 0.70), l.a * (1.0 - nube_ * 0.18)); }
+		if (r < 1.04) { vec4 l = textureLod(luna, p * vec2(0.5, -0.5) / 1.06 + 0.5, 0.5); l.a *= smoothstep(1.02, 0.985, r); c = mix(c, azul * 0.30 + L(l.rgb, web) * vec3(0.86, 0.80, 0.70), l.a * (1.0 - nube_ * 0.18)); }
 	}
 	COLOR = S(mix(c, vec3(0.92, 0.86, 0.80), exp(-max(d.y, 0.0) * 16.0) * 0.45), web);
 }

@@ -1,0 +1,50 @@
+extends Control
+## Marcador: vidas, anillos, gemas, piezas azules y lo que queda de estrella. Solo se redibuja cuando algo cambia.
+const LETRA := preload("res://letra/baloo2-800.woff2")
+var j; var _antes := []; var salta := 0.0; var aviso := ""; var t_aviso := 0.0; var telon := 0.0
+
+func _ready() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+func di(t: String) -> void: aviso = t; t_aviso = 2.6
+func bota() -> void: salta = 1.0
+
+func _process(dt: float) -> void:
+	salta = maxf(salta - dt * 5.0, 0.0); t_aviso = maxf(t_aviso - dt, 0.0)
+	var meta := 1.0 if j.muerto > 0.0 and j.muerto < 0.45 else 0.0; telon = move_toward(telon, meta, dt * 3.0)
+	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size]
+	if a != _antes: _antes = a; queue_redraw()
+
+func _texto(p: Vector2, t: String, tam: float, col := Color.WHITE) -> void:
+	draw_string_outline(LETRA, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tam), int(tam * 0.28), Color(0.05, 0.15, 0.14, 0.9 * col.a)); draw_string(LETRA, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tam), col)
+
+func _figura(c: Vector2, pts: Array, e: float, col: Color, lleno := true) -> void:
+	var v := PackedVector2Array(); for p in pts: v.append(c + Vector2(p[0], p[1]) * e)
+	draw_colored_polygon(v, col if lleno else Color(0.05, 0.15, 0.14, 0.5))
+	var w := v.duplicate(); w.append(v[0]); draw_polyline(w, Color(0.05, 0.15, 0.14, 0.9) if lleno else Color(1, 1, 1, 0.75), e * 0.13, true)
+
+const GEMA := [[-.55, -.75], [.55, -.75], [1, -.2], [0, 1], [-1, -.2]]
+const PIEZA := [[0, -1], [.5, 0], [0, 1], [-.5, 0]]
+
+func corazon(c: Vector2, e: float) -> void:
+	var p := []
+	for i in 28: var a := TAU * i / 28.0; p.append([pow(sin(a), 3.0), -(13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) / 16.0])
+	_figura(c, p, e, Color(0.96, 0.24, 0.30)); draw_circle(c + Vector2(-.42, -.38) * e, e * 0.17, Color(1, 1, 1, 0.8), true, -1, true)
+
+func _draw() -> void:
+	var s := get_viewport_rect().size; var e := clampf(minf(s.x * 0.62, s.y) / 460.0, 0.6, 3.0); var x := 26 * e; var y := 34 * e
+	corazon(Vector2(x, y), 14 * e); _texto(Vector2(x + 21 * e, y + 10 * e), str(j.vidas), 28 * e)
+	x += 78 * e; var r := (12 + salta * 4) * e; draw_arc(Vector2(x, y), r, 0, TAU, 32, Color(0.05, 0.15, 0.14, 0.9), 9 * e, true); draw_arc(Vector2(x, y), r, 0, TAU, 32, Color(1.0, 0.74, 0.13), 5.5 * e, true)
+	_texto(Vector2(x + 22 * e, y + 10 * e), str(j.anillos), 28 * e)
+	x = 26 * e; y += 42 * e
+	for i in 3: _figura(Vector2(x + i * 31 * e, y), GEMA, 11 * e, Color(0.12, 0.80, 0.45) if i < j.gemas else Color(0, 0, 0, 0.25), i < j.gemas)
+	if not j.activo and j.piezas > 0:
+		for i in 4: _figura(Vector2(x + 116 * e + i * 20 * e, y), PIEZA, 13 * e, Color(0.16, 0.48, 1.0), i < j.piezas)
+	if j.estrella > 0.0:
+		y += 42 * e; var c := Vector2(x, y); var p := []
+		for i in 10: var a := i * PI / 5; var q := 1.0 if i % 2 == 0 else 0.5; p.append([sin(a) * q, -cos(a) * q])
+		if j.estrella > 5.0 or fmod(j.estrella, 0.5) > 0.22: _figura(c, p, 14 * e, Color(1.0, 0.82, 0.2))
+		draw_line(c + Vector2(24, 0) * e, c + Vector2(108, 0) * e, Color(0.05, 0.15, 0.14, 0.8), 12 * e); draw_line(c + Vector2(26, 0) * e, c + Vector2(26 + 80 * j.estrella / 30.0, 0) * e, Color(1.0, 0.82, 0.2), 7 * e)
+	if t_aviso > 0.0:
+		var f := minf(1.0, t_aviso / 0.35); var tam := 34 * e; var an := LETRA.get_string_size(aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tam)).x
+		if an > s.x * 0.92: tam *= s.x * 0.92 / an; an = s.x * 0.92
+		_texto(Vector2((s.x - an) / 2, maxf(s.y * 0.27, 162 * e) - (1 - f) * 14 * e), aviso, tam, Color(1, 0.95, 0.72, f))
+	if telon > 0.0: draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.16, 0.14, telon))

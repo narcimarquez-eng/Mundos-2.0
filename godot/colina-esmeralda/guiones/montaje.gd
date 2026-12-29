@@ -259,8 +259,11 @@ func juego_() -> void:
 	var g := grupo("Objetos"); var pz := mallas("piezas"); for n in pz: if not n.ends_with("#t"): viste(pz[n])
 	var bl := mallas("bloque"); for n in bl: if not n.ends_with("#t"): viste(bl[n])
 	var xb := [-2.35, -1.33, -.31]; var zb: float = raiz.en_carril(-1.3).z
-	for i in 3: pieza(bl["estrella" if i == 1 else "ladrillos"], g, "Bloque", Vector3(xb[i], 3.0, zb), 0, 1)
-	var so := PackedVector4Array([Vector4(xb[0] - .5, xb[2] + .5, 3.0, 4.0)])
+	var gb: Node3D = pon(Node3D.new(), g, "Bloques")
+	for i in 3: pieza(bl["estrella" if i == 1 else "ladrillos"], gb, "Bloque", Vector3(xb[i], 3.0, zb), 0, 1)
+	var pr := pieza(viste(mallas("premio")["premio"]), g, "Premio", Vector3(-1.3, -3, zb)); halo(pr, Vector3.ZERO, 1.7, Color(1.0, .8, .25), .30)
+	var so := PackedVector4Array()   # los tres primeros son los bloques que se golpean
+	for i in 3: so.append(Vector4(xb[i] - .51, xb[i] + .51, 3.0, 4.0))
 	# escalones de la izquierda: dos alturas de ladrillo y dos islas, para medir el salto
 	for b in [[-11.4, 1], [-12.42, 2]]:
 		var q: Vector3 = raiz.en_carril(b[0]); var y0: float = raiz.en_carril(-11.9).y - .06
@@ -278,9 +281,13 @@ func juego_() -> void:
 	var se := viste(mallas("seta")["seta"]); var an: Node3D = pon(Node3D.new(), g, "Anillos")
 	for q in valle.sitios.seta:
 		pieza(se, g, "Seta", Vector3(q[0], q[1], q[2]), q[3], q[4]); var p := Vector3(q[0], q[1] + .74 * q[4] + .52, q[2] + .1); pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
+	# más anillos, en el tramo de la izquierda: [x, altura sobre el camino]
+	for q in [[-8.0, .55], [-8.7, .9], [-9.4, .9], [-10.1, .55], [-11.4, 1.75], [-12.42, 2.75], [-13.6, 3.9], [-14.7, 4.15], [-15.4, 4.15], [-16.6, 5.4], [-14.3, .5], [-15.6, .5], [-16.9, .5], [-18.2, .5], [-19.5, .5]]:
+		var p: Vector3 = raiz.en_carril(q[0]); p.y += q[1]; pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
 	pieza(viste(mallas("isla")["isla"], {"roca": "isla"}), g, "Isla", ISLA)
 	for b in ISLAS: pieza(g.get_node("Isla").mesh, g, "IslaPaso", b[0], b[0].x, b[1])
 	var ge: Node3D = pon(Node3D.new(), g, "Gema"); pieza(pz["gema"], ge, "Gema", ISLA + Vector3(-.1, .62, .15), 0, 1.25); halo(ge, ISLA + Vector3(-.1, 1.0, .15), 2.1, Color(.25, 1.0, .58), .30)
+	pieza(pz["gema"], ge, "Gema", ISLAS[1][0] + Vector3(0, .5, 0), 0, 1.25); halo(ge, ISLAS[1][0] + Vector3(0, .9, 0), 2.1, Color(.25, 1.0, .58), .30)
 	mancha(g, ISLA + Vector3(-.1, .17, .15), .7, .55, "SombraGema")
 
 func mancha(padre: Node, pos: Vector3, tam: float, fuerza: float, nombre: String) -> MeshInstance3D:
@@ -300,6 +307,6 @@ func agua() -> void:
 
 func personajes() -> void:
 	var g := grupo("Personajes")
-	for d in [["Miko", "miko", .2, .92], ["Mariquin", "mariquin", 2.7, .95]]:
-		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = raiz.en_carril(d[2]); n.scale = Vector3.ONE * d[3]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, .03, 0), [1.15, 1.45][int(d[2] > 1)], .62, "Sombra" + d[0])
+	for d in [["Miko", "miko", .2, .92], ["Mariquin", "mariquin", 2.7, .95], ["Mariquin2", "mariquin", -15.5, .95]]:
+		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = raiz.en_carril(d[2]); n.scale = Vector3.ONE * d[3]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, .03, 0), 1.15 if d[1] == "miko" else 1.45, .62, "Sombra" + d[0])
 	var c := Camera3D.new(); c.fov = 36; c.near = .3; c.far = 400; c.current = true; c.position = Vector3(0, 3.7, 15.2); var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 24.0; ca.dof_blur_far_transition = 30.0; ca.dof_blur_near_enabled = true; ca.dof_blur_near_distance = 9.0; ca.dof_blur_near_transition = 4.0; ca.dof_blur_amount = 0.007; c.attributes = ca; pon(c, raiz, "Camara")

@@ -28,6 +28,11 @@ var solidos := PackedVector4Array()   # x0, x1, base, techo
 var terreno: Callable                 # x -> altura del camino
 var golpe := 0.0                      # velocidad del último aterrizaje; quien lo lee lo pone a 0
 var despega := false                  # igual, para el salto
+var cabezazo := -1                    # sólido en el que acaba de dar con la cabeza
+var doble := false                    # con la estrella: otro salto en el aire
+var en_aire := 0; var voltereta := false
+
+func rebota(v: float) -> void: vy = v; suelo = false; saltando = true; coyote = 0.0; en_aire = 0
 
 func pulsa_salto() -> void: memoria = MEMORIA
 
@@ -51,6 +56,9 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	vx = move_toward(vx, objetivo, a * dt)
 	if memoria > 0.0 and coyote > 0.0:
 		vy = IMPULSO; suelo = false; saltando = true; despega = true; memoria = 0.0; coyote = 0.0
+	elif memoria > 0.0 and doble and not suelo and en_aire == 0:
+		vy = IMPULSO * 0.9; en_aire = 1; saltando = true; memoria = 0.0; voltereta = true
+	if suelo: en_aire = 0
 	memoria -= dt
 	# horizontal
 	var nx := clampf(x + vx * dt, limites.x, limites.y)
@@ -72,11 +80,17 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	var antes := vy; vy = maxf(vy - g * dt, -CAIDA_MAX)
 	var ny := y + (antes + vy) * 0.5 * dt
 	if vy > 0.0:
-		for s in solidos:
+		var cual := -1; var cerca := 9.0; var aparta := x
+		for i in solidos.size():
+			var s := solidos[i]
 			if y + ALTO <= s.z + 0.02 and ny + ALTO > s.z and x + RADIO > s.x and x - RADIO < s.y:
-				if x + RADIO - s.x < ESQUINA: x = s.x - RADIO
-				elif s.y - (x - RADIO) < ESQUINA: x = s.y + RADIO
-				else: ny = s.z - ALTO; vy = 0.0
+				var d := maxf(maxf(s.x - x, x - s.y), 0.0)      # el bloque que queda más encima
+				if d < cerca: cerca = d; cual = i
+				if x + RADIO - s.x < ESQUINA: aparta = s.x - RADIO
+				elif s.y - (x - RADIO) < ESQUINA: aparta = s.y + RADIO
+		if cual >= 0:
+			if aparta != x and cerca > 0.0: x = aparta
+			else: ny = solidos[cual].z - ALTO; vy = 0.0; cabezazo = cual
 		ny = maxf(ny, terreno.call(x))
 	else:
 		var h := apoyo(x, y + 0.02)

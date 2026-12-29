@@ -259,6 +259,9 @@ if toca('piezas'):
     for i, w in enumerate(c.data.vertices):
         if 12 <= i < 18: a = math.pi/6; x, y = w.co.x, w.co.y; w.co.x, w.co.y = x*math.cos(a)-y*math.sin(a), x*math.sin(a)+y*math.cos(a)
     exporta('piezas', [an, g, c])
+if toca('premio'):   # la estrella suelta, por las dos caras
+    limpia(); a = estrella(.36, .15); b = estrella(.36, .15); b.rotation_euler[2] = math.pi; activa(b); bpy.ops.object.transform_apply(rotation=True)
+    o = une(a, b); o.name = 'premio'; oclusion([o], .2); exporta('premio', [o])
 
 # ------------------------------------------------------------------ hierba y flores
 if toca('hierba'):

@@ -29,4 +29,15 @@ func _initialize() -> void:
 		m.paso(M.CORRER, true)
 	for k in 120: m.paso(0, false)
 	ok("vuelve hasta el extremo derecho", is_equal_approx(m.x, e.LIMITES.y) and m.suelo, [m.x, m.y])
+	# gema de la isla derecha: solo con la estrella
+	var j = e.partida.j
+	for con in [false, true]:
+		m.x = 3.6; m.y = e.alto_camino(3.6); m.vx = 0; m.vy = 0; m.suelo = true; j.gemas = 0; j.estrella = 30.0 if con else 0.0; j.protegido = 99.0; m.pulsa_salto()
+		for k in 260:
+			if con and k == 44: m.pulsa_salto()
+			m.paso(M.ANDAR if m.y > 3.3 or m.x < 4.2 else 0.0, true); j.paso()
+		ok("gema de la isla %s la estrella" % ["sin", "con"][int(con)], (j.gemas == 1) == con, [m.x, m.y])
+	m.x = -18.9; m.y = m.apoyo(-18.9, 99.0); m.suelo = true; j.gemas = 0
+	for k in 90: m.paso(M.ANDAR * 0.5, false); j.paso()
+	ok("gema de la isla izquierda", j.gemas == 1, [m.x, m.y])
 	print("FALLOS: ", fallos); quit(int(fallos > 0))
