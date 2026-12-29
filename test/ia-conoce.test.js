@@ -29,6 +29,11 @@ test('el esquema y los prompts de la IA hablan de arbustos, plantas, caminos y r
   for (const c of ['shrubs', 'wildPlants', 'grassHeight', 'grassDensity', 'groundDetail']) { assert.ok(JSON.stringify(esquema).includes(`"${c}"`), c); assert.ok(regla.includes(c), c); assert.ok(m.buildReviewBridgePrompt({}, {}).includes(c), c); }
   for (const c of ['gramíneas', 'rodadas', 'desemboque', 'afluente']) assert.ok(p.includes(c), c);
 });
+test('la IA y MundoAPI conocen las lomas suaves y los caminos que se funden', async () => {
+  const w = await cargar('world-api.js'), m = await cargar('ia-modal.js'), { obtenerCapacidades } = await cargar('api.js'), q = w.getBlueprintSchema(E), p = m.buildBridgePrompt(q, 'un valle');
+  for (const c of ['undulation', 'blend']) { assert.ok(JSON.stringify(q).includes(`"${c}"`), c); assert.ok(p.slice(p.indexOf('Reglas importantes')).includes(c), c); assert.ok(m.buildReviewBridgePrompt({}, {}).includes(c), c); }
+  assert.ok(obtenerCapacidades(E).terrenoNatural.fusion);
+});
 test('MundoAPI.capacidades conoce la vegetación automática', async () => {
   const { obtenerCapacidades } = await cargar('api.js');
   assert.deepStrictEqual(Object.keys(obtenerCapacidades(E).vegetacionAuto), ['hierbaAuto', 'hierbaAlto', 'plantasSilvestres', 'arbustos', 'detalleSuelo']);

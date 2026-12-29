@@ -2,6 +2,7 @@
 // Sobrecarga Rúnica, viales, puzles de los 3 Sellos y guardado. Se prueba en Node (apps/cronicas/test/estado.test.js).
 
 import { armadurasNuevas, sanearArmaduras, estiloVestido, armaDe, bonos } from './armaduras.js';
+import { oficioNuevo, sanearOficio } from './oficio.js';
 import { arsenalNuevo, sanearArsenal, aplicarArma } from './arsenal.js';
 import { recargar } from './habilidades.js';
 import { gremiosNuevos, sanearGremios } from './gremios.js';
@@ -381,6 +382,7 @@ export function crearPartida(heroe) {
     jefeDerrotado: false,
     doce: null,          // las doce hogueras (doce.js): null, 'activo' o 'hecho'
     ...armadurasNuevas(), // grado de cada gremio, materiales y lo que viste cada héroe (armaduras.js)
+    oficio: oficioNuevo(), // monedas, piezas, recetas, temple y tareas de Yago (oficio.js)
     arsenal: arsenalNuevo(), // armas forjadas, trofeos y colosos vencidos (arsenal.js)
     gremios: gremiosNuevos(), // contratos del Valle de los Gremios (gremios.js)
     puertaPedida: false, // Curro ya ha contado adónde lleva la puerta de piedra
@@ -430,7 +432,7 @@ export function deserializarPartida(texto) {
     p.doce = ['activo', 'hecho'].includes(o.doce) ? o.doce : null;
     p.cripta = sanearCripta(o.cripta);
     Object.assign(p, sanearOrigen(o));
-    Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios); p.arsenal = sanearArsenal(o.arsenal, p);
+    Object.assign(p, sanearArmaduras(o)); p.gremios = sanearGremios(o.gremios); p.arsenal = sanearArsenal(o.arsenal, p); p.oficio = sanearOficio(o.oficio, p);
     sanearLugar(p, o); situarPrologo(p); p.natal = sanearNatal(o.natal);
     p.nieve = sanearNieve(o.nieve); p.desierto = sanearDesierto(o.desierto); p.volcan = sanearVolcan(o.volcan); p.corro = sanearCorro(o.corro); p.entreno = sanearEntreno(o.entreno); delete p.porVer; // porVer: de cuando los capítulos eran siete
     p.puertaPedida = !!o.puertaPedida; p.llegada = !!o.llegada;

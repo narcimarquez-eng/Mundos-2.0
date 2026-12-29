@@ -246,8 +246,8 @@ export function crearFlecha() {
 export class Enemigo {
   constructor(tipo, x, z, opts) {
     let def = TIPOS[tipo];
-    const c = opts && (CAMPEONES[opts.campeon] || SOMBRAS[opts.campeon]);
-    this.campeon = c ? opts.campeon : null;
+    const c = opts && (opts.cabecilla || CAMPEONES[opts.campeon] || SOMBRAS[opts.campeon]);
+    this.campeon = c && !opts.cabecilla ? opts.campeon : null; if (opts && opts.cabecilla) this.capitan = tipo; // cabecilla: { nombre, vida, dano, escala, color } (cotos.js)
     if (c) {
       const k = c.escala;
       def = Object.assign({}, def, { vida: c.vida, dano: c.dano, radio: def.radio * k, rango: def.rango * k, radioTajo: (def.radioTajo || 3.6) * k });
@@ -352,7 +352,7 @@ export class GestorEnemigos {
 
   _crearBarra(e) {
     const g = new THREE.Group();
-    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello || e.def.jefe || e.def.reflejo ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
+    const ancho = e.tipo === 'guardian' || e.campeon || e.def.sello || e.capitan || e.def.reflejo ? 0 : 1.4; // el jefe y los campeones usan la barra grande del HUD
     if (!ancho) { this._barras.set(e, null); return; }
     const fondo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.12), new THREE.MeshBasicMaterial({ color: '#140c08', transparent: true, opacity: 0.75, depthTest: false, toneMapped: false }));
     const barra = new THREE.Mesh(new THREE.PlaneGeometry(ancho, 0.08).translate(ancho / 2, 0, 0), new THREE.MeshBasicMaterial({ color: e.tipo === 'acolito' || e.def.ia === 'lejos' ? '#5fd8ff' : '#ff9a3a', depthTest: false, toneMapped: false }));

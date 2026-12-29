@@ -932,6 +932,7 @@ function panelCaminos() {
       deslizador('Ancho', c.ancho, 1, 60, 0.5, (v, fin) => { c.ancho = v; if (fin) { terminarEdicionCamino(); } else escena.construirCaminos(); }, v => v + ' m'),
       casilla('Circuito cerrado', c.cerrado, v => { puntoDeshacer(); c.cerrado = v; terminarEdicionCamino(); }),
       casilla('Líneas en los bordes', c.bordes, v => { c.bordes = v; terminarEdicionCamino(); }),
+      E.esRio(c) || c.bordes || c.tipo === 'asfalto' || c.tipo === 'nieve' ? null : deslizador('Fundido con el terreno', E.fusionCamino(c), 0, 1, 0.05, (v, fin) => { c.fusion = v; if (fin) terminarEdicionCamino(); else escena.construirCaminos(); }, v => v ? Math.round(v * 100) + '%' : 'borde limpio'),
       E.esRio(c) ? casilla('Rápidos realistas (WateryJS: corriente y espuma alrededor de las rocas, en el tramo cercano a la cámara)', !!c.realista, v => { if (v) c.realista = true; else delete c.realista; terminarEdicionCamino(); }) : null,
       E.esRio(c) ? ayuda('El agua corre del primer punto (verde) al último y nunca sube: «Excavar cauce» hunde el terreno a lo largo del río. Donde cruza un camino queda un vado.') : null,
       ayuda(c.puntos.length + ' puntos · ' + Math.round((E.muestrearCamino(c, 3).slice(-1)[0] || { d: 0 }).d) + ' m. Toca para añadir al final, toca sobre el camino para insertar, arrastra un punto para moverlo y botón derecho sobre un punto para quitarlo.'),
@@ -2560,6 +2561,18 @@ function panelEscenario() {
     botones(boton('🎲 Semilla', () => { g.semilla = Math.floor(Math.random() * 99999) + 1; renderPanel(); }),
       boton('⛰ Generar', () => { puntoDeshacer(); E.generarTerreno(esc); escena.actualizarTerreno(); escena.construirAgua(); escena.construirCaminos(); escena.reconstruirElementos(); programarGuardado(); }, 'primario')));
 
+  cuerpo.append(titulo('Lomas suaves'),
+    ayuda('Añade lomas y hondonadas al relieve que ya hay, para que los llanos no parezcan una mesa. Lo que hay debajo de cada objeto y de los caminos se queda como está.'),
+    deslizador('Fuerza (1 ≈ ±2 m)', lomas.fuerza, 0.1, 3, 0.1, v => { lomas.fuerza = v; }),
+    deslizador('De loma a loma (m)', lomas.tamano, 20, 200, 2, v => { lomas.tamano = v; }),
+    botones(boton('〰 Ondular', () => {
+      puntoDeshacer();
+      const calma = esc.elementos.map(el => ({ x: el.x, z: el.z, r: Math.max(6, Number(el.props.radio) || 0) }));
+      for (const c of esc.caminos) for (const q of E.muestrearCamino(c, 12)) calma.push({ x: q.x, z: q.z, r: c.ancho / 2 + 4 });
+      E.ondularTerreno(esc, { fuerza: lomas.fuerza, tamano: lomas.tamano, semilla: ++lomas.vez, calma });
+      escena.actualizarTerreno(); escena.construirAgua(); escena.construirCaminos(); escena.reconstruirElementos(); programarGuardado();
+    }, 'primario')));
+
   const img = Object.assign({ min: 0, max: 60 }, imagenRelieve);
   imagenRelieve = img;
   cuerpo.append(titulo('Relieve desde una imagen'),
@@ -2582,7 +2595,7 @@ function panelEscenario() {
       if (!confirm('Cambiar el tamaño recorta o amplía el terreno alrededor del centro (lo de fuera se rellena estirando el borde). ¿Seguir?')) return renderPanel();
       puntoDeshacer(); E.remuestrear(esc, t.res, v); escena.construir(esc); encuadre(); renderPanel(); programarGuardado();
     }),
-    selector('Detalle de la rejilla', t.res, [[65, 'Muy bajo (65²)'], [129, 'Bajo (129²)'], [257, 'Medio (257²)'], [513, 'Alto (513²)']], v => {
+    selector('Detalle de la rejilla', t.res, [[65, 'Muy bajo (65²)'], [129, 'Bajo (129²)'], [257, 'Medio (257²)'], [385, 'Medio-alto (385²)'], [513, 'Alto (513²)']], v => {
       v = +v; if (v === t.res) return; puntoDeshacer(); E.remuestrear(esc, v, t.tam); escena.construir(esc); renderPanel(); programarGuardado();
     }));
 
@@ -2611,6 +2624,7 @@ function panelEscenario() {
   });
 }
 
+const lomas = { fuerza: 1, tamano: 52, vez: 0 }; // lo último elegido en «Lomas suaves»
 let imagenRelieve = null; // alturas elegidas en «Relieve desde una imagen»
 
 // ---------------------------------------------------------------------------

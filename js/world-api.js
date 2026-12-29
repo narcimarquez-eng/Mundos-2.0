@@ -618,9 +618,34 @@ function nextFrame() {
 }
 
 // --- Generación de terrenos semánticos ---
+// terrain.baseSize: el tamaño que tenía el mapa antes de agrandarlo. Lo que había dentro sale igual (mismas cotas) y la tierra nueva,
+// alrededor, sigue el mismo relieve; en los primeros COSER metros se une con el borde de antes.
+const COSER = 40;
+const baseDe = (cfg, tam) => { const b = Number(cfg && cfg.baseSize); return b >= 128 && b < tam ? b : 0; };
 function applyTerrainBase(E, esc, terrainCfg) {
+  const t = esc.terreno, b = baseDe(terrainCfg, t.tam);
+  relieveBase(E, esc, terrainCfg, b || t.tam);
+  if (!b) return;
+  const p = t.tam / (t.res - 1), m = t.tam / 2, B = b / 2, nb = Math.round(b / p) + 1;
+  const antes = E.crearVacio({ tam: b, res: [65, 129, 257, 385, 513].find(q => q >= nb) || 513, semilla: esc.semilla, bioma: t.bioma });
+  relieveBase(E, antes, terrainCfg, b);
+  const era = t.alturas.slice(), en = (x, z) => era[Math.round((z + m) / p) * t.res + Math.round((x + m) / p)];
+  for (let j = 0; j < t.res; j++) for (let i = 0; i < t.res; i++) {
+    const x = -m + i * p, z = -m + j * p, cx = clamp(x, -B, B), cz = clamp(z, -B, B), d = Math.hypot(x - cx, z - cz), k = j * t.res + i;
+    if (d < 1e-6) t.alturas[k] = E.alturaEn(antes, x, z);
+    else if (d < COSER) { const s = 1 - d / COSER; t.alturas[k] = era[k] + (E.alturaEn(antes, cx, cz) - en(cx, cz)) * s * s * (3 - 2 * s); }
+  }
+  E.olvidarRango(esc);
+}
+// terrain.undulation: número (1 = lomas de unos 2 m) o { amount, size, calm: [{ pos, radius }] }
+function ondular(E, esc, u, semilla) {
+  const o = typeof u === 'object' && u ? u : { amount: u }, fuerza = Number(o.amount ?? (typeof u === 'object' ? 1 : 0));
+  if (!(fuerza > 0)) return;
+  E.ondularTerreno(esc, { fuerza, tamano: Number(o.size) || undefined, semilla, calma: (Array.isArray(o.calm) ? o.calm : []).map(c => { const q = parseXZ(c.pos || c); return q && { x: q.x, z: q.z, r: Number(c.radius) || 20 }; }).filter(Boolean) });
+}
+// tam: el lado con el que se calcula el relieve (normalmente, el del mapa)
+function relieveBase(E, esc, terrainCfg, tam) {
   const t = esc.terreno;
-  const tam = t.tam;
   const half = tam * 0.5;
   const cfg = terrainCfg && typeof terrainCfg === 'object' ? terrainCfg : {};
   const seed = Number.isFinite(Number(cfg.seed)) ? Math.max(1, Math.floor(Number(cfg.seed))) : 42;
@@ -1661,6 +1686,7 @@ function buildPathBetween(E, esc, pathCfg, placedById, idx, rng, notes) {
     ancho,
     cerrado: !!pathCfg.closed,
     realista: tipo === 'riachuelo' && !!(pathCfg.realistic ?? pathCfg.realista),
+    fusion: pathCfg.blend ?? pathCfg.fusion,
     puntos
   });
 
@@ -2253,7 +2279,7 @@ export function getBlueprintSchema(E) {
     properties: {
       name: { type: 'string', default: 'Mundo Blueprint' },
       size: { type: 'number', range: [128, 2048], default: 320, description: 'Tamaño del mapa en metros.' },
-      res: { type: 'enum', values: [65, 129, 257, 513], default: 257, description: 'Puntos por lado de la rejilla de alturas y pintura. Detalle = size / (res − 1): 320 m con 257 → 1,25 m; con 513 → 0,6 m (más preciso y más pesado).' },
+      res: { type: 'enum', values: [65, 129, 257, 385, 513], default: 257, description: 'Puntos por lado de la rejilla de alturas y pintura. Detalle = size / (res − 1): 320 m con 257 → 1,25 m; con 513 → 0,6 m (más preciso y más pesado).' },
       biome: {
         type: 'enum',
         nativeValues: nativeBiomes,
@@ -2312,6 +2338,8 @@ export function getBlueprintSchema(E) {
           seed: { type: 'integer', default: 42 },
           height: { type: 'number (4..160 m, opcional)', description: 'Altura del relieve generado. Sin él sale del tamaño del mapa y reliefScale.' },
           scale: { type: 'number (m, opcional)', description: 'Tamaño de las formas del relieve: más grande, más suave.' },
+          baseSize: { type: 'number (m, opcional)', description: 'Para agrandar un mapa ya hecho sin mover nada: pon aquí el size que tenía, sube size y sube res en la misma proporción (512 con 257 → 768 con 385). Lo de dentro sale idéntico y alrededor queda tierra nueva para más zonas, pois y paths.' },
+          undulation: { type: 'number (0..2) o { amount, size (m de loma a loma, 52), calm: [{ pos: {x, z}, radius }] }', default: 0, description: 'Lomas y hondonadas suaves para que los llanos no parezcan una mesa (1 ≈ ±2 m). Ponlo en casi cualquier mapa con llanos. calm: sitios que siguen llanos (pueblos grandes que no sean organic, arenas, lagos). Van antes que zones: una plateau o flatten las tapa.' },
           reliefScale: { type: 'number', range: [0.3, 2.0], default: 1.0 },
           snowLine: { type: 'number (m, opcional)', description: 'Cota de nieve. Por defecto solo el bioma nevado tiene nieve en cumbres.' },
           zones: {
@@ -2438,6 +2466,7 @@ export function getBlueprintSchema(E) {
           name: 'string opcional',
           adjustTerrain: 'boolean (defecto true: allana el terreno bajo el camino o excava el cauce del río)',
           width: 'number (metros, defecto 4.2)',
+          blend: 'number (0..1, opcional): cuánto se funde el camino con el terreno: piedras que asoman entre la tierra, calvas y borde deshecho. 0 = cinta limpia. Sin él, lo propio de cada style (0,5 cobblestone; 0,8 stone y dirt)',
           realistic: 'boolean (solo style river: rápidos realistas de WateryJS en el tramo de hasta 42 m más cercano a la cámara; pendiente suave, hasta el 14 %; requiere WebGL2)'
         }
       }
@@ -2662,8 +2691,9 @@ export function crearWorldAPI(ctx) {
         preset: terrainIn.preset || terrainIn.type || 'valley_cliff',
         seed: (t.gen && t.gen.semilla) || 42,
         reliefScale: clamp(Number(terrainIn.reliefScale ?? 1.0) || 1.0, 0.3, 2.0),
-        ...Object.fromEntries(['height', 'amplitude', 'scale'].filter(k => Number.isFinite(Number(terrainIn[k] ?? NaN))).map(k => [k, Number(terrainIn[k])])),
+        ...Object.fromEntries(['height', 'amplitude', 'scale', 'baseSize'].filter(k => Number.isFinite(Number(terrainIn[k] ?? NaN))).map(k => [k, Number(terrainIn[k])])),
         ...(Number.isFinite(Number(terrainIn.snowLine)) ? { snowLine: Number(terrainIn.snowLine) } : {}),
+        ...(terrainIn.undulation ? { undulation: deepClone(terrainIn.undulation) } : {}),
         ...(Array.isArray(terrainIn.zones) ? { zones: deepClone(terrainIn.zones) } : {})
       },
       ...(t.agua && (t.agua.oceano || t.agua.activa || bp.water) ? {
@@ -2725,6 +2755,7 @@ export function crearWorldAPI(ctx) {
       paths: (esc.caminos || []).map(c => {
         const out = { id: c.id, name: c.nombre, style: c.tipo, width: c.ancho };
         if (c.realista) out.realistic = true;
+        if (c.fusion != null) out.blend = c.fusion;
         if (c.cerrado) out.closed = true;
         if (c._bpFrom && c._bpTo) { out.from = c._bpFrom; out.to = c._bpTo; }
         if (!(c._bpFrom && c._bpTo) || c._bpPuntos) out.points = puntosHastaPueblos(esc, c).map(p => ({ x: round2(p.x), z: round2(p.z) }));
@@ -2875,6 +2906,7 @@ export function crearWorldAPI(ctx) {
         const nivelBp = bp.water && typeof bp.water === 'object' && bp.water.level != null ? Number(bp.water.level) : NaN;
         // 1) Relieve base + zonas opcionales
         applyTerrainBase(E, esc, Object.assign({ seed }, terrainCfg));
+        ondular(E, esc, terrainCfg.undulation, seed);
         if (Array.isArray(terrainCfg.zones)) {
           applyTerrainZones(E, esc, terrainCfg.zones, buildWarnings, nivelBp);
         }
@@ -3277,7 +3309,7 @@ export function crearWorldAPI(ctx) {
           const k = q ? normalizeKey(q.id || q.name) : '', i = esc.caminos.findIndex(c => k && (normalizeKey(c.id) === k || normalizeKey(c.nombre) === k));
           if (i < 0) { patchWarnings.push(`updatePaths: camino "${q && (q.id || q.name)}" no encontrado.`); return; }
           const v = esc.caminos[i], resto = esc.caminos.slice();
-          const cfg = Object.assign({ style: v.tipo, width: v.ancho, closed: v.cerrado, realistic: v.realista, from: v._bpFrom, to: v._bpTo }, q, { name: q.id && q.name ? q.name : v.nombre });
+          const cfg = Object.assign({ style: v.tipo, width: v.ancho, closed: v.cerrado, realistic: v.realista, blend: v.fusion, from: v._bpFrom, to: v._bpTo }, q, { name: q.id && q.name ? q.name : v.nombre });
           if (!q.points && q.from == null && q.to == null) cfg.points = q.route ? [v.puntos[0], v.puntos[v.puntos.length - 1]] : v.puntos;
           esc.caminos.length = 0;
           const cam = buildPathBetween(E, esc, cfg, placedById, i, null, patchWarnings);

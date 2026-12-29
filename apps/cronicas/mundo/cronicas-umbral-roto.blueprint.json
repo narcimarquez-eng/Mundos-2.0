@@ -1,7 +1,7 @@
 {
   "name": "Crónicas del Umbral Roto",
-  "size": 512,
-  "res": 257,
+  "size": 768,
+  "res": 385,
   "biome": "templado",
   "skyboxPreset": "dynamic_golden",
   "rockStyle": "granite",
@@ -75,8 +75,139 @@
         "radius": 72,
         "height": 34,
         "talud": 0.16
+      },
+      {
+        "mode": "hill",
+        "pos": {
+          "x": -300,
+          "z": -240
+        },
+        "radius": 17,
+        "height": 5.5
+      },
+      {
+        "mode": "hill",
+        "pos": {
+          "x": -346,
+          "z": -196
+        },
+        "radius": 15,
+        "height": 4.6
+      },
+      {
+        "mode": "hill",
+        "pos": {
+          "x": -352,
+          "z": -246
+        },
+        "radius": 19,
+        "height": 6.5
+      },
+      {
+        "mode": "hill",
+        "pos": {
+          "x": -306,
+          "z": -188
+        },
+        "radius": 12,
+        "height": 3.6
+      },
+      {
+        "mode": "hill",
+        "pos": {
+          "x": -326,
+          "z": -262
+        },
+        "radius": 12,
+        "height": 3.8
+      },
+      {
+        "mode": "crater",
+        "pos": {
+          "x": 322,
+          "z": -296
+        },
+        "radius": 44,
+        "height": 9
       }
-    ]
+    ],
+    "baseSize": 512,
+    "undulation": {
+      "amount": 1.15,
+      "size": 56,
+      "calm": [
+        {
+          "pos": {
+            "x": 0,
+            "z": 96
+          },
+          "radius": 70
+        },
+        {
+          "pos": {
+            "x": 0,
+            "z": 176
+          },
+          "radius": 26
+        },
+        {
+          "pos": {
+            "x": 163,
+            "z": -43
+          },
+          "radius": 40
+        },
+        {
+          "pos": {
+            "x": 150,
+            "z": -2
+          },
+          "radius": 18
+        },
+        {
+          "pos": {
+            "x": -182,
+            "z": 18
+          },
+          "radius": 30
+        },
+        {
+          "pos": {
+            "x": 0,
+            "z": -184
+          },
+          "radius": 40
+        },
+        {
+          "pos": {
+            "x": 15,
+            "z": 206
+          },
+          "radius": 8
+        },
+        {
+          "pos": {
+            "x": 24,
+            "z": 246
+          },
+          "radius": 13
+        },
+        {
+          "pos": {
+            "x": 20,
+            "z": -54
+          },
+          "radius": 22
+        },
+        {
+          "pos": {
+            "x": -104,
+            "z": -96
+          },
+          "radius": 16
+        }
+      ]
+    }
   },
   "pois": [
     {
@@ -119,12 +250,44 @@
       "kind": "mercado",
       "length": 4.5,
       "exact": true,
-      "pos": { "x": -12.6, "z": 152 },
+      "pos": {
+        "x": -12.6,
+        "z": 152
+      },
       "rotation": 98
     },
-    { "id": "puesto_caja_1", "type": "asset", "exact": true, "assetId": "wooden_crate_01", "pos": { "x": -10.5, "z": 149 }, "rotation": 15 },
-    { "id": "puesto_caja_2", "type": "asset", "exact": true, "assetId": "wooden_crate_01", "pos": { "x": -13.4, "z": 153.6 }, "rotation": 60 },
-    { "id": "puesto_barril", "type": "asset", "exact": true, "assetId": "wine_barrel_01", "pos": { "x": -11.7, "z": 154 } },
+    {
+      "id": "puesto_caja_1",
+      "type": "asset",
+      "exact": true,
+      "assetId": "wooden_crate_01",
+      "pos": {
+        "x": -10.5,
+        "z": 149
+      },
+      "rotation": 15
+    },
+    {
+      "id": "puesto_caja_2",
+      "type": "asset",
+      "exact": true,
+      "assetId": "wooden_crate_01",
+      "pos": {
+        "x": -13.4,
+        "z": 153.6
+      },
+      "rotation": 60
+    },
+    {
+      "id": "puesto_barril",
+      "type": "asset",
+      "exact": true,
+      "assetId": "wine_barrel_01",
+      "pos": {
+        "x": -11.7,
+        "z": 154
+      }
+    },
     {
       "id": "hoguera_aldea",
       "type": "campfire",
@@ -779,7 +942,7 @@
       "type": "outcrop",
       "style": "gohrisch",
       "pos": {
-        "x": 226,
+        "x": 225.28,
         "z": 111
       },
       "rotation": -90,
@@ -790,21 +953,661 @@
         "rubble": 0.3
       }
     },
-    {"id": "ciervas_1", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": -50, "z": 192}, "exact": true},
-    {"id": "ciervas_2", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": 70, "z": 70}, "exact": true},
-    {"id": "ciervas_3", "type": "wildlife", "species": "deer", "count": 2, "radius": 14, "pos": {"x": -110, "z": -46}, "exact": true},
-    {"id": "ciervas_4", "type": "wildlife", "species": "deer", "count": 3, "radius": 14, "pos": {"x": -108, "z": 126}, "exact": true},
-    {"id": "zorro_1", "type": "wildlife", "species": "fox", "count": 1, "radius": 18, "pos": {"x": 50, "z": 206}, "exact": true},
-    {"id": "zorro_2", "type": "wildlife", "species": "fox", "count": 1, "radius": 18, "pos": {"x": -110, "z": 52}, "exact": true},
-    {"id": "conejos_1", "type": "wildlife", "species": "rabbit", "count": 3, "radius": 9, "pos": {"x": 26, "z": 212}, "exact": true, "size": 1.35},
-    {"id": "conejos_2", "type": "wildlife", "species": "rabbit", "count": 2, "radius": 9, "pos": {"x": -30, "z": 110}, "exact": true, "size": 1.35},
-    {"id": "conejos_3", "type": "wildlife", "species": "rabbit", "count": 2, "radius": 9, "pos": {"x": 90, "z": 10}, "exact": true, "size": 1.35},
-    {"id": "ovejas_molino", "type": "wildlife", "species": "sheep", "count": 5, "radius": 12, "pos": {"x": 76, "z": 178}, "exact": true},
-    {"id": "ardillas_1", "type": "wildlife", "species": "squirrel", "count": 3, "radius": 14, "pos": {"x": -150, "z": 78}, "exact": true, "size": 1.35},
-    {"id": "corzos_1", "type": "wildlife", "species": "roe_deer", "count": 2, "radius": 18, "pos": {"x": -214, "z": 66}, "exact": true},
-    {"id": "nutrias_lago", "type": "wildlife", "species": "otter", "count": 2, "radius": 12, "pos": {"x": 128, "z": -28}, "exact": true},
-    {"id": "rebecos_cumbre", "type": "wildlife", "species": "chamois", "count": 3, "radius": 16, "pos": {"x": 60, "z": -206}, "exact": true},
-    {"id": "liebres_1", "type": "wildlife", "species": "hare", "count": 2, "radius": 14, "pos": {"x": -60, "z": 16}, "exact": true}
+    {
+      "id": "ciervas_1",
+      "type": "wildlife",
+      "species": "deer",
+      "count": 3,
+      "radius": 14,
+      "pos": {
+        "x": -50,
+        "z": 192
+      },
+      "exact": true
+    },
+    {
+      "id": "ciervas_2",
+      "type": "wildlife",
+      "species": "deer",
+      "count": 3,
+      "radius": 14,
+      "pos": {
+        "x": 70,
+        "z": 70
+      },
+      "exact": true
+    },
+    {
+      "id": "ciervas_3",
+      "type": "wildlife",
+      "species": "deer",
+      "count": 2,
+      "radius": 14,
+      "pos": {
+        "x": -110,
+        "z": -46
+      },
+      "exact": true
+    },
+    {
+      "id": "ciervas_4",
+      "type": "wildlife",
+      "species": "deer",
+      "count": 3,
+      "radius": 14,
+      "pos": {
+        "x": -108,
+        "z": 126
+      },
+      "exact": true
+    },
+    {
+      "id": "zorro_1",
+      "type": "wildlife",
+      "species": "fox",
+      "count": 1,
+      "radius": 18,
+      "pos": {
+        "x": 50,
+        "z": 206
+      },
+      "exact": true
+    },
+    {
+      "id": "zorro_2",
+      "type": "wildlife",
+      "species": "fox",
+      "count": 1,
+      "radius": 18,
+      "pos": {
+        "x": -110,
+        "z": 52
+      },
+      "exact": true
+    },
+    {
+      "id": "conejos_1",
+      "type": "wildlife",
+      "species": "rabbit",
+      "count": 3,
+      "radius": 9,
+      "pos": {
+        "x": 26,
+        "z": 212
+      },
+      "exact": true,
+      "size": 1.35
+    },
+    {
+      "id": "conejos_2",
+      "type": "wildlife",
+      "species": "rabbit",
+      "count": 2,
+      "radius": 9,
+      "pos": {
+        "x": -30,
+        "z": 110
+      },
+      "exact": true,
+      "size": 1.35
+    },
+    {
+      "id": "conejos_3",
+      "type": "wildlife",
+      "species": "rabbit",
+      "count": 2,
+      "radius": 9,
+      "pos": {
+        "x": 90,
+        "z": 10
+      },
+      "exact": true,
+      "size": 1.35
+    },
+    {
+      "id": "ovejas_molino",
+      "type": "wildlife",
+      "species": "sheep",
+      "count": 5,
+      "radius": 12,
+      "pos": {
+        "x": 76,
+        "z": 178
+      },
+      "exact": true
+    },
+    {
+      "id": "ardillas_1",
+      "type": "wildlife",
+      "species": "squirrel",
+      "count": 3,
+      "radius": 14,
+      "pos": {
+        "x": -150,
+        "z": 78
+      },
+      "exact": true,
+      "size": 1.35
+    },
+    {
+      "id": "corzos_1",
+      "type": "wildlife",
+      "species": "roe_deer",
+      "count": 2,
+      "radius": 18,
+      "pos": {
+        "x": -214,
+        "z": 66
+      },
+      "exact": true
+    },
+    {
+      "id": "nutrias_lago",
+      "type": "wildlife",
+      "species": "otter",
+      "count": 2,
+      "radius": 12,
+      "pos": {
+        "x": 128,
+        "z": -28
+      },
+      "exact": true
+    },
+    {
+      "id": "rebecos_cumbre",
+      "type": "wildlife",
+      "species": "chamois",
+      "count": 3,
+      "radius": 16,
+      "pos": {
+        "x": 60,
+        "z": -206
+      },
+      "exact": true
+    },
+    {
+      "id": "liebres_1",
+      "type": "wildlife",
+      "species": "hare",
+      "count": 2,
+      "radius": 14,
+      "pos": {
+        "x": -60,
+        "z": 16
+      },
+      "exact": true
+    },
+    {
+      "id": "fragua_cobertizo",
+      "type": "structure",
+      "pos": {
+        "x": 28,
+        "z": 246
+      },
+      "exact": true,
+      "kind": "mercado",
+      "rotation": -90,
+      "length": 6
+    },
+    {
+      "id": "fragua_barril",
+      "type": "asset",
+      "pos": {
+        "x": 31.5,
+        "z": 241.5
+      },
+      "exact": true,
+      "assetId": "wine_barrel_01",
+      "rotation": 0
+    },
+    {
+      "id": "fragua_caja",
+      "type": "asset",
+      "pos": {
+        "x": 31.4,
+        "z": 250.8
+      },
+      "exact": true,
+      "assetId": "wooden_crate_01",
+      "rotation": 25
+    },
+    {
+      "id": "fragua_valla",
+      "type": "structure",
+      "pos": {
+        "x": 38,
+        "z": 247
+      },
+      "exact": true,
+      "kind": "valla_troncos",
+      "rotation": 90,
+      "length": 14
+    },
+    {
+      "id": "puesto_barbechos",
+      "type": "campfire",
+      "pos": {
+        "x": 30,
+        "z": 294
+      },
+      "exact": true
+    },
+    {
+      "id": "barbecho_cerca_1",
+      "type": "structure",
+      "pos": {
+        "x": 2,
+        "z": 312
+      },
+      "exact": true,
+      "kind": "cerca_zigzag",
+      "rotation": 80,
+      "length": 24
+    },
+    {
+      "id": "barbecho_cerca_2",
+      "type": "structure",
+      "pos": {
+        "x": 84,
+        "z": 318
+      },
+      "exact": true,
+      "kind": "cerca_zigzag",
+      "rotation": 95,
+      "length": 26
+    },
+    {
+      "id": "barbecho_cerca_3",
+      "type": "structure",
+      "pos": {
+        "x": 52,
+        "z": 364
+      },
+      "exact": true,
+      "kind": "valla_troncos",
+      "rotation": 5,
+      "length": 28
+    },
+    {
+      "id": "barbecho_cerca_4",
+      "type": "structure",
+      "pos": {
+        "x": 16,
+        "z": 352
+      },
+      "exact": true,
+      "kind": "valla_estacas",
+      "rotation": -30,
+      "length": 12
+    },
+    {
+      "id": "barbecho_ruina",
+      "type": "ruin",
+      "pos": {
+        "x": 62,
+        "z": 346
+      },
+      "exact": true,
+      "style": "muralla",
+      "scale": 0.8,
+      "rotation": 200
+    },
+    {
+      "id": "barbecho_molino",
+      "type": "windmill",
+      "pos": {
+        "x": -6,
+        "z": 342
+      },
+      "exact": true,
+      "rotation": 60
+    },
+    {
+      "id": "barbecho_trigo",
+      "type": "garden",
+      "pos": {
+        "x": 34,
+        "z": 322
+      },
+      "exact": true,
+      "radius": 11
+    },
+    {
+      "id": "barbecho_barril",
+      "type": "asset",
+      "pos": {
+        "x": 57,
+        "z": 337
+      },
+      "exact": true,
+      "assetId": "wine_barrel_01",
+      "rotation": 0
+    },
+    {
+      "id": "puesto_encinar",
+      "type": "campfire",
+      "pos": {
+        "x": -272,
+        "z": 196
+      },
+      "exact": true
+    },
+    {
+      "id": "encinar_1",
+      "type": "forest",
+      "pos": {
+        "x": -318,
+        "z": 236
+      },
+      "exact": true,
+      "radius": 34,
+      "density": 0.55
+    },
+    {
+      "id": "encinar_2",
+      "type": "forest",
+      "pos": {
+        "x": -352,
+        "z": 168
+      },
+      "exact": true,
+      "radius": 30,
+      "density": 0.55
+    },
+    {
+      "id": "encinar_3",
+      "type": "forest",
+      "pos": {
+        "x": -306,
+        "z": 136
+      },
+      "exact": true,
+      "radius": 24,
+      "density": 0.5
+    },
+    {
+      "id": "encinar_cubil",
+      "type": "outcrop",
+      "pos": {
+        "x": -352,
+        "z": 212
+      },
+      "exact": true,
+      "style": "granite",
+      "rotation": 100,
+      "props": {
+        "size": 1.5,
+        "seed": 41,
+        "rubble": 0.7
+      }
+    },
+    {
+      "id": "encinar_roca",
+      "type": "outcrop",
+      "pos": {
+        "x": -316,
+        "z": 170
+      },
+      "exact": true,
+      "style": "granite",
+      "rotation": 20,
+      "props": {
+        "size": 0.9,
+        "seed": 57,
+        "rubble": 0.7
+      }
+    },
+    {
+      "id": "puesto_cantera",
+      "type": "campfire",
+      "pos": {
+        "x": 282,
+        "z": 128
+      },
+      "exact": true
+    },
+    {
+      "id": "cantera_pared_1",
+      "type": "outcrop",
+      "pos": {
+        "x": 352,
+        "z": 82
+      },
+      "exact": true,
+      "style": "limestone",
+      "rotation": -60,
+      "props": {
+        "size": 2.6,
+        "seed": 61,
+        "rubble": 0.7
+      }
+    },
+    {
+      "id": "cantera_pared_2",
+      "type": "outcrop",
+      "pos": {
+        "x": 360,
+        "z": 122
+      },
+      "exact": true,
+      "style": "limestone",
+      "rotation": -95,
+      "props": {
+        "size": 2.4,
+        "seed": 67,
+        "rubble": 0.7
+      }
+    },
+    {
+      "id": "cantera_pared_3",
+      "type": "outcrop",
+      "pos": {
+        "x": 324,
+        "z": 66
+      },
+      "exact": true,
+      "style": "limestone",
+      "rotation": -10,
+      "props": {
+        "size": 2,
+        "seed": 73,
+        "rubble": 0.7
+      }
+    },
+    {
+      "id": "cantera_caja_1",
+      "type": "asset",
+      "pos": {
+        "x": 306,
+        "z": 130
+      },
+      "exact": true,
+      "assetId": "wooden_crate_01",
+      "rotation": 12
+    },
+    {
+      "id": "cantera_caja_2",
+      "type": "asset",
+      "pos": {
+        "x": 308,
+        "z": 131.6
+      },
+      "exact": true,
+      "assetId": "wooden_crate_01",
+      "rotation": 50
+    },
+    {
+      "id": "cantera_barril",
+      "type": "asset",
+      "pos": {
+        "x": 304,
+        "z": 132
+      },
+      "exact": true,
+      "assetId": "wine_barrel_01",
+      "rotation": 0
+    },
+    {
+      "id": "cantera_muro",
+      "type": "structure",
+      "pos": {
+        "x": 304,
+        "z": 104
+      },
+      "exact": true,
+      "kind": "muro_piedra_seca",
+      "rotation": 60,
+      "length": 14
+    },
+    {
+      "id": "cantera_empalizada",
+      "type": "structure",
+      "pos": {
+        "x": 318,
+        "z": 146
+      },
+      "exact": true,
+      "kind": "empalizada",
+      "rotation": -15,
+      "length": 14
+    },
+    {
+      "id": "puesto_tumulos",
+      "type": "campfire",
+      "pos": {
+        "x": -286,
+        "z": -172
+      },
+      "exact": true
+    },
+    {
+      "id": "tumulos_corro",
+      "type": "stone_circle",
+      "pos": {
+        "x": -326,
+        "z": -222
+      },
+      "exact": true,
+      "scale": 1.25
+    },
+    {
+      "id": "tumulos_arcada",
+      "type": "structure",
+      "pos": {
+        "x": -318,
+        "z": -168
+      },
+      "exact": true,
+      "kind": "arcada_ruina",
+      "rotation": 25,
+      "length": 12
+    },
+    {
+      "id": "tumulos_menhir_1",
+      "type": "monolith",
+      "pos": {
+        "x": -340,
+        "z": -270
+      },
+      "exact": true,
+      "rotation": 30
+    },
+    {
+      "id": "tumulos_menhir_2",
+      "type": "monolith",
+      "pos": {
+        "x": -282,
+        "z": -262
+      },
+      "exact": true,
+      "rotation": -40,
+      "scale": 0.8
+    },
+    {
+      "id": "puesto_herida",
+      "type": "campfire",
+      "pos": {
+        "x": 307,
+        "z": -224
+      },
+      "exact": true
+    },
+    {
+      "id": "herida_columnas_1",
+      "type": "outcrop",
+      "pos": {
+        "x": 284,
+        "z": -306
+      },
+      "exact": true,
+      "form": "columns",
+      "rotation": 60,
+      "props": {
+        "size": 1.5,
+        "seed": 81
+      }
+    },
+    {
+      "id": "herida_columnas_2",
+      "type": "outcrop",
+      "pos": {
+        "x": 352,
+        "z": -272
+      },
+      "exact": true,
+      "form": "columns",
+      "rotation": -70,
+      "props": {
+        "size": 1.7,
+        "seed": 87
+      }
+    },
+    {
+      "id": "herida_columnas_3",
+      "type": "outcrop",
+      "pos": {
+        "x": 330,
+        "z": -336
+      },
+      "exact": true,
+      "form": "columns",
+      "rotation": 170,
+      "props": {
+        "size": 1.8,
+        "seed": 93
+      }
+    },
+    {
+      "id": "herida_cristal_1",
+      "type": "crystals",
+      "pos": {
+        "x": 322,
+        "z": -296
+      },
+      "exact": true,
+      "color": "amatista",
+      "scale": 1.5
+    },
+    {
+      "id": "herida_cristal_2",
+      "type": "crystals",
+      "pos": {
+        "x": 300,
+        "z": -280
+      },
+      "exact": true,
+      "color": "amatista"
+    },
+    {
+      "id": "herida_cristal_3",
+      "type": "crystals",
+      "pos": {
+        "x": 344,
+        "z": -306
+      },
+      "exact": true,
+      "color": "amatista"
+    }
   ],
   "cameras": {
     "hero": {
@@ -822,12 +1625,112 @@
     }
   },
   "paint": [
-    { "material": "dirt", "vegetation": "none", "pos": { "x": -150, "z": 190 }, "radius": 5, "soft": 2.5 },
-    { "material": "dirt", "vegetation": "none", "pos": { "x": -228, "z": -88 }, "radius": 8.5, "soft": 2.5 },
-    { "material": "dirt", "vegetation": "none", "pos": { "x": 226, "z": 24 }, "radius": 5, "soft": 2.5 },
-    { "material": "dirt", "vegetation": "none", "pos": { "x": 106, "z": -178 }, "radius": 5, "soft": 2.5 },
-    { "material": "dirt", "vegetation": "none", "pos": { "x": -100, "z": -226 }, "radius": 5, "soft": 2.5 },
-    { "material": "dirt", "vegetation": "none", "pos": { "x": -40, "z": -208 }, "radius": 5, "soft": 2.5 }
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": -150,
+        "z": 190
+      },
+      "radius": 5,
+      "soft": 2.5
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": -228,
+        "z": -88
+      },
+      "radius": 8.5,
+      "soft": 2.5
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": 226,
+        "z": 24
+      },
+      "radius": 5,
+      "soft": 2.5
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": 106,
+        "z": -178
+      },
+      "radius": 5,
+      "soft": 2.5
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": -100,
+        "z": -226
+      },
+      "radius": 5,
+      "soft": 2.5
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": -40,
+        "z": -208
+      },
+      "radius": 5,
+      "soft": 2.5
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "points": [
+        {
+          "x": 0,
+          "z": 214
+        },
+        {
+          "x": 0,
+          "z": 233
+        }
+      ],
+      "width": 4.5,
+      "soft": 2
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": 24,
+        "z": 246
+      },
+      "radius": 7,
+      "soft": 3
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": 322,
+        "z": -296
+      },
+      "radius": 16,
+      "soft": 8
+    },
+    {
+      "material": "dirt",
+      "vegetation": "none",
+      "pos": {
+        "x": 322,
+        "z": 112
+      },
+      "radius": 15,
+      "soft": 8
+    }
   ],
   "paths": [
     {
@@ -917,6 +1820,190 @@
       "width": 4.2,
       "from": "hoguera_bastion",
       "to": "torre_vigia"
+    },
+    {
+      "id": "r_barbechos",
+      "name": "Camino de los Barbechos",
+      "style": "tierra",
+      "width": 3.8,
+      "points": [
+        {
+          "x": 0,
+          "z": 230
+        },
+        {
+          "x": 10,
+          "z": 240
+        },
+        {
+          "x": 15,
+          "z": 262
+        },
+        {
+          "x": 22,
+          "z": 288
+        },
+        {
+          "x": 38,
+          "z": 312
+        },
+        {
+          "x": 46,
+          "z": 336
+        }
+      ]
+    },
+    {
+      "id": "r_encinar",
+      "name": "Camino del Encinar",
+      "style": "tierra",
+      "width": 3.4,
+      "points": [
+        {
+          "x": 0,
+          "z": 230
+        },
+        {
+          "x": -44,
+          "z": 239
+        },
+        {
+          "x": -104,
+          "z": 240
+        },
+        {
+          "x": -172,
+          "z": 240
+        },
+        {
+          "x": -226,
+          "z": 214
+        },
+        {
+          "x": -274,
+          "z": 190
+        },
+        {
+          "x": -312,
+          "z": 196
+        }
+      ]
+    },
+    {
+      "id": "r_cantera",
+      "name": "Camino de la Cantera",
+      "style": "grava",
+      "width": 3.8,
+      "points": [
+        {
+          "x": 4,
+          "z": 231
+        },
+        {
+          "x": 50,
+          "z": 229
+        },
+        {
+          "x": 92,
+          "z": 232
+        },
+        {
+          "x": 140,
+          "z": 246
+        },
+        {
+          "x": 208,
+          "z": 240
+        },
+        {
+          "x": 250,
+          "z": 196
+        },
+        {
+          "x": 280,
+          "z": 136
+        },
+        {
+          "x": 316,
+          "z": 112
+        }
+      ]
+    },
+    {
+      "id": "r_tumulos",
+      "name": "Senda de los Túmulos",
+      "style": "tierra",
+      "width": 3,
+      "points": [
+        {
+          "x": -190,
+          "z": 20
+        },
+        {
+          "x": -232,
+          "z": 6
+        },
+        {
+          "x": -262,
+          "z": -40
+        },
+        {
+          "x": -278,
+          "z": -104
+        },
+        {
+          "x": -284,
+          "z": -160
+        },
+        {
+          "x": -312,
+          "z": -206
+        }
+      ]
+    },
+    {
+      "id": "r_herida",
+      "name": "Senda de la Herida",
+      "style": "grava",
+      "width": 3,
+      "points": [
+        {
+          "x": 153,
+          "z": 3
+        },
+        {
+          "x": 196,
+          "z": 18
+        },
+        {
+          "x": 232,
+          "z": -4
+        },
+        {
+          "x": 262,
+          "z": -8
+        },
+        {
+          "x": 304,
+          "z": -44
+        },
+        {
+          "x": 334,
+          "z": -110
+        },
+        {
+          "x": 326,
+          "z": -180
+        },
+        {
+          "x": 316,
+          "z": -224
+        },
+        {
+          "x": 318,
+          "z": -262
+        }
+      ]
     }
   ]
 }

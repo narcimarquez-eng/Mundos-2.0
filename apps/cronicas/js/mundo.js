@@ -11,7 +11,10 @@ import { selloAbierto, DORMIDO } from './historia.js';
 import { puertaAbierta } from './gremios.js';
 import { PEBETEROS } from './jefes.js';
 
+import { COTOS, ZONAS_COTO } from './cotos.js';
+
 export const REGIONES = [
+  ...ZONAS_COTO, // los cotos de caza (cotos.js)
   { id: 'cumbre', nombre: 'Cumbre del Umbral', sub: 'Donde el cielo se quiebra', x: 0, z: -190, r: 80 },
   { id: 'bastion', nombre: 'Bastión de las Ruinas Caídas', sub: 'Juramentos de fuego olvidados', x: -150, z: -150, r: 82 },
   { id: 'cascada', nombre: 'Cuenca de la Cascada Esmeralda', sub: 'El agua aún recuerda las canciones', x: 170, z: -50, r: 92 },
@@ -30,7 +33,8 @@ export const REGIONES = [
 const HOGUERAS = [
   ['hoguera_aldea', 'Hoguera de la Ciudadela'], ['hoguera_bosque', 'Hoguera del Bosque'],
   ['hoguera_cascada', 'Hoguera de la Cascada'], ['hoguera_bastion', 'Hoguera del Bastión'], ['hoguera_cumbre', 'Hoguera del Arco'],
-  ['hoguera_ermitano', 'Hoguera del Ermitaño']
+  ['hoguera_ermitano', 'Hoguera del Ermitaño'],
+  ...Object.values(COTOS).map(c => [c.puesto, `Hoguera ${c.nombre.startsWith('El ') ? 'd' + c.nombre.toLowerCase().slice(0, 2) + c.nombre.slice(2) : 'de ' + c.nombre}`]) // las de los cotos: no cuentan entre las doce
 ];
 
 const RELIQUIAS = {

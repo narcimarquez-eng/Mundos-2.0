@@ -50,7 +50,7 @@ const tope = p => Math.max(...Object.keys(GREMIOS).map(c => hechos(p, c)));
 const grado = (p, g) => nivelHeroe(p) > GRADOS.indexOf(g);
 const salta = (p, g) => !!p.entreno && p.entreno[g] === 'salta';
 // Antes de cada armadura, un arma a su altura (arsenal.js): con la armadura puesta ya no se pide
-const arma = g => valle(`Consigue un arma de grado ${g}: fórjala con trofeos de los monstruos, o quítasela a un coloso`, p => armaDeGrado(p, g) || grado(p, g));
+const arma = g => valle(`Consigue un arma de grado ${g}: fórjala con trofeos en el valle, a piezas con Yago, o quítasela a un coloso`, p => armaDeGrado(p, g) || grado(p, g));
 const forja = g => valle(`Forja el grado ${g} con quien arma a tu gremio`, p => grado(p, g));
 
 export const CAPITULOS = [

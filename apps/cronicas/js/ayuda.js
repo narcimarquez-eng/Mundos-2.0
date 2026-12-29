@@ -62,7 +62,8 @@ export function botones(j, tactil) {
       ['Barra roja', 'Barra roja', 'Vida', 'A cero, vuelves a la última hoguera'],
       ['Barra verde', 'Barra verde', 'Aliento', 'Lo gastan golpes, esquivas, carreras y habilidades. Vuelve solo si paras un momento'],
       ['Barra azul', 'Barra azul', 'Esencia', 'Se llena luchando. Llena, enciende la Sobrecarga ✴'],
-      ['❖', '❖', 'Ecos', 'Lo que sueltan los enemigos. Con ellos mejoras al héroe en las hogueras']
+      ['❖', '❖', 'Ecos', 'Lo que sueltan los enemigos. Con ellos mejoras al héroe en las hogueras'],
+      ['🪙', '🪙', 'Monedas y piezas', 'Con ellas y una receta, Yago te forja armas en su fragua, junto a la puerta de la Ciudadela. Se ganan en los cotos de caza, donde los enemigos vuelven. Si encadenas varios seguidos, sueltan más monedas']
     ]
   };
 }

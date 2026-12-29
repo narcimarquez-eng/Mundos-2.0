@@ -295,7 +295,7 @@ export class Pradera {
           if (c.cerca(x, z)) return false;
         } else if (c.borde) {
           // a trozos la hierba se come el borde; en otros se aparta
-          if (c.borde(x, z) < (c.invade ? 0.08 + jitter * 1.9 : 0.26 + jitter)) return false;
+          if (c.borde(x, z) < (c.invade ? 0.08 + jitter * 1.9 - (c.fusion || 0) * 0.75 : 0.26 + jitter)) return false;
         } else if (c.cerca(x, z)) {
           return false;
         }

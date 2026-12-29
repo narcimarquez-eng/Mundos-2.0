@@ -56,6 +56,7 @@ export const FAMILIAS = {
 };
 // Daño de más por grado, con el arma y con sus habilidades (y con la Lanza, para quien lleva bastón)
 export const DANO = { D: 0.05, C: 0.1, B: 0.16, A: 0.22, SR: 0.3 };
+export const TEMPLA = 0.04; // lo que añade cada temple de Yago (oficio.js), en partes del daño
 export const NOMBRE_TIPO = { espada: 'Espada', mandoble: 'Mandoble', hojas: 'Hojas', baston: 'Bastón', arco: 'Arco' };
 export const nombreArma = (t, tipo) => `${NOMBRE_TIPO[tipo] || 'Armas'} ${FAMILIAS[t].de}`;
 
@@ -81,7 +82,7 @@ export function piezas(p, heroe) { const t = p && armaPuesta(p, heroe); if (!t) 
 // Lo que cambia el arma forjada en el estado del jugador (estado.js)
 export function aplicarArma(j, p, heroe) {
   const t = armaPuesta(p, heroe); if (!t) return j;
-  const r = FAMILIAS[t].rasgo, d = 1 + DANO[FAMILIAS[t].grado];
+  const r = FAMILIAS[t].rasgo, d = 1 + DANO[FAMILIAS[t].grado] + TEMPLA * ((p.oficio && p.oficio.temple[t]) || 0);
   j.multEspada *= d; j.multHabilidad *= d; if (j.arma === 'baston') j.multLanza *= d;
   j.vidaMax += r.vida || 0; j.vida += r.vida || 0;
   j.multContra += r.contra || 0; j.remate += r.remate || 0; j.espalda += r.espalda || 0; j.rebotes += r.rebotes || 0;

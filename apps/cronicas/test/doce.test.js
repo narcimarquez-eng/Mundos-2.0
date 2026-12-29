@@ -24,10 +24,10 @@ test('memoria: tres rondas, un fallo repite la ronda', async () => {
 });
 
 test('doce en total, separadas, dentro del mapa y con su claro en el Blueprint', async () => {
-  const D = await js('doce.js'), bp = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'mundo', 'cronicas-umbral-roto.blueprint.json'), 'utf8')), viejas = bp.pois.filter(q => q.type === 'campfire');
+  const D = await js('doce.js'), bp = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'mundo', 'cronicas-umbral-roto.blueprint.json'), 'utf8')), viejas = bp.pois.filter(q => q.type === 'campfire' && !q.id.startsWith('puesto_'));
   assert.strictEqual(viejas.length + D.APAGADAS.length, D.TOTAL_HOGUERAS); assert.ok(viejas.some(h => h.id === D.ORIGEN_RELEVO)); assert.strictEqual(new Set(D.APAGADAS.map(h => h.reto)).size, 6);
   for (const h of D.APAGADAS) {
-    assert.ok(Math.hypot(h.x, h.z) < 250 && bp.paint.some(q => q.pos.x === h.x && q.pos.z === h.z), h.id);
+    assert.ok(Math.hypot(h.x, h.z) < 250 && bp.paint.some(q => q.pos && q.pos.x === h.x && q.pos.z === h.z), h.id);
     for (const v of viejas) assert.ok(Math.hypot(h.x - v.pos.x, h.z - v.pos.z) > 60, h.id + ' está pegada a ' + v.id);
   }
 });

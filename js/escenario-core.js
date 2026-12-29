@@ -1169,6 +1169,11 @@
     arbustos: 'enebro, coscoja, brezo, retama, avellano y majuelo en laderas, bosques y prados, 0–1 (sin definir = 0.5); no chocan',
     detalleSuelo: 'calvas de tierra con guijarros en los prados y hojas caídas bajo los árboles, 0–1 (sin definir = 0.5)'
   };
+  // Terreno y caminos con aspecto natural, para quien use MundoAPI (en WorldAPI: terrain.undulation, terrain.baseSize y paths[].blend)
+  const TERRENO_NATURAL = {
+    'ondularTerreno(esc, { fuerza, tamano, semilla, calma })': 'lomas y hondonadas suaves sobre el relieve: fuerza 0–3 (1 ≈ ±2 m), tamano en metros de loma a loma (52), calma: [{ x, z, r }] sitios que siguen llanos',
+    fusion: 'en cada camino, cuánto se deshace en el terreno, 0–1 (0 = cinta limpia; sin definir, lo propio de su tipo)'
+  };
   // Las mismas listas están en js/pueblo-defensas.js; un test comprueba que coinciden
   const PLAZAS_VILLA = [['redonda', 'Redonda'], ['soportales', 'Rectangular con soportales'], ['triangular', 'Triangular'], ['escalones', 'Con la iglesia sobre una escalinata']];
   const MURALLAS_VILLA = [['clasica', 'Clásica (redonda)'], ['auto', 'La del estilo, ceñida al pueblo'], ['sillares', 'Sillares, torres redondas con tejado'], ['mamposteria', 'Mampostería con galerías de madera'], ['tapial', 'Tapial, torres cuadradas (alcazaba)'], ['empalizada', 'Empalizada de troncos'], ['marmol', 'Piedra blanca y torres esbeltas'], ['ciclopea', 'Bloques enormes'], ['ladrillo', 'Ladrillo con almenas de golondrina']];
@@ -1283,7 +1288,7 @@
   function crearVacio(opts) {
     opts = opts || {};
     const tam = clamp(Math.round(opts.tam || 1024), 64, 16384);
-    const res = [65, 129, 257, 513].includes(opts.res) ? opts.res : 257;
+    const res = [65, 129, 257, 385, 513].includes(opts.res) ? opts.res : 257;
     const ahora = new Date().toISOString();
     return {
       format: FORMATO, version: VERSION,
@@ -1629,6 +1634,23 @@
       h[k] = lerp(h0, escal, Math.min(1, w * 1.2)) + pena * w;
     }
     olvidarRango(esc);
+  }
+
+  // Lomas y hondonadas suaves encima del relieve que haya, para que un llano no parezca una mesa. o: { fuerza (1 ≈ ±2 m), tamano (m
+  // de loma a loma), semilla, calma: [{ x, z, r }] (sitios que se quedan como están) }. No toca lo que está bajo el agua ni su orilla
+  function ondularTerreno(esc, o) {
+    o = o || {}; const F = clamp(o.fuerza == null ? 1 : +o.fuerza || 0, 0, 3); if (!F) return esc;
+    const t = esc.terreno, r = t.res, p = paso(esc), m = t.tam / 2, L = clamp(+o.tamano || 52, 16, 400), N = crearRuido((o.semilla || esc.semilla || 1) * 5261 + 71);
+    const calma = (o.calma || []).filter(c => c && c.r > 0), nivel = t.agua && t.agua.activa ? t.agua.nivel : -Infinity;
+    for (let j = 0; j < r; j++) for (let i = 0; i < r; i++) {
+      const x = -m + i * p, z = -m + j * p, k = j * r + i, h0 = t.alturas[k];
+      let w = nivel === -Infinity ? 1 : suaveEntre(0.4, 4, h0 - nivel);
+      for (const c of calma) { const d = Math.hypot(x - c.x, z - c.z) - c.r; if (d < 22) w *= d <= 0 ? 0 : suave(d / 22); }
+      if (w <= 0) continue;
+      const loma = Math.max(0, N.fbm(x / (L * 0.62) + 31.7, z / (L * 0.62) - 12.9, 2) - 0.04); // montículos sueltos
+      t.alturas[k] = h0 + F * w * (N.fbm(x / L, z / L, 2) * 2.1 + loma * 5.2 - 0.5 + (p < L * 0.09 ? N.ruido(x / (L * 0.2) + 5.1, z / (L * 0.2)) * 0.16 : 0));
+    }
+    olvidarRango(esc); return esc;
   }
 
   // ---------------------------------------------------------------------------
@@ -2108,6 +2130,7 @@
       tramos: (opts.tramos || []).map(t => Object.assign({}, t)),     // superficie distinta por tramos: [{ desde, hasta, tipo }]
       barreras: (opts.barreras || []).map(b => Object.assign({}, b))  // vallas y barreras: [{ tipo, lado, desde, hasta, separacion }]
     };
+    if (opts.fusion != null && Number.isFinite(+opts.fusion)) c.fusion = clamp(+opts.fusion, 0, 1); // cuánto se deshace en el terreno (fusionCamino)
     if (opts.realista) c.realista = true; // río con rápidos realistas (WateryJS, js/lago-wateryjs.js)
     esc.caminos.push(c);
     return c;
@@ -2292,6 +2315,9 @@
     const prof = profundidadRio(camino);
     return ras.map(v => Math.max(v + prof * 0.6, mar));
   }
+  // Cuánto se funde un camino con el terreno (0: cinta de borde limpio; 1: piedras sueltas que asoman entre la tierra). Solo se ve
+  const FUSION_CAMINO = { piedra: 0.8, grava: 0.75, tierra: 0.8, barro: 0.8, arena: 0.6, adoquin: 0.5 };
+  const fusionCamino = (c, tipo) => (c.bordes ? 0 : (FUSION_CAMINO[tipo || c.tipo] ? (c.fusion == null ? FUSION_CAMINO[tipo || c.tipo] : c.fusion) : 0));
   function materialCamino(c, d) { const tipo = d == null ? c.tipo : superficieEn(c, d); const t = TIPOS_CAMINO.find(x => x[0] === tipo); return t ? t[2] : 3; }
   function distanciaACamino(camino, x, z, muestras) {
     const mu = muestras || muestrearCamino(camino, 3);
@@ -6862,14 +6888,14 @@
   ];
 
   const API = {
-    OPCIONES_PUEBLO, VEGETACION_AUTO, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, TRONCOS, troncoArbol, registrarArbolGlb,
+    OPCIONES_PUEBLO, VEGETACION_AUTO, TERRENO_NATURAL, FORMATO, VERSION, RPG_BASE, CLIMAS, nivelPlataformas, decorarMundo, comprobarNivelPlataformas, estadoPeligro, comprobarPeligros, CLASES_PELIGRO, saltosPlataformas, rutaJuegoPlataformas, saltoCabe, requiereSalto, HABILIDADES, HABILIDADES_MUNDO, SALTO, BIOMAS_PLATAFORMAS, PALETAS_PLATAFORMAS, MATERIALES, MATERIAL_PIEDRA, ROCAS_PARED, FORMACIONES_ACANTILADO, ACANTILADO_DEFECTO, normalizarAcantilado, formacionAcantiladoAuto, piedraPared, riscosEnLaderas, perfilEscalones, BIOMAS, TIPOS, GRUPOS, PLANTILLAS, TIPOS_TERRENO, TIPOS_CAMINO, ESPECIES, ESTILOS_PUEBLO, CASAS_PUEBLO, ARBOLES_GLB, ARBOLES_EZ, ARBOLES_PROC, MEZCLA_BIOMA, TRONCOS, troncoArbol, registrarArbolGlb,
     mulberry32, crearAzar, crearRuido, hashTexto, clamp, lerp,
     registrarTipo, registrarPlantilla, leerRuta, escribirRuta, cfgPuebloPorDefecto, radioPueblo,
     crearVacio, crear, generarTerreno, paso, idx, xDe, aRejilla, dentro, alturaEn, sueloEn, pendienteIdx, pendienteEn, MAX_PENDIENTE_ARBOL, rangoAlturas, rangoCache, olvidarRango,
     materialAuto, materialEn, esculpir, pintar, allanarArea, adaptarTerrenoPueblo, caida,
     PRADERA, VEG_NADA, codVegetacion, decodVegetacion, vegetacionEn, pintarVegetacion, altoHierbaEn, pintarAltoHierba, codAltoHierba,
     TIPOS_BARRERA, LADOS, largoCamino, enTramo, superficieEn, proyectarEnCamino, caminoEn,
-    crearCamino, muestrearCamino, rasante, ajustarTerrenoACamino, materialCamino, distanciaACamino,
+    crearCamino, muestrearCamino, rasante, ajustarTerrenoACamino, materialCamino, fusionCamino, ondularTerreno, distanciaACamino,
     dentroTerrenoPueblo, atravesarPueblo,
     PUENTES, excavarLago, crucesCaminoRio, ajustarPuenteACamino, ponerPuentes, puentesDeCamino, terraplenesPuentes, puntoEnD, aguaEn, sobreAgua, alturaCalzadaEn,
     enDefensas, esRio, profundidadRio, nivelesRio, mitadTerrenoPueblo, puntoSalidaPueblo, anguloLocalPueblo, conectarCaminosPueblo,

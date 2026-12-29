@@ -33,6 +33,7 @@ export class HUD {
         <div class="av-barra av-esencia"><i></i></div>
         <div class="av-fila"><span><span class="av-ico">⚗️</span><span class="av-viales">3/3</span><span class="av-tecla">R</span></span>
           <span class="av-ecos" title="Ecos: mejoras en las hogueras"><span class="av-ico">❖</span><span class="av-n">0</span></span>
+          <span class="av-monedas" title="Monedas: Yago, el forjador"><span class="av-ico">🪙</span><span class="av-n">0</span></span>
           <span class="av-comida av-oculto" title="Lo que has comido en el puesto de Samir"></span>
           <span class="av-hora" title="Hora del reino"></span>
           <span class="av-sc"><span class="av-ico">✴️</span><span class="av-tecla">Q</span></span></div>
@@ -71,7 +72,7 @@ export class HUD {
       brujula: q('.av-brujula'), cinta: q('.av-cinta'), objetivo: q('.av-objetivo'),
       reticula: q('.av-reticula'), fijo: q('.av-fijo'), region: q('.av-region'),
       aviso: q('.av-aviso'), prompt: q('.av-prompt'), jefe: q('.av-jefe'),
-      estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), comida: q('.av-comida'), nEcos: q('.av-ecos .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'), hora: q('.av-hora'),
+      estado: q('.av-estado'), vida: q('.av-vida'), est: q('.av-est'), esencia: q('.av-esencia'), viales: q('.av-viales'), ecos: q('.av-ecos'), comida: q('.av-comida'), nEcos: q('.av-ecos .av-n'), nMonedas: q('.av-monedas .av-n'), numeros: q('.av-numeros'), sc: q('.av-sc'), hora: q('.av-hora'),
       habs: q('.av-habs'), sellos: q('.av-sellos'), cont: q('.av-cont'), danio: q('.av-danio'), velo: q('.av-velo'), escena: q('.av-escena'), voz: q('.av-voz'),
       panel: q('.av-panel'), caja: q('.av-caja'), fps: q('.av-fps'), mute: q('.av-b-mute')
     };
@@ -138,6 +139,7 @@ export class HUD {
     if (partida) {
       const te = String(partida.ecos);
       if (this.$.nEcos.textContent !== te) this.$.nEcos.textContent = te;
+      const tm = String(partida.oficio.monedas); if (this.$.nMonedas.textContent !== tm) this.$.nMonedas.textContent = tm;
       for (const s of this.$.sellos.querySelectorAll('.av-sello')) s.classList.toggle('av-on', !!partida.sellos[s.dataset.s]);
       const tc = nSellos + '/3';
       if (this.$.cont.textContent !== tc) this.$.cont.textContent = tc;

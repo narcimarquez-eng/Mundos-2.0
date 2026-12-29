@@ -1382,7 +1382,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
 export function materialCamino(suelos) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, alphaHash: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const capas = E.TIPOS_CAMINO.map(t => capaCamino(t[0])).concat([0]).slice(0, 8);
-  const u = { uRuido: { value: texturaRuido() }, uCapas: { value: suelos.capas }, uCapasNorm: { value: suelos.normales }, uCapaTipo: { value: capas }, uRuptura: { value: 1 } };
+  const u = { uRuido: { value: texturaRuido() }, uCapas: { value: suelos.capas }, uCapasNorm: { value: suelos.normales }, uCapaTipo: { value: capas }, uRuptura: { value: 1 }, uAlto: { value: new THREE.Vector2(0.26, 3.1) } }; // uAlto: de la altura de la foto a 0–1
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -1393,6 +1393,7 @@ export function materialCamino(suelos) {
     sh.fragmentShader = `varying vec4 vPa; varying vec4 vPb; varying vec4 vExtra; varying vec2 vUvCam; varying vec3 vPosCam;
       uniform highp float uCapaTipo[8];
       uniform highp float uRuptura;
+      uniform vec2 uAlto;
       vec2 cNormPert;
       float cRoughPbr;
       float cPesoTierra;
@@ -1427,6 +1428,7 @@ export function materialCamino(suelos) {
             }
           }
           vec3 colCam = tot > 0.0 ? acc / tot : vec3(0.5);
+          float fusion = max(0.0, -vExtra.y);
           float hPiedra = tot > 0.0 ? accH / tot : 0.5;
           cNormPert = tot > 0.0 ? accN / tot : vec2(0.0);
           cRoughPbr = tot > 0.0 ? clamp(accR / tot, 0.35, 0.98) : 0.90;
@@ -1481,7 +1483,26 @@ export function materialCamino(suelos) {
 
           // Bordes orgánicos e irregulares en caminos naturales (empedrado, adoquín, grava, tierra):
           // las losas sobresalen con ruido y mapa de altura mientras los huecos ceden a la tierra/gravilla inferior
-          if (vExtra.x >= 0.0 && vExtra.y < 0.01 && uRuptura > 0.5) {
+          if (fusion > 0.01 && vExtra.x >= 0.0) {
+            // Fundido con el terreno: la tierra sube y tapa las juntas, luego las piedras bajas, y solo asoman las altas; fuera del
+            // borde quedan piedras sueltas. donde: metros desde el borde (negativo, dentro)
+            vec2 wf = vPosCam.xz;
+            float donde = (vExtra.x - 1.0) * vExtra.w * 0.5;
+            float nA = fbmSuelo(wf * 0.17 + vec2(2.6, 9.4)), nM = fbmSuelo(wf * 0.62 + vec2(4.1, -7.3)), nF = ruidoSuelo(wf * 2.6 + vec2(-2.9, 6.1));
+            float dentro = min(2.2, vExtra.w * 0.5);
+            float tapa = smoothstep(-dentro, 1.0, donde + (nM - 0.5) * 3.4 * fusion + (nF - 0.5) * 0.7);
+            tapa = max(tapa, smoothstep(0.44, 0.62, nA + (nM - 0.5) * 0.55) * 0.86 * fusion); // calvas de tierra por el medio
+            float alto = clamp((hPiedra - uAlto.x) * uAlto.y, 0.0, 1.0), corte = tapa * 1.2 - 0.1;
+            float asoma = smoothstep(corte - 0.07, corte + 0.07, alto + (nF - 0.5) * 0.16);
+            float suelo = 1.0 - smoothstep(0.60, 0.74, tapa + (nF - 0.5) * 0.3 + (nM - 0.5) * 0.45); // más allá, el propio terreno
+            vec3 tierraF = muestraCapa(2.0, wf * 0.25, dFdx(wf) * 0.25, dFdy(wf) * 0.25, uRuptura) * mix(0.72, 1.08, nM);
+            float hundida = mix(1.0, smoothstep(-0.02, 0.34, alto - corte) * 0.5 + 0.5, smoothstep(0.02, 0.2, tapa)); // sombra donde la piedra entra en la tierra
+            colCam = mix(tierraF * mix(1.0, 0.82, smoothstep(0.2, 0.0, abs(alto - corte))), colCam * hundida, asoma);
+            cNormPert *= mix(0.25, 1.0, asoma);
+            cRoughPbr = mix(0.96, cRoughPbr, asoma);
+            aoCam = mix(1.0, aoCam, asoma);
+            alfa *= max(asoma, suelo);
+          } else if (vExtra.x >= 0.0 && vExtra.y < 0.01 && uRuptura > 0.5) {
             float nB = fbmSuelo(vPosCam.xz * 0.72 + vec2(4.1, -7.3));
             float nF = ruidoSuelo(vPosCam.xz * 2.25 + vec2(-2.9, 6.1));
             float borde = vExtra.x + (nB - 0.5) * mix(0.36, 0.62, suelto) + (nF - 0.5) * mix(0.14, 0.24, suelto) - (hPiedra - 0.48) * 0.30;
@@ -1510,7 +1531,7 @@ export function materialCamino(suelos) {
         }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86), clamp(vExtra.y, 0.0, 1.0));');
   };
-  m.customProgramCacheKey = () => 'camino-capas-9';
+  m.customProgramCacheKey = () => 'camino-capas-10';
   return m;
 }
 export const escalaCamino = tipo => (CAPA_CAMINO[tipo] || CAPA_CAMINO.tierra)[1];

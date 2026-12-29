@@ -410,3 +410,7 @@ body.av-tactil .av-habs { display: none; }
 .av-ganzua.falla svg { animation: av-ganzua-falla 0.3s; }
 @keyframes av-ganzua-bien { 40% { transform: scale(1.09); } }
 @keyframes av-ganzua-falla { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+/* Pestañas de un panel (Yago, forjador.js) */
+.av-lengua { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 0 0 8px; }
+.av-lengua button { padding: 8px 12px; min-height: 40px; border-radius: 9px; border: 1px solid rgba(255,220,160,0.25); background: rgba(30,20,14,0.6); color: #f0e0c4; font: inherit; font-size: 0.86em; cursor: pointer; }
+.av-lengua button.av-puesta { background: rgba(255,190,90,0.22); border-color: #ffcf7a; color: #fff2d6; }

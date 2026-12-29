@@ -2,6 +2,8 @@
 // Vuelven con la historia: al principio queda poca gente; con cada Sello salen más (`desde`), y al final se llena la plaza.
 // La lógica es pura (sin Three.js ni DOM), probada en test/ciudadanos.test.js.
 
+import { YAGO } from './cotos.js';
+
 // Por dónde entra cada uno a su casa: junto a la pared, en el lado de la calle
 const CASA = { norte: { x: -3.7, z: 125.6 }, fuente: { x: 7.8, z: 127.6 }, este: { x: 27, z: 134 }, oeste: { x: -30.2, z: 131 }, muralla: { x: -45.4, z: 130 }, mercado: { x: 30.2, z: 75.8 } };
 const F = [0, 150], M = [0, 78]; // hacia dónde miran: la fuente y la torre del mercado
@@ -13,6 +15,7 @@ const YUNQUE = { x: -17.4, z: 150.4, mira: [-10, 148.4], oficio: 'yunque' }; // 
 
 // frases: una lista por tramo de la historia (0–3 Sellos brillando, y 4 cuando cae el Guardián). La primera orienta.
 export const CIUDADANOS = [
+  YAGO, // en su fragua, fuera de la muralla (cotos.js)
   { id: 'anselmo', nombre: 'Anselmo, guardia', modelo: 'guardia', papel: 'guardia', x: 2.6, z: 166.6, mira: [2, 200], desde: 0, frases: [
     ['El alcalde está ahí fuera, junto al camino. Lleva la boina puesta hasta para dormir.', 'De los cuarenta que hacíamos guardia quedamos tres.', 'Por la puerta de piedra se va al valle de los gremios. Hace años que no la cruza nadie.'],
     ['Desde el torreón se ve brillar el bosque. ¡Has sido tú!', 'La molinera preguntaba por ti. Vive ahí al este.'],
@@ -75,7 +78,7 @@ export const CIUDADANOS = [
 export const VOCES = {
   anselmo: { tono: 112 }, benito: { tono: 98, ritmo: 0.92 }, gonzalo: { tono: 124 }, casilda: { tono: 196, garganta: 1.13 }, nico: { tono: 252, garganta: 1.28, ritmo: 1.15 },
   samir: { tono: 132, ritmo: 1.08 }, jimena: { tono: 218, garganta: 1.17 }, elvira: { tono: 178, garganta: 1.14, ritmo: 0.94 }, bruno: { tono: 88, garganta: 0.95, ritmo: 0.92 }, lope: { tono: 140, ritmo: 1.1 },
-  curro: { tono: 126, ritmo: 1.05 }, rosario: { tono: 206, garganta: 1.15 }, ermitano: { tono: 94, ritmo: 0.85, temblor: 0.7 }
+  yago: { tono: 92, garganta: 0.93, ritmo: 1.02 }, curro: { tono: 126, ritmo: 1.05 }, rosario: { tono: 206, garganta: 1.15 }, ermitano: { tono: 94, ritmo: 0.85, temblor: 0.7 }
 };
 // Trozos de conversación entre ellos: solo se oye el murmullo
 export const CHARLAS = ['¿Y tú qué le dijiste?', 'Pues que vuelva mañana, claro.', 'Con este tiempo, cualquiera sabe.', 'Eso mismo decía mi abuela.', '¡No me digas!', 'Que sí, que lo vi yo.', 'Ya veremos, ya veremos.', '¿Cuánto pide por eso?'];
@@ -92,6 +95,7 @@ export const gentio = (p, noche, pelea) => (noche || pelea ? 0 : [0.12, 0.4, 0.6
 
 // Sitios de cada uno en la plaza para el final: detrás del héroe y los vecinos, saludando
 export const PUBLICO = {
+  yago: { x: 18.6, z: 147.6, mira: [10, 147] },
   casilda: { x: 5.2, z: 142.6, mira: [10, 147] }, nico: { x: 7.6, z: 142.2, mira: [10, 147] }, jimena: { x: 9.6, z: 141.6, mira: [10, 147] }, samir: { x: 12, z: 142, mira: [10, 147] },
   bruno: { x: 14.2, z: 142.6, mira: [10, 147] }, elvira: { x: 16.4, z: 143.6, mira: [10, 147] }, gonzalo: { x: 3.6, z: 144.6, mira: [10, 147] }, lope: { x: 17.6, z: 145.6, mira: [10, 147] }
 };

@@ -24,7 +24,7 @@ export function marcadoresMapa(partida, mundo, campeones, regionEn, otros = []) 
 }
 
 // dónde va el nombre de cada región: un hueco libre de caminos, casas y marcadores
-const ROTULO = { cumbre: [0, -166], bastion: [-150, -116], cascada: [168, 34], bosque: [-180, 76], agujas: [170, 148], valle: [74, 126], cubil: [178, 200], linde: [-150, 212], piedras: [-226, -112], levante: [222, 46], canada: [112, -200], brecha: [-112, -240] };
+const ROTULO = { cumbre: [0, -166], bastion: [-150, -116], cascada: [168, 34], bosque: [-180, 76], agujas: [170, 148], valle: [74, 126], cubil: [178, 200], linde: [-150, 212], piedras: [-226, -112], levante: [222, 46], canada: [112, -200], brecha: [-112, -240], encinar: [-292, 236], cantera: [306, 92], tumulos: [-296, -214], herida: [300, -268] };
 
 const el = (clase, txt) => { const e = document.createElement('div'); e.className = clase; if (txt != null) e.textContent = txt; return e; };
 

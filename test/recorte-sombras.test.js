@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import * as THREE from 'three';
 import { aligerarSombras, ajustarRecorte, cajaFuera, indiceBasto, porLosetas, tandas } from '../js/recorte-sombras.js';
+import { partirEnLosetas, medirLosetas } from '../js/losetas-terreno.js';
 import { unaPasada } from '../js/una-pasada.js';
 
 const ordenados = (ix, pos) => {
@@ -80,4 +81,14 @@ test('lo transparente de dos caras sin profundidad va en una pasada', () => {
   const a = mat(), b = mat({ depthWrite: true }), c = mat(); c.userData.dosPasadas = true;
   assert.strictEqual(unaPasada(raiz), 1);
   assert.deepStrictEqual([a, b, c].map(m => m.forceSinglePass), [true, false, false]);
+});
+
+test('el terreno partido solo pide las losetas que ve la cámara, y al cambiar las alturas sus cajas se ponen al día', () => {
+  const g = new THREE.PlaneGeometry(768, 768, 96, 96).rotateX(-Math.PI / 2), todo = g.index.count, antes = ordenados(Array.from(g.index.array), g.attributes.position), malla = new THREE.Mesh(g); assert.ok(partirEnLosetas(malla) > 200);
+  assert.deepStrictEqual(ordenados(Array.from(g.index.array), g.attributes.position), antes);
+  const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 2000); cam.position.set(0, 3, 0); cam.updateMatrixWorld(); cam.lookAt(80, 0, -60); cam.updateMatrixWorld(); let n = 0; const suya = new THREE.Matrix3().getNormalMatrix(cam.matrixWorldInverse), r = { renderBufferDirect: () => { n += g.drawRange.count; assert.deepStrictEqual(malla.normalMatrix.elements, suya.elements); } };
+  malla.onBeforeRender(r, null, cam, g, null); n += g.drawRange.count; malla.onAfterRender(r, null, cam, g);
+  assert.ok(n > todo * 0.1 && n < todo * 0.6, String(n / todo)); assert.strictEqual(g.drawRange.count, Infinity);
+  cam.position.set(0, 3, -5000); cam.updateMatrixWorld(); malla.onBeforeRender(r, null, cam, g, null); assert.ok(g.drawRange.count < 0);
+  g.attributes.position.setY(0, 90); medirLosetas(malla); assert.ok(malla.userData.losetas.some(t => t.caja.max.y === 90));
 });

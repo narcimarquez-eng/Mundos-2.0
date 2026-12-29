@@ -3,7 +3,7 @@
 Action-RPG en tercera persona: una **aplicación independiente** construida sobre el motor de Mundos 3D.
 El motor (editor + `js/runtime.js`) solo crea y ejecuta el mundo; todo el juego vive en esta carpeta.
 El mapa se genera con `window.WorldAPI.loadBlueprint()` a partir de [`mundo/cronicas-umbral-roto.blueprint.json`](mundo/cronicas-umbral-roto.blueprint.json)
-(512 m × 512 m) y sigue siendo un escenario normal del editor, exportable a `.escenario.json`.
+(768 m × 768 m) y sigue siendo un escenario normal del editor, exportable a `.escenario.json`.
 
 ## Estructura
 
@@ -528,6 +528,28 @@ familia vale para los cuatro héroes; cada uno empuña la suya. El grado da dañ
 - El modelo del héroe lleva su arma en un material aparte (`Arma` y `Escudo`): `Manos` la oculta y pone la forjada en la mano. Un conjunto nuevo tiene que salir así de `herramientas/heroes/componer.mjs`.
 - Las piezas salen de Armaduras-glb con `herramientas/armas/hornear.mjs`, y sus fotos del menú, con `fotos.mjs`. Otra familia: su nombre en `TEMAS`, sus archivos y una entrada en `FAMILIAS`.
 
+### Los cotos de caza y Yago, el forjador (`js/cotos.js`, `js/oficio.js`, `js/cotos-escena.js`, `js/forjador.js`)
+
+El reino mide 768 m. Alrededor de lo de siempre, que no se ha movido, hay cinco **cotos** donde los monstruos vuelven a los 40 s:
+
+| Coto | Grado de lo que sueltan | Dónde | Cabecilla |
+| --- | --- | --- | --- |
+| Los Barbechos | D | al sur | Osorio, el Aparcero |
+| El Encinar de los Colmillos | C | al oeste | Abuela Zarza |
+| La Cantera Rota | B | al este | Drogga, la Capataz |
+| Los Túmulos | A | al noroeste | El Rey de Debajo |
+| La Herida | SR | al nordeste | Lo que Cayó |
+
+- **Monedas** 🪙: las suelta cualquier enemigo, en todos los mapas. En un coto, encadenar enemigos (racha) las multiplica hasta ×2.
+- **Piezas**: una por grado, solo en su coto. Cuatro de un grado se funden en una del siguiente.
+- **Recetas** 📜: caen a veces y siempre del cabecilla, que sale al caer doce enemigos de su coto. También se compran.
+- **Yago**, en su fragua junto al camino de entrada, forja (receta + piezas + monedas), templa (tres veces, +4 % de daño cada una) y da
+  tareas. Es otro camino a las mismas armas: los gremios siguen forjándolas con trofeos y ecos, con la misma condición de grado.
+
+`oficio.js` son solo reglas y precios (tests en `test/oficio.test.js`). Un coto nuevo: su entrada en `COTOS`, su hoguera `puesto_…` en el
+Blueprint, su grado en `PIDE.reino` (`js/nivel.js`) y su rótulo en `js/mapa.js`; si usa enemigos que el reino no carga, en `carga`. Solo está
+poblado el coto en el que se está. Las hogueras `puesto_…` no cuentan entre las doce.
+
 ### Los colosos (`js/colosos.js`, `js/colosos-ia.js`)
 
 Uno por mapa, de 7 a 12 m, con un arma clavada en el lomo. Son opcionales y duermen medio enterrados hasta que alguien se acerca. De pie casi no notan los golpes; los
@@ -717,6 +739,8 @@ Botón 🗺, tecla N o «Mapa» en la pausa y en las hogueras. El terreno lo dib
 | `nieve.js`, `nieve-escena.js` | Sierra Callada: reglas (lógica pura) y escena |
 | `desierto.js`, `desierto-escena.js` | Arenas de Nahir: reglas (lógica pura) y escena |
 | `volcan.js`, `volcan-escena.js`, `rojo.js` | La Fragua Honda: reglas (lógica pura), escena y enemigos al rojo |
+| `cotos.js`, `cotos-escena.js` | Cotos de caza: datos, y cómo se pueblan, la racha y el cabecilla |
+| `oficio.js`, `forjador.js` | Monedas, piezas, recetas, temple y tareas (lógica pura), y el panel de Yago |
 | `arsenal.js`, `arsenal-escena.js` | Armas por grado: trofeos, recetas y lo que cambia cada una (lógica pura), y el arma en la mano |
 | `colosos.js`, `colosos-ia.js` | Colosos: reglas (lógica pura) y comportamiento |
 | `corro.js`, `corro-escena.js`, `reflejo.js` | El Corro de los Doce: reglas (lógica pura), escena y duelo con el reflejo |

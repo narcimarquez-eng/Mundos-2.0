@@ -51,7 +51,7 @@ export class Apagadas {
     // doce columnas de luz: se encienden de noche cuando arden todas
     const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x2 = c.getContext('2d'), gr = x2.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#000'); gr.addColorStop(0.6, '#3a3a3a'); gr.addColorStop(1, '#fff'); x2.fillStyle = gr; x2.fillRect(0, 0, 4, 128);
     this.tex = new THREE.CanvasTexture(c); this.matFaro = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb04a').multiplyScalar(1.5), alphaMap: this.tex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false }); this._mats.push(this.matFaro);
-    const doce = this.base.concat(this.lista); this.faros = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 1.3, 85, 10, 1, true).translate(0, 42, 0), this.matFaro, doce.length);
+    const doce = this.base.filter(h => !h.id.startsWith('puesto_')).concat(this.lista); this.faros = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 1.3, 85, 10, 1, true).translate(0, 42, 0), this.matFaro, doce.length);
     doce.forEach((h, i) => this.faros.setMatrixAt(i, new THREE.Matrix4().makeTranslation(h.x, h.y - 0.5, h.z))); this.faros.frustumCulled = false; this.faros.visible = false; this.faros.userData.sinRecorte = true; this.grupo.add(this.faros);
   }
 

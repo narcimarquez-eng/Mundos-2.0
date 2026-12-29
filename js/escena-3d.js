@@ -63,6 +63,7 @@ import { Interiores, delanteDe } from './interiores.js';
 import { crearEntradaMazmorra } from './geo/entrada-mazmorra.js';
 import { unaPasada } from './una-pasada.js';
 import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
+import { partirEnLosetas, medirLosetas } from './losetas-terreno.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
 import { muroDe, verticesDe, esFortaleza } from './pueblo-defensas.js';
 import {
@@ -3234,6 +3235,7 @@ export class Escena3D {
     // dibujarse, y se dibujan trozos con el detalle según la distancia a la cámara (ver _trozosTerreno)
     this.adaptativo = this.o.detalleTerreno === 'adaptativo' && !this.o.editor;
     this.terreno.visible = !this.adaptativo;
+    if (!this.o.editor && !this.adaptativo) partirEnLosetas(this.terreno); // solo se dibuja lo que cae en cuadro
     // Falda en los bordes para que el terreno parezca un bloque
     this.falda = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: '#5b4a3a', roughness: 1, side: THREE.DoubleSide }));
     this.falda.visible = t.bordes !== 'infinito' || this.o.editor;
@@ -3955,7 +3957,7 @@ export class Escena3D {
     if (this.pradera) this.pradera.invalidar(i0 === 0 && j0 === 0 && i1 === r - 1 && j1 === r - 1 ? null : reg);
     if (!soloColor) {
       this.terreno.geometry.computeVertexNormals();
-      this.terreno.geometry.computeBoundingSphere(); this.terreno.geometry.computeBoundingBox();
+      this.terreno.geometry.computeBoundingSphere(); this.terreno.geometry.computeBoundingBox(); medirLosetas(this.terreno);
       this._actualizarFalda();
       this._sincronizarCuevasTerreno();
       if (esEntero) this._construirBloquesAcantilado();
@@ -4160,7 +4162,7 @@ export class Escena3D {
       return {
         esRio: rio,
         ancho: c.ancho,
-        invade: !rio && c.ancho > 1.8 && !c.bordes && c.tipo !== 'asfalto', // la hierba se mete a trozos en sus bordes
+        fusion: rio ? 0 : E.fusionCamino(c), invade: !rio && c.ancho > 1.8 && !c.bordes && c.tipo !== 'asfalto', // la hierba se mete a trozos en sus bordes
         cerca(x, z, extra) {
           const L = lim + (extra || 0);
           if (L <= 10) {
@@ -4694,7 +4696,10 @@ export class Escena3D {
     const cruz = (hayLineas
       ? [-0.5, -0.47, -0.462, -0.448, -0.44, -0.2, 0, 0.2, 0.44, 0.448, 0.462, 0.47, 0.5]
       : [-0.52, -0.42, -0.2, 0, 0.2, 0.42, 0.52]);
-    if (tex) { cruz.unshift(hayLineas ? -0.56 : -0.64); cruz.push(hayLineas ? 0.56 : 0.64); }
+    // fundido con el terreno: la cinta se ensancha y es el material quien decide, piedra a piedra, dónde acaba (materialCamino)
+    const funde = tex && esNatural && [c.tipo, ...(c.tramos || []).map(t => t.tipo)].some(t => E.fusionCamino(c, t) > 0.01), fuera = Math.min(1.6, c.ancho * 0.36) / c.ancho;
+    if (funde) { cruz.length = 0; cruz.push(-0.5 - fuera, -0.5 - fuera * 0.45, -0.46, -0.24, 0, 0.24, 0.46, 0.5 + fuera * 0.45, 0.5 + fuera); }
+    else if (tex) { cruz.unshift(hayLineas ? -0.56 : -0.64); cruz.push(hayLineas ? 0.56 : 0.64); }
     const tipos = E.TIPOS_CAMINO.map(t => t[0]);
     // Puentes de este camino: bajo el tablero no se dibuja el camino y a los lados sube en rampa hasta él
     const puentes = E.puentesDeCamino(esc, c);
@@ -4748,7 +4753,7 @@ export class Escena3D {
       if (tex) pesos = pesosEn(mu[k].d);
       // bajo un puente o dentro de un pueblo (allí la calzada son las calles del pueblo) no se dibuja
       hueco[k] = (puentes.length && enPuente(mu[k].d)) || pueblos.some(pu => E.dentroTerrenoPueblo(pu, mu[k].x, mu[k].z, 1)) ? 1 : 0;
-      const rampa = puentes.length ? rampaEn(mu[k].d) : null;
+      const rampa = puentes.length ? rampaEn(mu[k].d) : null, fus = funde ? E.fusionCamino(c, supActual) : 0;
       for (let q = 0; q < W; q++) {
         const u = cruz[q], au = Math.abs(u);
         // Pequeña ondulación orgánica en las columnas exteriores de caminos naturales para romper el trazado recto
@@ -4761,17 +4766,18 @@ export class Escena3D {
         }
         const x = mu[k].x + nx * uEff * c.ancho, z = mu[k].z + nz * uEff * c.ancho;
         let y = Math.max(E.alturaEn(esc, x, z), agua) + (au > 0.54 ? 0.03 : au > 0.47 ? 0.07 : 0.13);
+        if (funde) y += (au > 0.5 ? 0.05 : 0.1) - (au > 0.54 ? 0.03 : au > 0.47 ? 0.07 : 0.13);
         if (rampa) y = Math.max(y, THREE.MathUtils.lerp(y, rampa.alto + 0.05, rampa.f));
         pos.push(x, y, z);
         const v = 0.95 + ((k * 7 + q * 13) % 10) / 100;
         if (tex) {
           const linea = lineas && au > 0.445 && au < 0.465 ? 1 : 0;
-          const borde = au > 0.47 ? 0.84 : 1; // arcén algo más oscuro
+          const borde = au > 0.47 && !funde ? 0.84 : 1; // arcén algo más oscuro
           col.push(v * borde, v * borde, v * borde);
           pA.push(pesos[0], pesos[1], pesos[2], pesos[3]); pB.push(pesos[4], pesos[5], pesos[6], pesos[7]);
           const bordeNorm = (lineas || supActual === 'asfalto') ? -1 : au * 2.0;
-          const opBase = hayLineas ? (au > 0.55 ? 0 : au > 0.5 ? 0.55 : 1) : (au > 0.62 ? 0 : au > 0.52 ? 0.80 : 1);
-          extra.push(bordeNorm, linea, opBase, c.ancho);
+          const opBase = funde ? (au >= 0.499 + fuera ? 0 : 1) : hayLineas ? (au > 0.55 ? 0 : au > 0.5 ? 0.55 : 1) : (au > 0.62 ? 0 : au > 0.52 ? 0.80 : 1);
+          extra.push(bordeNorm, linea || -fus, opBase, c.ancho);
           uv.push((uEff + 0.5) * c.ancho / escTex, mu[k].d / escTex);
         } else {
           const cc = colorEn(u);
@@ -4791,7 +4797,7 @@ export class Escena3D {
           const h2 = hashCam(k * 29 + lado * 17, semCam + 13);
           const h3 = hashCam(k * 37 + lado * 23, semCam + 29);
           const h4 = hashCam(k * 43 + lado * 31, semCam + 47);
-          const offLat = c.ancho * (0.47 + h1 * 0.14) + (h2 - 0.35) * 0.38;
+          const offLat = c.ancho * (0.47 + h1 * 0.14) + (h2 - 0.35) * 0.38 + fus * h4 * h4 * 1.1;
           const offLon = (h3 - 0.5) * 1.15;
           const lx = mu[k].x + nx * lado * offLat + dx * offLon;
           const lz = mu[k].z + nz * lado * offLat + dz * offLon;
