@@ -59,7 +59,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
   medidor.addEventListener('click', () => { midiendo = !midiendo; medidor.textContent = midiendo ? 'Midiendo…' : 'Fluidez'; if (midiendo) mide(); document.getElementById('canvas').focus(); });
   const empieza = () => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); medidor.hidden = false; teclas.hidden = false;
     teclas.textContent = matchMedia('(pointer:coarse)').matches ? 'Izquierda: desliza para moverte, más lejos para correr. Derecha: salta, mantén para llegar más alto.' : 'Flechas para andar, Mayús para correr, espacio para saltar (mantén para llegar más alto).';
-    setTimeout(() => teclas.classList.add('oculto'), 7000); };
+    let n = 0; const espera = () => ++n < 10 ? requestAnimationFrame(espera) : setTimeout(() => teclas.classList.add('oculto'), 7000); espera(); };
   const falla = (e) => { console.error(e); cargando = false; document.getElementById('barra').hidden = true; texto.textContent = 'Aquí no se puede abrir la versión jugable. Sigue el vídeo.'; esconde(); };
   carga.addEventListener('click', () => {
     if (cargando) return;
