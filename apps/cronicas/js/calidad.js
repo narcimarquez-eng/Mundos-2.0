@@ -124,9 +124,9 @@ export function apuntarPerdida(oculta, almacen = globalThis.localStorage, ahora 
 }
 export const TEXTO_PERDIDA = {
   repetir: 'El móvil cerró los gráficos mientras no mirabas. Tu partida está guardada.',
-  ligero: 'El dispositivo se quedó sin memoria gráfica. Tu partida está guardada y ahora gasto menos.',
-  baja: 'Volvió a faltar memoria gráfica. Tu partida está guardada y he puesto la calidad Baja.',
-  parar: 'Este dispositivo se queda sin memoria gráfica. Tu partida está guardada: cierra otras pestañas y aplicaciones y vuelve a intentarlo.'
+  ligero: 'La gráfica del dispositivo se paró. Tu partida está guardada y ahora le pido menos.',
+  baja: 'La gráfica volvió a pararse. Tu partida está guardada y he puesto la calidad Baja.',
+  parar: 'La gráfica de este dispositivo se para con este mapa. Tu partida está guardada. Puedes buscar qué pieza lo causa.'
 };
 
 // Contador de FPS en pantalla: apagado por defecto en móviles (tapa), encendido en ordenador. Se cambia en «Calidad gráfica».

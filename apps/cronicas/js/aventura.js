@@ -395,7 +395,7 @@ export class ModoAventura {
   _lugar() { return 'reino'; }
 
   comenzar(nueva) {
-    this._mostrandoHeroe = false;
+    this._mostrandoHeroe = false; this._claveQuieto = null; if (this.ctx.quieto) this.ctx.dibujar(true);
     // en móvil, el toque en «Comenzar» es el gesto que permite pasar a pantalla completa y horizontal
     if (this.tactil && this.tactil.activo && !enPantallaCompleta()) pantallaCompleta(true);
     this.audio.iniciar();
@@ -1012,7 +1012,7 @@ export class ModoAventura {
     }
     if (this.estado === 'cargando') return;
     if (this.estado !== 'titulo') this._actualizarMusica(dt);
-    if (this.estado === 'titulo') { this.audio.ponerMusica(null); if (this.audio.lugares) this.audio.lugares.silenciar(); this._panorama(dt); this.vfx.actualizar(dt); return; }
+    if (this.estado === 'titulo') { this.audio.ponerMusica(null); if (this.audio.lugares) this.audio.lugares.silenciar(); this._panorama(dt); this._tituloQuieto(); this.vfx.actualizar(dt); return; }
     if (this.estado === 'pausa') { this.hud.prompt(null); return; }
 
     const dtJ = this.hitStop > 0 ? dt * 0.06 : dt;
@@ -1199,6 +1199,13 @@ export class ModoAventura {
     const y = Math.max(this.E.alturaEn(this.esc, x, z) + 30, V.alto);
     this.camara.position.set(x, y, z);
     this.camara.lookAt(...V.mira);
+  }
+  // Con ctx.quieto (teléfonos) el título es una foto: se dibujan unos fotogramas y se para hasta que cambie algo
+  _tituloQuieto() {
+    if (!this.ctx.quieto || !this.ctx.dibujar) return;
+    const c = this.renderer.domElement, clave = `${!!this._mostrandoHeroe} ${c.width}x${c.height} ${this.personaje}`;
+    if (clave !== this._claveQuieto) { this._claveQuieto = clave; this._nQuieto = 0; }
+    this.ctx.dibujar(!!this._mostrandoHeroe || this._nQuieto++ < 6);
   }
   _vista() { return { x: 0, z: -40, r: 210, alto: 75, mira: [0, this.mundo.cimaY + 6, -150] }; } // lo que se ve detrás del título
 

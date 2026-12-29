@@ -137,7 +137,7 @@ export async function crearMundo(opciones) {
     if (graficosSoltados(renderer)) return;
     parar();
     const oculta = document.hidden || performance.now() - tOculta < 4000;
-    console.warn('[runtime] El dispositivo ha retirado la gráfica' + (oculta ? ' en segundo plano' : ': memoria agotada'));
+    console.warn('[runtime] El dispositivo ha retirado la gráfica' + (oculta ? ' en segundo plano' : ' en marcha (falta de memoria o un fallo al dibujar)'));
     if (o.alPerderGraficos) { o.alPerderGraficos({ oculta }); return; }
     // sin nadie que lo atienda: se recarga, salvo que acabe de pasar (no entrar en un bucle)
     let ultima = 0; try { ultima = +sessionStorage.getItem('mundos.graficos') || 0; sessionStorage.setItem('mundos.graficos', Date.now()); } catch (e) { return; }
