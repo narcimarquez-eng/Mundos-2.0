@@ -12,6 +12,8 @@ python3 pintar_telas.py <rough_linen 1k> /tmp/tex   # telas.png y lino_*.jpg
 $B suelto.py /tmp/telas.glb /tmp/tex ../../../glb/lago/tendedero_telas.glb
 ```
 
+- `valle.py`: las piezas de `glb/valle/` (`$B valle.py torre /tmp/torre.glb`). La torre y la compuerta llevan otra pieza unida:
+  `$B suelto.py /tmp/torre.glb+/tmp/aguja.glb,0,15,3.34,60+/tmp/aguja.glb,0,15,3.39,-120 …`.
 - `taller.py`: lo común (tornos, barridos, palos de madera, UV en metros, oclusión en los vértices).
 - `suelto.py`: pone los materiales con sus texturas. La carpeta de texturas necesita además `madera_diff.jpg`, `madera_nor.jpg`,
   `revoco_diff.jpg` y `revoco_nor.jpg` (en `assets/materiales/` del juego). El color de `vidriera_rota` es el cuarto argumento: `r,g,b`.

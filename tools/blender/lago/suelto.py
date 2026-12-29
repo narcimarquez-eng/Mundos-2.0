@@ -1,12 +1,24 @@
 """Convierte una pieza del juego en un GLB que lleva sus materiales y texturas dentro, para usarla en otros proyectos.
-uso: python suelto.py <pieza.glb> <carpeta de texturas> <salida.glb> [r,g,b del vidrio]"""
+uso: python suelto.py <pieza.glb>[+otra.glb,x,y,z[,giro]…] <carpeta de texturas> <salida.glb> [r,g,b del vidrio]
+Las otras piezas se unen a la primera, movidas en metros (y hacia arriba) y giradas en grados sobre el eje que mira al frente."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from taller import *
-ENTRA, TEX, SALE = sys.argv[1:4]; limpiar(); bpy.ops.import_scene.gltf(filepath=os.path.abspath(ENTRA)); o = next(x for x in bpy.data.objects if x.type == 'MESH')
+ENTRA, TEX, SALE = sys.argv[1:4]; limpiar(); TROZOS = []
+for e in ENTRA.split("+"):
+    e, *en = e.split(","); en = [float(c) for c in en] + [0] * 4; ya = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.abspath(e))
+    t = next(x for x in bpy.data.objects if x.type == 'MESH' and x not in ya)
+    if len(TROZOS): t.matrix_world = Matrix.Translation((en[0], -en[2], en[1])) @ Matrix.Rotation(math.radians(en[3]), 4, 'Y') @ t.matrix_world
+    TROZOS.append(t)
+o = TROZOS[0]
+if len(TROZOS) > 1:
+    bpy.ops.object.select_all(action='DESELECT'); activar(o)
+    for t in TROZOS: t.select_set(True)
+    bpy.ops.object.join()
 VIDRIO = tuple(float(c) for c in sys.argv[4].split(",")) if len(sys.argv) > 4 else (1.0, .45, .06); IMG = {}
-COLOR = {"plomo": ((.05, .053, .06), .5, .8), "bronce": ((.30, .16, .05), .36, .85), "hierro": ((.02, .02, .022), .5, .7), "soga": ((.11, .06, .025), .9, 0), "corcho": ((.15, .065, .022), .9, 0), "espejo": ((.86, .90, .95), .05, 1), "nenufar": ((.016, .06, .007), .35, 0), "petalo": ((.70, .27, .42), .6, 0), "polen": ((.89, .34, .007), .8, 0), "lente": ((.9, .8, .55), .05, 0)}
+COLOR = {"plomo": ((.05, .053, .06), .5, .8), "bronce": ((.30, .16, .05), .36, .85), "hierro": ((.02, .02, .022), .5, .7), "soga": ((.11, .06, .025), .9, 0), "corcho": ((.15, .065, .022), .9, 0), "espejo": ((.86, .90, .95), .05, 1), "nenufar": ((.016, .06, .007), .35, 0), "petalo": ((.70, .27, .42), .6, 0), "polen": ((.89, .34, .007), .8, 0), "lente": ((.9, .8, .55), .05, 0), "runa": ((.022, .013, .033), .5, 0), "luz_torre": ((.13, .13, .16), .15, 0), "mOscuro": ((.003, .003, .004), .9, 0), "sopa": ((.17, .04, .005), .2, 0), "brasa": ((.05, .005, .001), .9, 0)}
+BRILLO = {"lente": ((1, .7, .22, 1), .4), "runa": ((.39, .095, 1, 1), 1.5), "luz_torre": ((1, .64, .21, 1), 1.2), "brasa": ((1, .095, .007, 1), 2.0)}
 VASO = {"ambar": (.70, .18, .006), "verde": (.01, .15, .022), "azul": (.005, .028, .34), "violeta": (.095, .013, .27), "rojo": (.45, .005, .003)}
-FOTO = {"madera": ("madera", (.62, .46, .34), 1.0), "talla": ("revoco", (.56, .54, .49), .45)}
+FOTO = {"madera": ("madera", (.62, .46, .34), 1.0), "talla": ("revoco", (.56, .54, .49), .45), "sillar": ("revoco", (.50, .48, .45), .55), "revoco": ("revoco", (.80, .74, .63), .5), "carbon": ("corteza", (.36, .30, .27), 1.0), "piedra": ("piedra", (.80, .79, .80), .5), "trim": ("piedra", (.95, .93, .90), .5), "pizarra": ("pizarra", (.66, .70, .78), .38)}
 def imagen(f, datos=False, lado=512):
     if f not in IMG:
         i = bpy.data.images.load(os.path.abspath(os.path.join(TEX, f))); i.scale(lado, lado); i.pack(); IMG[f] = i
@@ -26,7 +38,7 @@ for m in o.data.materials:
         c = VASO.get(n[5:], VIDRIO); b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Alpha'].default_value = .68; b.inputs['Roughness'].default_value = .06; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = .35
     else:
         c, r_, me = COLOR[n]; b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = r_; b.inputs['Metallic'].default_value = me
-        if n == "lente": b.inputs['Emission Color'].default_value = (1, .7, .22, 1); b.inputs['Emission Strength'].default_value = .4
+        if n in BRILLO: b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = BRILLO[n]
 a = o.data.color_attributes[0]; o.data.color_attributes.active_color = a
 for c in a.data: c.color = (*c.color[:3], 1)
 activar(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True)
