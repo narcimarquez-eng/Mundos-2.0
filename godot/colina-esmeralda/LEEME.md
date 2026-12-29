@@ -26,4 +26,4 @@ El motor web (Compatibility) trabaja en sRGB: los sombreadores convierten con `L
 Los guiones nuevos hay que añadirlos a `export_files` en `export_presets.cfg`, o la web no los incluye.
 La letra del marcador es Baloo 2 (licencia OFL, en `letra/OFL.txt`).
 Se juega de izquierda a derecha: empieza en x −19,3 y el punto de control está en x −4,3.
-Tramo de la derecha (x 8 a 47): `blender/pistas.py` hace toboganes, rampa, loops y flor turbo y escribe `modelos/pistas.json`, que usa la física de `movimiento.gd`. Se prueba en `pruebas/pistas.gd`; fotos con `pruebas/fotos_pistas.gd`.
+Tramo de la derecha (x 8 a 47): `blender/pistas.py` hace el tobogán, la rampa, las lomas y los loops de terreno, y la flor turbo y escribe `modelos/pistas.json`, que usa la física de `movimiento.gd`. Se prueba en `pruebas/pistas.gd`; fotos con `pruebas/fotos_pistas.gd`.

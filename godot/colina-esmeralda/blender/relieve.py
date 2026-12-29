@@ -22,6 +22,7 @@ def base(x, z):
     h = h-.062*np.clip(z-2.4, 0, None)**1.75                         # y baja hacia la cámara
     lado = ss(10, 30, np.abs(x-1.5-(-z)*.12)); h = h+lado*ss(1, -20, z)*(8.5+1.2*np.sin(x*.3+z*.2))
     h = h+1.1*np.exp(-(((x+9)/4.5)**2+((z+7.5)/3.2)**2))+.9*np.exp(-(((x-15)/4.5)**2+((z+8)/4)**2))
+    for cx, a in ((18.4, 1.5), (42.4, 1.5)): h = h+a*np.exp(-(((x-cx)/3.4)**2+((z+4.4)/2.2)**2))   # loma de la que nace cada loop
     return h
 _hc = None
 def altura(x, z):

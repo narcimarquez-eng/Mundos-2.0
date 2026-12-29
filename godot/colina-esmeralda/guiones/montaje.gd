@@ -51,7 +51,7 @@ func prepara_materiales() -> void:
 		"petalo_blanco": sh("flor", {"color": Color(1.0, 0.98, 0.94), "fondo": Color(0.95, 0.88, 0.6)}), "petalo_rosa": sh("flor", {"color": Color(0.96, 0.38, 0.52), "fondo": Color(0.7, 0.1, 0.25)}),
 		"petalo_lila": sh("flor", {"color": Color(0.62, 0.50, 0.96), "fondo": Color(0.95, 0.9, 1.0)}), "tallo": sh("flor", {"color": Color(0.25, 0.48, 0.12), "fondo": Color(0.25, 0.48, 0.12)}),
 		"rabo": sh("brote", {"claro": Color(0.42, 0.66, 0.14), "hondo": Color(0.10, 0.30, 0.06)}), "verde": sh("brote", {"claro": Color(0.42, 0.66, 0.14), "hondo": Color(0.10, 0.30, 0.06)}), "hoja": sh("brote", {"claro": Color(0.40, 0.74, 0.16), "hondo": Color(0.08, 0.36, 0.08)}), "nervio": sh("brote", {"claro": Color(0.78, 0.92, 0.42), "hondo": Color(0.45, 0.66, 0.2)}),
-		"turbo": coral, "sombrero_salto": pbr(Color(0.30, 0.16, 0.86), 0.28), "motas_salto": luz,
+		"tierra": pbr(Color(1.0, 0.97, 0.92), 0.95, 0.0, "camino.jpg", "camino_n.jpg"), "turbo": coral, "sombrero_salto": pbr(Color(0.30, 0.16, 0.86), 0.28), "motas_salto": luz,
 		"centro": pbr(Color(0.98, 0.76, 0.16), 0.7), "corteza": sh("corteza", {"corteza": tex("corteza.jpg"), "corteza_n": tex("corteza_n.jpg")}),
 		"flor": sh("follaje", {"hoja": tex("flor_cerezo.png"), "claro": Color(1.0, 0.95, 0.97), "hondo": Color(0.80, 0.50, 0.66)}),
 		"roble": sh("follaje", {"hoja": tex("hoja_roble.png"), "claro": Color(0.80, 0.90, 0.72), "hondo": Color(0.30, 0.46, 0.42)}),
@@ -331,7 +331,14 @@ func pistas() -> void:
 	var g := grupo("Pistas"); var me := mallas("pistas"); var d := leer("pistas.json"); raiz.pistas = []; raiz.rulos = d.rulos
 	for n in me: if not n.ends_with("#t"): viste(me[n])
 	for n in d.pistas: raiz.pistas.append([d.pistas[n][0], d.pistas[n][1], PackedFloat32Array(d.pistas[n][2])]); pieza(me[n], g, n.capitalize())
+	raiz.muros = PackedVector4Array(); for w in d.muros: raiz.muros.append(Vector4(w[0], w[1], w[2], w[3]))
 	for i in d.rulos.size(): pieza(me["rulo%d" % i], g, "Rulo%d" % i)
+	var fi := []; var rn := RandomNumberGenerator.new(); rn.seed = 51
+	for q in d.hierba:   # brota siguiendo la curva, también de lado
+		var y := Vector3(q[3], q[4], q[5]).normalized(); var x := y.cross(Vector3.BACK if absf(y.z) < .8 else Vector3.RIGHT).normalized().rotated(y, rn.randf() * TAU)
+		fi.append([Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * q[6]), Vector3(q[0], q[1], q[2])), Color(rn.randf(), 0, 0, 0)])
+	for n in 3:   # por zonas, para no dibujar lo que no se ve
+		var z := fi.filter(func(f): return [f[0].origin.x < 21.5, f[0].origin.x >= 21.5 and f[0].origin.x < 38.4, f[0].origin.x >= 38.4][n]); multi(raiz.mata_ligera, tinta(z, false), g, "HierbaViva%d" % n, false)
 	var i := 0
 	for x in preload("res://guiones/plataformas.gd").TURBOS:
 		var p: Vector3 = raiz.en_carril(x); var t := pieza(me["turbo"], g, "Turbo%d" % i, p + Vector3(0, .05, 0)); t.rotation.x = .16; halo(g, p + Vector3(0, .35, .1), 2.2, Color(1.0, .5, .2), .26); i += 1
@@ -356,6 +363,6 @@ func agua() -> void:
 
 func personajes() -> void:
 	var g := grupo("Personajes")
-	for d in [["Miko", "miko", -19.3, .92], ["Mariquin", "mariquin", 4.2, .95], ["Mariquin3", "mariquin", 33.0, .95], ["Mariquin2", "mariquin", -13.6, .95]]:
+	for d in [["Miko", "miko", -19.3, .92], ["Mariquin", "mariquin", 4.2, .95], ["Mariquin3", "mariquin", 28.0, .95], ["Mariquin2", "mariquin", -13.6, .95]]:
 		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = raiz.en_carril(d[2]); n.scale = Vector3.ONE * d[3]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, .03, 0), 1.15 if d[1] == "miko" else 1.45, .62, "Sombra" + d[0])
 	var c := Camera3D.new(); c.fov = 36; c.near = .3; c.far = 400; c.current = true; c.position = Vector3(0, 3.7, 15.2); var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 24.0; ca.dof_blur_far_transition = 30.0; ca.dof_blur_near_enabled = true; ca.dof_blur_near_distance = 9.0; ca.dof_blur_near_transition = 4.0; ca.dof_blur_amount = 0.007; c.attributes = ca; pon(c, raiz, "Camara")

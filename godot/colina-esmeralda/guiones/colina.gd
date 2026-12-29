@@ -20,6 +20,7 @@ const LIMITES := Vector2(-20.6, 47.0)
 const ESCALA := 0.92
 @export var pistas: Array
 @export var rulos: Array
+@export var muros: PackedVector4Array
 var lado := 0.0; var inclino := 0.0     # en los loops el héroe pasa de detrás a delante
 @export var mat_hierba: ShaderMaterial
 @export var mata_ligera: Mesh       # las dos que usa la web, cerca y lejos
@@ -54,7 +55,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	demo = "--demo" in OS.get_cmdline_user_args()
 	for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
-	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.limites = LIMITES; plat.prepara(m); m.pistas = pistas; m.rulos = rulos; m.x = INICIO
+	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.solidos.append_array(muros); m.limites = LIMITES; plat.prepara(m); m.pistas = pistas; m.rulos = rulos; m.x = INICIO
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--en="): m.x = float(a.substr(5))
 	m.y = m.apoyo(m.x, 99.0 if m.x != INICIO else 0.5); antes = Vector2(m.x, m.y)
 	seg.limites = Vector2(-16.8, 43.6); seg.coloca(m.x, m.y, en_perfil(m.x).z)
@@ -170,7 +171,9 @@ func _process(dt: float) -> void:
 	var meta := 0.0
 	if m.rulo >= 0: meta = lerpf(-0.75, 0.75, fposmod(m.angulo, TAU) / TAU)
 	else:
-		for c in rulos: if absf(v.x - c[0]) < 3.0 and r > M.ENTRA - 0.4 and m.suelo and m.pista < 0: meta = signf(v.x - c[0]) * 0.75 * smoothstep(3.0, 0.6, absf(v.x - c[0]))
+		for c in rulos:   # corriendo se entra por detrás y se sale por delante; despacio se pasa por delante de todo
+			var lejos := absf(v.x - c[0])
+			if lejos < c[2] + 1.6 and m.pista < 0: meta = signf(v.x - c[0]) * 0.75 * smoothstep(c[2] + 1.2, c[2], lejos) if r > M.ENTRA - 0.4 and (m.suelo or lado * m.vx < 0.0) else 1.75 * smoothstep(c[2] + 1.5, c[2] + 0.4, lejos)
 	lado = lerpf(lado, meta, 1.0 - exp(-dt * 16.0)); p.z += lado
 	if m.rulo >= 0: inclino = fposmod(m.angulo + PI, TAU) - PI
 	else: inclino = lerp_angle(inclino, atan(m.cuesta) * 0.85, 1.0 - exp(-dt * 14.0))

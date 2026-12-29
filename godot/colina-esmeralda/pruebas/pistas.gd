@@ -33,5 +33,15 @@ func _initialize() -> void:
 	while not m.suelo: tic(M.CORRER)
 	ok("y cae en las olas", m.pista == 2 and alto > 2.6, [m.x, m.y, alto]); ok("segundo loop y final", hasta(46.9, M.CORRER) and vueltas == 1 and alto > 5.5, [m.x, alto, vueltas])
 	ok("para en el extremo", m.x <= e.LIMITES.y)
-	pon(47.0); ok("se puede volver hasta el principio de la derecha", hasta(8.0, -M.ANDAR, 25.0), m.x)
+	pon(47.0)
+	for i in 3600:
+		if m.x < 8.5: break
+		if m.suelo and absf(m.vx) < 0.2 and i > 60: m.pulsa_salto()
+		tic(-M.ANDAR, true)
+	ok("se puede volver, saltando los cortados", m.x < 8.5, m.x)
+	pon(26.6)
+	for i in 1500:
+		if m.suelo and absf(m.vx) < 0.2 and i > 60: m.pulsa_salto()
+		tic(M.ANDAR, true)
+	ok("sin volar, también se sube a las lomas", m.x > 38.0, m.x)
 	print("FALLOS: ", fallos); quit(int(fallos > 0))

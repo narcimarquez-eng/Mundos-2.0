@@ -20,7 +20,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 			nodos.append([hs[i], hs[i + 1], g[2]]); j.cosas.append({"tipo": g[1], "x": hs[i].position.x, "y": hs[i].position.y + g[2], "ida": false})
 	anillo = nodos[0][0].mesh; bloques = o.get_node("Bloques").get_children()
 	for i in 3: j.bloques[i] = {"tipo": "estrella" if i == 1 else "ladrillo", "usado": false, "gema": i == 0}
-	for d in [["Mariquin", 2.5, 5.4, 4.2], ["Mariquin3", 30.8, 35.5, 33.0], ["Mariquin2", -15.2, -13.95, -14.2]]:
+	for d in [["Mariquin", 2.5, 5.4, 4.2], ["Mariquin3", 27.1, 28.7, 28.0], ["Mariquin2", -15.2, -13.95, -14.2]]:
 		var n: Node3D = c.get_node("Personajes/" + d[0]); var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 		ap.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Walk"); bichos.append([n, c.get_node("Personajes/Sombra" + d[0]), ap, 0.7, n.scale.x]); j.bichos.append({"x": d[3], "dir": 1.0, "x0": d[1], "x1": d[2], "vencido": -1.0})
 	tela = o.get_node("Bandera"); tela_y = tela.position.y
