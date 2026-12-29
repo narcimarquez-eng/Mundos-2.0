@@ -175,6 +175,29 @@ Salen en la misma lista del editor y como `asset` (`cruce_torre_reloj`, `cruce_s
 | `quemado_1…3.glb` | Dos árboles y un tocón carbonizados, para repetir | 1.700 |
 | `olla.glb` | Olla con sopa colgada sobre unas brasas | 3.200 |
 
+## Objetos de la Escalera (glb/umbral)
+
+Quince piezas de ruina flotante modeladas con Blender para *El cruce de caminos*, con sus texturas dentro y en metros.
+Salen en la misma lista del editor y como `asset` (`cruce_peldanos`, `cruce_portal`…). Se generan con `tools/blender/lago/umbral.py`.
+
+| Archivo | Qué es | Triángulos |
+|---|---|---|
+| `peldanos.glb` | Tramo de escalera de 4 m. Doce escalones gastados: 6 m de ancho, sube 2; se encadenan | 2.600 |
+| `pretil.glb` | Antepecho de piedra. Cuatro metros, para repetir | 1.000 |
+| `muro.glb` | Muro en ruinas con arco ciego. Cuatro metros, roto por arriba | 2.596 |
+| `columna.glb` | Columna con capitel. Casi 7 m | 1.500 |
+| `columna_rota.glb` | Columna rota. Con sus trozos al pie | 1.500 |
+| `silla.glb` | Trono de piedra. Respaldo ojival con runas | 1.500 |
+| `rosa.glb` | Medallón de los Doce. Para el suelo de una sala, 9 m de diámetro | 4.248 |
+| `portal.glb` | Portal de cuatro cerrojos. Hueco de 4 por 6 m, sin hojas | 9.000 |
+| `portal_hoja.glb` | Hoja del portal. Dos metros, con el gozne en X = 0; la otra es la misma, girada | 4.996 |
+| `prisma.glb` | Cristal oscuro en su pedestal. Cristal de umbra | 1.196 |
+| `losa_hora.glb` | Losa de reloj flotante. 2,6 m, con esfera y agujas | 1.500 |
+| `isla_1.glb` | Isla flotante ancha. Tierra arrancada, plana por arriba | 970 |
+| `isla_2.glb` | Isla flotante alta. La misma idea, más larga hacia abajo | 970 |
+| `peana.glb` | Peana con runas. Para una estatua o una armadura | 988 |
+| `quicio.glb` | Rocas de una grieta. Rodean un hueco de 2,8 por 5,4 m | 1.360 |
+
 ## Casas GLB del pueblo (glb/pueblo)
 
 `tools/preparar-casas-glb.mjs` los genera a partir de los originales de `tools/datos/casas-origen/`
