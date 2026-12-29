@@ -202,7 +202,41 @@
     "radius": 22,
     "targetHeight": 7
    }
-  ]
+  ],
+  "undulation": {
+   "amount": 1.1,
+   "size": 56,
+   "calm": [
+    {
+     "pos": {
+      "x": -92,
+      "z": -32
+     },
+     "radius": 112
+    },
+    {
+     "pos": {
+      "x": 112,
+      "z": 34
+     },
+     "radius": 104
+    },
+    {
+     "pos": {
+      "x": 8,
+      "z": 112
+     },
+     "radius": 74
+    },
+    {
+     "pos": {
+      "x": -46,
+      "z": 88
+     },
+     "radius": 54
+    }
+   ]
+  }
  },
  "pois": [
   {

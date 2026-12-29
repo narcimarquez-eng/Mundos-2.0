@@ -37,7 +37,7 @@ import { CieloFoto } from './cielo-foto.js';
 import { CieloDinamico } from './cielo-dinamico.js';
 import { CieloIslasPBR } from './cielo-islas.js';
 import { firmaDetalle } from './detalle-suelo.js';
-import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, escalaCamino, capaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
+import { cargarSuelos, crearMezcla, actualizarMezcla, materialTerreno, materialFormacionAcantilado, materialCamino, capaTierraCamino, setTierraCamino, escalaCamino, capaCamino, uvEnMetros, CAPAS, CAPA_MATERIAL } from './suelos.js';
 import {
   PILARES_DEFECTO, PILARES_META, PERFILES_RENDIMIENTO, PIXEL_RATIOS, BIOMAS_PBR,
   normalizarPilares, esTodoFotorrealista, esSinRealismo, resolverPixelRatio,
@@ -4721,7 +4721,7 @@ export class Escena3D {
     const pesosEn = d => { const p = new Array(8).fill(0); for (const dd of [d - 1.5, d, d, d + 1.5]) p[Math.max(0, tipos.indexOf(E.superficieEn(c, dd)))] += 0.25; return p; };
     const escTex = escalaCamino(c.tipo);
     if (tex) { // texturas de las superficies de este camino (las demás no se descargan)
-      const capas = new Set([capaCamino(c.tipo)]);
+      const capas = new Set([capaCamino(c.tipo), capaTierraCamino(esc.terreno.bioma)]);
       for (const q of mu) capas.add(capaCamino(E.superficieEn(c, q.d)));
       this.suelos.pedirCapas(capas);
     }
@@ -4824,6 +4824,7 @@ export class Escena3D {
     }
     g.setIndex(idx); g.computeVertexNormals();
     if (tex && !this._matCamino) this._matCamino = materialCamino(this.suelos);
+    if (tex) setTierraCamino(this._matCamino, esc.terreno.bioma);
     const m = new THREE.Mesh(g, tex ? this._matCamino : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: c.tipo === 'asfalto' ? 0.75 : 0.95, map: this.texSuelo, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.receiveShadow = true; m.userData.caminoId = c.id;
 

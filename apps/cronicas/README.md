@@ -32,6 +32,9 @@ El mapa es un Blueprint normal: ábrelo en el editor (botón «✏️ Editar el 
 en `apps/cronicas/mundo/cronicas-umbral-roto.blueprint.json`. `js/mundo.js` localiza los POIs por `_bpId`: si
 renombras ids del Blueprint, actualiza también ese módulo.
 
+Todos los mapas menos el Corro llevan lomas suaves (`terrain.undulation`). Los pueblos, las pruebas, los colosos y las arenas de los jefes están en su lista `calm`,
+que los deja llanos: si añades un sitio que deba serlo, apúntalo ahí (`test/lomas.test.js` lo comprueba para los pueblos, las lecciones y los colosos).
+
 ## Cómo jugar
 
 1. `npm run dev` y abre `http://localhost:3000/apps/cronicas/` (en GitHub Pages: `https://<usuario>.github.io/Mundos-2.0/apps/cronicas/`).

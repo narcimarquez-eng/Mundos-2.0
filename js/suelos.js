@@ -364,7 +364,7 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
   const t = esc.terreno, r = t.res, d = mezcla.image.data, capa = r * r * 4, h = t.alturas, p = E.paso(esc);
   const usadas = mezcla.userData.capas || (mezcla.userData.capas = new Set());
   const pon = (k, ci, w) => { usadas.add(ci); const o = (ci >> 2) * capa + k * 4 + (ci & 3); d[o] = Math.min(255, d[o] + w); };
-  const CAPA_TIERRA = CAPA_MATERIAL[3], CAPA_GRAVA = CAPA_MATERIAL[9], CAPA_SECA = CAPA_MATERIAL[2], CAPA_ARENA = CAPA_MATERIAL[5];
+  const CAPA_TIERRA = CAPA_MATERIAL[3], CAPA_GRAVA = CAPA_MATERIAL[9], CAPA_SECA = CAPA_MATERIAL[2], CAPA_ARENA = CAPA_MATERIAL[5], CAPA_NIEVE = CAPA_MATERIAL[6], CAPA_CENIZA = CAPA_MATERIAL[11];
   // Con el borde irregular, lo que se retoca cambia también a sus vecinos
   const M = Math.max(4, Math.ceil(TRANSICION * 2 / p));
   reg = { i0: Math.max(0, reg.i0 - M), i1: Math.min(r - 1, reg.i1 + M), j0: Math.max(0, reg.j0 - M), j1: Math.min(r - 1, reg.j1 + M) };
@@ -493,7 +493,7 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
 
   if (hayFranja) {
     const aguaActiva = !!(t.agua && t.agua.activa);
-    const nivelAgua = aguaActiva ? t.agua.nivel + 0.15 : -Infinity;
+    const nivelAgua = aguaActiva ? t.agua.nivel + 0.15 : -Infinity, propia = TIERRA_CAMINO[t.bioma] ? TIERRA_CAMINO[t.bioma][0] : 0;
     for (let j = reg.j0; j <= reg.j1; j++) {
       const wz = m0 + j * p;
       const rowOff = (j - reg.j0) * rw;
@@ -505,8 +505,10 @@ export function actualizarMezcla(mezcla, esc, reg, rango) {
         if (E.pendienteIdx(esc, i, j) > 0.78) continue;
         const wx = m0 + i * p;
         const gMix = _ruidoMezcla(wx * 0.55 - 2.9, wz * 0.55 + 6.7);
-        // en la arena no hay tierra que asome: la franja se queda en arena con algo de grava
-        const arena = d[(CAPA_ARENA >> 2) * capa + k * 4 + (CAPA_ARENA & 3)] / 255;
+        // el camino deja «tierra» pintada debajo de él: donde el bioma tiene otro suelo, asoma ese
+        if (propia && w > 0.6 && t.materiales[k] === 3) { d[(CAPA_TIERRA >> 2) * capa + k * 4 + (CAPA_TIERRA & 3)] = 0; pon(k, propia, 255); }
+        // en la arena, la nieve y la ceniza no hay tierra que asome: la franja se queda en lo suyo con algo de grava
+        const peso = ci => d[(ci >> 2) * capa + k * 4 + (ci & 3)] / 255, arena = Math.min(1, peso(CAPA_ARENA) + peso(CAPA_NIEVE) * 0.9 + peso(CAPA_CENIZA));
         const aten = 1.0 - Math.min(0.92, w * 0.94) * (1 - arena * 0.75);
         for (let c = 0; c < CAPAS_MEZCLA; c++) {
           const o = c * capa + k * 4;
@@ -1379,10 +1381,14 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
 
 // --- Caminos: pesos de cada superficie por vértice (aPesosA/aPesosB, en el orden de Escenario.TIPOS_CAMINO, así la
 // transición entre tramos se interpola bien), aExtra.y = línea blanca, aExtra.z = opacidad (borde difuminado), aExtra.w = ancho en metros
+// La tierra que asoma entre las piedras y en los bordes: la del suelo de cada bioma. [capa, tinte]
+const TIERRA_CAMINO = { desierto: [4, [0.94, 0.90, 0.84]], nevado: [5, [0.80, 0.82, 0.86]], volcanico: [10, [0.92, 0.90, 0.88]] }, TIERRA_NORMAL = [2, [1, 1, 1]];
+export const capaTierraCamino = bioma => (TIERRA_CAMINO[bioma] || TIERRA_NORMAL)[0];
+export function setTierraCamino(m, bioma) { const [capa, tinte] = TIERRA_CAMINO[bioma] || TIERRA_NORMAL; m.userData.u.uTierra.value.set(tinte[0], tinte[1], tinte[2], capa); }
 export function materialCamino(suelos) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, alphaHash: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const capas = E.TIPOS_CAMINO.map(t => capaCamino(t[0])).concat([0]).slice(0, 8);
-  const u = { uRuido: { value: texturaRuido() }, uCapas: { value: suelos.capas }, uCapasNorm: { value: suelos.normales }, uCapaTipo: { value: capas }, uRuptura: { value: 1 }, uAlto: { value: new THREE.Vector2(0.26, 3.1) } }; // uAlto: de la altura de la foto a 0–1
+  const u = { uRuido: { value: texturaRuido() }, uCapas: { value: suelos.capas }, uCapasNorm: { value: suelos.normales }, uCapaTipo: { value: capas }, uRuptura: { value: 1 }, uAlto: { value: new THREE.Vector2(0.26, 3.1) }, uTierra: { value: new THREE.Vector4(1, 1, 1, 2) } }; // uAlto: de la altura de la foto a 0–1
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -1394,6 +1400,7 @@ export function materialCamino(suelos) {
       uniform highp float uCapaTipo[8];
       uniform highp float uRuptura;
       uniform vec2 uAlto;
+      uniform highp vec4 uTierra; // tinte y capa de la tierra que asoma
       vec2 cNormPert;
       float cRoughPbr;
       float cPesoTierra;
@@ -1461,9 +1468,9 @@ export function materialCamino(suelos) {
           }
 
           // Piedra colocada: tono distinto por zonas, para que la foto no se note repetida
-          if (vExtra.x >= 0.0 && suelto < 0.5) colCam *= mix(vec3(0.82, 0.83, 0.84), vec3(1.15, 1.12, 1.06), fbmSuelo(vPosCam.xz * 0.21 + 6.3)) * mix(1.06, 0.88, smoothstep(0.35, 0.95, vExtra.x));
+          if (vExtra.x > -0.5 && suelto < 0.5) colCam *= mix(vec3(0.82, 0.83, 0.84), vec3(1.15, 1.12, 1.06), fbmSuelo(vPosCam.xz * 0.21 + 6.3)) * mix(1.06, 0.88, smoothstep(0.35, 0.95, vExtra.x));
           // Tierra, grava y barro: dos rodadas hundidas, con charcos a trozos, y hierba en medio donde nadie pisa
-          if (vExtra.x >= 0.0 && suelto > 0.02) {
+          if (vExtra.x > -0.5 && suelto > 0.02) {
             vec2 wr = vPosCam.xz;
             float nR = fbmSuelo(wr * 0.37 + vec2(8.2, 1.7)), nL = fbmSuelo(wr * 0.13 - vec2(3.9, 6.4));
             float dEje = vExtra.x * vExtra.w * 0.5 + (nR - 0.5) * 0.34, carro = smoothstep(1.9, 2.6, vExtra.w) * suelto; // metros al eje; por una senda estrecha no pasan carros
@@ -1475,7 +1482,7 @@ export function materialCamino(suelos) {
             cNormPert *= 1.0 - charco * 0.92;
             cCharco = charco;
             float medio = (1.0 - smoothstep(0.12, 0.42, dEje + (ruidoSuelo(wr * 3.1) - 0.5) * 0.30)) * carro * smoothstep(0.40, 0.58, nL);
-            if (medio > 0.02) {
+            if (medio > 0.02 && uTierra.w < 2.5) { // en la nieve, la arena y la ceniza no crece
               vec3 hierbaMedio = muestraCapa(0.0, wr * 0.25, dFdx(wr) * 0.25, dFdy(wr) * 0.25, 0.0) * vec3(1.45, 1.30, 1.05);
               colCam = mix(colCam, hierbaMedio, smoothstep(0.25, 0.75, medio + (0.5 - hPiedra) * 0.35) * 0.9);
             }
@@ -1483,7 +1490,7 @@ export function materialCamino(suelos) {
 
           // Bordes orgánicos e irregulares en caminos naturales (empedrado, adoquín, grava, tierra):
           // las losas sobresalen con ruido y mapa de altura mientras los huecos ceden a la tierra/gravilla inferior
-          if (fusion > 0.01 && vExtra.x >= 0.0) {
+          if (fusion > 0.01 && vExtra.x > -0.5) {
             // Fundido con el terreno: la tierra sube y tapa las juntas, luego las piedras bajas, y solo asoman las altas; fuera del
             // borde quedan piedras sueltas. donde: metros desde el borde (negativo, dentro)
             vec2 wf = vPosCam.xz;
@@ -1491,23 +1498,23 @@ export function materialCamino(suelos) {
             float nA = fbmSuelo(wf * 0.17 + vec2(2.6, 9.4)), nM = fbmSuelo(wf * 0.62 + vec2(4.1, -7.3)), nF = ruidoSuelo(wf * 2.6 + vec2(-2.9, 6.1));
             float dentro = min(2.2, vExtra.w * 0.5);
             float tapa = smoothstep(-dentro, 1.0, donde + (nM - 0.5) * 3.4 * fusion + (nF - 0.5) * 0.7);
-            tapa = max(tapa, smoothstep(0.44, 0.62, nA + (nM - 0.5) * 0.55) * 0.86 * fusion); // calvas de tierra por el medio
+            tapa = max(tapa, smoothstep(0.44, 0.62, nA + (nM - 0.5) * 0.55) * (uTierra.w > 4.5 && uTierra.w < 5.5 ? 0.42 : 0.86) * fusion); // calvas de tierra por el medio; en la nieve, menos: se perdería el camino
             float alto = clamp((hPiedra - uAlto.x) * uAlto.y, 0.0, 1.0), corte = tapa * 1.2 - 0.1;
             float asoma = smoothstep(corte - 0.07, corte + 0.07, alto + (nF - 0.5) * 0.16);
             float suelo = 1.0 - smoothstep(0.60, 0.74, tapa + (nF - 0.5) * 0.3 + (nM - 0.5) * 0.45); // más allá, el propio terreno
-            vec3 tierraF = muestraCapa(2.0, wf * 0.25, dFdx(wf) * 0.25, dFdy(wf) * 0.25, uRuptura) * mix(0.72, 1.08, nM);
+            vec3 tierraF = muestraCapa(uTierra.w, wf * 0.25, dFdx(wf) * 0.25, dFdy(wf) * 0.25, uRuptura) * uTierra.rgb * mix(0.72, 1.08, nM);
             float hundida = mix(1.0, smoothstep(-0.02, 0.34, alto - corte) * 0.5 + 0.5, smoothstep(0.02, 0.2, tapa)); // sombra donde la piedra entra en la tierra
             colCam = mix(tierraF * mix(1.0, 0.82, smoothstep(0.2, 0.0, abs(alto - corte))), colCam * hundida, asoma);
             cNormPert *= mix(0.25, 1.0, asoma);
             cRoughPbr = mix(0.96, cRoughPbr, asoma);
             aoCam = mix(1.0, aoCam, asoma);
             alfa *= max(asoma, suelo);
-          } else if (vExtra.x >= 0.0 && vExtra.y < 0.01 && uRuptura > 0.5) {
+          } else if (vExtra.x > -0.5 && vExtra.y < 0.01 && uRuptura > 0.5) {
             float nB = fbmSuelo(vPosCam.xz * 0.72 + vec2(4.1, -7.3));
             float nF = ruidoSuelo(vPosCam.xz * 2.25 + vec2(-2.9, 6.1));
             float borde = vExtra.x + (nB - 0.5) * mix(0.36, 0.62, suelto) + (nF - 0.5) * mix(0.14, 0.24, suelto) - (hPiedra - 0.48) * 0.30;
             float polvo = smoothstep(0.66, 1.06, borde) * 0.52;
-            vec3 tierraBorde = muestraCapa(2.0, vPosCam.xz * 0.25, cdx * 0.5, cdy * 0.5, uRuptura);
+            vec3 tierraBorde = muestraCapa(uTierra.w, vPosCam.xz * 0.25, cdx * 0.5, cdy * 0.5, uRuptura) * uTierra.rgb;
             colCam = mix(colCam, tierraBorde, polvo);
             float mascaraBorde = 1.0 - smoothstep(0.84, 1.12, borde);
             alfa *= mascaraBorde;
@@ -1531,7 +1538,7 @@ export function materialCamino(suelos) {
         }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86), clamp(vExtra.y, 0.0, 1.0));');
   };
-  m.customProgramCacheKey = () => 'camino-capas-10';
+  m.customProgramCacheKey = () => 'camino-capas-11';
   return m;
 }
 export const escalaCamino = tipo => (CAPA_CAMINO[tipo] || CAPA_CAMINO.tierra)[1];
