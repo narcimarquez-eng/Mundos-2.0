@@ -155,6 +155,8 @@ Seis piezas modeladas con Blender para *El cruce de caminos*, con sus texturas d
 | `lente_tripode.glb` | Lente grande con su trípode | 3.900 |
 | `nenufar.glb` | Hojas y una flor, para repetir | 600 |
 
+En el editor: **Colocar → Modelo GLB → Elegir modelo → Colecciones** (`js/colecciones.js`). Para la IA: `{ type: 'asset', assetId: 'cruce_espejo_giratorio' }`.
+
 Se generan con `tools/blender/lago/` (ver el README de esa carpeta). Texturas CC0 de Poly Haven (`rough_linen` y las de madera
 y revoco) y tintes pintados por código. Los vidrios son transparentes: cada uno cuesta más que una pieza opaca.
 

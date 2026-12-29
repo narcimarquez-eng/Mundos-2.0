@@ -15,6 +15,7 @@ import { VARIANTES_PROC, PRESETS_PROC_TREE } from './arboles-procthree.js';
 import { Pradera } from './pradera.js';
 import { Animales } from './animales.js';
 import { crearCriatura } from './criaturas.js';
+import { modeloDeColeccion } from './colecciones.js';
 import { crearMoneda, crearFaro } from './piezas-juego.js';
 import { MontesBorde, hayMontes } from './montes-borde.js';
 import { crearPlantioWeeds } from './geo/plantas-weeds.js';
@@ -1753,7 +1754,9 @@ function dibujarModelo(el, ctx, ruta, altura) {
     const s = altura > 0 && tam.y > 0 ? altura / tam.y : 1;
     obj.scale.multiplyScalar(s);
     const c = caja.getCenter(new THREE.Vector3());
-    obj.position.set(-c.x * s, -caja.min.y * s, -c.z * s);
+    const col = modeloDeColeccion(ruta); // lo que va bajo tierra o flota (js/colecciones.js)
+    const agua = col && col.flota ? Math.max(0, E.aguaEn(ctx.esc, el.x, el.z) - ctx.baseY) : 0;
+    obj.position.set(-c.x * s, agua / (el.escala || 1) - (caja.min.y + (col && col.hunde || 0)) * s, -c.z * s);
     obj.traverse(o => { if (o.isMesh) { o.castShadow = el.props.sombras !== false; o.receiveShadow = true; } });
     g.add(obj);
     if (res.animaciones && res.animaciones.length) ctx.animar(obj, res.animaciones);

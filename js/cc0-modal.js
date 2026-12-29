@@ -1,5 +1,6 @@
 // Modal visual de Librería CC0: modelos 3D + materiales PBR de Poly Haven + modelos .glb locales
 // + decorador automático de aldeas y campamentos (InstancedMesh vía Escena3D + AssetRegistry).
+import { modeloDeColeccion } from './colecciones.js';
 import { assetRegistry, CURATED_CC0_CATALOG, getPolyHavenThumbnail } from './asset-registry.js';
 
 const CURATED_EXTRA_TEXTURES = [
@@ -610,7 +611,7 @@ export function initModalCC0(ctx = {}) {
 
   // --- Pestaña 3: Local (.glb) ---
   function renderLocalList() {
-    const locals = assetRegistry.getCatalog({ type: 'model', source: 'local' });
+    const locals = assetRegistry.getCatalog({ type: 'model', source: 'local' }).filter(m => !modeloDeColeccion(m.id)); // las colecciones salen en «Elegir modelo»
     localLista.innerHTML = '';
     if (!locals.length) {
       localLista.innerHTML = '<div class="ayuda" style="padding:8px 2px">Todavía no has importado ningún archivo <code>.glb</code> en esta sesión. Arrastra archivos arriba o pulsa «Importar .glb desde mi equipo».</div>';

@@ -1,6 +1,7 @@
 // Capa programática global (window.WorldAPI) para generación rápida de mundos mediante JSON semántico,
 // retoques incrementales, cámaras automáticas sin obstrucciones, capturas WebGL limpias y diagnóstico espacial.
 // 100% compatible con el editor actual, modos Paseo/Vuelo/Órbita, colisionadores y .escenario.json.
+import { ASSETS_COLECCION } from './colecciones.js';
 import { ALIAS, propsDirectas, corregirValores, ayudaPois, FORMAS_ROCA, esForma, ajustarRoca } from './world-ayuda.js';
 import { animalDePoi, ajustarManada, manadaABlueprint, repartirAnimales, nombresAnimales } from './world-fauna.js';
 import { assetRegistry } from './asset-registry.js';
@@ -2410,7 +2411,7 @@ export function getBlueprintSchema(E) {
           lakeRealistic: 'realistic: true en un lake = agua realista de WateryJS (refracción del fondo, cáusticas, reflejos, espuma en la orilla y vista bajo el agua; como mucho 4 lagos a la vez, los más cercanos a la cámara; sin WebGL2 con búferes en coma flotante se ve el agua clásica). La física no cambia.',
           structureKind: 'kind para structure (construcciones KonstruktJS que siguen el terreno y el agua): valla_estacas | valla_troncos | cerca_zigzag | empalizada | seto | cercado_puerta | muro_piedra_seca | muro_sillares | muro_gaviones | muro_bancal | portada_verja | arcada_ruina | puente_piedra | puente_arco_madera | puente_cubierto | puente_colgante_tablas | pasarela | pasaderas | pergola | cenador | templete | pabellon | invernadero | mercado | fuente_piedra | escalinata | laberinto (o el id de KonstruktJS: picket, dryStone, archBridge, gazebo, rotunda…). props: length (m, a lo largo del eje x local; diámetro en cenador/templete), width, height, curve (flecha en m), finish photo|procedural. Los puentes miden el agua: ponlos cruzando el río con rotation',
           gardenStyle: 'style para garden/flower_meadow (plantas WeedsJS): vegetable | cottage | wildflowers | sunflowers | ferns | spring_wood | wetland | roadside (props: radius, density, maturity 0..1, wind 0..2, orientation°)',
-          assetId: 'string opcional para type: "asset" (ID registrado en AssetRegistry o Poly Haven: rock_moss_set_01, rock_moss_set_02, boulder_01, namaqualand_boulder_02, wine_barrel_01, wooden_crate_01, street_lamp_01, wooden_lantern_01, painted_wooden_bench, wooden_picnic_table)',
+          assetId: 'string opcional para type: "asset" (ID registrado en AssetRegistry o Poly Haven: rock_moss_set_01, rock_moss_set_02, boulder_01, namaqualand_boulder_02, wine_barrel_01, wooden_crate_01, street_lamp_01, wooden_lantern_01, painted_wooden_bench, wooden_picnic_table). Colecciones de juegos: ' + ASSETS_COLECCION.map(m => `${m.id} (${m.nombre})`).join(', '),
           polyHavenId: 'string opcional para type: "asset" (carga en directo desde Poly Haven CC0 1K glTF sin API key)',
           targetHeight: 'number opcional en metros para type: "asset" (normaliza y apoya la base en y = 0)',
           resolution: 'string opcional para type: "asset" ("1k" por defecto o "2k")',

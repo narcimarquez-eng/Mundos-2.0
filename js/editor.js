@@ -13,6 +13,7 @@ import { ModoPrueba } from './modo-prueba.js';
 import { crearMundoAPI } from './api.js';
 import { initModalIA } from './ia-modal.js';
 import { asentarSiCambia, taparTodo } from './pueblo-terreno.js';
+import { COLECCIONES, MODELOS_COLECCION, modeloDeColeccion } from './colecciones.js';
 import { initModalCC0 } from './cc0-modal.js';
 
 const E = window.Escenario, A = window.Almacen, CAT = window.CatalogoRPG || [];
@@ -572,6 +573,7 @@ function clic(ev, boton) {
     if ((colocar.tipo === 'glb' || colocar.tipo === 'enemigo') && !colocar.props.modelo) { elegirModelo(colocar.tipo === 'enemigo' ? 'enemigos' : null).then(r => { if (r) { colocar.props.modelo = r; renderPanel(); } }); return; }
     puntoDeshacer();
     const el = E.crearElemento(esc, colocar.tipo, Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10, E.copiaProfunda(colocar.props));
+    const deColeccion = el.tipo === 'glb' && modeloDeColeccion(el.props.modelo); if (deColeccion) el.nombre = deColeccion.nombre;
     if (el.tipo === 'arbol') {
       if (!colocar.props.semilla) el.props.semilla = Math.floor(Math.random() * 99998) + 1;
       el.rotY = Math.floor(Math.random() * 360) - 180;
@@ -2634,7 +2636,7 @@ function nombreModelo(ruta) {
   if (!ruta) return '—';
   if (ruta.startsWith('local:')) return (esc.glbs[ruta.slice(6)] || {}).nombre || 'Modelo importado';
   if (ruta.startsWith('rpg:')) { const m = CAT.find(c => c.ruta === ruta.slice(4)); return m ? m.nombre : ruta.slice(4).split('/').pop(); }
-  const ed = EDIFICIOS.find(e => e.ruta === ruta); if (ed) return ed.nombre;
+  const ed = EDIFICIOS.find(e => e.ruta === ruta) || modeloDeColeccion(ruta); if (ed) return ed.nombre;
   return ruta.split('/').pop();
 }
 let resolverModelo = null;
@@ -2643,7 +2645,7 @@ function elegirModelo(grupo) {
   const grupos = [['', 'Todos']].concat([...new Set(CAT.map(c => c.grupo))].map(g => [g, g[0].toUpperCase() + g.slice(1)]));
   $('mod-grupo').innerHTML = grupos.map(([v, t]) => `<option value="${v}" ${v === (grupo || '') ? 'selected' : ''}>${t}</option>`).join('');
   $('mod-buscar').value = '';
-  pintarListaRpg(); pintarListaLocales();
+  pintarListaRpg(); pintarListaLocales(); pintarColecciones();
   pestanaModelo(grupo ? 'rpg' : 'locales');
   dlg.showModal();
   return new Promise(ok => { resolverModelo = ok; });
@@ -2652,17 +2654,26 @@ function terminarModelo(r) { const f = resolverModelo; resolverModelo = null; $(
 $('dlg-modelo').addEventListener('close', () => { if (resolverModelo) { const f = resolverModelo; resolverModelo = null; f(null); } });
 function pestanaModelo(t) {
   document.querySelectorAll('#mod-tabs button').forEach(b => b.classList.toggle('activa', b.dataset.t === t));
-  for (const k of ['locales', 'rpg', 'url']) $('mod-' + k).hidden = k !== t;
+  for (const k of ['locales', 'colecciones', 'rpg', 'url']) $('mod-' + k).hidden = k !== t;
 }
 document.querySelectorAll('#mod-tabs button').forEach(b => b.addEventListener('click', () => pestanaModelo(b.dataset.t)));
 function pintarListaRpg() {
   const q = $('mod-buscar').value.trim().toLowerCase(), g = $('mod-grupo').value;
   const l = $('mod-lista-rpg'); l.innerHTML = '';
   // primero los edificios de esta app (iglesia…), luego la biblioteca del Creador RPG
-  const propios = EDIFICIOS.map(e => ({ ruta: e.ruta, nombre: e.nombre, grupo: 'edificios', sub: 'esta app', propio: true }));
+  const propios = EDIFICIOS.map(e => ({ ruta: e.ruta, nombre: e.nombre, grupo: 'edificios', sub: 'esta app', propio: true }))
+    .concat(MODELOS_COLECCION.map(m => ({ ruta: m.ruta, nombre: m.nombre, grupo: 'decorado', sub: m.coleccion, propio: true })));
   const res = propios.concat(CAT).filter(c => (!g || c.grupo === g) && (!q || (c.nombre + ' ' + c.ruta).toLowerCase().includes(q))).slice(0, 200);
   if (!res.length) l.append(h('div', { class: 'vacio' }, 'Sin resultados'));
   for (const c of res) l.append(h('div', { class: 'item' }, h('span', { class: 't' }, c.nombre, h('small', null, (c.sub ? c.sub + ' · ' : '') + c.grupo)), boton('Usar', () => terminarModelo(c.propio ? c.ruta : 'rpg:' + c.ruta), 'primario')));
+}
+// Modelos hechos para un juego (js/colecciones.js), con su foto
+function pintarColecciones() {
+  $('mod-colecciones').replaceChildren(...COLECCIONES.flatMap(c => [
+    h('h3', null, c.icono + ' ' + c.nombre),
+    h('div', { class: 'lista coleccion' }, ...c.modelos.map(m => h('div', { class: 'item' }, h('img', { src: m.mini, alt: '', width: 72, height: 72, loading: 'lazy' }),
+      h('span', { class: 't' }, m.nombre, h('small', null, m.alto + ' m' + (m.flota ? ' · flota en el agua' : ''))), boton('Usar', () => terminarModelo(m.ruta), 'primario'))))
+  ]));
 }
 $('mod-buscar').addEventListener('input', pintarListaRpg);
 $('mod-grupo').addEventListener('change', pintarListaRpg);
