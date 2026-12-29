@@ -26,13 +26,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
 <script src="colina.js"></script>
 <script>
 {
-  // Al abrir se ve un vídeo grabado con el motor de escritorio; al tocarlo se carga la escena jugable.
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) escena.play().catch(() => {});
-  let cargando = false; const esconde = () => setTimeout(() => cargando || aviso.classList.add('oculto'), 5000); esconde();
   // El motor y la escena van comprimidos: se descomprimen al vuelo y la barra cuenta bytes recibidos.
   const PESOS = /*PESOS*/{};
   const total = Object.values(PESOS).reduce((a, p) => a + p.gz, 0);
   const barra = document.querySelector('#barra i'), texto = document.getElementById('texto'), carga = document.getElementById('carga'), aviso = document.getElementById('aviso'), escena = document.getElementById('escena');
+  // Al abrir se ve un vídeo grabado con el motor de escritorio; al tocarlo se carga la escena jugable.
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) escena.play().catch(() => {});
+  let cargando = false; const esconde = () => setTimeout(() => cargando || aviso.classList.add('oculto'), 5000); esconde();
   let recibido = 0;
   const pedir = window.fetch.bind(window);
   window.fetch = async (url, op) => {

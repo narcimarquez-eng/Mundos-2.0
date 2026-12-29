@@ -9,7 +9,7 @@ Flechas o A/D para andar, espacio para saltar. No hay más mecánicas a propósi
 | `personajes/` | Miko (héroe) y Mariquín (enemiga), copiados de `Enemigos-juveniles-/kit-web/glb` |
 | `texturas/` | Fotos de `assets/` pasadas por un filtro pictórico (`blender/texturas.py`) |
 | `modelos/` | Lo modelado con Blender (`blender/modelos.py`), rocas y pinsapo de este repositorio, y la siembra |
-| `pagina/` | La página web; `pagina/preparar.sh` exporta a `salida/pagina` |
+| `pagina/` | La página web: vídeo en bucle (escritorio) y, al tocarlo, la versión jugable; `pagina/preparar.sh` exporta a `salida/pagina` |
 
 Rehacerlo todo (Python con `bpy`, `scipy`, `pillow`):
 
