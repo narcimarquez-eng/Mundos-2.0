@@ -11,7 +11,7 @@ Aún no hay más mecánicas: van en la fase 3.
 | `texturas/` | Fotos de `assets/` pasadas por un filtro pictórico (`blender/texturas.py`) |
 | `modelos/` | Lo modelado con Blender (`blender/modelos.py`), rocas y pinsapo de este repositorio, y la siembra |
 | `guiones/` | `movimiento.gd` (física), `seguimiento.gd` (cámara), `mandos.gd` (teclado, mando, táctil), `colina.gd` (los une) |
-| `pruebas/` | `godot --headless --path . -s pruebas/movimiento.gd` y `pruebas/tramo.gd` |
+| `pruebas/` | `godot --headless --path . -s pruebas/movimiento.gd` y `pruebas/tramo.gd`; `pruebas/peso.gd` mide triángulos y dibujos a la vista (`-- --como-web` para la versión web) |
 | `pagina/` | La página web: vídeo en bucle (escritorio) y, al tocarlo, la versión jugable; `pagina/preparar.sh` exporta a `salida/pagina` |
 
 Rehacerlo todo (Python con `bpy`, `scipy`, `pillow`):

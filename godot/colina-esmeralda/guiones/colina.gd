@@ -15,6 +15,10 @@ const Mandos := preload("res://guiones/mandos.gd")
 const INICIO := 0.2
 const LIMITES := Vector2(-20.6, 7.4)
 const ESCALA := 0.92
+@export var mat_hierba: ShaderMaterial
+@export var mata_ligera: Mesh       # las dos que usa la web, cerca y lejos
+@export var mata_fina: Mesh
+var densidad: Array = [1.0, 0.75, 0.6, 0.48, 0.38]
 var m := M.new(); var seg := Seguimiento.new(); var mandos: Control
 var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
 var perfil := PackedVector2Array()        # altura y z del camino cada 10 cm
@@ -51,8 +55,15 @@ func _ready() -> void:
 	mandos = Mandos.new(); mandos.salto.connect(m.pulsa_salto); var capa := CanvasLayer.new(); capa.add_child(mandos); add_child(capa)
 	hace_polvo()
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility": ajusta_web()
-	var movil := OS.has_feature("web_android") or OS.has_feature("web_ios")
-	if movil: nivel = 1; calidad()
+	if OS.has_feature("web") or "--como-web" in OS.get_cmdline_user_args():
+		$Ambiente/Sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; $Ambiente/Sol.directional_shadow_split_1 = 0.45
+		for n in $Escenario.get_children() + $Vegetacion.get_children(): if n.name.begins_with("Fondo") or n.name.begins_with("Terreno"): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		densidad = [0.62, 0.52, 0.44, 0.37, 0.30]
+		for n in $Vegetacion/Hierba.get_children():
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if n.name.begins_with("mata_a"): var mm: MultiMesh = n.multimesh; mm.mesh = mata_fina if n.name.get_slice("_", 3).to_int() < 0 else mata_ligera
+		if OS.has_feature("web_android") or OS.has_feature("web_ios"): nivel = 1
+		calidad()
 	for p in [heroe, bicho]:
 		var ap: AnimationPlayer = p.find_children("*", "AnimationPlayer", true, false)[0]; bases[p] = ap
 		for a in ["Idle", "Walk", "Run", "Fall"]: if ap.has_animation(a): ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
@@ -72,21 +83,26 @@ func ajusta_web() -> void:
 	materiales_web()
 	camara.attributes = null; $Ambiente/Sol.light_energy = 0.66
 
-var nivel := 0; var reloj := -3.0; var lentos := 0
+var nivel := 0; var reloj := -3.0; var lentos := 0; var holgados := 0; var techo := 0; var subio := -99.0
 func calidad() -> void:
-	# 0 completa … 4 mínima. Solo baja: así no parpadea entre niveles.
-	get_viewport().scaling_3d_scale = [1.0, 0.85, 0.72, 0.6, 0.5][nivel]
-	for n in $Vegetacion/Hierba.get_children(): n.multimesh.visible_instance_count = int(n.multimesh.instance_count * [1.0, 0.7, 0.55, 0.45, 0.35][nivel])
-	$Ambiente/Sol.directional_shadow_max_distance = [75.0, 60.0, 45.0, 40.0, 34.0][nivel]
-	if nivel > 1: $Ambiente/Sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; get_viewport().msaa_3d = Viewport.MSAA_DISABLED if nivel > 3 else Viewport.MSAA_2X
-	if nivel > 2: $Ambiente/Entorno.environment.glow_enabled = false
+	# 0 completa … 4 mínima
+	get_viewport().scaling_3d_scale = [1.0, 0.9, 0.8, 0.68, 0.55][nivel]
+	for n in $Vegetacion/Hierba.get_children(): n.multimesh.visible_instance_count = int(n.multimesh.instance_count * densidad[nivel])
+	$Ambiente/Sol.directional_shadow_max_distance = [46.0, 42.0, 38.0, 34.0, 30.0][nivel]
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if nivel > 3 else Viewport.MSAA_2X
+	$Ambiente/Entorno.environment.glow_enabled = nivel < 4
 
 func vigila() -> void:
+	# Baja si no llega a 52 imágenes por segundo; prueba a subir si va sobrado y, si no aguanta, no insiste.
 	var ya := Time.get_ticks_msec() / 1000.0
-	if reloj < 0.0: reloj = ya + 3.0   # deja pasar la compilación de los shaders
-	if ya - reloj < 1.0 or nivel >= 4: return
-	reloj = ya; lentos = lentos + 1 if Engine.get_frames_per_second() < 42 else 0
-	if lentos >= 2: lentos = 0; reloj = ya + 1.0; nivel += 1; calidad(); print("calidad ", nivel)
+	if reloj < 0.0: reloj = ya + 3.0   # deja pasar la compilación de los sombreadores
+	if ya - reloj < 1.0: return
+	reloj = ya; var f := Engine.get_frames_per_second(); lentos = lentos + 1 if f < 52 else 0; holgados = holgados + 1 if f >= 58 else 0
+	if lentos >= 2 and nivel < 4:
+		if ya - subio < 8.0: techo = nivel + 1
+		cambia(nivel + 1, ya)
+	elif holgados >= 5 and nivel > techo: subio = ya; cambia(nivel - 1, ya)
+func cambia(n: int, ya: float) -> void: nivel = n; lentos = 0; holgados = 0; reloj = ya + 1.0; calidad(); print("calidad ", n)
 
 func materiales_web() -> void:
 	($Objetos/Gema/Gema.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("brillo", 0.62)
@@ -143,8 +159,7 @@ func _process(dt: float) -> void:
 	if ex < 2.05: ed = 1.0
 	bicho.position = en_carril(ex); bicho.rotation.y = lerp_angle(bicho.rotation.y, ed * 0.72, 1.0 - exp(-dt * 4.0))
 	s = $Personajes/SombraMariquin; s.position = bicho.position + Vector3(0, 0.035, 0); inclina(s)
-	for m in ["Cerca", "Alta", "Lejos"]:
-		var sm: ShaderMaterial = get_node("Vegetacion/Hierba/" + m).multimesh.mesh.surface_get_material(0); sm.set_shader_parameter("pisada", p); sm.set_shader_parameter("pisada2", bicho.position)
+	mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", bicho.position)
 	flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
 	seg.sigue(dt, v.x, v.y, p.z, m.vx, m.suelo, M.CORRER)
 	var o := en_perfil(INICIO); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * 0.62 + minf(seg.y - o.y, 0.0)

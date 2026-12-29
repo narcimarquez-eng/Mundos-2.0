@@ -25,7 +25,7 @@ func pbr(color: Color, rug: float, metal := 0.0, tx := "", nor := "") -> Standar
 	return m
 
 func prepara_materiales() -> void:
-	var roca := {"roca": tex("roca.jpg"), "roca_n": tex("roca_n.jpg"), "musgo": tex("musgo.jpg")}
+	var roca := {"roca": tex("roca.jpg"), "roca_n": tex("roca_n.jpg"), "musgo": tex("musgo.jpg"), "prado_tx": tex("prado.png"), "vetas": tex("vetas.png")}
 	var con := func(extra: Dictionary) -> Dictionary: var d := roca.duplicate(); d.merge(extra, true); return d
 	var pie: Array = leer("cascada.json")["pie"]
 	var lad := pbr(Color(0.88, 0.70, 0.62), 0.82, 0.0, "ladrillo.jpg")
@@ -33,14 +33,13 @@ func prepara_materiales() -> void:
 	var oro := pbr(Color(1.0, 0.60, 0.10), 0.26, 0.72); oro.emission_enabled = true; oro.emission = Color(1.0, 0.45, 0.03); oro.emission_energy_multiplier = 0.22
 	var astro := pbr(Color(1.0, 0.80, 0.22), 0.3, 0.15); astro.emission_enabled = true; astro.emission = Color(1.0, 0.66, 0.10); astro.emission_energy_multiplier = 0.45
 	var ambar := pbr(Color(0.86, 0.34, 0.10), 0.5); ambar.emission_enabled = true; ambar.emission = Color(1.0, 0.5, 0.08); ambar.emission_energy_multiplier = 0.10
-	var h_n := {"mascara": tex("mascara.png")}
 	materiales = {
-		"terreno": sh("terreno", {"mascara": tex("mascara.png"), "cesped": tex("cesped.jpg"), "camino": tex("camino.jpg"), "camino_n": tex("camino_n.jpg"), "roca": tex("roca.jpg")}),
+		"terreno": sh("terreno", {"mascara": tex("mascara.png"), "cesped": tex("cesped.jpg"), "camino": tex("camino.jpg"), "camino_n": tex("camino_n.jpg"), "roca": tex("roca.jpg"), "prado_tx": tex("prado.png"), "vetas": tex("vetas.png")}),
 		"acantilado": sh("roca", con.call({"escala": 0.17, "verde": 0.62, "mojado": Vector3(pie[0], pie[1], pie[2]), "tinte": Color(1.12, 1.04, 0.95)})),
 		"roca": sh("roca", con.call({"escala": 0.42, "verde": 0.80, "tinte": Color(1.08, 1.04, 1.0)})),
 		"isla": sh("roca", con.call({"escala": 0.48, "verde": 0.92, "ao_fuerza": 0.75, "tinte": Color(1.18, 1.05, 0.92)})),
 		"cesped": sh("cesped_isla", {"musgo": tex("musgo.jpg")}),
-		"hierba": sh("hierba", h_n), "hierba_isla": sh("hierba", {"mascara": tex("mascara.png"), "isla": 1.0}),
+		"hierba": sh("hierba"),
 		"ladrillo": lad, "mortero": pbr(Color(0.80, 0.70, 0.58), 0.95), "oro": oro, "ambar": ambar, "estrella": astro,
 		"madera": pbr(Color(1.05, 0.98, 0.9), 0.8, 0.0, "madera.jpg"), "piedra": pbr(Color(1.25, 1.18, 1.06), 0.9, 0.0, "roca.jpg"),
 		"tela": sh("tela", {"tela": tex("tela.jpg")}),
@@ -102,6 +101,66 @@ func siembra(n: String) -> Array:
 		var b := Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4]); r.append([Transform3D(b, Vector3(a[i], a[i + 1], a[i + 2])), Color(a[i + 5], 0, 0, 0)])
 	return r
 
+var im_prado: Image; var im_masc: Image
+func color_prado(p: Vector3, contacto := true) -> Color:
+	# el mismo color que pinta el suelo ahí, para que hierba y suelo se fundan
+	if not im_prado: im_prado = tex("prado.png").get_image(); im_masc = tex("mascara.png").get_image(); im_prado.decompress(); im_masc.decompress()
+	var u := clampf((p.x + 46.0) / 92.0, 0, 1); var v := clampf((p.z + 42.0) / 54.0, 0, 1)
+	var c := im_prado.get_pixel(int(u * (im_prado.get_width() - 1)), int(v * (im_prado.get_height() - 1)))
+	var s := lerpf(0.55, 1.0, im_masc.get_pixel(int(u * (im_masc.get_width() - 1)), int(v * (im_masc.get_height() - 1))).b) if contacto else 1.0
+	return Color(pow(c.r, 2.2) * s, pow(c.g, 2.2) * s, pow(c.b, 2.2) * s)
+
+func tinta(filas: Array, contacto := true) -> Array:
+	for f in filas: var c := color_prado(f[0].origin, contacto); f[1] = Color(f[1].r, c.r, c.g, c.b)
+	return filas
+
+func parcelas(hb: Dictionary, n: String, filas: Array, padre: Node, lado: float) -> void:
+	# en trozos, para que la gráfica se salte los que no se ven; lejos de la cámara, matas más simples
+	if n.begins_with("mata"): tinta(filas)
+	var celdas := {}
+	for f in filas:
+		var k := Vector2i(floori(f[0].origin.x / lado), floori(f[0].origin.z / lado))
+		if not celdas.has(k): celdas[k] = []
+		celdas[k].append(f)
+	var rb := RandomNumberGenerator.new(); rb.seed = 29
+	for k in celdas:
+		var c: Array = celdas[k]   # barajadas: al bajar la calidad se quitan salteadas, no por zonas
+		for i in range(c.size() - 1, 0, -1): var j := rb.randi_range(0, i); var tmp = c[i]; c[i] = c[j]; c[j] = tmp
+		var me: Mesh = hb["mata_media" if n == "mata_a" and k.y * lado < -0.1 else n]
+		var g := multi(me, celdas[k], padre, "%s_%d_%d" % [n, k.x, k.y], n == "mata_b" and k.y >= 0); g.extra_cull_margin = 0.6
+
+func agrupa(padre: Node, lado: float) -> void:
+	# une el decorado fijo por material y zona: muchas menos órdenes de dibujo
+	var montones := {}
+	for m in padre.find_children("*", "MeshInstance3D", true, false):
+		var gt: Transform3D = m.transform; var q: Node = m.get_parent()
+		while q != raiz: gt = q.transform * gt; q = q.get_parent()
+		var c: Vector3 = gt * m.mesh.get_aabb().get_center(); var fondo := c.z < -21.0; var l := lado * (3.0 if fondo else 1.0)
+		for i in m.mesh.get_surface_count():
+			var mt: Material = m.mesh.surface_get_material(i); var k := [mt.get_instance_id(), floori(c.x / l), fondo, m.cast_shadow]
+			if not montones.has(k): montones[k] = [mt, []]
+			montones[k][1].append([m.mesh, i, gt])
+		m.get_parent().remove_child(m); m.queue_free()
+	for k in montones:
+		var st := SurfaceTool.new(); for e in montones[k][1]: st.append_from(e[0], e[1], e[2])
+		var o := MeshInstance3D.new(); o.mesh = st.commit(); o.mesh.surface_set_material(0, montones[k][0]); o.cast_shadow = k[3]; pon(o, padre, "Fondo" if k[2] else "Grupo")
+
+func trocea(me: Mesh, lado: float, padre: Node, nombre: String) -> void:
+	# parte una malla grande en losetas
+	var a := me.surface_get_arrays(0); var v: PackedVector3Array = a[0]; var ix: PackedInt32Array = a[12]; var losas := {}
+	for t in range(0, ix.size(), 3):
+		var c := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0; var k := Vector2i(floori(c.x / lado), floori(c.z / lado))
+		if not losas.has(k): losas[k] = []
+		losas[k].append(t)
+	for k in losas:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ya := {}; var n := 0
+		for t in losas[k]:
+			for j in 3:
+				var i := ix[t + j]
+				if not ya.has(i): ya[i] = n; n += 1; st.set_normal(a[1][i]); st.set_color(a[3][i]); st.add_vertex(v[i])
+				st.add_index(ya[i])
+		var o := MeshInstance3D.new(); o.mesh = st.commit(); o.mesh.surface_set_material(0, me.surface_get_material(0)); pon(o, padre, "Fondo" + nombre if (k.y + 1) * lado < -20.0 else nombre)
+
 func halo(padre: Node, pos: Vector3, tam: float, color: Color, fuerza: float) -> void:
 	var q := QuadMesh.new(); q.size = Vector2(tam, tam); q.material = sh("halo", {"color": color, "fuerza": fuerza}, 2); pieza(q, padre, "Halo", pos, 0, 1, false)
 
@@ -136,7 +195,6 @@ func ambiente() -> void:
 
 func mundo() -> void:
 	var g := grupo("Escenario"); var t := mallas("terreno")
-	pieza(viste(t["terreno"]), g, "Terreno"); pieza(viste(t["acantilado"], {"roca": "acantilado"}), g, "Acantilado")
 	var mo := mallas("montes"); var k := 0
 	for n in ["monte0", "monte1"]:
 		var m: Mesh = mo[n]; m.surface_set_material(0, sh("monte", [{"bajo": Color(0.20, 0.36, 0.22), "alto": Color(0.50, 0.52, 0.56), "cota": 30.0}, {"bajo": Color(0.30, 0.42, 0.42), "alto": Color(0.78, 0.82, 0.90), "cota": 46.0}][k])); pieza(m, g, "Monte%d" % k, Vector3.ZERO, 0, 1, false); k += 1
@@ -145,6 +203,7 @@ func mundo() -> void:
 	for s in valle.sitios.roca: pieza(r["roca%d" % (int(s[5]) % 8)], gr, "Roca", Vector3(s[0], s[1] - 0.09 * s[4], s[2]), s[3], s[4])
 	var il := viste(mallas("isla_lejos")["isla_lejos"], {"roca": "isla"})
 	for s in [[-3.4, 13.2, -47.0, 0.4, 1.7]]: pieza(il, g, "IslaLejana", Vector3(s[0], s[1], s[2]), s[3], s[4])
+	agrupa(g, 16.0); trocea(viste(t["terreno"]), 13.0, g, "Terreno"); trocea(viste(t["acantilado"], {"roca": "acantilado"}), 26.0, g, "Acantilado")
 
 func vegetacion() -> void:
 	var g := grupo("Vegetacion"); var a := mallas("arboles"); for n in a: if not n.ends_with("#t"): viste(a[n])
@@ -164,23 +223,25 @@ func vegetacion() -> void:
 			var mi := pieza(m, g, "Pinsapo"); mi.transform = tr
 	var hb := mallas("hierba"); for n in hb: if not n.ends_with("#t"): viste(hb[n])
 	var cesped: Node3D = pon(Node3D.new(), g, "Hierba")
-	multi(hb["mata_a"], siembra("mata_a"), cesped, "Cerca", false); multi(hb["mata_b"], siembra("mata_b"), cesped, "Alta"); multi(hb["mata_lejos"], siembra("mata_lejos"), cesped, "Lejos", false)
-	for f in ["margarita", "amapola", "campanilla"]: multi(hb[f], siembra(f), cesped, f.capitalize())
+	raiz.mat_hierba = materiales["hierba"]; raiz.mata_ligera = hb["mata_media"]; raiz.mata_fina = hb["mata_fina"]
+	for n in ["mata_a", "mata_b", "mata_lejos", "margarita", "amapola", "campanilla"]:
+		var lado: float = {"mata_a": 7.0, "mata_b": 12.0}.get(n, 24.0)
+		parcelas(hb, n, siembra(n) + siembra(n + "_izq"), cesped, lado)
 	# césped sobre la isla de la gema
-	var ma: Mesh = hb["mata_a"].duplicate(); ma.surface_set_material(0, materiales["hierba_isla"]); var fi := []
+	var ma: Mesh = hb["mata_a"].duplicate(); var fi := []
 	for i in 620:
 		var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .97; var b := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
 		fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.42, .72)), Vector3(cos(an) * rr * b * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * b * 1.15) + ISLA), Color(rn.randf(), 0, 0, 0)])
-	multi(ma, fi, cesped, "Isla", false)
+	multi(ma, tinta(fi, false), cesped, "Isla", false)
 	for w0 in [[-15.0, 3.55, .74], [-18.2, 4.75, .74]]:
 		var z: Vector3 = raiz.en_carril(w0[0]); ISLAS.append([Vector3(w0[0], z.y + w0[1], z.z), w0[2]])
 	fi = []
+	var rp := RandomNumberGenerator.new(); rp.seed = 17   # aparte, para no mover lo que va detrás
 	for b in ISLAS:
 		for i in 340:
-			var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .97; var w := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
-			fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.36, .6)), Vector3(cos(an) * rr * w * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * w * 1.15).rotated(Vector3.UP, b[0].x) * b[1] + b[0]), Color(rn.randf(), 0, 0, 0)])
-	multi(ma, fi, cesped, "IslasPaso", false)
-	for n in ["mata_a", "mata_b", "mata_lejos", "margarita", "amapola", "campanilla"]: multi(hb[n], siembra(n + "_izq"), cesped, "Izq" + n.to_pascal_case(), n == "mata_b")
+			var an := rp.randf() * TAU; var rr := sqrt(rp.randf()) * .97; var w := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
+			fi.append([Transform3D(Basis(Vector3.UP, rp.randf() * TAU).scaled(Vector3.ONE * rp.randf_range(.36, .6)), Vector3(cos(an) * rr * w * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * w * 1.15).rotated(Vector3.UP, b[0].x) * b[1] + b[0]), Color(rp.randf(), 0, 0, 0)])
+	multi(ma, tinta(fi, false), cesped, "IslasPaso", false)
 	# matas, hiedra y pinsapos en la cornisa del acantilado
 	var co: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/cornisa.json"))
 	for c in co:
@@ -189,6 +250,7 @@ func vegetacion() -> void:
 		if az < .55: pieza(a["mata_roble"], g, "MataCornisa", v + Vector3(0, -.25, -.6), rn.randf() * 6., rn.randf_range(1.1, 2.0))
 		if az > .4 and az < .8: pieza(a["hiedra"], g, "Hiedra", v + Vector3(0, .15, .25), rn.randf_range(-.3, .3), rn.randf_range(.9, 1.5))
 		if az > .8 and absf(c[0] - 7.5) > 5: pieza(a["fresno"], g, "FresnoCornisa", v + Vector3(0, -.3, -2.6), rn.randf() * 6., rn.randf_range(.55, .8))
+	agrupa(g, 16.0)
 
 const ISLA := Vector3(6.55, 3.3, -1.0)
 var ISLAS := []

@@ -59,9 +59,22 @@ siembra('s_amapola', 4.0, -16, 16, -12, 8, 1.25, lambda a, b: ruido(a, b, .75, 2
 siembra('s_campanilla', 5.0, -16, 16, -11, 8, 1.2, lambda a, b: ruido(a, b, .85, 6.2) > .95, (.85, 1.3))
 # tramo de la izquierda: rellena lo que la cámara no alcanzaba antes
 rng = np.random.default_rng(23); xa_ya = {'mata_a': 17, 'mata_b': 17, 'mata_lejos': 30, 'margarita': 16, 'amapola': 16, 'campanilla': 16}
-siembra('s_mata_a_izq', 80, -31, -2, -4.0, 12, 1.02, None, (.62, 1.02), True)
-siembra('s_mata_b_izq', 20, -31, -2, -5.0, 12, 1.35, lambda a, b: ruido(a, b, .8, 1) > .15, (.7, 1.15), True)
-siembra('s_mata_lejos_izq', 15, -44, -17, -20, -4.0, 1.05, None, (.75, 1.25), True)
+siembra('s_mata_a_izq', 80, -31, -2, -6.5, 12, 1.02, None, (.62, 1.02), True)
+siembra('s_mata_b_izq', 20, -31, -2, -7.5, 12, 1.35, lambda a, b: ruido(a, b, .8, 1) > .15, (.7, 1.15), True)
+siembra('s_mata_lejos_izq', 17, -46, -17, -34, -6.0, 1.05, None, (.75, 1.25), True)
 siembra('s_margarita_izq', 5.5, -30, -2, -7, 11, 1.15, lambda a, b: ruido(a, b, .9, 4) > .75, (.8, 1.2), True)
 siembra('s_amapola_izq', 4.0, -30, -2, -8, 11, 1.25, lambda a, b: ruido(a, b, .75, 2) > .95, (.85, 1.3), True)
 siembra('s_campanilla_izq', 5.0, -30, -2, -8, 11, 1.2, lambda a, b: ruido(a, b, .85, 6.2) > .95, (.85, 1.3), True)
+# color del prado y vetas de la roca, horneados: en el móvil calcularlos en cada píxel sale caro
+def _az(px, py):
+    f = np.float32; a = (px.astype(f)*f(.1031)); b = (py.astype(f)*f(.1030)); a -= np.floor(a); b -= np.floor(b)
+    d = a*(b+f(33.33))+b*(a+f(33.33)); a = a+d; b = b+d; r = (a+b)*a; return r-np.floor(r)
+def _ruido(x, y, per=None):
+    i, j = np.floor(x), np.floor(y); u, v = x-i, y-j; u, v = u*u*(3-2*u), v*v*(3-2*v); m = (lambda q: q % per) if per else (lambda q: q)
+    a, b, c, d = _az(m(i), m(j)), _az(m(i+1), m(j)), _az(m(i), m(j+1)), _az(m(i+1), m(j+1)); return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
+def _nube(x, y): return _ruido(x, y)*.55+_ruido(x*2.1+7.3, y*2.1+7.3)*.3+_ruido(x*4.3+3.1, y*4.3+3.1)*.15
+x, z = np.meshgrid(np.linspace(X0, X1, 1024), np.linspace(Z0, Z1, 601)); mz = lambda a, b, t: np.array(a)*(1-t[..., None])+np.array(b)*t[..., None]
+c = mz((.040, .190, .042), (.135, .355, .050), ss(.25, .75, _nube(x*.16, z*.16))); t = (ss(.55, .95, _ruido(x*.55+11, z*.55+11))*.45)[..., None]; c = c*(1-t)+np.array((.24, .40, .060))*t
+Image.fromarray((np.clip(c, 0, 1)**(1/2.2)*255+.5).astype('uint8')).save(PROY+'/texturas/prado.png')
+x, z = np.meshgrid(np.arange(512)/16, np.arange(512)/16); n = _ruido(x, z, 32)*.55+_ruido(x*2, z*2, 64)*.3+_ruido(x*4, z*4, 128)*.15
+Image.fromarray((n*255+.5).astype('uint8')).save(PROY+'/texturas/vetas.png')

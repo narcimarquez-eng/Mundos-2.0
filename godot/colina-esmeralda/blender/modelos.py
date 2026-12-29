@@ -276,7 +276,7 @@ if toca('hierba'):
                 if s: 
                     p = b0+2*(s-1); F += [(p, p+1, p+3, p+2)] if s < seg else [(p, p+1, p+2)]
         return malla(n, V, F, uv=UV, nor=N, m='hierba')
-    ms = [mata('mata_a', 9, .42, .036, .13, 3, 1), mata('mata_b', 7, .60, .034, .10, 3, 2), mata('mata_lejos', 6, .50, .085, .20, 1, 3)]
+    ms = [mata('mata_a', 9, .42, .036, .13, 3, 1), mata('mata_b', 7, .60, .034, .10, 3, 2), mata('mata_lejos', 6, .50, .085, .20, 1, 3), mata('mata_media', 7, .44, .046, .15, 2, 4), mata('mata_fina', 7, .44, .056, .15, 1, 5)]
     def flor(n, pet, rp, ap, m, cen=.035, alto=.34, copa=.0):
         V, F, UV = [], [], []
         for s in range(4):
