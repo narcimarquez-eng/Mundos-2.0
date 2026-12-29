@@ -2,13 +2,16 @@
 import numpy as np
 from scipy.interpolate import splprep, splev
 from scipy.spatial import cKDTree
-X0, X1, Z0, Z1 = -46., 46., -42., 12.
+X0, X1, Z0, Z1 = -46., 78., -42., 12.   # si cambia, también en comun.gdshaderinc y montaje.gd
 FX = 7.5                     # x de la cascada
 POZA = (6.4, -27.6, 9.0)     # centro y radio
 NIVEL = .10                 # altura del agua
 def ss(a, b, x): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 _c = np.array([(-30, 9), (-20, 6.4), (-13, 4.7), (-8, 3.2), (-3.8, 1.5), (0, .3), (4, -.65), (8.2, -2.2), (10.4, -5.4), (8.2, -8.9), (3.0, -10.8), (-1.4, -13.0), (-.9, -16.4), (2.2, -18.6)], float)
-_t, _ = splprep(_c.T, s=0, k=3); CAMINO = np.array(splev(np.linspace(0, 1, 1600), _t)).T; _k = cKDTree(CAMINO)
+_t, _ = splprep(_c.T, s=0, k=3); CAMINO = np.array(splev(np.linspace(0, 1, 1600), _t)).T; 
+_a = [CAMINO[np.argmin(abs(CAMINO[:900, 0]-q))] for q in (2., 3.5, 5., 6.2)]   # el ramal de juego sale del camino y sigue a la derecha
+_t3, _ = splprep(np.array([*_a, (9.5, -1.3), (13, -.5), (18.4, .3), (24, .1), (30, -.7), (36, -.6), (42, .2), (48, .1), (56, -2.5), (68, -8), (78, -13)], float).T, s=0, k=3)
+RAMAL = np.array(splev(np.linspace(0, 1, 2600), _t3)).T; _k = cKDTree(np.r_[CAMINO, RAMAL])
 _r = np.array([(4, -26), (-4, -23.0), (-11, -20.2), (-19, -20.5), (-30, -18), (-46, -16)], float)
 _t2, _ = splprep(_r.T, s=0, k=3); RIO = np.array(splev(np.linspace(0, 1, 600), _t2)).T; _kr = cKDTree(RIO)
 def _d(k, x, z): d, i = k.query(np.c_[np.ravel(x), np.ravel(z)]); return d.reshape(np.shape(x)), i.reshape(np.shape(x))
@@ -25,7 +28,7 @@ def altura(x, z):
     global _hc
     if _hc is None:
         from scipy.ndimage import gaussian_filter1d
-        _hc = gaussian_filter1d(base(CAMINO[:, 0], CAMINO[:, 1]), 45, mode='nearest')
+        _hc = np.r_[gaussian_filter1d(base(CAMINO[:, 0], CAMINO[:, 1]), 45, mode='nearest'), gaussian_filter1d(base(RAMAL[:, 0], RAMAL[:, 1]), 50, mode='nearest')]
     d, i = _d(_k, x, z); h = base(x, z); m = ss(2.6, .9, d); h = h*(1-m)+(_hc[i]-.07*ss(1.15, .7, d))*m
     dr, _ = _d(_kr, x, z); dp = np.hypot((x-POZA[0]), (z-POZA[1])*1.15)-POZA[2]
     ag = np.minimum(dr-1.5, dp); f = ss(2.2, -1.4, ag); h = h*(1-f)+(NIVEL-.9)*f
@@ -37,3 +40,7 @@ def dist_camino(x, z): return _d(_k, x, z)[0]
 def dist_agua(x, z): return np.minimum(_d(_kr, x, z)[0]-1.5, np.hypot(x-POZA[0], (z-POZA[1])*1.15)-POZA[2])
 def plano_pared(u): return -39.5+5.5*ss(14, 48, np.abs(u-4))**1.2*2.2+1.3*np.sin(u*.21)-2.2*np.exp(-((u-FX)/5.)**2)
 def alto_pared(u): return 7.6+5.0*ss(-6, 6, u)+4.5*ss(12, 26, u)+6.0*ss(-16, -34, u)+1.1*np.sin(u*.27)+.8*np.sin(u*.61+1)
+def z_juego(x):
+    """z del camino por el que se juega: el de siempre hasta x=5 y luego el ramal."""
+    c = CAMINO[(CAMINO[:, 0] < 5) & (np.arange(len(CAMINO)) < 900)]; r = RAMAL[RAMAL[:, 0] >= 5]; q = np.r_[c, r]; return np.interp(x, q[:, 0], q[:, 1])
+def y_juego(x): x = np.atleast_1d(np.asarray(x, float)); return altura(x, z_juego(x))

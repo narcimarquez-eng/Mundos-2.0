@@ -34,6 +34,7 @@ func prepara_materiales() -> void:
 	var astro := pbr(Color(1.0, 0.80, 0.22), 0.3, 0.15); astro.emission_enabled = true; astro.emission = Color(1.0, 0.66, 0.10); astro.emission_energy_multiplier = 0.45
 	var ambar := pbr(Color(0.86, 0.34, 0.10), 0.5); ambar.emission_enabled = true; ambar.emission = Color(1.0, 0.5, 0.08); ambar.emission_energy_multiplier = 0.10
 	var luz := pbr(Color(1.0, 0.92, 0.40), 0.4); luz.emission_enabled = true; luz.emission = Color(1.0, 0.75, 0.15); luz.emission_energy_multiplier = 0.5
+	var coral := pbr(Color(1.0, 0.36, 0.16), 0.4); coral.emission_enabled = true; coral.emission = Color(1.0, 0.25, 0.05); coral.emission_energy_multiplier = 0.35; coral.cull_mode = BaseMaterial3D.CULL_DISABLED
 	materiales = {
 		"terreno": sh("terreno", {"mascara": tex("mascara.png"), "cesped": tex("cesped.jpg"), "camino": tex("camino.jpg"), "camino_n": tex("camino_n.jpg"), "roca": tex("roca.jpg"), "prado_tx": tex("prado.png"), "vetas": tex("vetas.png")}),
 		"acantilado": sh("roca", con.call({"escala": 0.17, "verde": 0.62, "mojado": Vector3(pie[0], pie[1], pie[2]), "tinte": Color(1.12, 1.04, 0.95)})),
@@ -50,7 +51,7 @@ func prepara_materiales() -> void:
 		"petalo_blanco": sh("flor", {"color": Color(1.0, 0.98, 0.94), "fondo": Color(0.95, 0.88, 0.6)}), "petalo_rosa": sh("flor", {"color": Color(0.96, 0.38, 0.52), "fondo": Color(0.7, 0.1, 0.25)}),
 		"petalo_lila": sh("flor", {"color": Color(0.62, 0.50, 0.96), "fondo": Color(0.95, 0.9, 1.0)}), "tallo": sh("flor", {"color": Color(0.25, 0.48, 0.12), "fondo": Color(0.25, 0.48, 0.12)}),
 		"rabo": sh("brote", {"claro": Color(0.42, 0.66, 0.14), "hondo": Color(0.10, 0.30, 0.06)}), "verde": sh("brote", {"claro": Color(0.42, 0.66, 0.14), "hondo": Color(0.10, 0.30, 0.06)}), "hoja": sh("brote", {"claro": Color(0.40, 0.74, 0.16), "hondo": Color(0.08, 0.36, 0.08)}), "nervio": sh("brote", {"claro": Color(0.78, 0.92, 0.42), "hondo": Color(0.45, 0.66, 0.2)}),
-		"sombrero_salto": pbr(Color(0.30, 0.16, 0.86), 0.28), "motas_salto": luz,
+		"turbo": coral, "sombrero_salto": pbr(Color(0.30, 0.16, 0.86), 0.28), "motas_salto": luz,
 		"centro": pbr(Color(0.98, 0.76, 0.16), 0.7), "corteza": sh("corteza", {"corteza": tex("corteza.jpg"), "corteza_n": tex("corteza_n.jpg")}),
 		"flor": sh("follaje", {"hoja": tex("flor_cerezo.png"), "claro": Color(1.0, 0.95, 0.97), "hondo": Color(0.80, 0.50, 0.66)}),
 		"roble": sh("follaje", {"hoja": tex("hoja_roble.png"), "claro": Color(0.80, 0.90, 0.72), "hondo": Color(0.30, 0.46, 0.42)}),
@@ -94,7 +95,10 @@ func grupo(nombre: String) -> Node3D: return pon(Node3D.new(), raiz, nombre)
 func multi(me: Mesh, filas: Array, padre: Node, nombre: String, sombra := true) -> MultiMeshInstance3D:
 	# filas: [Transform3D, Color]
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = me; mm.instance_count = filas.size()
-	for i in filas.size(): mm.set_instance_transform(i, filas[i][0]); mm.set_instance_custom_data(i, filas[i][1])
+	for i in filas.size():   # redondeado a potencias de 2 (1 mm): no se nota y el archivo comprime mucho mejor
+		var tr: Transform3D = filas[i][0]; var s := Vector3.ONE / 512.0; var c: Color = filas[i][1]
+		mm.set_instance_transform(i, Transform3D(tr.basis.x.snapped(s), tr.basis.y.snapped(s), tr.basis.z.snapped(s), tr.origin.snapped(s * 0.5)))
+		mm.set_instance_custom_data(i, Color(snappedf(c.r, 1.0 / 256), snappedf(c.g, 1.0 / 2048), snappedf(c.b, 1.0 / 2048), snappedf(c.a, 1.0 / 2048)))
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm
 	if not sombra: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pon(n, padre, nombre); return n
@@ -109,7 +113,7 @@ var im_prado: Image; var im_masc: Image
 func color_prado(p: Vector3, contacto := true) -> Color:
 	# el mismo color que pinta el suelo ahí, para que hierba y suelo se fundan
 	if not im_prado: im_prado = tex("prado.png").get_image(); im_masc = tex("mascara.png").get_image(); im_prado.decompress(); im_masc.decompress()
-	var u := clampf((p.x + 46.0) / 92.0, 0, 1); var v := clampf((p.z + 42.0) / 54.0, 0, 1)
+	var u := clampf((p.x + 46.0) / 124.0, 0, 1); var v := clampf((p.z + 42.0) / 54.0, 0, 1)
 	var c := im_prado.get_pixel(int(u * (im_prado.get_width() - 1)), int(v * (im_prado.get_height() - 1)))
 	var s := lerpf(0.55, 1.0, im_masc.get_pixel(int(u * (im_masc.get_width() - 1)), int(v * (im_masc.get_height() - 1))).b) if contacto else 1.0
 	return Color(pow(c.r, 2.2) * s, pow(c.g, 2.2) * s, pow(c.b, 2.2) * s)
@@ -147,7 +151,7 @@ func agrupa(padre: Node, lado: float) -> void:
 		m.get_parent().remove_child(m); m.queue_free()
 	for k in montones:
 		var st := SurfaceTool.new(); for e in montones[k][1]: st.append_from(e[0], e[1], e[2])
-		var o := MeshInstance3D.new(); o.mesh = st.commit(); o.mesh.surface_set_material(0, montones[k][0]); o.cast_shadow = k[3]; pon(o, padre, "Fondo" if k[2] else "Grupo")
+		var o := MeshInstance3D.new(); o.mesh = st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); o.mesh.surface_set_material(0, montones[k][0]); o.cast_shadow = k[3]; pon(o, padre, "Fondo" if k[2] else "Grupo")
 
 func trocea(me: Mesh, lado: float, padre: Node, nombre: String) -> void:
 	# parte una malla grande en losetas
@@ -163,7 +167,7 @@ func trocea(me: Mesh, lado: float, padre: Node, nombre: String) -> void:
 				var i := ix[t + j]
 				if not ya.has(i): ya[i] = n; n += 1; st.set_normal(a[1][i]); st.set_color(a[3][i]); st.add_vertex(v[i])
 				st.add_index(ya[i])
-		var o := MeshInstance3D.new(); o.mesh = st.commit(); o.mesh.surface_set_material(0, me.surface_get_material(0)); pon(o, padre, "Fondo" + nombre if (k.y + 1) * lado < -20.0 else nombre)
+		var o := MeshInstance3D.new(); o.mesh = st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); o.mesh.surface_set_material(0, me.surface_get_material(0)); pon(o, padre, "Fondo" + nombre if (k.y + 1) * lado < -20.0 else nombre)
 
 func halo(padre: Node, pos: Vector3, tam: float, color: Color, fuerza: float) -> void:
 	var q := QuadMesh.new(); q.size = Vector2(tam, tam); q.material = sh("halo", {"color": color, "fuerza": fuerza}, 2); pieza(q, padre, "Halo", pos, 0, 1, false)
@@ -175,7 +179,7 @@ func _init() -> void:
 	raiz.alturas = h; raiz.nx = valle.nx; raiz.origen = Vector2(valle.x0, valle.z0); raiz.paso = valle.paso
 	var c := PackedVector2Array(); for p in valle.carril: c.append(Vector2(p[0], p[1]))
 	raiz.carril = c
-	ambiente(); mundo(); vegetacion(); juego_(); plataformas(); agua(); personajes()
+	ambiente(); mundo(); vegetacion(); juego_(); plataformas(); pistas(); agua(); personajes()
 	var ps := PackedScene.new(); ps.pack(raiz)
 	var e := ResourceSaver.save(ps, "res://escenas/colina.scn", ResourceSaver.FLAG_COMPRESS); print("escena: ", error_string(e))
 	raiz.free(); quit()
@@ -216,7 +220,7 @@ func vegetacion() -> void:
 	pieza(a["fresno"], g, "FresnoIsla", Vector3(-3.6, 13.3, -47.0), 1, .52); pieza(a["mata_flor"], g, "MataIsla", Vector3(-2.2, 13.35, -46.6), 1, 1.0)
 	var rn := RandomNumberGenerator.new(); rn.seed = 5
 	# pinsapos del repositorio en la ladera del fondo
-	var p := mallas("pinsapo"); var q := [[-13.5, -33.5, .55], [-17, -35.5, .72], [-21, -33, .62], [-25, -35, .8], [-30, -31, .75], [17, -33, .62], [20.5, -35, .8], [24.5, -32, .7], [29, -30, .8], [-34, -27, .8], [33, -26, .85], [-9.8, -35.5, .5]]
+	var p := mallas("pinsapo"); var q := [[-13.5, -33.5, .55], [-17, -35.5, .72], [-21, -33, .62], [-25, -35, .8], [-30, -31, .75], [17, -33, .62], [20.5, -35, .8], [24.5, -32, .7], [29, -30, .8], [-34, -27, .8], [33, -26, .85], [-9.8, -35.5, .5], [36, -31, .7], [40.5, -33, .8], [46, -30, .75], [52, -29, .8], [57.5, -26, .7], [63, -28, .85], [69, -24, .8]]
 	for n in ["tronco_medio", "copa_medio"]:
 		var m: Mesh = p[n]; var o: BaseMaterial3D = m.surface_get_material(0); var mt: Material
 		if n == "copa_medio": mt = sh("follaje", {"hoja": o.albedo_texture, "claro": Color(1.25, 1.35, 0.95), "hondo": Color(1.0, 1.15, 0.95), "corte": 0.35, "mece": 0.5})
@@ -230,7 +234,7 @@ func vegetacion() -> void:
 	raiz.mat_hierba = materiales["hierba"]; raiz.mata_ligera = hb["mata_media"]; raiz.mata_fina = hb["mata_fina"]
 	for n in ["mata_a", "mata_b", "mata_lejos", "margarita", "amapola", "campanilla"]:
 		var lado: float = {"mata_a": 7.0, "mata_b": 12.0}.get(n, 24.0)
-		parcelas(hb, n, siembra(n) + siembra(n + "_izq"), cesped, lado)
+		parcelas(hb, n, siembra(n) + siembra(n + "_izq") + siembra(n + "_der"), cesped, lado)
 	# césped sobre la isla de la gema
 	var ma: Mesh = hb["mata_a"].duplicate(); var fi := []; mallas_hierba = ma
 	for i in 620:
@@ -249,7 +253,7 @@ func vegetacion() -> void:
 	# matas, hiedra y pinsapos en la cornisa del acantilado
 	var co: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/cornisa.json"))
 	for c in co:
-		if absf(c[0] - 7.5) < 2.6 or absf(c[0]) > 34: continue
+		if absf(c[0] - 7.5) < 2.6 or c[0] < -34 or c[0] > 66: continue
 		var v := Vector3(c[0], c[1], c[2]); var az := rn.randf()
 		if az < .55: pieza(a["mata_roble"], g, "MataCornisa", v + Vector3(0, -.25, -.6), rn.randf() * 6., rn.randf_range(1.1, 2.0))
 		if az > .4 and az < .8: pieza(a["hiedra"], g, "Hiedra", v + Vector3(0, .15, .25), rn.randf_range(-.3, .3), rn.randf_range(.9, 1.5))
@@ -288,6 +292,14 @@ func juego_() -> void:
 	# más anillos, en el tramo de la izquierda: [x, altura sobre el camino]
 	for q in [[-18.3, .5], [-17.6, .5], [-16.3, 2.6], [-16.3, 3.5], [-16.3, 4.4], [-14.7, 4.05], [-13.7, 4.05], [-12.42, 1.65], [-11.4, 2.65], [-9.6, .55], [-8.9, .9], [-8.1, .9], [-7.4, .55], [-8.5, 6.6], [-5.55, 5.0], [-3.95, 4.9], [1.25, 5.65], [2.95, 6.75], [4.65, 7.65], [5.6, 6.6], [6.2, 5.4]]:
 		var p: Vector3 = raiz.en_carril(q[0]); p.y += q[1]; pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
+	# tramo de la derecha: sobre los toboganes, en los loops y en el vuelo de la rampa
+	var pi := leer("pistas.json"); var ar: Array[Vector2] = []
+	for n in [["tobogan", 4], ["olas", 7]]:
+		var d: Array = pi.pistas[n[0]]
+		for i in n[1]: var u: float = (i + .7) / (n[1] + .4); ar.append(Vector2(lerpf(d[0], d[1], u), d[2][int(u * (d[2].size() - 1))] + .75))
+	for r in pi.rulos: for i in 9: var a: float = TAU * (i + 1) / 10.0; ar.append(Vector2(r[0] + sin(a) * (r[2] - .85), r[1] + r[2] - .33 - cos(a) * (r[2] - .85)))
+	for q in [[26.8, 3.1], [27.7, 3.65], [28.6, 3.75], [29.5, 3.5]]: ar.append(Vector2(q[0], raiz.en_carril(q[0]).y + q[1]))
+	for q in ar: var p: Vector3 = raiz.en_carril(q.x); p.y = q.y; pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
 	pieza(viste(mallas("isla")["isla"], {"roca": "isla"}), g, "Isla", ISLA)
 	for b in ISLAS: pieza(g.get_node("Isla").mesh, g, "IslaPaso", b[0], b[0].x, b[1])
 	var ge: Node3D = pon(Node3D.new(), g, "Gema"); pieza(pz["gema"], ge, "Gema", ISLA + Vector3(-.1, .62, .15), 0, 1.25); halo(ge, ISLA + Vector3(-.1, 1.0, .15), 2.1, Color(.25, 1.0, .58), .30)
@@ -315,6 +327,15 @@ func plataformas() -> void:
 	# la semilla: un brote que brilla sobre los bloques y avisa de la sorpresa
 	var s := pieza(viste(mallas("piezas")["gema"].duplicate(), {"gema": "motas_salto"}), g, "Semilla", Vector3(.02, 4.02, zbloques()), 0, .55); halo(s, Vector3(0, .5, 0), 2.6, Color(.7, 1.0, .3), .30)
 
+func pistas() -> void:
+	var g := grupo("Pistas"); var me := mallas("pistas"); var d := leer("pistas.json"); raiz.pistas = []; raiz.rulos = d.rulos
+	for n in me: if not n.ends_with("#t"): viste(me[n])
+	for n in d.pistas: raiz.pistas.append([d.pistas[n][0], d.pistas[n][1], PackedFloat32Array(d.pistas[n][2])]); pieza(me[n], g, n.capitalize())
+	for i in d.rulos.size(): pieza(me["rulo%d" % i], g, "Rulo%d" % i)
+	var i := 0
+	for x in preload("res://guiones/plataformas.gd").TURBOS:
+		var p: Vector3 = raiz.en_carril(x); var t := pieza(me["turbo"], g, "Turbo%d" % i, p + Vector3(0, .05, 0)); t.rotation.x = .16; halo(g, p + Vector3(0, .35, .1), 2.2, Color(1.0, .5, .2), .26); i += 1
+
 var mallas_hierba: Mesh
 func zbloques() -> float: return raiz.en_carril(-1.3).z
 
@@ -335,6 +356,6 @@ func agua() -> void:
 
 func personajes() -> void:
 	var g := grupo("Personajes")
-	for d in [["Miko", "miko", -19.3, .92], ["Mariquin", "mariquin", 4.2, .95], ["Mariquin2", "mariquin", -13.6, .95]]:
+	for d in [["Miko", "miko", -19.3, .92], ["Mariquin", "mariquin", 4.2, .95], ["Mariquin3", "mariquin", 33.0, .95], ["Mariquin2", "mariquin", -13.6, .95]]:
 		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = raiz.en_carril(d[2]); n.scale = Vector3.ONE * d[3]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, .03, 0), 1.15 if d[1] == "miko" else 1.45, .62, "Sombra" + d[0])
 	var c := Camera3D.new(); c.fov = 36; c.near = .3; c.far = 400; c.current = true; c.position = Vector3(0, 3.7, 15.2); var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 24.0; ca.dof_blur_far_transition = 30.0; ca.dof_blur_near_enabled = true; ca.dof_blur_near_distance = 9.0; ca.dof_blur_near_transition = 4.0; ca.dof_blur_amount = 0.007; c.attributes = ca; pon(c, raiz, "Camara")

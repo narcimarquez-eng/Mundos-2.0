@@ -21,5 +21,5 @@ func _initialize() -> void:
 	lleva(-0.5, 9.0); await pasa(1.4); lleva(2.95, 9.0); await pasa(0.6); await foto()   # 5 arriba del tallo
 	lleva(q.todas[8].x, 3.6); await pasa(0.8); await foto()                    # 6 islote
 	for u in 8: lleva(-6.9 + u * 0.3, 0.5); await pasa(0.1)
-	await pasa(1.5); await foto()                                              # 7 punto de control
+	await pasa(1.5); await foto()
 	print(["anillos", j.anillos, "gemas", j.gemas, "piezas", j.piezas, "vidas", j.vidas]); quit()

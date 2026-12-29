@@ -16,8 +16,11 @@ const Partida := preload("res://guiones/partida.gd")
 const Plataformas := preload("res://guiones/plataformas.gd")
 const INICIO := -19.3        # se juega de izquierda a derecha
 const REFERENCIA := 0.2      # donde se ajustó el encuadre
-const LIMITES := Vector2(-20.6, 7.4)
+const LIMITES := Vector2(-20.6, 47.0)
 const ESCALA := 0.92
+@export var pistas: Array
+@export var rulos: Array
+var lado := 0.0; var inclino := 0.0     # en los loops el héroe pasa de detrás a delante
 @export var mat_hierba: ShaderMaterial
 @export var mata_ligera: Mesh       # las dos que usa la web, cerca y lejos
 @export var mata_fina: Mesh
@@ -51,10 +54,10 @@ func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	demo = "--demo" in OS.get_cmdline_user_args()
 	for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
-	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.limites = LIMITES; plat.prepara(m); m.x = INICIO
+	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.limites = LIMITES; plat.prepara(m); m.pistas = pistas; m.rulos = rulos; m.x = INICIO
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--en="): m.x = float(a.substr(5))
 	m.y = m.apoyo(m.x, 99.0 if m.x != INICIO else 0.5); antes = Vector2(m.x, m.y)
-	seg.limites = Vector2(-16.8, 5.0); seg.coloca(m.x, m.y, en_perfil(m.x).z)
+	seg.limites = Vector2(-16.8, 43.6); seg.coloca(m.x, m.y, en_perfil(m.x).z)
 	mandos = Mandos.new(); mandos.salto.connect(m.pulsa_salto); var capa := CanvasLayer.new(); add_child(capa)
 	polvo = emisor({"n": 9, "vida": 0.5, "vel": Vector2(0.5, 1.5), "tam": 0.42, "col": Color(0.93, 0.80, 0.58, 0.55), "g": -0.6, "abre": 75.0})
 	partida = Partida.new(); add_child(partida); partida.prepara(self, capa); capa.add_child(mandos)
@@ -146,6 +149,7 @@ func _process(dt: float) -> void:
 	while acum >= M.PASO: acum -= M.PASO; antes = Vector2(m.x, m.y); plat.antes(); m.paso(partida.j.objetivo(d), pulsado and partida.j.muerto <= 0.0); plat.despues(); partida.j.paso()
 	var v := antes.lerp(Vector2(m.x, m.y), acum / M.PASO); var p := en_perfil(v.x); p.y = v.y
 	var vivo: bool = partida.j.muerto <= 0.0; if d and vivo and partida.j.aturdido <= 0.0: mira = signf(d)
+	if m.lanzado: m.lanzado = false; anim = ""; pon_anim("DoubleJump", 0.06); levanta(p)
 	if m.voltereta: m.voltereta = false; pon_anim("DoubleJump", 0.04); aplasta = -0.10; levanta(p)
 	if m.despega: m.despega = false; pon_anim("Jump", 0.05); aplasta = -0.10; levanta(p)
 	if m.golpe > 0.0:
@@ -155,20 +159,35 @@ func _process(dt: float) -> void:
 	if not vivo or partida.j.aturdido > 0.0: pass
 	elif not m.suelo:
 		if m.vy < -1.0 and (anim != "DoubleJump" or m.vy < -5.0): pon_anim("Fall", 0.14)
-	elif r > 3.0: pon_anim("Run", 0.12); bases[heroe].speed_scale = clampf(r / 4.6, 0.8, 1.5)
+	elif m.rulo >= 0: pon_anim("Run", 0.1); bases[heroe].speed_scale = clampf(absf(m.vr) / 5.0, 1.0, 2.0)
+	elif m.cuesta * m.vx < -1.2 and r > 4.0:
+		pon_anim("Crouch", 0.12); if paso_polvo <= 0.0: paso_polvo = 0.12; levanta(p)
+	elif r > 3.0: pon_anim("Run", 0.12); bases[heroe].speed_scale = clampf(r / 4.6, 0.8, 2.0)
 	elif r > 0.35: pon_anim("Walk", 0.14); bases[heroe].speed_scale = clampf(r / 1.9, 0.6, 1.6)
-	elif anim in ["Run", "Walk", "Fall", "Jump", "DoubleJump", "Hit"] or not bases[heroe].is_playing(): pon_anim("Idle", 0.2)
+	elif anim in ["Run", "Walk", "Fall", "Jump", "DoubleJump", "Hit", "Crouch"] or not bases[heroe].is_playing(): pon_anim("Idle", 0.2)
 	paso_polvo -= dt
 	if m.suelo and (m.derrapa or r > 6.6) and paso_polvo <= 0.0: paso_polvo = 0.12 if m.derrapa else 0.42; levanta(p)
+	var meta := 0.0
+	if m.rulo >= 0: meta = lerpf(-0.75, 0.75, fposmod(m.angulo, TAU) / TAU)
+	else:
+		for c in rulos: if absf(v.x - c[0]) < 3.0 and r > M.ENTRA - 0.4 and m.suelo and m.pista < 0: meta = signf(v.x - c[0]) * 0.75 * smoothstep(3.0, 0.6, absf(v.x - c[0]))
+	lado = lerpf(lado, meta, 1.0 - exp(-dt * 16.0)); p.z += lado
+	if m.rulo >= 0: inclino = fposmod(m.angulo + PI, TAU) - PI
+	else: inclino = lerp_angle(inclino, atan(m.cuesta) * 0.85, 1.0 - exp(-dt * 14.0))
 	heroe.position = p; aplasta = lerpf(aplasta, 0.0, 1.0 - exp(-dt * 13.0)); heroe.scale = Vector3(1 + aplasta * 0.55, 1 - aplasta, 1 + aplasta * 0.55) * ESCALA
-	var giro := mira * (1.35 if r > 0.4 or not m.suelo else 0.62); giro_heroe = lerp_angle(giro_heroe, giro, 1.0 - exp(-dt * 16.0)); heroe.rotation.y = giro_heroe
+	var giro := mira * (1.35 if r > 0.4 or not m.suelo else 0.62); giro_heroe = lerp_angle(giro_heroe, giro, 1.0 - exp(-dt * 16.0)); heroe.basis = Basis(Vector3.BACK, inclino) * Basis(Vector3.UP, giro_heroe) * Basis.from_scale(heroe.scale)
 	var s: MeshInstance3D = $Personajes/SombraMiko; var pie := m.apoyo(v.x, v.y + 0.1); s.position = Vector3(p.x, pie + 0.035, p.z); s.scale = Vector3.ONE / (1.0 + (v.y - pie) * 0.5)
-	if pie - alto_camino(v.x) < 0.05: inclina(s)
+	s.visible = m.rulo < 0
+	if m.pista >= 0: s.basis = Basis(Vector3.BACK, atan(m.cuesta)) * Basis.from_scale(s.scale)
+	elif pie - alto_camino(v.x) < 0.05: inclina(s)
 	else: s.rotation = Vector3.ZERO
 	partida.pinta(dt)
-	var cer: Dictionary = partida.j.bichos[0 if v.x > -6.0 else 1]; mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", en_perfil(cer.x) if cer.vencido < 0.0 else Vector3(0, -99, 0))
+	var cer: Dictionary = partida.j.bichos[0]
+	for b in partida.j.bichos: if absf(b.x - v.x) < absf(cer.x - v.x): cer = b
+	mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", en_perfil(cer.x) if cer.vencido < 0.0 else Vector3(0, -99, 0))
 	flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
-	seg.sigue(dt, v.x, v.y, p.z, m.vx, m.suelo, M.CORRER)
+	if m.rulo >= 0: var c: Array = rulos[m.rulo]; seg.sigue(dt, lerpf(c[0], v.x, 0.3), lerpf(c[1], v.y, 0.35), en_perfil(c[0]).z, signf(m.vr) * 5.0, true, M.CORRER)
+	else: seg.sigue(dt, v.x, v.y, p.z - lado, m.vx, m.suelo, M.CORRER)
 	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * 0.62 + minf(seg.y - o.y, 0.0)
 	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
 	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude

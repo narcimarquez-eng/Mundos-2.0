@@ -42,6 +42,7 @@ func paso() -> void:
 		if not c.ida and _toca(c.x, c.y, 0.30): c.ida = true; _coge(c, i)
 
 func _toca(x: float, y: float, r: float) -> bool:
+	if m.rulo >= 0: return Vector2(x - m.x + sin(m.angulo) * 0.8, y - m.y - cos(m.angulo) * 0.8).length() < 0.75 + r
 	return absf(x - m.x) < M.RADIO + r and y > m.y - r and y < m.y + M.ALTO + r
 
 func _coge(c: Dictionary, i: int) -> void:
@@ -116,7 +117,7 @@ func _sueltos(dt: float) -> void:
 
 func _renace() -> void:
 	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo else "principio"))
-	sueltos.clear(); estrella = 0.0; m.x = punto; m.y = m.terreno.call(punto); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
+	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.angulo = 0.0; m.x = punto; m.y = m.terreno.call(punto); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
 	_repone_estrella()
 	if not premio.is_empty(): premio = {}; di("pierde_estrella")
 	for e in bichos: if e.vencido >= 0.0: e.vencido = -1.0; di("vuelve", e.x, 0, bichos.find(e))

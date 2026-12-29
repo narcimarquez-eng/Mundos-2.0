@@ -8,6 +8,7 @@ var bichos := []           # [nodo, sombra, animaciones, giro, escala]
 var bloques := []; var anillo: Mesh; var caidos: MultiMeshInstance3D
 var chispa: CPUParticles3D; var trozos: CPUParticles3D; var estrella: Node3D; var tela: MeshInstance3D; var tela_y := 0.0; var izada := 0.0
 var pl: Array[Node3D] = []; var rueda: Node3D; var tallo: Node3D; var pet: CPUParticles3D; var semilla: Node3D
+var turbos: Array[Node3D] = []; var giro_t := [0.0, 0.0, 0.0]
 var gastado: StandardMaterial3D; var t := 0.0
 const BAJADA := 0.95
 
@@ -19,7 +20,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 			nodos.append([hs[i], hs[i + 1], g[2]]); j.cosas.append({"tipo": g[1], "x": hs[i].position.x, "y": hs[i].position.y + g[2], "ida": false})
 	anillo = nodos[0][0].mesh; bloques = o.get_node("Bloques").get_children()
 	for i in 3: j.bloques[i] = {"tipo": "estrella" if i == 1 else "ladrillo", "usado": false, "gema": i == 0}
-	for d in [["Mariquin", 2.5, 5.4, 4.2], ["Mariquin2", -15.2, -13.95, -14.2]]:
+	for d in [["Mariquin", 2.5, 5.4, 4.2], ["Mariquin3", 30.8, 35.5, 33.0], ["Mariquin2", -15.2, -13.95, -14.2]]:
 		var n: Node3D = c.get_node("Personajes/" + d[0]); var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 		ap.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Walk"); bichos.append([n, c.get_node("Personajes/Sombra" + d[0]), ap, 0.7, n.scale.x]); j.bichos.append({"x": d[3], "dir": 1.0, "x0": d[1], "x1": d[2], "vencido": -1.0})
 	tela = o.get_node("Bandera"); tela_y = tela.position.y
@@ -32,6 +33,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 	caidos = MultiMeshInstance3D.new(); caidos.multimesh = MultiMesh.new(); caidos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; caidos.multimesh.mesh = anillo; caidos.multimesh.instance_count = 24; caidos.multimesh.visible_instance_count = 0
 	caidos.custom_aabb = AABB(Vector3(-40, -5, -10), Vector3(60, 20, 25)); add_child(caidos)
 	for i in c.plat.todas.size(): pl.append(c.get_node("Plataformas/P%d" % i))
+	for i in 3: turbos.append(c.get_node("Pistas/Turbo%d" % i))
 	rueda = c.get_node("Plataformas/Rueda"); tallo = c.get_node("Plataformas/Tallo"); semilla = c.get_node("Plataformas/Semilla")
 	pet = c.emisor({"n": 22, "vida": 1.1, "vel": Vector2(0.6, 2.4), "tam": 0.20, "col": Color(1.0, 0.62, 0.80), "g": -2.6, "abre": 180.0})
 	marcador = Marcador.new(); marcador.j = j; capa.add_child(marcador)
@@ -66,9 +68,11 @@ func _plataformas(dt: float) -> void:
 		var d = s[1]
 		match s[0]:
 			"bota": d["ap"] = 1.0; c.pon_anim("Jump", 0.03); c.aplasta = -0.16; suelta(chispa, en(d.x, d.y + 0.1))
+			"turbo": giro_t[d.i] = 1.0; c.levanta(en(d.x, c.alto_camino(d.x))); suelta(chispa, en(d.x, c.alto_camino(d.x) + 0.4)); c.sacude = 0.05
 			"tiembla", "deshace", "florece": suelta(pet, en(d.x, d.y - 0.2))
 			"brota": semilla.visible = false; c.sacude = 0.12; suelta(chispa, semilla.position); marcador.di("¡Un tallo gigante!")
 	q.sucesos.clear()
+	for i in 3: giro_t[i] = maxf(giro_t[i] - dt * 0.9, 0.0); turbos[i].rotate_object_local(Vector3.UP, -dt * (2.6 + giro_t[i] * 26.0)); turbos[i].scale = Vector3.ONE * (1.0 + giro_t[i] * 0.25)
 	rueda.rotation.z = -q.t * q.VUELTA
 	for i in pl.size():
 		var p: Dictionary = q.todas[i]; var n := pl[i]; var z: float = c.en_perfil(p.x0 if p.tipo != "cesta" else q.NORIA.x).z

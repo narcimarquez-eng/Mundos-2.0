@@ -3,7 +3,7 @@ extends SceneTree
 ## godot --headless --path . -s pruebas/peso.gd
 func _initialize() -> void:
 	var e = load("res://escenas/colina.scn").instantiate(); root.add_child(e); await process_frame
-	for x in [0.2, -12.4]:
+	for x in [0.2, -12.4, 17.0, 33.0, 43.0]:
 		e.m.x = x; e.m.y = e.m.apoyo(x, 99 if x < 0 else 0.5); e.seg.coloca(x, e.m.y, e.en_perfil(x).z); await process_frame
 		var pl: Array = e.camara.get_frustum(); var n := {}; var tot := 0.0; var som := 0.0; var dib := 0
 		for m in e.find_children("*", "GeometryInstance3D", true, false):

@@ -13,7 +13,7 @@ vec3 prado(vec2 xz) {
 	vec3 c = mix(vec3(0.040, 0.190, 0.042), vec3(0.135, 0.355, 0.050), smoothstep(0.25, 0.75, a));
 	return mix(c, vec3(0.24, 0.40, 0.060), smoothstep(0.55, 0.95, b) * 0.45);
 }
-vec2 a_mascara(vec2 xz) { return (xz - vec2(-46.0, -42.0)) / vec2(92.0, 54.0); }
+vec2 a_mascara(vec2 xz) { return (xz - vec2(-46.0, -42.0)) / vec2(124.0, 54.0); }
 vec3 viento(vec3 p, float t) {
 	float r = ruido(p.xz * 0.22 - vec2(t * 0.55, t * 0.12));
 	float s = sin(t * 1.7 + p.x * 0.9 + p.z * 0.5) * 0.5 + sin(t * 3.1 + p.x * 2.3 - p.z * 1.7) * 0.22;
