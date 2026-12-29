@@ -324,6 +324,9 @@
      "time": "day",
      "rotation": 0,
      "vida": false,
+     "iglesia": "romanica",
+     "paseo": "alameda",
+     "costados": true,
      "forma": "ladera",
      "muralla": "mamposteria",
      "plaza": "escalones"

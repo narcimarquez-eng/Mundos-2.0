@@ -184,6 +184,10 @@
      "time": "day",
      "rotation": 0,
      "vida": false,
+     "arroyo": "arroyo",
+     "iglesia": "madera",
+     "paseo": "flores",
+     "costados": true,
      "forma": "radial"
     }
    },

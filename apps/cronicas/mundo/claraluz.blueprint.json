@@ -231,6 +231,10 @@
      "time": "day",
      "rotation": 20,
      "vida": false,
+     "arroyo": "canal",
+     "iglesia": "gotica",
+     "paseo": "flores",
+     "costados": true,
      "forma": "radial",
      "fiesta": true,
      "plaza": "triangular"

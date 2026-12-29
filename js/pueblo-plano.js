@@ -232,6 +232,7 @@ export function planificarPueblo(o) {
     let mejor = -1, g = 0; ejes.forEach((e, i) => { const q = huecos[i] + huecos[(i + huecos.length - 1) % huecos.length]; if (e.salida == null && !e.castillo && !(o.puente && Math.abs(difAng(e.a, 0)) < 0.2) && q > g) { g = q; mejor = i; } });
     if (mejor < 0) break; ejes.splice(mejor, 1);
   }
+  const templo = iglesiaDe(o.iglesia, o.estilo, seed, size);
   let aIglesia = 0, ancho = 0;
   ejes.forEach((e, i) => { const g = ejes.length === 1 ? TAU : mod(ejes[(i + 1) % ejes.length].a - e.a, TAU); if (g > ancho) { ancho = g; aIglesia = e.a + g / 2; } });
   if (forma === 'ladera' && pendiente > 0.02 && !castillo) aIglesia = Math.atan2(gz, gx); // en lo alto
@@ -297,6 +298,10 @@ export function planificarPueblo(o) {
     // calles paralelas a la principal, unidas por travesías
     const ux = Math.cos(eje), uz = Math.sin(eje), vx = -uz, vz = ux;
     const filas = size >= 5 ? [-72, -38, 38, 72] : size >= 4 ? [-66, -36, 36, 66] : [-36, 36];
+    if (templo && tipoPlaza === 'escalones') { // la calle de detrás se aparta para que quepa la iglesia en lo alto de su escalinata
+      const w = Math.cos(aIglesia) * vx + Math.sin(aIglesia) * vz, i = filas.reduce((m, v, k) => (v * w > 0 && (m < 0 || Math.abs(v) < Math.abs(filas[m])) ? k : m), -1), mas = 2 * (TALLA_IGLESIA[templo].hz - EDIFICIOS.temple.hz) + 3;
+      if (Math.abs(w) > 0.5) filas[i] += Math.sign(w) * mas;
+    }
     const enFila = (v, u) => { // en ladera, la calle busca la misma altura que tiene en el centro
       let w = v + 3.2 * curva * Math.sin(u * 0.05 + v);
       if (forma === 'ladera') {
@@ -395,14 +400,14 @@ export function planificarPueblo(o) {
       // un callejón que acabaría dentro del agua, sin llegar a cruzarla, se queda en la orilla
       const seco = p => enCauce(arroyo, p.x, p.z).d > arroyo.orilla + 0.6 || arroyo.pasos.some(q => enPaso(q, p.x, p.z) < 0.5);
       calles.forEach(c => { while (c.pts.length > 2 && !seco(c.pts[c.pts.length - 1])) c.pts.pop(); while (c.pts.length > 2 && !seco(c.pts[0])) c.pts.shift(); });
-      arroyo.pts.forEach((p, i) => { const q = arroyo.pts[i + 1] || p; for (const u of [0, 0.5]) rej.disco(p.x + (q.x - p.x) * u, p.z + (q.z - p.z) * u, p.m + arroyo.orilla + 0.7, SUELO.CESPED); });
+      arroyo.pts.forEach((p, i) => { const q = arroyo.pts[i + 1] || p; for (const u of [0, 0.5]) rej.disco(p.x + (q.x - p.x) * u, p.z + (q.z - p.z) * u, p.m + arroyo.orilla + (arroyo.tipo === 'canal' ? 0.4 + 0.9 * Math.min(2.6, arroyo.celda) : 0.7), SUELO.CESPED); });
       arroyo.pasos.forEach(p => { const L = Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z); rej.pintar((p.a.x + p.b.x) / 2, (p.a.z + p.b.z) / 2, p.m + 0.4, L / 2 + 0.4, Math.atan2(p.dx, p.dz), SUELO.CALLE, true); });
     }
   }
 
   // --- 3. Edificios de la plaza ---
   const edificios = [], casas = [], zonas = [], accesos = [];
-  const templo = iglesiaDe(o.iglesia, o.estilo, seed, size), hue = t => (t === 'temple' && templo ? Object.assign({ nombre: 'Iglesia' }, TALLA_IGLESIA[templo]) : EDIFICIOS[t]);
+  const hue = t => (t === 'temple' && templo ? Object.assign({ nombre: 'Iglesia' }, TALLA_IGLESIA[templo]) : EDIFICIOS[t]);
   const ponerEdificio = (type, x, z, rot, extra) => {
     const e = Object.assign({ id: 'esp_' + type, type, nombre: hue(type).nombre, x, z, rot, hx: hue(type).hx, hz: hue(type).hz }, type === 'temple' && templo ? { modelo: templo } : null, extra || {});
     edificios.push(e); rej.pintar(x, z, e.hx + 0.5, e.hz + 0.5, rot, SUELO.EDIFICIO, true);
@@ -419,7 +424,7 @@ export function planificarPueblo(o) {
         sitios.push({ x, z, rot: Math.atan2(-t.nx, -t.nz), v: Math.abs(difAng(Math.atan2(t.nz, t.nx), prefer)) * 20 + Math.abs(s - t.L / 2) });
       } });
       sitios.sort((a, b) => a.v - b.v);
-      for (const q of sitios) if (cabe(q.x + Math.sin(q.rot) * pie, q.z + Math.cos(q.rot) * pie, hx + (atrio ? ATRIO.lado : 0.4), hz + pie, q.rot, RI, 3.4)) {
+      for (const q of sitios) if (cabe(q.x + Math.sin(q.rot) * pie, q.z + Math.cos(q.rot) * pie, hx + (atrio ? ATRIO.lado : 0.4), hz + pie, q.rot, RI, type === 'temple' && templo && atrio ? 4.6 : 3.4)) {
         const e = ponerEdificio(type, q.x, q.z, q.rot, atrio ? { alza: ATRIO.alto } : null);
         if (atrio) rej.pintar(q.x + Math.sin(q.rot) * (hz + atrio / 2), q.z + Math.cos(q.rot) * (hz + atrio / 2), hx + ATRIO.lado, atrio / 2, q.rot, SUELO.PLAZA, false);
         if (atrio) rej.pintar(q.x, q.z, hx + ATRIO.lado, hz + 0.6, q.rot, SUELO.EDIFICIO, false);

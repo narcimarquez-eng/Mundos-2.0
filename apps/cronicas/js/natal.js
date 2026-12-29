@@ -103,9 +103,9 @@ export const GENTE_CANTALBA = [
   { id: 'breixo', nombre: 'Breixo, guarda del camino', modelo: 'guardia', papel: 'guardia', trasnocha: true, x: -88, z: 112, mira: [-40, 104], voz: { tono: 116, garganta: 0.96 }, frases: [
     ['Ayer salió algo de entre las raíces. Tenía demasiadas patas para dejarlo pasar.', 'Los del reino dicen que allí es peor. Que el cielo está roto, dicen.'],
     ['Los bichos se han vuelto abajo. Los que han podido.', 'Si cruzas el arco, saluda a quien lo guarde. De nuestra parte.'], ['Hoy ha venido gente del reino a comprar miel. ¡Gente! ¡A comprar!']] },
-  { id: 'maruxa', nombre: 'Maruxa, panadera', modelo: 'panadera', falda: true, casa: { x: -162.7, z: 138.5 }, sitios: [{ x: -153, z: 131, mira: [-150, 120] }, { x: -163, z: 118.5, mira: [-150, 120] }], voz: { tono: 214, garganta: 1.16, ritmo: 1.08 }, frases: [
+  { id: 'maruxa', nombre: 'Maruxa, panadera', modelo: 'panadera', falda: true, casa: { x: -149.6, z: 145 }, sitios: [{ x: -153, z: 131, mira: [-150, 120] }, { x: -163, z: 118.5, mira: [-150, 120] }], voz: { tono: 214, garganta: 1.16, ritmo: 1.08 }, frases: [
     ['Sin pájaros no hay quien se despierte. Llevo tres lunas quemando el pan.', 'Mi mirlo no es que cantara bien. Pero cantaba.'], ['¡Ha vuelto! Y sigue sin afinar. Qué alegría más grande.'], ['He hecho pan para medio reino. La otra mitad, que madrugue.']] },
-  { id: 'uxia', nombre: 'Uxía, hortelana', modelo: 'hortelana', falda: true, casa: { x: -163.3, z: 102.4 }, sitios: [{ x: -146.5, z: 134.8, mira: [-150, 120] }, { x: -136, z: 124, mira: [-150, 120] }], voz: { tono: 188, garganta: 1.12 }, frases: [
+  { id: 'uxia', nombre: 'Uxía, hortelana', modelo: 'hortelana', falda: true, casa: { x: -170.7, z: 108.3 }, sitios: [{ x: -146.5, z: 134.8, mira: [-150, 120] }, { x: -138, z: 122, mira: [-150, 120] }], voz: { tono: 188, garganta: 1.12 }, frases: [
     ['Las raíces se mueven de noche. Por la mañana mis coles están en otra fila.', 'A mis gorriones los seguí hasta el Árbol Madre. Entraron andando. ¡Andando!'], ['Gorriones en el huerto. Hoy les dejo comer lo que quieran. Hoy.'], ['Dicen que en el reino vuelve a crecer hierba donde la grieta. Me gustaría verlo.']] }
 ];
 
@@ -115,15 +115,15 @@ export const GENTE_ALTAGUARDA = [
     ['Vivimos aquí fuera por no dar conversación. Cinco generaciones sin dar conversación.', 'De noche se ven luces en la Guarda. Todo el pueblo lo sabe y nadie lo dice.'],
     ['Esta mañana Justa me ha dado los buenos días. No supe qué contestar.', 'La espada pesa menos de lo que yo decía. Lo que pesaba era lo otro.'],
     ['He subido al portón y he mirado a la cumbre. Es bonita. No lo sabía.', 'Ahora me preguntan por ti en la taberna. Y yo exagero, claro.']] },
-  { id: 'justa', nombre: 'Justa, panadera', modelo: 'panadera', falda: true, casa: { x: -134.3, z: 182.8 }, sitios: [{ x: -116, z: 158, mira: [-124, 150] }, { x: -134, z: 156, mira: [-124, 150] }], voz: { tono: 204, garganta: 1.12, ritmo: 1.06 }, frases: [
+  { id: 'justa', nombre: 'Justa, panadera', modelo: 'panadera', falda: true, casa: { x: -139.8, z: 190.2 }, sitios: [{ x: -116, z: 158, mira: [-124, 150] }, { x: -134, z: 156, mira: [-124, 150] }], voz: { tono: 204, garganta: 1.12, ritmo: 1.06 }, frases: [
     ['Tu familia compra el pan al cerrar, cuando ya no hay nadie. No es que yo quiera saberlo.', 'No es por ti, Darian. Es por el apellido. Bueno, es por ti también.'],
     ['Le he llevado una hogaza a tu padre. Caliente. Ya iba siendo hora.', 'Anoche dormí con la ventana abierta. No hay luces arriba. Ni una.'], ['Este pan se llama ahora relevo. Se lo ha puesto el pueblo, no yo.']] },
   { id: 'sancho', nombre: 'Sancho, guarda del puente', modelo: 'guardia', papel: 'guardia', trasnocha: true, x: 3.5, z: 55, mira: [-30, 90], voz: { tono: 122, garganta: 0.95 }, frases: [
     ['Yo guardo el puente de este lado. Del otro… del otro ya hay quien guarda.', 'Si oyes pasos arriba, no corras. No corren. Solo dan la vuelta y siguen.'],
     ['Dicen que apagaste las luces firmando un libro. Yo firmé uno para entrar aquí.', 'Ahora la guardia de arriba también es cosa mía. A ver quién me releva a mí.'], ['Ha subido gente a ver la Guarda. Con cesta y todo. ¡A merendar!']] },
-  { id: 'blas', nombre: 'Blas, aprendiz', modelo: 'mozo', alto: 0.94, sitios: [{ x: -112, z: 144, mira: [-124, 150] }, { x: -128, z: 137.5, mira: [-124, 150] }], casa: { x: -149.9, z: 163.3 }, voz: { tono: 248, garganta: 1.26, ritmo: 1.14 }, frases: [
+  { id: 'blas', nombre: 'Blas, aprendiz', modelo: 'mozo', alto: 0.94, sitios: [{ x: -112, z: 144, mira: [-124, 150] }, { x: -128, z: 137.5, mira: [-124, 150] }], casa: { x: -147.3, z: 161.7 }, voz: { tono: 248, garganta: 1.26, ritmo: 1.14 }, frases: [
     ['Mi abuela dice que no hable contigo. Hola.', 'Una vez llegué hasta el portón. Había uno de pie. Le dije hola y no me miró.'], ['¿Es verdad que saludaron? ¿Con la mano o con la espada?'], ['De mayor quiero ser guardia. Pero con vacaciones.']] },
-  { id: 'brianda', nombre: 'Brianda, tejedora', modelo: 'tejedora', falda: true, casa: { x: -107.4, z: 128.4 }, sitios: [{ x: -110, z: 155, mira: [-124, 150] }, { x: -138, z: 146, mira: [-124, 150] }], pelo: [96, 84, 74], voz: { tono: 172, garganta: 1.08, ritmo: 0.92 }, frases: [
+  { id: 'brianda', nombre: 'Brianda, tejedora', modelo: 'tejedora', falda: true, casa: { x: -107.4, z: 128.4 }, sitios: [{ x: -111.2, z: 154.2, mira: [-124, 150] }, { x: -138, z: 146, mira: [-124, 150] }], pelo: [96, 84, 74], voz: { tono: 172, garganta: 1.08, ritmo: 0.92 }, frases: [
     ['Un tatarabuelo mío subió con los de Vharek. No bajó. Por eso no os miro.', 'Desde la grieta se mueven hasta las estatuas del patio. Lo que faltaba.'],
     ['En el libro estaba su nombre, ¿verdad? Mateo. Dime que estaba.', 'He tejido un paño para cada nombre del libro. Me quedan ocho.'], ['Hemos puesto los nombres en la plaza. Todos. El vuestro también.']] }
 ];
@@ -138,7 +138,7 @@ export const GENTE_CALALLAVE = [
     ['(Escribe en su pizarra) «Come algo. Estás en los huesos»', '(Escribe) «La puerta está abierta. Aquí siempre lo está»'],
     ['Se me hace raro oírme. Tenía la voz más grave, creo. O eras tú más pequeña.', 'La próxima vez que robes algo, que sea para la cena.'],
     ['He hecho una llave para la grieta. No abre nada. Es para que la lleves.', 'Has venido a verme sin que te persiga nadie. Voy a apuntarlo en la pizarra.']] },
-  { id: 'rocio', nombre: 'Rocío, panadera', modelo: 'panadera', falda: true, casa: { x: -67.1, z: -28.2 }, sitios: [{ x: -78, z: -28, mira: [-84, -34] }, { x: -90, z: -26, mira: [-84, -34] }], voz: { tono: 208, garganta: 1.15, ritmo: 1.06 }, frases: [
+  { id: 'rocio', nombre: 'Rocío, panadera', modelo: 'panadera', falda: true, casa: { x: -66.1, z: -29.3 }, sitios: [{ x: -78, z: -28, mira: [-84, -34] }, { x: -90, z: -26, mira: [-84, -34] }], voz: { tono: 208, garganta: 1.15, ritmo: 1.06 }, frases: [
     ['Empeñé la risa un invierno, por harina. Creí que no la usaba tanto.', 'Cuéntame algo gracioso. No, déjalo. Es peor.'],
     ['¡Ay! Ja, ja… Perdona, llevo así desde anoche. ¡Se me ha caído el pan! ¡Ja!', 'Tu madre ha pedido una hogaza. En voz alta. Se ha parado la plaza entera.'],
     ['Dicen que en el reino vuelven a reírse. Será contagioso.']] },
@@ -146,7 +146,7 @@ export const GENTE_CALALLAVE = [
     ['Le di la luz del faro por una medicina. Mi mujer vive. Las barcas, no todas.', 'Subo cada noche a limpiar el cristal. Que esté limpio cuando vuelva.'],
     ['Mírala. Da una vuelta cada quince segundos. Las he contado todas.', 'Han entrado tres barcas que dábamos por perdidas. Preguntaban qué había pasado.'],
     ['Desde arriba se ve vuestra cumbre. Ya no se confunde con una hoguera.']] },
-  { id: 'celia', nombre: 'Celia, aprendiza de cerrajera', corto: 'Celia', modelo: 'hortelana', falda: true, casa: { x: -102.8, z: -43.6 }, sitios: [{ x: -76, z: -40, mira: [-84, -34] }, { x: -94, z: -36, mira: [-84, -34] }], pelo: [64, 27, 11], voz: { tono: 232, garganta: 1.2, ritmo: 1.12 }, frases: [
+  { id: 'celia', nombre: 'Celia, aprendiza de cerrajera', corto: 'Celia', modelo: 'hortelana', falda: true, casa: { x: -102.7, z: -38.3 }, sitios: [{ x: -76, z: -40, mira: [-84, -34] }, { x: -94, z: -36, mira: [-84, -34] }], pelo: [64, 27, 11], voz: { tono: 232, garganta: 1.2, ritmo: 1.12 }, frases: [
     ['Hacemos las llaves de todo el reino y aquí no se cierra una puerta. ¿Para qué?', 'Marina me enseña con dibujos. Los de los muelles le salen fatal.'],
     ['¡Me ha reñido! ¡En voz alta! Ha sido precioso.', 'Bajé a ver la Caja. Las cerraduras son buenas. Las hizo tu abuela.'],
     ['He abierto mi primera cerradura sin llave. Era la mía. Me había quedado fuera.']] },
@@ -175,7 +175,7 @@ export const GENTE_CLARALUZ = [
     ['Sesenta años haciendo rojo. Esta mañana no me acordaba de cómo era.', 'Mi abuela decía que el lago tenía dueño. Los mayores decimos esas cosas.'],
     ['He vuelto a encender el horno. El primer vidrio me ha salido rojo. He llorado, sí.', 'Al lago le pondremos una luz cada noche. Por si a lo de abajo le da miedo.'],
     ['¿Ya está hecha la vidriera de la plaza? Mándame un trozo. Yo te digo si vale.', 'La cumbre se ve de su color. No sabría decirte cuál. El suyo.']] },
-  { id: 'agueda', nombre: 'Águeda, tintorera', modelo: 'panadera', falda: true, casa: { x: -68.5, z: -24.6 }, sitios: [{ x: -84, z: -26, mira: [-92, -32] }, { x: -98, z: -24, mira: [-92, -32] }], voz: { tono: 200, garganta: 1.12, ritmo: 0.98 }, frases: [
+  { id: 'agueda', nombre: 'Águeda, tintorera', modelo: 'panadera', falda: true, casa: { x: -78.6, z: -28 }, sitios: [{ x: -84, z: -26, mira: [-92, -32] }, { x: -98, z: -24, mira: [-92, -32] }], voz: { tono: 200, garganta: 1.12, ritmo: 0.98 }, frases: [
     ['Tiño una tela y sale gris. Tiño otra y sale gris. Se venden igual. Qué raro.', '¿Mi vestido? Era… No sé. Creo que me gustaba.'],
     ['¡Granate! ¡Mi vestido era granate! ¡Llevo un mes vestida de granate!', 'He colgado todas las telas en la calle. Que se vean. Que se harten.'],
     ['Me han pedido del reino cien banderas. Todas de colores distintos.']] },
@@ -185,7 +185,7 @@ export const GENTE_CLARALUZ = [
   { id: 'casto', nombre: 'Casto, barquero', modelo: 'carretero', papel: 'quieto', trasnocha: true, x: 33, z: 37, mira: [60, 40], pelo: [170, 168, 160], voz: { tono: 100, garganta: 0.92, ritmo: 0.84 }, frases: [
     ['De noche hay una luz debajo de la barca. Va a donde voy. No me gusta.', 'La catedral estaba en la orilla. Se hundió en una noche, con las campanas sonando.'],
     ['Esta noche la luz ha pasado por debajo y ha seguido. Iba despacio. Iba contenta.', 'El lago es azul. Lo digo por si alguien quiere venir a verlo.'], ['Ahora traigo gente a ver la isla. Cobro poco. Les cuento lo del pez y pago yo.']] },
-  { id: 'mencia', nombre: 'Mencía, aprendiza del horno', corto: 'Mencía', modelo: 'hortelana', falda: true, alto: 0.95, casa: { x: -108.6, z: -51.1 }, sitios: [{ x: -86, z: -40, mira: [-92, -32] }, { x: -95, z: -41, mira: [-92, -32] }], pelo: [64, 27, 11], voz: { tono: 238, garganta: 1.22, ritmo: 1.1 }, frases: [
+  { id: 'mencia', nombre: 'Mencía, aprendiza del horno', corto: 'Mencía', modelo: 'hortelana', falda: true, alto: 0.95, casa: { x: -103.3, z: -54.1 }, sitios: [{ x: -86, z: -40, mira: [-92, -32] }, { x: -95, z: -41, mira: [-92, -32] }], pelo: [64, 27, 11], voz: { tono: 238, garganta: 1.22, ritmo: 1.1 }, frases: [
     ['Me sé los colores de memoria. Rojo, azul, verde… Pero no sé cuál es cuál.', 'A los que se apagan del todo no les duele nada. Eso es lo que me da miedo.'],
     ['¡El cielo es ENORME de azul! ¿Siempre era así de azul? ¿Y nadie decía nada?', 'He soplado una botella. Está torcida. Es la botella más verde del mundo.'], ['He hecho una canica para cada sello. La tuya es la violeta.']] }
 ];

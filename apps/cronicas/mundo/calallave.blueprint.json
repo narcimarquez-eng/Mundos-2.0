@@ -301,6 +301,9 @@
      "time": "day",
      "rotation": 90,
      "vida": false,
+     "iglesia": "espadana",
+     "paseo": "alameda",
+     "costados": true,
      "forma": "calle_mayor",
      "plaza": "soportales",
      "casas": "andaluza"

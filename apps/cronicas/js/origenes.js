@@ -141,7 +141,7 @@ export const ORIGENES = {
         { en: 'marina', cuadro: 'cara', texto: 'Marina no dijo nada. Empeñó la voz hace un año, por una deuda que no era suya. Era de Zuri.' },
         { en: 'sombra', cuadro: 'cara', quien: 'sombra', texto: '«He robado para los orcos un año entero, madre. Con esto pagamos. Mañana hablas».' },
         { en: 'marina', cuadro: 'perfil', texto: 'En la pizarra, con letra apretada: «Ha subido el interés. Lee los avisos. Está el pueblo entero».' }] },
-      { tipo: 'marcas', clase: 'aviso', icono: '📜', accion: 'Leer el aviso', texto: 'Lee los avisos que ha clavado el Fiador', sitios: [[-72, 48], [-84, -16], [-18, 66], [73, 71]],
+      { tipo: 'marcas', clase: 'aviso', icono: '📜', accion: 'Leer el aviso', texto: 'Lee los avisos que ha clavado el Fiador', sitios: [[-72, 48], [-85, -20], [-18, 66], [73, 71]],
         dichos: ['«Telmo, farero. Prenda: la luz del faro. Vencida. No se devuelve»', '«Rocío, panadera. Prenda: su risa. Vencida. No se devuelve»', '«Marina, cerrajera. Prenda: su voz. Interés: la casa. Vence esta noche»', '«Ginés, pescador. Prenda: el nombre de su barca. Vencida. No se devuelve»'] },
       { tipo: 'pelea', texto: 'Las cobradoras vigilan la cala: acércate por la espalda', dicho: 'No te han visto. Por la espalda, tus dagas hacen mucho más daño', sigilo: true, en: [186, 66], enemigos: [['demonio_nutria', 0, 0], ['demonio_nutria', 9, 5]] },
       { tipo: 'bajar', icono: '🗝️', texto: 'Entra en La Caja Honda, la cueva del Fiador' },

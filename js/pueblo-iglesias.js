@@ -38,14 +38,14 @@ function roseton(t, s, x, y, z, ry, r, n = 8) {
 }
 /** Cuerpo de muro con su cimiento, y tejado a dos aguas con la cumbrera a lo largo de z */
 function nave(s, mat, w, h, z0, z1, hp, o = {}) {
-  const L = z1 - z0, zc = (z0 + z1) / 2, x = o.x || 0, col = o.col; s.caja(mat, w, h, L, x, h / 2, zc, { uv: o.uv || 3, col }).caja('piedra', w + 0.3, 3.1, L + 0.3, x, -1.05, zc, { uv: 2.4 });
+  const L = z1 - z0, zc = (z0 + z1) / 2, x = o.x || 0, col = o.col; s.caja(mat, w, h, L, x, h / 2, zc, { uv: o.uv || 3, col }).caja('piedra', w + 0.3, 5.1, L + 0.3, x, -2.05, zc, { uv: 2.4 });
   if (hp) { const q = s.otro(x, zc, PI / 2, { y: s.y }); q.tejado(L + 0.7, w + 1, hp, h - 0.08, 'tejado', { g: 0.2 }); const l = s.t.lote(mat, q.x, q.z, q.grande), n = l.c.length; q.hastiales(L, w, hp - 0.1, h - 0.02, mat); if (col) { const c = s.t._c.set(col); for (let i = n; i < l.c.length; i += 3) { l.c[i] = c.r; l.c[i + 1] = c.g; l.c[i + 2] = c.b; } } }
 }
 const cruz = (s, x, y, z, k = 1) => s.caja('hierro', 0.09 * k, 1.3 * k, 0.09 * k, x, y + 0.65 * k, z).caja('hierro', 0.72 * k, 0.09 * k, 0.09 * k, x, y + 0.9 * k, z);
 const campana = (s, x, y, z, r) => { const h = r * 1.5; s.tubo('color', r, h, x, y - h / 2, z, { n: 12, r2: 0.5, col: BRONCE }).tubo('color', r * 1.12, r * 0.16, x, y - h, z, { n: 12, col: '#a37f42' }).bola('color', r * 0.2, x, y - h - r * 0.14, z, { col: '#3a3027' }).caja('madera', r * 2.6, r * 0.34, r * 0.4, x, y + r * 0.15, z); };
 /** Campanario cuadrado de lado w: cuerpo, impostas, un piso de campanas con arcos y su remate ('piramide', 'aguja', 'cupula') */
 function campanario(t, s, x, z, w, h, mat, remate, o = {}) {
-  const hc = w * 0.95, q = s.otro(x, z, 0, { y: s.y }), col = o.col; q.caja(mat, w, h + 2.5, w, 0, h / 2 - 1.25, 0, { uv: 3, col });
+  const hc = w * 0.95, q = s.otro(x, z, 0, { y: s.y }), col = o.col; q.caja(mat, w, h + 4.5, w, 0, h / 2 - 2.25, 0, { uv: 3, col });
   for (const y of o.impostas || [h * 0.5]) q.caja('trim', w + 0.26, 0.24, w + 0.26, 0, y, 0, { uv: 1.8 });
   if (o.esquinas !== false) for (const i of [-1, 1]) for (const j of [-1, 1]) q.caja('trim', 0.5, h + 0.4, 0.5, i * (w / 2 - 0.12), h / 2 - 0.2, j * (w / 2 - 0.12), { uv: 1.8 });
   q.caja('trim', w + 0.5, 0.3, w + 0.5, 0, h + 0.1, 0, { uv: 1.8 });

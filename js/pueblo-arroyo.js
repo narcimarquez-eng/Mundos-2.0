@@ -23,7 +23,8 @@ const BARRO = 8;
  * Devuelve { tipo, medio, orilla, celda, pts: [{ x, z, m }] } (m: medio ancho del agua en ese punto), o null si no cabe.
  */
 export function trazarArroyo(o) {
-  const C = CAUCE[o.tipo]; if (!C) return null;
+  const celda = Math.min(2.6, o.celda || 2), C = Object.assign({}, CAUCE[o.tipo]); if (!CAUCE[o.tipo]) return null;
+  if (o.tipo === 'canal') C.orilla = red(0.75 + 0.9 * celda); // hasta donde se cava: que la hierba no asome por dentro del muro aunque el terreno tenga la malla gruesa
   const { R, altura, vetado } = o, ancho = C.medio + C.orilla, f1 = (o.seed % 97) / 97 * TAU, f2 = (o.seed % 61) / 61 * TAU, suave = o.tipo === 'canal' ? 0.35 : 1;
   const alcances = R > 90 ? [36, 42, 50, 60] : [35, 40, 47];
   const trazo = (a, d) => { // recta a d metros del centro hacia el rumbo a, con sus meandros
@@ -82,7 +83,7 @@ export function pasosArroyo(ar, lineas) {
     let desde = null, hasta = null, cruza = false; const cerrar = () => {
       if (desde && cruza) {
         const L = Math.hypot(hasta.x - desde.x, hasta.z - desde.z); if (L > 3) {
-          const dx = (hasta.x - desde.x) / L, dz = (hasta.z - desde.z) / L, m = l.medio + (l.muro ? 0.4 : 0.45) + Math.min(2.6, ar.celda) * 0.6;
+          const dx = (hasta.x - desde.x) / L, dz = (hasta.z - desde.z) / L, m = l.medio + (l.muro ? 0.4 : 0.45) + Math.min(2.6, ar.celda) * 0.75;
           if (!out.some(q => Math.hypot((q.a.x + q.b.x - desde.x - hasta.x) / 2, (q.a.z + q.b.z - desde.z - hasta.z) / 2) < 3 && Math.abs(q.dx * dx + q.dz * dz) > 0.9)) out.push({ a: { x: red(desde.x), z: red(desde.z) }, b: { x: red(hasta.x), z: red(hasta.z) }, m: red(m), dx: red(dx), dz: red(dz), medio: red(l.medio), muro: !!l.muro });
         }
       }
@@ -116,6 +117,8 @@ function celdasDe(esc, f, fn) {
     fn(j * n + i, x, z, e);
   }
 }
+/** Metros de agua: el canal, más hondo cuanto más gruesa es la malla del terreno, para que sus paredes queden a plomo */
+export const hondoDe = ar => CAUCE[ar.tipo].hondo + (ar.tipo === 'canal' ? 0.16 * Math.min(2.6, ar.celda) : 0);
 const nivelEn = (f, e) => f.pts[e.i].y + (f.pts[e.i + 1].y - f.pts[e.i].y) * e.t;
 
 /** Cava el cauce de un trazo (con sus pasos) y lo apunta en el.props.defensas.arroyo con la altura del agua en cada punto (del mundo). */
@@ -134,8 +137,8 @@ export function cavarArroyo(E, esc, el, ar) {
   f.pts.forEach(p => { p.y = red(p.y); });
   const nuevas = [];
   celdasDe(esc, f, (k, x, z, e) => {
-    const w = nivelEn(f, e), h = t.alturas[k], fondo = w - C.hondo - 0.1, u = lim(e.d / f.orilla, 0, 1); // orilla recta, un poco por debajo de la que se dibuja
-    nuevas.push([k, Math.min(h, u > 0 ? w - 0.35 + (h - w + 0.35) * u - 0.1 : fondo), e.d < 0.8]);
+    const w = nivelEn(f, e), h = t.alturas[k], fondo = w - hondoDe(ar) - 0.1, u = lim(e.d / f.orilla, 0, 1); // orilla recta, un poco por debajo de la que se dibuja
+    nuevas.push([k, Math.min(h, u > 0 && ar.tipo !== 'canal' ? w - 0.35 + (h - w + 0.35) * u - 0.1 : fondo), e.d < 0.8]);
   });
   nuevas.forEach(([k, v, barro]) => { t.alturas[k] = v; if (barro && !t.materiales[k]) t.materiales[k] = BARRO; });
   el.props.defensas = Object.assign(el.props.defensas || {}, { arroyo: f });
@@ -146,7 +149,7 @@ export function cavarArroyo(E, esc, el, ar) {
 export function taparArroyo(E, esc, el) {
   const f = el.props.defensas && el.props.defensas.arroyo; if (!f) return false;
   const M = amundo(f), alto = (x, z) => { const m = M(x, z); return E.alturaEn(esc, m.x, m.z); }, nuevas = [], p = esc.terreno.tam / (esc.terreno.res - 1), lejos = f.orilla + p * 1.05;
-  for (let v = 0; v < 2; v++) { // dos pasadas: en la charca del final, el otro lado también puede caer en lo cavado
+  for (let v = 0; v < 5; v++) { // varias pasadas: en la charca y las curvas del canal, el otro lado también puede caer en lo cavado
     nuevas.length = 0;
     celdasDe(esc, f, (k, x, z, e) => {
       const a = f.pts[e.i], b = f.pts[e.i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l * e.lado, nz = (b.x - a.x) / l * e.lado, d = e.d + e.m, W = e.m + lejos; // d: metros al eje

@@ -7,7 +7,7 @@
  * es la misma alrededor de la que se cavó, y E.aguaEn sabe dónde hay agua.
  */
 import { planificarPueblo, opcionesPlano } from './pueblo-plano.js';
-import { taparFoso, cavarFoso, muroDe, esFortaleza, fueraDe, CASTILLOS } from './pueblo-defensas.js';
+import { taparFoso, cavarFoso, muroDe, medidasPueblo, esFortaleza, fueraDe, CASTILLOS } from './pueblo-defensas.js';
 import { ARROYOS, cavarArroyo, taparArroyo } from './pueblo-arroyo.js';
 import { reservasDePueblo } from './pueblos3d.js';
 
@@ -37,7 +37,11 @@ export function asentarDefensas(E, esc, el) {
   const r = (cfg.rotation || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), mundo = (x, z) => ({ x: el.x + x * c - z * s, z: el.z + x * s + z * c }), h0 = E.alturaEn(esc, el.x, el.z);
   const altura = (x, z) => { const m = mundo(x, z); return E.alturaEn(esc, m.x, m.z) - h0; };
   const pols = reservasDePueblo(esc, el, E.dentroTerrenoPueblo).pols.map(p => p.map(q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * c + dz * s, z: -dx * s + dz * c }; }));
-  const vetado = (x, z, m) => pols.some(P => {
+  // Los caminos del mapa, fuera del pueblo: el arroyo no puede nacer ni acabar encima de uno (dentro ya los cruzan sus puentes)
+  const { R } = medidasPueblo(cfg), sendas = !riega ? [] : (esc.caminos || []).filter(k => k && k.tipo !== 'riachuelo' && k.puntos && k.puntos.length > 1).flatMap(k => k.puntos.slice(1).map((b, i) => { const l = q => { const dx = q.x - el.x, dz = q.z - el.z; return { x: dx * c + dz * s, z: -dx * s + dz * c }; }; return { a: l(k.puntos[i]), b: l(b), w: (k.ancho || 4) / 2 }; }))
+    .filter(q => Math.min(Math.hypot(q.a.x, q.a.z), Math.hypot(q.b.x, q.b.z)) < R + 60);
+  const enSenda = (x, z, m) => Math.hypot(x, z) > R - 4 && sendas.some(({ a, b, w }) => { const vx = b.x - a.x, vz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1))); return Math.hypot(x - a.x - vx * t, z - a.z - vz * t) < m + w + 2; });
+  const vetado = (x, z, m, que) => (que === 'arroyo' && enSenda(x, z, m)) || pols.some(P => {
     let dentro = false, d = Infinity;
     for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
       const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) dentro = !dentro;

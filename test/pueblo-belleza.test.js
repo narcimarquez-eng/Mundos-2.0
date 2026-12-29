@@ -57,3 +57,51 @@ test('los costados trabajados no cambian la casa y lo que tienen arrimado choca'
   });
   assert.ok(mas > p.casas.length * 0.3, 'con algo que choca: ' + mas);
 });
+
+test('en la plaza de escalones, cualquier iglesia cabe en lo alto de su escalinata', async () => {
+  const { planificarPueblo, opcionesPlano, IGLESIAS } = await cargar('js/pueblo-plano.js');
+  for (const iglesia of IGLESIAS.filter(i => i !== 'auto')) for (const size of [2, 3]) for (const seed of [41, 77]) {
+    const p = planificarPueblo(opcionesPlano({ ...base, style: 'fortified', specialCount: 4, hasWalls: true, muralla: 'mamposteria', forma: 'ladera', plaza: 'escalones', size, seed, iglesia }));
+    assert.ok(p.edificios.some(e => e.type === 'temple' && e.alza), iglesia + ' ' + size + '/' + seed + ': fuera de la escalinata');
+  }
+});
+
+test('con el terreno de malla gruesa, la tierra no asoma dentro del canal', async () => {
+  const { asentarDefensas } = await cargar('js/pueblo-terreno.js'), { enPaso } = await cargar('js/pueblo-arroyo.js');
+  for (const tam of [320, 640]) {
+    const esc = E.crearVacio({ tam, res: 257 }), t = esc.terreno, el = E.crearElemento(esc, 'pueblo', 0, 0, {}); esc.elementos.includes(el) || esc.elementos.push(el);
+    for (let j = 0; j < 257; j++) for (let i = 0; i < 257; i++) t.alturas[j * 257 + i] = 10 + 2 * Math.sin(i * 0.03) + 1.5 * Math.cos(j * 0.025);
+    Object.assign(el.props.cfg, { ...base, trazado: 'villa', size: 2, seed: 31, arroyo: 'canal' }); assert.ok(asentarDefensas(E, esc, el)); const a = el.props.defensas.arroyo;
+    for (let i = 0; i < a.pts.length - 4; i++) {
+      const p = a.pts[i], q = a.pts[i + 1], l = Math.hypot(q.x - p.x, q.z - p.z);
+      for (const d of [-1, -0.5, 0, 0.5, 1]) { const x = p.x - (q.z - p.z) / l * d * p.m, z = p.z + (q.x - p.x) / l * d * p.m; if (a.pasos.some(s => enPaso(s, x, z, s.m - s.medio) < 0)) continue; assert.ok(E.alturaEn(esc, a.x + x, a.z + z) < p.y, tam + ': asoma en ' + i); }
+    }
+  }
+});
+
+test('el arroyo no nace ni acaba encima de un camino del mapa', async () => {
+  const { asentarDefensas } = await cargar('js/pueblo-terreno.js');
+  const hacer = camino => {
+    const esc = E.crearVacio({ tam: 400, res: 257 }), el = E.crearElemento(esc, 'pueblo', 0, 0, {}); esc.elementos.includes(el) || esc.elementos.push(el);
+    if (camino) esc.caminos.push({ id: 'k', tipo: 'tierra', ancho: 4, puntos: camino });
+    Object.assign(el.props.cfg, { ...base, trazado: 'villa', size: 2, seed: 31, arroyo: 'canal' }); asentarDefensas(E, esc, el); return (el.props.defensas || {}).arroyo;
+  };
+  const libre = hacer(null), f = libre.pts[libre.pts.length - 1], r = Math.hypot(f.x, f.z), u = { x: f.x / r, z: f.z / r }; assert.ok(r > 68);
+  const puntos = [-30, 0, 30].map(k => ({ x: f.x - u.z * k, z: f.z + u.x * k })), otro = hacer(puntos); assert.ok(otro);
+  const lejos = p => Math.min(...puntos.slice(1).map((b, i) => { const a = puntos[i], vx = b.x - a.x, vz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz))); return Math.hypot(p.x - a.x - vx * t, p.z - a.z - vz * t); }));
+  for (const p of [otro.pts[0], otro.pts[otro.pts.length - 1]]) assert.ok(lejos(p) > otro.medio + 2, 'un extremo cae en el camino');
+});
+
+test('lo que se dibuja del canal y del arroyo mira hacia fuera y el agua lleva todos sus datos', async () => {
+  const THREE = await import('three'), { Taller } = await cargar('js/pueblo-piezas.js'), { levantarArroyo } = await cargar('js/pueblo-arroyo-piezas.js'), { planificarPueblo, opcionesPlano } = await cargar('js/pueblo-plano.js');
+  for (const arroyo of ['canal', 'arroyo']) {
+    const plano = planificarPueblo(opcionesPlano({ ...base, size: 2, seed: 31, arroyo })), t = new Taller(THREE, { agua: new THREE.MeshBasicMaterial() }, () => 0), ctx = { cfg: base, sueltas: [], arroyo: { agua: plano.arroyo.pts.map(() => -0.8) } };
+    levantarArroyo(t, plano, ctx, () => {}, {}); let n = 0, mal = 0;
+    for (const [mat, l] of t.lotes) if (!mat.startsWith('mies')) for (let i = 0; i < l.i.length; i += 3) { // las cañas se ven por los dos lados
+      const [a, b, c] = [0, 1, 2].map(k => new THREE.Vector3().fromArray(l.p, l.i[i + k] * 3)), g = b.sub(a).cross(c.sub(a)); if (g.lengthSq() < 1e-8) continue; n++;
+      if (g.dot(new THREE.Vector3().fromArray(l.n, l.i[i] * 3)) < -1e-4) mal++;
+    }
+    assert.ok(n > 200, arroyo + ': triángulos ' + n); assert.strictEqual(mal, 0, arroyo + ': ' + mal + ' caras del revés');
+    const g = ctx.sueltas.find(m => m.name === 'arroyo-agua').geometry; for (const k of ['uv', 'aProf', 'aOrilla', 'aRapido']) assert.strictEqual(g.attributes[k].count, g.attributes.position.count, arroyo + ': ' + k);
+  }
+});

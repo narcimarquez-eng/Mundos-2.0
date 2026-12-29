@@ -4,7 +4,7 @@
  * con el Taller de js/pueblo-piezas.js.
  */
 import { arco } from './pueblo-murallas.js';
-import { CAUCE, enCauce, enPaso, CHARCA } from './pueblo-arroyo.js';
+import { CAUCE, hondoDe, enCauce, enPaso, CHARCA } from './pueblo-arroyo.js';
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 const VERDE = ['#6f8f3f', '#86a04c', '#5b7c36', '#9aa55a'], PIEDRA = ['#cfc9bd', '#b9b3a6', '#e2dccf', '#a9a69c'];
@@ -41,7 +41,7 @@ function agua(t, ctx, P, N, y, fuera) {
     const g = filas[Math.max(0, i - 1)], h = filas[Math.min(filas.length - 1, i + 1)], paso = Math.hypot(f.x - g.x, f.z - g.z), cae = (g.y - h.y) / (Math.hypot(h.x - g.x, h.z - g.z) || 1), W = f.m + fuera; s += paso;
     for (let k = 0; k <= M; k++) {
       const w = (k / M * 2 - 1) * W, x = f.x + f.n.x * w, z = f.z + f.n.z * w, p = f.y - t.altura(x, z);
-      pos.push(x, f.y, z); uv.push(w / 4, s / 4); prof.push(p); orilla.push(fuera > 1 ? p * 2.4 : f.m + 0.3 - Math.abs(w)); // metros hasta tierra seca rapido.push(lim((cae - 0.02) * 9, 0, 1.1));
+      pos.push(x, f.y, z); uv.push(w / 4, s / 4); prof.push(p); rapido.push(lim((cae - 0.02) * 9, 0, 1.1)); orilla.push(fuera > 1 ? p * 2.4 : f.m + 0.3 - Math.abs(w)); // orilla: metros hasta tierra seca
       if (i && k < M) { const a = (i - 1) * (M + 1) + k, b = a + M + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     }
   });
@@ -58,10 +58,10 @@ function muro(t, P, N, y, i, k, A, libre, choque) {
   if (!libre(mitad.x, mitad.z)) return;
   const e = Math.min(2.6, A.celda), W = q => q.m + A.orilla, ya = Math.max(alto(a, na, W(a) + e, 0.05), y[i] + 0.45), yb = Math.max(alto(b, nb, W(b) + e, 0.05), y[i + 1] + 0.45), p = [], nn = [], idx = [];
   const pt = (q, m, w, h) => [q.x + m.x * k * w, h, q.z + m.z * k * w], T = 0.75; // de la línea del agua al borde, casi a plomo
-  const cara = [pt(a, na, a.m - 0.05, y[i] - 0.8), pt(b, nb, b.m - 0.05, y[i + 1] - 0.8), pt(b, nb, b.m + T, yb), pt(a, na, a.m + T, ya)], c = [-na.x * k * 0.8, 0.6, -na.z * k * 0.8];
+  const cara = [pt(a, na, a.m - 0.05, y[i] - 1.35), pt(b, nb, b.m - 0.05, y[i + 1] - 1.35), pt(b, nb, b.m + T, yb), pt(a, na, a.m + T, ya)], c = [-na.x * k * 0.8, 0.6, -na.z * k * 0.8];
   const l = t.lote('piedra', a.x, a.z, 1), v0 = l.p.length / 3, L = Math.hypot(b.x - a.x, b.z - a.z); cara.forEach((q, j) => { l.p.push(...q); l.n.push(...c); l.u.push((i * 2.5 + (j === 1 || j === 2 ? L : 0)) / 1.8, q[1] / 1.8); const w = j < 2 ? 0.55 : 0.95; l.c.push(w, w, w); });
-  if (k > 0) l.i.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); else l.i.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
-  const rot = Math.atan2(-(b.z - a.z), b.x - a.x), w0 = T, w1 = A.orilla + e * 0.55, d = (a.m + b.m) / 2 + (w0 + w1) / 2, x = (a.x + b.x) / 2 + na.x * k * d, z = (a.z + b.z) / 2 + na.z * k * d, ym = (ya + yb) / 2, rz = Math.atan2(yb - ya, L);
+  if (k < 0) l.i.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3); else l.i.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2); // que se vea desde el agua
+  const rot = Math.atan2(-(b.z - a.z), b.x - a.x), w0 = T, w1 = A.orilla + e * 0.9, d = (a.m + b.m) / 2 + (w0 + w1) / 2, x = (a.x + b.x) / 2 + na.x * k * d, z = (a.z + b.z) / 2 + na.z * k * d, ym = (ya + yb) / 2, rz = Math.atan2(yb - ya, L);
   const s = t.sitio(x, z, rot, { y: 0, grande: 1 }), lado = (s.sin * na.x + s.cos * na.z) * k > 0 ? -1 : 1; // hacia el agua
   s.caja('piedra', L + 0.16, 0.5, w1 - w0, 0, ym - 0.25, 0, { rz, uv: 2.2 }).caja('trim', L + 0.14, 0.26, 0.42, 0, ym + 0.07, lado * ((w1 - w0) / 2 - 0.16), { rz, uv: 1.6, var: 0.12 });
   choque({ type: 'obb', cx: x, cz: z, ux: s.cos, uz: -s.sin, hu: L / 2 + 0.05, hv: (w1 - w0) / 2, yMinLocal: ym - 0.5, yMaxLocal: ym, transitable: true, superficie: 'piedra' });
@@ -90,11 +90,12 @@ function nacimiento(t, P, N, y, A, choque, canal) {
 
 // Un puente: el paso es tierra firme (aquí van sus dos caras con el arco, los pretiles y las losas de los lados)
 function puente(t, plano, A, q, ys, orden, choque, madera, C, api) {
-  const cx = (q.a.x + q.b.x) / 2, cz = (q.a.z + q.b.z) / 2, L = Math.hypot(q.b.x - q.a.x, q.b.z - q.a.z) + 0.5, e = enCauce(A, cx, cz), agua = ys[e.i] + (ys[e.i + 1] - ys[e.i]) * e.t, fondo = agua - C.hondo - 0.7;
+  const cx = (q.a.x + q.b.x) / 2, cz = (q.a.z + q.b.z) / 2, L = Math.hypot(q.b.x - q.a.x, q.b.z - q.a.z) + 0.5, e = enCauce(A, cx, cz), agua = ys[e.i] + (ys[e.i + 1] - ys[e.i]) * e.t, fondo = agua - hondoDe(A) - 0.6;
   const suelo = (u, w) => t.altura(cx + q.dx * u - q.dz * w, cz + q.dz * u + q.dx * w);
   for (const k of [-1, 1]) {
-    const borde = q.medio - 0.1, X = u => ({ x: cx + q.dx * u - q.dz * k * q.m, z: cz + q.dz * u + q.dx * k * q.m }), c = X(0), rot = Math.atan2(-q.dz * k, q.dx * k), s = t.sitio(c.x, c.z, rot, { y: 0, grande: 1 }), sg = (s.cos * q.dx - s.sin * q.dz) > 0 ? 1 : -1;
-    const T = 4, Y = []; for (let i = 0; i <= T; i++) Y.push(suelo((i / T - 0.5) * L, k * borde)); const top = Math.max(...Y), H = top - fondo + 0.04, w = Math.min(L - 1.7, 2 * e.m + 0.9);
+    const borde = Math.max(0, q.medio + 0.35 - Math.min(2.6, A.celda)), // el firme del puente empieza donde el terreno ya podría hundirse
+      X = u => ({ x: cx + q.dx * u - q.dz * k * q.m, z: cz + q.dz * u + q.dx * k * q.m }), c = X(0), rot = Math.atan2(-q.dz * k, q.dx * k), s = t.sitio(c.x, c.z, rot, { y: 0, grande: 1 }), sg = (s.cos * q.dx - s.sin * q.dz) > 0 ? 1 : -1;
+    const T = 4, Y = []; for (let i = 0; i <= T; i++) Y.push(suelo((i / T - 0.5) * L, 0)); const top = Math.max(...Y), H = top - fondo + 0.04, w = Math.min(L - 1.7, 2 * e.m + 0.9);
     // la cara, con su arco y el hueco oscuro detrás
     if (madera) {
       s.caja('madera', L, 0.34, 0.3, 0, top - 0.12, 0, { uv: 1.6 }); for (const u of [-w / 2 - 0.15, w / 2 + 0.15]) s.caja('madera', 0.32, H, 0.32, u, top - H / 2, 0, { uv: 1.6 }); for (const u of [-1, 1]) { const l = (L - w) / 2; s.caja('madera', l, H - 0.2, 0.14, u * (w + l) / 2, top - H / 2 - 0.1, -0.05, { uv: 1.6 }); }
