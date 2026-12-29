@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>1-2 · Colina Esmeralda</title>
-<meta name="claude:search" content="Muestra visual jugable de un juego de plataformas 2.5D hecho en Godot: un tramo de valle con cascada, luna, cerezos, un gato héroe y una mariquita en un sendero curvo. Al abrir se ve un vídeo en bucle desde la cámara de juego, sin marcadores; al tocarlo se carga la escena para andar y saltar.">
+<meta name="claude:search" content="Muestra visual jugable de un juego de plataformas 2.5D hecho en Godot: un tramo de valle con cascada, luna, cerezos, un gato héroe y una mariquita en un sendero curvo. Al abrir se ve un vídeo en bucle desde la cámara de juego, sin marcadores; al tocarlo se carga la escena para andar, correr y saltar.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
 :root{color-scheme:light}
@@ -17,12 +17,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
 #aviso.oculto{opacity:0}#aviso:focus-visible{opacity:1;outline:3px solid #ffd04a}
 #barra{display:block;height:8px;margin-top:10px;border-radius:4px;background:#ffffff38;overflow:hidden}#barra[hidden]{display:none}
 #barra i{display:block;height:100%;width:0;background:#ffd04a;border-radius:4px}
+#medidor{position:fixed;top:12px;right:12px;min-height:44px;padding:8px 14px;border:0;border-radius:12px;background:#123f2bb8;color:#fff;font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}#medidor[hidden]{display:none}#medidor:focus-visible{outline:3px solid #ffd04a}
+#teclas{position:fixed;left:50%;top:68px;transform:translateX(-50%);width:max-content;max-width:90vw;margin:0;padding:10px 18px;border-radius:12px;background:#123f2be0;text-align:center;transition:opacity .8s;pointer-events:none}#teclas[hidden]{display:none}#teclas.oculto{opacity:0}
 @media(prefers-reduced-motion:reduce){#carga,#aviso{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="canvas" tabindex="0" aria-label="Escena jugable de Colina Esmeralda: flechas para andar, espacio para saltar"></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Escena jugable de Colina Esmeralda: flechas para andar, Mayús para correr, espacio para saltar"></canvas>
 <div id="carga"><video id="escena" src="escena.mp4" poster="poster.jpg" muted loop playsinline preload="auto" aria-label="Colina Esmeralda desde la cámara de juego"></video><button id="aviso"><span id="texto" role="status">Toca la escena para jugarla</span><span id="barra" hidden><i></i></span></button></div>
+<button id="medidor" hidden>Fluidez</button><p id="teclas" hidden></p>
 <script src="colina.js"></script>
 <script>
 {
@@ -47,13 +50,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
     } });
     return new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': n.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
   };
+  // Medidor: imágenes por segundo reales, el peor fotograma del último segundo y el nivel de calidad que ha elegido el motor.
+  const medidor = document.getElementById('medidor'), teclas = document.getElementById('teclas'); let nivel = 0, midiendo = false;
+  const mide = () => { let n = 0, peor = 0, ini = performance.now(), ult = ini;
+    const cuadro = (a) => { if (!midiendo) return; n++; peor = Math.max(peor, a - ult); ult = a;
+      if (a - ini >= 1000) { medidor.textContent = `${Math.round(n * 1000 / (a - ini))} fps · peor ${Math.round(peor)} ms · calidad ${5 - nivel} de 5`; n = 0; peor = 0; ini = a; }
+      requestAnimationFrame(cuadro); }; requestAnimationFrame(cuadro); };
+  medidor.addEventListener('click', () => { midiendo = !midiendo; medidor.textContent = midiendo ? 'Midiendo…' : 'Fluidez'; if (midiendo) mide(); document.getElementById('canvas').focus(); });
+  const empieza = () => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); medidor.hidden = false; teclas.hidden = false;
+    teclas.textContent = matchMedia('(pointer:coarse)').matches ? 'Izquierda: desliza para moverte, más lejos para correr. Derecha: salta, mantén para llegar más alto.' : 'Flechas para andar, Mayús para correr, espacio para saltar (mantén para llegar más alto).';
+    setTimeout(() => teclas.classList.add('oculto'), 7000); };
   const falla = (e) => { console.error(e); cargando = false; document.getElementById('barra').hidden = true; texto.textContent = 'Aquí no se puede abrir la versión jugable. Sigue el vídeo.'; esconde(); };
   carga.addEventListener('click', () => {
     if (cargando) return;
     cargando = true; recibido = 0; aviso.classList.remove('oculto'); document.getElementById('barra').hidden = false; texto.textContent = 'Cargando la versión jugable…';
     if (Engine.getMissingFeatures({ threads: false }).length) return falla('sin WebGL2');
-    new Engine({ args: [], canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'colina', mainPack: 'colina.pck', focusCanvas: true, gdextensionLibs: [], fileSizes: Object.fromEntries(Object.entries(PESOS).map(([n, p]) => [n, p.bytes])) })
-      .startGame().then(() => { setTimeout(() => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); }, 400); document.getElementById('canvas').focus(); }, falla);
+    new Engine({ args: [], onPrint: (...a) => { const q = /^calidad (\d)/.exec(a.join(' ')); if (q) nivel = +q[1]; console.log(...a); }, canvas: document.getElementById('canvas'), canvasResizePolicy: 2, executable: 'colina', mainPack: 'colina.pck', focusCanvas: true, gdextensionLibs: [], fileSizes: Object.fromEntries(Object.entries(PESOS).map(([n, p]) => [n, p.bytes])) })
+      .startGame().then(() => { setTimeout(empieza, 400); document.getElementById('canvas').focus(); }, falla);
   });
 }
 </script>

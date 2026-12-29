@@ -172,6 +172,15 @@ func vegetacion() -> void:
 		var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .97; var b := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
 		fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.42, .72)), Vector3(cos(an) * rr * b * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * b * 1.15) + ISLA), Color(rn.randf(), 0, 0, 0)])
 	multi(ma, fi, cesped, "Isla", false)
+	for w0 in [[-15.0, 3.55, .74], [-18.2, 4.75, .74]]:
+		var z: Vector3 = raiz.en_carril(w0[0]); ISLAS.append([Vector3(w0[0], z.y + w0[1], z.z), w0[2]])
+	fi = []
+	for b in ISLAS:
+		for i in 340:
+			var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .97; var w := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
+			fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.36, .6)), Vector3(cos(an) * rr * w * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * w * 1.15).rotated(Vector3.UP, b[0].x) * b[1] + b[0]), Color(rn.randf(), 0, 0, 0)])
+	multi(ma, fi, cesped, "IslasPaso", false)
+	for n in ["mata_a", "mata_b", "mata_lejos", "margarita", "amapola", "campanilla"]: multi(hb[n], siembra(n + "_izq"), cesped, "Izq" + n.to_pascal_case(), n == "mata_b")
 	# matas, hiedra y pinsapos en la cornisa del acantilado
 	var co: Array = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/cornisa.json"))
 	for c in co:
@@ -182,12 +191,23 @@ func vegetacion() -> void:
 		if az > .8 and absf(c[0] - 7.5) > 5: pieza(a["fresno"], g, "FresnoCornisa", v + Vector3(0, -.3, -2.6), rn.randf() * 6., rn.randf_range(.55, .8))
 
 const ISLA := Vector3(6.55, 3.3, -1.0)
+var ISLAS := []
 
 func juego_() -> void:
 	var g := grupo("Objetos"); var pz := mallas("piezas"); for n in pz: if not n.ends_with("#t"): viste(pz[n])
 	var bl := mallas("bloque"); for n in bl: if not n.ends_with("#t"): viste(bl[n])
 	var xb := [-2.35, -1.33, -.31]; var zb: float = raiz.en_carril(-1.3).z
 	for i in 3: pieza(bl["estrella" if i == 1 else "ladrillos"], g, "Bloque", Vector3(xb[i], 3.0, zb), 0, 1)
+	var so := PackedVector4Array([Vector4(xb[0] - .5, xb[2] + .5, 3.0, 4.0)])
+	# escalones de la izquierda: dos alturas de ladrillo y dos islas, para medir el salto
+	for b in [[-11.4, 1], [-12.42, 2]]:
+		var q: Vector3 = raiz.en_carril(b[0]); var y0: float = raiz.en_carril(-11.9).y - .06
+		for k in b[1]: pieza(bl["ladrillos"], g, "Escalon", Vector3(b[0], y0 + k, q.z), 0, 1)
+		so.append(Vector4(b[0] - .5, b[0] + .5, y0 - 1.0, y0 + b[1]))
+	for b in ISLAS + [[ISLA, 1.0]]:
+		var q: Vector3 = b[0]; var e: float = b[1]
+		for c in [[1.6, -.35, .13], [1.15, -.8, -.35], [.6, -1.3, -.8]]: so.append(Vector4(q.x - c[0] * e, q.x + c[0] * e, q.y + c[1] * e, q.y + c[2] * e))
+	raiz.solidos = so
 	var bd := mallas("bandera"); var s: Array = valle.sitios.bandera[0]; viste(bd["poste"]); viste(bd["tela"])
 	pieza(bd["poste"], g, "Poste", Vector3(s[0], s[1] - .03, s[2])); pieza(bd["tela"], g, "Bandera", Vector3(s[0], s[1] - .03, s[2]))
 	var az: Node3D = pon(Node3D.new(), g, "PiezasAzules")
@@ -197,6 +217,7 @@ func juego_() -> void:
 	for q in valle.sitios.seta:
 		pieza(se, g, "Seta", Vector3(q[0], q[1], q[2]), q[3], q[4]); var p := Vector3(q[0], q[1] + .74 * q[4] + .52, q[2] + .1); pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
 	pieza(viste(mallas("isla")["isla"], {"roca": "isla"}), g, "Isla", ISLA)
+	for b in ISLAS: pieza(g.get_node("Isla").mesh, g, "IslaPaso", b[0], b[0].x, b[1])
 	var ge: Node3D = pon(Node3D.new(), g, "Gema"); pieza(pz["gema"], ge, "Gema", ISLA + Vector3(-.1, .62, .15), 0, 1.25); halo(ge, ISLA + Vector3(-.1, 1.0, .15), 2.1, Color(.25, 1.0, .58), .30)
 	mancha(g, ISLA + Vector3(-.1, .17, .15), .7, .55, "SombraGema")
 

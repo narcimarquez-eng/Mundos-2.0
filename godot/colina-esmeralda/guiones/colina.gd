@@ -1,18 +1,26 @@
 @tool
 extends Node3D
-## Cámara de juego, animación ligera y un paseo de prueba para el héroe (andar y saltar).
+## Une la física (movimiento.gd), la cámara (seguimiento.gd) y los mandos (mandos.gd) con la escena, y anima el decorado.
 
 @export var alturas: PackedFloat32Array
 @export var nx := 0
 @export var paso := 0.25
 @export var origen := Vector2.ZERO
 @export var carril: PackedVector2Array
+@export var solidos: PackedVector4Array   # x0, x1, base, techo
 
-const VEL := 4.2
-const GRAVEDAD := 22.0
-var x := 0.2; var vx := 0.0; var y := 0.0; var vy := 0.0; var suelo := true; var mira := 1.0
-var ex := 2.7; var ed := 1.0; var t := 0.0; var cam := 0.0; var anim := ""
-var demo := false; var toque := {}
+const M := preload("res://guiones/movimiento.gd")
+const Seguimiento := preload("res://guiones/seguimiento.gd")
+const Mandos := preload("res://guiones/mandos.gd")
+const INICIO := 0.2
+const LIMITES := Vector2(-20.6, 7.4)
+const ESCALA := 0.92
+var m := M.new(); var seg := Seguimiento.new(); var mandos: Control
+var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
+var perfil := PackedVector2Array()        # altura y z del camino cada 10 cm
+var polvo: CPUParticles3D; var giro_heroe := 0.62
+var ex := 2.7; var ed := 1.0; var t := 0.0; var anim := ""
+var demo := false
 var bases := {}
 @onready var heroe: Node3D = get_node_or_null("Personajes/Miko")
 @onready var bicho: Node3D = get_node_or_null("Personajes/Mariquin")
@@ -28,10 +36,20 @@ func en_carril(px: float) -> Vector3:
 			var z := lerpf(carril[i].y, carril[i + 1].y, clampf((px - carril[i].x) / (carril[i + 1].x - carril[i].x), 0, 1)); return Vector3(px, altura(px, z), z)
 	return Vector3.ZERO
 
+func en_perfil(px: float) -> Vector3:
+	var u := clampf((px - LIMITES.x + 1.0) * 10.0, 0, perfil.size() - 1.001); var i := int(u); var q := perfil[i].lerp(perfil[i + 1], u - i); return Vector3(px, q.x, q.y)
+func alto_camino(px: float) -> float: return en_perfil(px).y
+
 func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	demo = "--demo" in OS.get_cmdline_user_args()
-	if demo: x = -3.6; cam = -1.6
+	for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
+	m.terreno = alto_camino; m.solidos = solidos; m.limites = LIMITES; m.x = INICIO
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--en="): m.x = float(a.substr(5))
+	m.y = m.apoyo(m.x, 99.0 if m.x != INICIO else 0.5); antes = Vector2(m.x, m.y)
+	seg.limites = Vector2(-16.8, 5.0); seg.coloca(m.x, m.y, en_perfil(m.x).z)
+	mandos = Mandos.new(); mandos.salto.connect(m.pulsa_salto); var capa := CanvasLayer.new(); capa.add_child(mandos); add_child(capa)
+	hace_polvo()
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility": ajusta_web()
 	var movil := OS.has_feature("web_android") or OS.has_feature("web_ios")
 	if movil: nivel = 1; calidad()
@@ -75,44 +93,50 @@ func materiales_web() -> void:
 
 func pon_anim(a: String, mez := 0.16, vel := 1.0) -> void:
 	if a == anim: return
-	anim = a; bases[heroe].play(a, mez, vel)
+	anim = a; bases[heroe].speed_scale = 1.0; bases[heroe].play(a, mez, vel)
 
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch:
-		if e.pressed: toque[e.index] = [e.position, e.position]
-		else: toque.erase(e.index)
-	elif e is InputEventScreenDrag and toque.has(e.index):
-		if toque[e.index][0].y - e.position.y > 60: salta(); toque[e.index][0] = e.position
-		toque[e.index][1] = e.position
+func hace_polvo() -> void:
+	polvo = CPUParticles3D.new(); polvo.emitting = false; polvo.one_shot = true; polvo.explosiveness = 0.9; polvo.amount = 9; polvo.lifetime = 0.5; polvo.local_coords = false
+	polvo.direction = Vector3.UP; polvo.spread = 75.0; polvo.initial_velocity_min = 0.5; polvo.initial_velocity_max = 1.5; polvo.gravity = Vector3(0, -0.6, 0); polvo.damping_min = 1.5; polvo.damping_max = 2.5
+	polvo.scale_amount_min = 0.6; polvo.scale_amount_max = 1.2; var c := Curve.new(); c.add_point(Vector2(0, 0.45)); c.add_point(Vector2(0.4, 1)); c.add_point(Vector2(1, 0.8)); polvo.scale_amount_curve = c
+	var g := Gradient.new(); g.set_color(0, Color(0.93, 0.80, 0.58, 0.55)); g.set_color(1, Color(0.93, 0.80, 0.58, 0.0)); polvo.color_ramp = g
+	var f := GradientTexture2D.new(); f.width = 48; f.height = 48; f.fill = GradientTexture2D.FILL_RADIAL; f.fill_from = Vector2(0.5, 0.5); f.fill_to = Vector2(0.5, 0.0); f.gradient = Gradient.new(); f.gradient.set_color(0, Color.WHITE); f.gradient.set_color(1, Color(1, 1, 1, 0))
+	var ma := StandardMaterial3D.new(); ma.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ma.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ma.vertex_color_use_as_albedo = true; ma.albedo_texture = f; ma.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var q := QuadMesh.new(); q.size = Vector2(0.42, 0.42); q.material = ma; polvo.mesh = q; polvo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(polvo); polvo.position = Vector3(0, -3, 0); polvo.restart()   # una vez bajo el suelo, para compilar el sombreador al cargar
 
-func salta() -> void:
-	if suelo: suelo = false; vy = 9.6; pon_anim("Jump", 0.08)
+func levanta(p: Vector3) -> void: polvo.position = p + Vector3(0, 0.06, 0.12); polvo.restart()
 
 func mando() -> float:
-	if demo:
-		if t > 5.3 and t < 5.35: salta()
-		return 1.0 if t > 0.7 and t < 1.72 else 0.0
-	var d := float(Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A))
-	if Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W): salta()
-	for k in toque: d = 1.0 if toque[k][1].x > get_viewport().get_visible_rect().size.x * 0.5 else -1.0
-	return d
+	if not demo: return mandos.objetivo()
+	if (t > 1.2 and t < 1.25) or (t > 2.6 and t < 2.65): m.pulsa_salto()
+	return M.CORRER * (-1.0 if t > 0.4 and t < 3.2 else 0.0)
 
 func _process(dt: float) -> void:
 	if Engine.is_editor_hint(): return
 	if OS.has_feature("web"): vigila()
 	dt = minf(dt, 0.05); t += dt
-	var d := mando(); vx = move_toward(vx, d * VEL, dt * 22.0); x = clampf(x + vx * dt, -7.0, 7.4); if d: mira = d
-	var p := en_carril(x)
-	if not suelo:
-		vy -= GRAVEDAD * dt; y += vy * dt
-		if vy > 0.0 and x > -3.1 and x < 0.45 and p.y + y + 1.74 > 3.0: vy = -0.5   # tope con los bloques
-		if vy < -1.0: pon_anim("Fall")
-		if y <= 0.0: y = 0.0; vy = 0.0; suelo = true; pon_anim("Land", 0.05)
-	elif absf(vx) > 0.4: pon_anim("Run", 0.12)
-	elif anim == "Run" or not bases[heroe].is_playing(): pon_anim("Idle", 0.22)
-	heroe.position = p + Vector3(0, y, 0)
-	var giro := mira * (1.35 if absf(vx) > 0.4 or not suelo else 0.62); heroe.rotation.y = lerp_angle(heroe.rotation.y, giro, 1.0 - exp(-dt * 12.0))
-	var s: MeshInstance3D = $Personajes/SombraMiko; s.position = p + Vector3(0, 0.035, 0); s.scale = Vector3.ONE * (1.0 / (1.0 + y * 0.5)); inclina(s)
+	var d := mando(); var pulsado: bool = mandos.mantiene() or demo; acum += dt
+	while acum >= M.PASO: acum -= M.PASO; antes = Vector2(m.x, m.y); m.paso(d, pulsado)
+	var v := antes.lerp(Vector2(m.x, m.y), acum / M.PASO); var p := en_perfil(v.x); p.y = v.y
+	if d: mira = signf(d)
+	if m.despega: m.despega = false; pon_anim("Jump", 0.05); aplasta = -0.10; levanta(p)
+	if m.golpe > 0.0:
+		if m.golpe > 5.0: aplasta = 0.16; levanta(p); if absf(m.vx) < 1.0: pon_anim("Land", 0.04)
+		m.golpe = 0.0
+	var r := absf(m.vx)
+	if not m.suelo:
+		if m.vy < -1.0: pon_anim("Fall", 0.14)
+	elif r > 3.0: pon_anim("Run", 0.12); bases[heroe].speed_scale = clampf(r / 4.6, 0.8, 1.5)
+	elif r > 0.35: pon_anim("Walk", 0.14); bases[heroe].speed_scale = clampf(r / 1.9, 0.6, 1.6)
+	elif anim in ["Run", "Walk", "Fall", "Jump"] or not bases[heroe].is_playing(): pon_anim("Idle", 0.2)
+	paso_polvo -= dt
+	if m.suelo and (m.derrapa or r > 6.6) and paso_polvo <= 0.0: paso_polvo = 0.12 if m.derrapa else 0.42; levanta(p)
+	heroe.position = p; aplasta = lerpf(aplasta, 0.0, 1.0 - exp(-dt * 13.0)); heroe.scale = Vector3(1 + aplasta * 0.55, 1 - aplasta, 1 + aplasta * 0.55) * ESCALA
+	var giro := mira * (1.35 if r > 0.4 or not m.suelo else 0.62); giro_heroe = lerp_angle(giro_heroe, giro, 1.0 - exp(-dt * 16.0)); heroe.rotation.y = giro_heroe
+	var s: MeshInstance3D = $Personajes/SombraMiko; var pie := m.apoyo(v.x, v.y + 0.1); s.position = Vector3(p.x, pie + 0.035, p.z); s.scale = Vector3.ONE / (1.0 + (v.y - pie) * 0.5)
+	if pie - alto_camino(v.x) < 0.05: inclina(s)
+	else: s.rotation = Vector3.ZERO
 	# la mariquita patrulla
 	ex += ed * dt * 0.42
 	if ex > 3.35: ed = -1.0
@@ -120,11 +144,12 @@ func _process(dt: float) -> void:
 	bicho.position = en_carril(ex); bicho.rotation.y = lerp_angle(bicho.rotation.y, ed * 0.72, 1.0 - exp(-dt * 4.0))
 	s = $Personajes/SombraMariquin; s.position = bicho.position + Vector3(0, 0.035, 0); inclina(s)
 	for m in ["Cerca", "Alta", "Lejos"]:
-		var sm: ShaderMaterial = get_node("Vegetacion/Hierba/" + m).multimesh.mesh.surface_get_material(0); sm.set_shader_parameter("pisada", p + Vector3(0, y, 0)); sm.set_shader_parameter("pisada2", bicho.position)
+		var sm: ShaderMaterial = get_node("Vegetacion/Hierba/" + m).multimesh.mesh.surface_get_material(0); sm.set_shader_parameter("pisada", p); sm.set_shader_parameter("pisada2", bicho.position)
 	flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
-	cam = lerpf(cam, clampf(x * 0.75, -5.0, 5.0), 1.0 - exp(-dt * 2.6))
-	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = 36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))
-	camara.position = Vector3(cam, 3.7 + sin(t * 0.5) * 0.02, 15.2); camara.look_at(Vector3(cam * 0.94, 2.72, 0))
+	seg.sigue(dt, v.x, v.y, p.z, m.vx, m.suelo, M.CORRER)
+	var o := en_perfil(INICIO); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * 0.62 + minf(seg.y - o.y, 0.0)
+	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
+	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz); camara.look_at(Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza, dz))
 
 func flota(g: Node, amp: float, giro: float) -> void:
 	var i := 0
