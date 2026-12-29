@@ -52,8 +52,9 @@ export function trazarArroyo(o) {
     v += calles ? Math.max(0, calles - 5) * 2 : 12; todos.push({ v, pts });
   }
   // Entre los mejores, el que cruza las calles más limpio: sin puentes pegados (un cruce sobre el agua) ni larguísimos
-  todos.sort((a, b) => a.v - b.v); for (const t of todos.slice(0, 14)) {
-    if (o.lineas) { const q = pasosArroyo({ medio: C.medio, orilla: C.orilla, celda: o.celda || 2, pts: t.pts.map(p => ({ x: p.x, z: p.z, m: C.medio })) }, o.lineas), L = q.map(p => Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z)); L.forEach(l => { t.v += Math.max(0, l - 13) * 1.5; }); for (let i = 0; i < q.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(q[i].a.x + q[i].b.x - q[j].a.x - q[j].b.x, q[i].a.z + q[i].b.z - q[j].a.z - q[j].b.z) / 2 < q[i].m + q[j].m + 3) t.v += 18; }
+  todos.sort((a, b) => a.v - b.v); for (const t of todos.slice(0, 40)) {
+    if (mejor && t.v >= mejor.v) break; // van de mejor a peor y lo que sigue solo suma: ya no hay otro que gane
+    if (o.lineas) { const ar = { tipo: o.tipo, medio: C.medio, orilla: C.orilla, celda: o.celda || 2, pts: t.pts.map(p => ({ x: p.x, z: p.z, m: C.medio })) }, q = pasosArroyo(ar, o.lineas), L = q.map(p => Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z)); L.forEach(l => { t.v += Math.max(0, l - 13) * 1.5; }); for (let i = 0; i < q.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(q[i].a.x + q[i].b.x - q[j].a.x - q[j].b.x, q[i].a.z + q[i].b.z - q[j].a.z - q[j].b.z) / 2 < q[i].m + q[j].m + 3) t.v += 18; t.v += roceArroyo(ar, q, o.lineas) * 1.2; }
     if (!mejor || t.v < mejor.v) mejor = t;
   }
   if (!mejor || mejor.v > 90) return null;
@@ -99,6 +100,15 @@ export function pasosArroyo(ar, lineas) {
     cerrar();
   });
   return out;
+}
+/** Metros de calle que van por la orilla excavada (el eje, o media calle) sin que un puente los sostenga */
+export function roceArroyo(ar, pasos, lineas) {
+  let m = 0; const caja = ar.pts.reduce((c, p) => Math.max(c, Math.hypot(p.x, p.z)), 0);
+  for (const l of lineas) if (!l.muro) for (let i = 0; i < l.pts.length - 1; i++) {
+    const a = l.pts[i], b = l.pts[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(L));
+    for (let k = 0; k < n; k++) { const x = a.x + (b.x - a.x) * (k + 0.5) / n, z = a.z + (b.z - a.z) * (k + 0.5) / n; if (Math.hypot(x, z) < caja && enCauce(ar, x, z).d < ar.orilla + l.medio * 0.6 && !pasos.some(q => enPaso(q, x, z) < 0.6)) m += L / n; }
+  }
+  return m;
 }
 /** Metros por fuera del suelo firme de un paso (negativo: sobre él) */
 export function enPaso(p, x, z, m = 0) {

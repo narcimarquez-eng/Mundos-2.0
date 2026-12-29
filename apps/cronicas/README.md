@@ -331,9 +331,9 @@ momento sale de `coloresDe` (`natal.js`).
 
 ### Cómo están hechos, y cómo añadir otro
 
-- **El aspecto de cada pueblo** va en el `cfg` de su POI, en el Blueprint: Cantalba tiene un arroyo con su puente, iglesia de madera y paseo de
+- **El aspecto de cada pueblo** va en el `cfg` de su POI, en el Blueprint: Cantalba tiene un arroyo con cuatro puentes, iglesia de madera y paseo de
   flores; Altaguarda, iglesia románica en lo alto de la escalinata y alameda de arces; Calallave, ermita de espadaña y paseo de cipreses;
-  Claraluz, un canal con dos puentes, iglesia gótica y paseo de flores. Si cambias una de esas opciones, las casas se mueven: revisa las puertas (`casa`)
+  Claraluz, un canal con su puente, iglesia gótica y paseo de flores. Si cambias una de esas opciones, las casas se mueven: revisa las puertas (`casa`)
   y los `sitios` de su gente en `natal.js`, y los del prólogo en `origenes.js`.
 - `natal.js` tiene las reglas, sin Three.js (con `test/natal.test.js`); `natal-escena.js`, el mapa (`ModoNatal`, una región más);
   `mazmorra-natal.js` (`MazmorraNatal`), lo común de las mazmorras: boca cerrada, tres toques, esquirla, oleada, jefe, cofres y guía;

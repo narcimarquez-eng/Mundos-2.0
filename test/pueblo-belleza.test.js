@@ -105,3 +105,11 @@ test('lo que se dibuja del canal y del arroyo mira hacia fuera y el agua lleva t
     const g = ctx.sueltas.find(m => m.name === 'arroyo-agua').geometry; for (const k of ['uv', 'aProf', 'aOrilla', 'aRapido']) assert.strictEqual(g.attributes[k].count, g.attributes.position.count, arroyo + ': ' + k);
   }
 });
+
+test('ninguna calle va por la orilla excavada del canal sin un puente debajo', async () => {
+  const { planificarPueblo, opcionesPlano } = await cargar('js/pueblo-plano.js'), { roceArroyo } = await cargar('js/pueblo-arroyo.js');
+  for (const [size, forma, seed, celda] of [[2, 'radial', 31, 2.5], [2, 'radial', 88, 2], [3, 'ladera', 88, 1.25], [3, 'radial', 31, 2.5]]) {
+    const p = planificarPueblo(opcionesPlano({ ...base, size, seed, forma, arroyo: 'canal' }, { celda })), m = roceArroyo(p.arroyo, p.arroyo.pasos, p.calles.map(c => ({ medio: c.width / 2, pts: c.pts })));
+    assert.ok(m < 4, [size, forma, seed].join(' ') + ': ' + m.toFixed(1) + ' m de calle en la orilla');
+  }
+});

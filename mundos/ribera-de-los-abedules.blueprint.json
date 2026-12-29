@@ -20,5 +20,5 @@
     {"name": "Camino del valle", "from": "inicio", "to": "ribera", "style": "dirt", "width": 5, "route": "gentle"},
     {"name": "Camino del norte", "points": [{"x": -60, "z": -235}, {"x": -40, "z": -150}, {"x": 0, "z": 0}], "style": "dirt", "width": 5}
   ],
-  "cameras": {"hero": {"pos": [-13.9, 23.6, 41], "lookAt": [10.7, 23, 29.8]}}
+  "cameras": {"hero": {"pos": [2.1, 23.2, 63.4], "lookAt": [11.6, 21.7, 47.7]}}
 }
