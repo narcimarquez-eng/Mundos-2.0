@@ -2,6 +2,7 @@
 // y cualquier juego que cargue Escena3D + escenario-core.js.
 // Cada pilar puede activarse o desactivarse por separado, o alternar en bloque (Sin Realismo vs Fotorrealista).
 import * as THREE from 'three';
+import { SOL_UNICO } from './sombra-sol.js';
 import { PBR_LOCALES } from './pbr-locales.js';
 
 export const PILARES_DEFECTO = Object.freeze({
@@ -251,7 +252,7 @@ export class SistemaSombrasCascada {
     this.scene = scene;
     this.sol0 = solPrincipal; // Cascada 0 (cercana de máxima precisión)
     this.o = Object.assign({ activo: true, calidad: 'media' }, opts || {});
-    this.pesos = [0.64, 0.24, 0.12];
+    this.pesos = SOL_UNICO ? [1, 0, 0] : [0.64, 0.24, 0.12]; // js/sombra-sol.js: el sol se calcula una vez, con el color de la primera
     this.radiosBase = [42, 148, 460];
 
     const crearSecundaria = (nombre, res, normalBias) => {

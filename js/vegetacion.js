@@ -503,6 +503,8 @@ export class Vegetacion {
     this.frustum.setFromProjectionMatrix(this.mProy);
     const pl = this.frustum.planes, cp = camara.position;
     const d1 = this.d.cerca * this.d.cerca, d2 = this.d.medio * this.d.medio, d3 = this.d.max * this.d.max;
+    // Hasta dónde llega la sombra de un árbol, en radios suyos, y el centro de lo que ocupan él y ella
+    const s = this.sol.value, ls = Math.min(5, 2 * Math.hypot(s.x, s.z) / Math.max(0.05, s.y)), hs = Math.hypot(s.x, s.z) || 1, sx = s.x / hs * ls * 0.5, sz = s.z / hs * ls * 0.5;
     for (const est of this.listas.values()) {
       let nc = 0, nm = 0, nl = 0;
       const mc = est.cerca.map(im => im.instanceMatrix.array), mm = est.medio.map(im => im.instanceMatrix.array), ml = est.lejos[0].instanceMatrix.array;
@@ -511,8 +513,14 @@ export class Vegetacion {
         const x = est.esf[i * 4], y = est.esf[i * 4 + 1], z = est.esf[i * 4 + 2], r = est.esf[i * 4 + 3];
         let fuera = false;
         for (let k = 0; k < 6; k++) { const p = pl[k]; if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < -r) { fuera = true; break; } }
-        if (fuera || (est.fondo[i] && !(this.borde.value.y > 0))) continue; // sin sierra a la vista, sus árboles no flotan
         const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z, d = dx * dx + dy * dy + dz * dz;
+        // Un árbol cercano fuera de cuadro se dibuja igual si su sombra puede entrar en él: si no, aparecería y desaparecería al girar
+        if (fuera && d < d1) {
+          const mx = x - sx * r, mz = z - sz * r, rs = r * (1 + ls * 0.5);
+          fuera = false;
+          for (let k = 0; k < 6; k++) { const p = pl[k]; if (p.normal.x * mx + p.normal.y * y + p.normal.z * mz + p.constant < -rs) { fuera = true; break; } }
+        }
+        if (fuera || (est.fondo[i] && !(this.borde.value.y > 0))) continue; // sin sierra a la vista, sus árboles no flotan
         const m = est.mat.subarray(i * 16, i * 16 + 16), c = est.col.subarray(i * 3, i * 3 + 3);
         if (d < d1) { for (let k = 0; k < mc.length; k++) { mc[k].set(m, nc * 16); cc[k].set(c, nc * 3); } nc++; }
         else if (d < d2 && !est.fondo[i]) { for (let k = 0; k < mm.length; k++) { mm[k].set(m, nm * 16); cm[k].set(c, nm * 3); } nm++; }

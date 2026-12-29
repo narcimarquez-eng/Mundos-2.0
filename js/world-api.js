@@ -2321,7 +2321,7 @@ export function getBlueprintSchema(E) {
           sunAzimuth: { type: 'number (0..360)', default: 28 },
           exposure: { type: 'number (0.25..2.2)', default: 1.0 },
           sunIntensity: { type: 'number (0..2.5)', default: 1.0 },
-          ambientLight: { type: 'number (0..2.5)', default: 1.0 },
+          ambientLight: { type: 'number (0..2.5)', default: 1.0, note: 'light that fills the shadows: 1 = clear shadows, 0.5-0.7 = dramatic, above 1 = washed out' },
           fogDensity: { type: 'number (0..1)', default: 0.25 },
           color: { type: 'number (0..1.5)', default: 1.0, description: 'Color del mundo entero: 0 = blanco y negro, 0.5 = apagado y triste, 1 = normal, 1.3 = vivo, de cuento.' },
           clouds: { type: 'number (0..1)', default: 0.42 },

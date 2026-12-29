@@ -10,7 +10,7 @@
   "sunAzimuth": 250,
   "exposure": 1.02,
   "sunIntensity": 1.2,
-  "ambientLight": 1.05,
+  "ambientLight": 1,
   "fogDensity": 0.3,
   "clouds": 0.5,
   "weather": "despejado"

@@ -10,7 +10,7 @@
   "sunAzimuth": 130,
   "exposure": 1,
   "sunIntensity": 1.15,
-  "ambientLight": 1.1,
+  "ambientLight": 1,
   "fogDensity": 0.16,
   "clouds": 0.75,
   "weather": "snow",

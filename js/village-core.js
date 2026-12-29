@@ -568,7 +568,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         const k = d2 < R2 ? nc++ : d2 < F2 ? nl++ : nf++;
         parte.ramas.setMatrixAt(k, a.m);
         parte.hojas.setMatrixAt(k, a.m);
-        parte.hojas.setColorAt(k, a.color);
+        parte.hojas.setColorAt(k, a.hojas);
       });
       [[grupo.cerca, nc], [grupo.lejos, nl], [grupo.fondo, nf]].forEach(([parte, n]) => {
         [parte.ramas, parte.hojas].forEach(m => { m.count = n; m.visible = n > 0; if (n > 0) m.instanceMatrix.needsUpdate = true; });
@@ -579,6 +579,13 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         grupo.sil.instanceMatrix.needsUpdate = true;
         if (grupo.sil.instanceColor) grupo.sil.instanceColor.needsUpdate = true;
       }
+    }
+
+    // El color de un árbol es el de una copa lisa (el de su silueta). Sobre la foto de las hojas, que ya es verde, solo
+    // debe matizar: tal cual, la oscurecía hasta el negro.
+    function tinteHojas(color) {
+      const c = new THREE.Color(color), m = Math.max(c.r, c.g, c.b, 1e-3);
+      return c.setRGB(0.55 + 0.45 * c.r / m, 0.55 + 0.45 * c.g / m, 0.55 + 0.45 * c.b / m).multiplyScalar(0.78 + 0.3 * Math.min(1, m));
     }
 
     // Forma sencilla de un árbol: un elipsoide (80 triángulos) con la caja de sus partes, origen en el suelo
@@ -7129,7 +7136,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             dPos.set(t.x, t.y - 0.15, t.z);
             dQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), idx * 1.7);
             dScale.set(sc, sc, sc);
-            grupo.arboles.push({ x: t.x, z: t.z, m: new THREE.Matrix4().compose(dPos, dQuat, dScale), color: new THREE.Color(t.color) });
+            grupo.arboles.push({ x: t.x, z: t.z, m: new THREE.Matrix4().compose(dPos, dQuat, dScale), color: new THREE.Color(t.color), hojas: tinteHojas(t.color) });
           });
           repartirArboles(grupo, 0, null, 'cerca');
           this.treeLod.push(grupo);

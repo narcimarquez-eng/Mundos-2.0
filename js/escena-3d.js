@@ -2062,6 +2062,8 @@ class Troncos {
 }
 const SIN_ESTORBO = new Set(['arbol', 'bosque', 'roca', 'rocas', 'riscos', 'agua', 'lago', 'cascada', 'cueva', 'puente', 'animales', 'fauna', 'camara', 'luz', 'trigger', 'viento', 'zona', 'zona_deslizar', 'inicio']);
 
+const RELLENO_DIA = 0.66; // ver Escena3D._relleno
+
 export class Escena3D {
   // opts: { scene, renderer, editor, calidad: 'baja'|'media'|'alta', cargarModeloLocal(id) → Promise<ArrayBuffer>, alCambiar() }
   constructor(opts) {
@@ -2310,6 +2312,9 @@ export class Escena3D {
       }
     });
   }
+  // Cuánta luz ambiental queda de día (1 = toda). Es la que llena las sombras: con toda, casi no se distinguen del suelo al
+  // sol. Lo que se quita se devuelve al sol, así que lo iluminado se ve igual. Sin sombras o de noche no se toca.
+  _relleno(dia) { return this.o.calidad === 'baja' || !this.fotorrealismo.ibl ? 1 : 1 - (1 - RELLENO_DIA) * THREE.MathUtils.clamp(dia, 0, 1); }
   // opts.suave: la hora avanza poco a poco (js/ciclo-dia.js): el reflejo del cielo, lo más caro, solo se rehace cada
   // cuarto de hora de juego
   setHora(h, opts) {
@@ -2332,13 +2337,13 @@ export class Escena3D {
     const diaLuz = Math.max(dia, horaDorada * 0.94);
     const ocaso = THREE.MathUtils.clamp(1 - Math.abs(elev - 4) / 14, 0, 1) * diaLuz;
     const calidezTarde = Math.max(THREE.MathUtils.clamp((48 - elev) / 36, 0, 1) * diaLuz, horaDorada * 0.88);
-    const fAmbMediodia = 1 - 0.22 * mediodia;
+    const fAmbMediodia = 1 - 0.22 * mediodia, fRelleno = this._relleno(diaLuz);
     const sunBase = new THREE.Vector3().setFromSphericalCoords(1, (90 - Math.max(elev, -10)) * DEG, azim * DEG);
     const ibl = this.fotorrealismo.ibl;
     const sun = direccionSolRasante(sunBase, ibl);
     this.cielo.material.uniforms.sunPosition.value.copy(sun);
     this.dirSol = sun.clone();
-    this._intensidadSol = (ibl ? (0.15 + 2.65 * diaLuz) : (0.15 + 1.9 * diaLuz)) * (1 + 0.14 * horaDorada - 0.05 * mediodia) * mSol;
+    this._intensidadSol = (ibl ? (0.15 + 2.65 * diaLuz) : (0.15 + 1.9 * diaLuz)) * (1 + 0.14 * horaDorada - 0.05 * mediodia) * (1 + (1 - fRelleno) * 0.5) * mSol;
     const colSol = new THREE.Color('#fff4e0')
       .lerp(new THREE.Color('#ffd29d'), horaDorada * 0.92)
       .lerp(new THREE.Color('#ff9a52'), ocaso * (1 - horaDorada * 0.45));
@@ -2363,7 +2368,7 @@ export class Escena3D {
     if (this.climaAW) this.climaAW.setHora(h);
     this._baseSolColor = colSol.clone();
     this._baseSolInt = this._intensidadSol;
-    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche + 0.55 * claridad) : 0) * fAmbMediodia * mAmb;
+    this._baseHemiInt = (ibl ? (0.38 + 0.92 * diaLuz + 0.22 * noche + 0.55 * claridad) : 0) * fAmbMediodia * fRelleno * mAmb;
     this._basePlanaInt = (ibl ? 0 : (0.40 + 0.80 * diaLuz + 0.2 * noche + 0.5 * claridad)) * fAmbMediodia * mAmb;
     if (this.csm) this.csm.aplicarLuz(colSol, this._intensidadSol);
     else { this.sol.color.copy(colSol); this.sol.intensity = this._intensidadSol; }
@@ -2532,7 +2537,7 @@ export class Escena3D {
     const dia = this._dia == null ? 1 : this._dia;
     const fAmbMediodia = 1 - 0.22 * (this._mediodia || 0);
     const mAmb = this.iluminacion && this.iluminacion.intensidadAmbiente != null ? this.iluminacion.intensidadAmbiente : 1.0;
-    this._baseEnvInt = (0.28 + 0.44 * dia) * fAmbMediodia * mAmb;   // el cielo aclara las caras a la sombra sin quemar el resto
+    this._baseEnvInt = (0.28 + 0.44 * dia) * fAmbMediodia * this._relleno(dia) * mAmb;   // el cielo aclara las caras a la sombra sin quemar el resto
     const p = THREE.MathUtils.clamp(this._profCueva || 0, 0, 1);
     const fEnv = 0.02 + 0.98 * Math.pow(1 - p, 1.55);
     this.scene.environmentIntensity = this._baseEnvInt * fEnv;
@@ -2655,7 +2660,7 @@ export class Escena3D {
     });
     const mAmb = this.iluminacion && this.iluminacion.intensidadAmbiente != null ? this.iluminacion.intensidadAmbiente : 1.0;
     if (this.luzRebote) {
-      this._baseReboteInt = this.luzRebote.intensity * mAmb;
+      this._baseReboteInt = this.luzRebote.intensity * this._relleno(this._dia == null ? 1 : this._dia) * mAmb;
       const p = THREE.MathUtils.clamp(this._profCueva || 0, 0, 1);
       this.luzRebote.intensity = this._baseReboteInt * Math.pow(1 - p, 1.8);
     }
