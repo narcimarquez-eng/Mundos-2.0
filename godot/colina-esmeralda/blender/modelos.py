@@ -391,3 +391,6 @@ if toca('luna'):
     s = bpy.context.scene; cam = bpy.data.cameras.new('c'); cam.type = 'ORTHO'; cam.ortho_scale = 2.12; co = bpy.data.objects.new('c', cam); co.location = (0, -5, 0); co.rotation_euler = (math.pi/2, 0, 0); s.collection.objects.link(co); s.camera = co
     l = bpy.data.lights.new('s', 'SUN'); l.energy = 3.4; l.angle = .02; lo = bpy.data.objects.new('s', l); lo.rotation_euler = (math.radians(58), 0, math.radians(38)); s.collection.objects.link(lo)
     s.render.film_transparent = True; s.render.resolution_x = s.render.resolution_y = 768; s.view_settings.view_transform = 'Standard'; s.render.filepath = PROY+'/texturas/luna.png'; s.cycles.samples = 24; bpy.ops.render.render(write_still=True)
+# ------------------------------------------------------------------ plataformas con vida
+if toca('plataformas'):
+    import plataformas; plataformas.haz(globals())

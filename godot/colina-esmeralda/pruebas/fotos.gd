@@ -12,13 +12,14 @@ func lleva(x: float, y := -99.0) -> void: e.m.x = x; e.m.y = e.m.apoyo(x, 99.0 i
 func _initialize() -> void:
 	RenderingServer.render_loop_enabled = false
 	e = load("res://escenas/colina.scn").instantiate(); root.add_child(e); await process_frame; var j = e.partida.j; e.mandos.tactil = false
-	await pasa(0.5); await foto()                                   # 0 inicio, con la bandera apagada
-	lleva(-2.35, 0.5); await pasa(0.2); e.m.pulsa_salto(); e.demo = true; e.t = 100; await pasa(0.24); await foto()   # 1 rompe el ladrillo
-	await pasa(1.0); lleva(-1.33, 0.5); e.m.pulsa_salto(); await pasa(0.75); await foto()                         # 2 sale la estrella
-	await pasa(1.6); lleva(j.premio.x if not j.premio.is_empty() else 0.0, 0.5); await pasa(0.5); await foto()                         # 3 doble salto activo
-	lleva(5.2, 0.5); j.bichos[0].x = 5.1; j.bichos[0].dir = 1; e.m.y += 2.5; e.m.suelo = false; await pasa(0.42); await foto()  # 4 pisotón
-	for q in 8: lleva(-4.9 - q * 0.3, 0.5); await pasa(0.1)
-	await pasa(0.35); await foto()                                  # 5 las 4 piezas vuelan a la bandera
-	lleva(-4.0, 0.5); await pasa(1.6); await foto()                # 6 bandera encendida
-	j.anillos = 27; lleva(-15.0, 0.6); j.bichos[1].x = -14.6; await pasa(0.35); await foto()   # 7 golpe con anillos
-	print(["anillos", j.anillos, "gemas", j.gemas, "piezas", j.piezas, "vidas", j.vidas, "vencidos", j.vencidos]); quit()
+	var q = e.plat; j.protegido = 0.0
+	await pasa(0.5); await foto()                                              # 0 salida
+	lleva(-16.3, 0.0); await pasa(0.40); await foto()                          # 1 seta trampolín
+	lleva(-11.1, 9.0); await pasa(0.3); e.m.x = q.todas[2].x; e.m.y = q.todas[2].y; e.m.suelo = true; await pasa(1.0); await foto()   # 2 noria
+	lleva(-5.55, 9.0); await pasa(0.80); await foto()                          # 3 la nube se deshace
+	lleva(-2.3, 9.0); e.seg.coloca(-0.5, 4.0, 0.0); await pasa(0.85); await foto()                            # 4 brota el tallo
+	lleva(-0.5, 9.0); await pasa(1.4); lleva(2.95, 9.0); await pasa(0.6); await foto()   # 5 arriba del tallo
+	lleva(q.todas[8].x, 3.6); await pasa(0.8); await foto()                    # 6 islote
+	for u in 8: lleva(-6.9 + u * 0.3, 0.5); await pasa(0.1)
+	await pasa(1.5); await foto()                                              # 7 punto de control
+	print(["anillos", j.anillos, "gemas", j.gemas, "piezas", j.piezas, "vidas", j.vidas]); quit()

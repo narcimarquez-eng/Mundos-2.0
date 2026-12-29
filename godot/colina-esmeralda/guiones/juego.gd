@@ -10,7 +10,7 @@ const MUERE := 1.7
 
 var m: M
 var anillos := 0; var gemas := 0; var vidas := 3; var piezas := 0; var vencidos := 0
-var punto := 0.2; var activo := false
+var punto := -19.3; var activo := false
 var protegido := 0.0; var estrella := 0.0; var aturdido := 0.0; var muerto := 0.0
 var cosas: Array[Dictionary] = []      # tipo (anillo, gema, pieza), x, y (centro), ida
 var bichos: Array[Dictionary] = []     # x, dir, x0, x1, vencido (segundos desde el pisotón; -1 si está vivo)

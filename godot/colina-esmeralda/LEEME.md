@@ -10,8 +10,8 @@ Reglas (siguen `docs/JUEGO-25D.md`): con anillos un golpe te los quita, sin ello
 | `personajes/` | Miko (héroe) y Mariquín (enemiga), copiados de `Enemigos-juveniles-/kit-web/glb` |
 | `texturas/` | Fotos de `assets/` pasadas por un filtro pictórico (`blender/texturas.py`) |
 | `modelos/` | Lo modelado con Blender (`blender/modelos.py`), rocas y pinsapo de este repositorio, y la siembra |
-| `guiones/` | `movimiento.gd` (física), `seguimiento.gd` (cámara), `mandos.gd` (teclado, mando, táctil), `colina.gd` (los une), `juego.gd` (reglas), `partida.gd` (las pinta), `marcador.gd` |
-| `pruebas/` | `godot --headless --path . -s pruebas/movimiento.gd`, `pruebas/juego.gd` y `pruebas/tramo.gd`; `pruebas/fotos.gd` juega sola y saca fotos; `pruebas/peso.gd` mide triángulos y dibujos a la vista (`-- --como-web` para la versión web) |
+| `guiones/` | `movimiento.gd` (física), `seguimiento.gd` (cámara), `mandos.gd` (teclado, mando, táctil), `colina.gd` (los une), `juego.gd` (reglas), `plataformas.gd` (seta trampolín, noria, nubes de cerezo, islote y tallo), `partida.gd` (las pinta), `marcador.gd` |
+| `pruebas/` | `godot --headless --path . -s pruebas/movimiento.gd`, `pruebas/juego.gd`, `pruebas/plataformas.gd` y `pruebas/tramo.gd`; `pruebas/fotos.gd` juega sola y saca fotos; `pruebas/peso.gd` mide triángulos y dibujos a la vista (`-- --como-web` para la versión web) |
 | `pagina/` | La página web: vídeo en bucle (escritorio) y, al tocarlo, la versión jugable; `pagina/preparar.sh` exporta a `salida/pagina` |
 
 Rehacerlo todo (Python con `bpy`, `scipy`, `pillow`):
@@ -25,3 +25,4 @@ godot --path . --import && godot --path . -s guiones/montaje.gd   # sin --headle
 El motor web (Compatibility) trabaja en sRGB: los sombreadores convierten con `L()` y `S()` (`comun.gdshaderinc`), y `ajusta_web()` en `colina.gd` iguala la luz con la de escritorio (Forward+).
 Los guiones nuevos hay que añadirlos a `export_files` en `export_presets.cfg`, o la web no los incluye.
 La letra del marcador es Baloo 2 (licencia OFL, en `letra/OFL.txt`).
+Se juega de izquierda a derecha: empieza en x −19,3 y el punto de control está en x −4,3.

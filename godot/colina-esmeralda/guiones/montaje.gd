@@ -33,6 +33,7 @@ func prepara_materiales() -> void:
 	var oro := pbr(Color(1.0, 0.60, 0.10), 0.26, 0.72); oro.emission_enabled = true; oro.emission = Color(1.0, 0.45, 0.03); oro.emission_energy_multiplier = 0.22
 	var astro := pbr(Color(1.0, 0.80, 0.22), 0.3, 0.15); astro.emission_enabled = true; astro.emission = Color(1.0, 0.66, 0.10); astro.emission_energy_multiplier = 0.45
 	var ambar := pbr(Color(0.86, 0.34, 0.10), 0.5); ambar.emission_enabled = true; ambar.emission = Color(1.0, 0.5, 0.08); ambar.emission_energy_multiplier = 0.10
+	var luz := pbr(Color(1.0, 0.92, 0.40), 0.4); luz.emission_enabled = true; luz.emission = Color(1.0, 0.75, 0.15); luz.emission_energy_multiplier = 0.5
 	materiales = {
 		"terreno": sh("terreno", {"mascara": tex("mascara.png"), "cesped": tex("cesped.jpg"), "camino": tex("camino.jpg"), "camino_n": tex("camino_n.jpg"), "roca": tex("roca.jpg"), "prado_tx": tex("prado.png"), "vetas": tex("vetas.png")}),
 		"acantilado": sh("roca", con.call({"escala": 0.17, "verde": 0.62, "mojado": Vector3(pie[0], pie[1], pie[2]), "tinte": Color(1.12, 1.04, 0.95)})),
@@ -48,6 +49,8 @@ func prepara_materiales() -> void:
 		"azul": sh("cristal", {"color": Color(0.05, 0.30, 0.98), "borde": Color(0.55, 0.90, 1.0), "brillo": 0.55}),
 		"petalo_blanco": sh("flor", {"color": Color(1.0, 0.98, 0.94), "fondo": Color(0.95, 0.88, 0.6)}), "petalo_rosa": sh("flor", {"color": Color(0.96, 0.38, 0.52), "fondo": Color(0.7, 0.1, 0.25)}),
 		"petalo_lila": sh("flor", {"color": Color(0.62, 0.50, 0.96), "fondo": Color(0.95, 0.9, 1.0)}), "tallo": sh("flor", {"color": Color(0.25, 0.48, 0.12), "fondo": Color(0.25, 0.48, 0.12)}),
+		"rabo": sh("brote", {"claro": Color(0.42, 0.66, 0.14), "hondo": Color(0.10, 0.30, 0.06)}), "verde": sh("brote", {"claro": Color(0.42, 0.66, 0.14), "hondo": Color(0.10, 0.30, 0.06)}), "hoja": sh("brote", {"claro": Color(0.40, 0.74, 0.16), "hondo": Color(0.08, 0.36, 0.08)}), "nervio": sh("brote", {"claro": Color(0.78, 0.92, 0.42), "hondo": Color(0.45, 0.66, 0.2)}),
+		"sombrero_salto": pbr(Color(0.30, 0.16, 0.86), 0.28), "motas_salto": luz,
 		"centro": pbr(Color(0.98, 0.76, 0.16), 0.7), "corteza": sh("corteza", {"corteza": tex("corteza.jpg"), "corteza_n": tex("corteza_n.jpg")}),
 		"flor": sh("follaje", {"hoja": tex("flor_cerezo.png"), "claro": Color(1.0, 0.95, 0.97), "hondo": Color(0.80, 0.50, 0.66)}),
 		"roble": sh("follaje", {"hoja": tex("hoja_roble.png"), "claro": Color(0.80, 0.90, 0.72), "hondo": Color(0.30, 0.46, 0.42)}),
@@ -55,6 +58,7 @@ func prepara_materiales() -> void:
 		"hiedra": sh("follaje", {"hoja": tex("hiedra.png"), "claro": Color(0.95, 1.0, 0.75), "hondo": Color(0.5, 0.65, 0.5), "mece": 0.6}),
 		"agua": sh("agua", {"mascara": tex("mascara.png"), "ondas": tex("agua_n.jpg"), "pie": Vector3(pie[0], pie[1], pie[2])}),
 	}
+	for k in materiales: materiales[k].resource_name = k
 	materiales["mortero"].vertex_color_use_as_albedo = true
 	for n in ["centro"]: materiales[n].vertex_color_use_as_albedo = false
 
@@ -171,7 +175,7 @@ func _init() -> void:
 	raiz.alturas = h; raiz.nx = valle.nx; raiz.origen = Vector2(valle.x0, valle.z0); raiz.paso = valle.paso
 	var c := PackedVector2Array(); for p in valle.carril: c.append(Vector2(p[0], p[1]))
 	raiz.carril = c
-	ambiente(); mundo(); vegetacion(); juego_(); agua(); personajes()
+	ambiente(); mundo(); vegetacion(); juego_(); plataformas(); agua(); personajes()
 	var ps := PackedScene.new(); ps.pack(raiz)
 	var e := ResourceSaver.save(ps, "res://escenas/colina.scn", ResourceSaver.FLAG_COMPRESS); print("escena: ", error_string(e))
 	raiz.free(); quit()
@@ -228,12 +232,12 @@ func vegetacion() -> void:
 		var lado: float = {"mata_a": 7.0, "mata_b": 12.0}.get(n, 24.0)
 		parcelas(hb, n, siembra(n) + siembra(n + "_izq"), cesped, lado)
 	# césped sobre la isla de la gema
-	var ma: Mesh = hb["mata_a"].duplicate(); var fi := []
+	var ma: Mesh = hb["mata_a"].duplicate(); var fi := []; mallas_hierba = ma
 	for i in 620:
 		var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .97; var b := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
 		fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.42, .72)), Vector3(cos(an) * rr * b * 1.75, .13 - .11 * pow(rr, 4), sin(an) * rr * b * 1.15) + ISLA), Color(rn.randf(), 0, 0, 0)])
 	multi(ma, tinta(fi, false), cesped, "Isla", false)
-	for w0 in [[-15.0, 3.55, .74], [-18.2, 4.75, .74]]:
+	for w0 in [[-14.2, 3.55, .74], [-18.4, 4.75, .74]]:
 		var z: Vector3 = raiz.en_carril(w0[0]); ISLAS.append([Vector3(w0[0], z.y + w0[1], z.z), w0[2]])
 	fi = []
 	var rp := RandomNumberGenerator.new(); rp.seed = 17   # aparte, para no mover lo que va detrás
@@ -265,7 +269,7 @@ func juego_() -> void:
 	var so := PackedVector4Array()   # los tres primeros son los bloques que se golpean
 	for i in 3: so.append(Vector4(xb[i] - .51, xb[i] + .51, 3.0, 4.0))
 	# escalones de la izquierda: dos alturas de ladrillo y dos islas, para medir el salto
-	for b in [[-11.4, 1], [-12.42, 2]]:
+	for b in [[-12.42, 1], [-11.4, 2]]:
 		var q: Vector3 = raiz.en_carril(b[0]); var y0: float = raiz.en_carril(-11.9).y - .06
 		for k in b[1]: pieza(bl["ladrillos"], g, "Escalon", Vector3(b[0], y0 + k, q.z), 0, 1)
 		so.append(Vector4(b[0] - .5, b[0] + .5, y0 - 1.0, y0 + b[1]))
@@ -282,13 +286,37 @@ func juego_() -> void:
 	for q in valle.sitios.seta:
 		pieza(se, g, "Seta", Vector3(q[0], q[1], q[2]), q[3], q[4]); var p := Vector3(q[0], q[1] + .74 * q[4] + .52, q[2] + .1); pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
 	# más anillos, en el tramo de la izquierda: [x, altura sobre el camino]
-	for q in [[-8.0, .55], [-8.7, .9], [-9.4, .9], [-10.1, .55], [-11.4, 1.75], [-12.42, 2.75], [-13.6, 3.9], [-14.7, 4.15], [-15.4, 4.15], [-16.6, 5.4], [-14.3, .5], [-15.6, .5], [-16.9, .5], [-18.2, .5], [-19.5, .5]]:
+	for q in [[-18.3, .5], [-17.6, .5], [-16.3, 2.6], [-16.3, 3.5], [-16.3, 4.4], [-14.7, 4.05], [-13.7, 4.05], [-12.42, 1.65], [-11.4, 2.65], [-9.6, .55], [-8.9, .9], [-8.1, .9], [-7.4, .55], [-8.5, 6.6], [-5.55, 5.0], [-3.95, 4.9], [1.25, 5.65], [2.95, 6.75], [4.65, 7.65], [5.6, 6.6], [6.2, 5.4]]:
 		var p: Vector3 = raiz.en_carril(q[0]); p.y += q[1]; pieza(pz["anillo"], an, "Anillo", p, .5); halo(an, p + Vector3(0, .33, 0), 1.35, Color(1.0, .62, .15), .20)
 	pieza(viste(mallas("isla")["isla"], {"roca": "isla"}), g, "Isla", ISLA)
 	for b in ISLAS: pieza(g.get_node("Isla").mesh, g, "IslaPaso", b[0], b[0].x, b[1])
 	var ge: Node3D = pon(Node3D.new(), g, "Gema"); pieza(pz["gema"], ge, "Gema", ISLA + Vector3(-.1, .62, .15), 0, 1.25); halo(ge, ISLA + Vector3(-.1, 1.0, .15), 2.1, Color(.25, 1.0, .58), .30)
 	pieza(pz["gema"], ge, "Gema", ISLAS[1][0] + Vector3(0, .5, 0), 0, 1.25); halo(ge, ISLAS[1][0] + Vector3(0, .9, 0), 2.1, Color(.25, 1.0, .58), .30)
 	mancha(g, ISLA + Vector3(-.1, .17, .15), .7, .55, "SombraGema")
+
+func plataformas() -> void:
+	var g := grupo("Plataformas"); var L := preload("res://guiones/plataformas.gd"); var me := mallas("plataformas"); for n in me: if not n.ends_with("#t"): viste(me[n], {"verde": "rabo"} if n == "hoja" else {})
+	var se: Mesh = viste(mallas("seta")["seta"].duplicate(), {"sombrero": "sombrero_salto", "motas": "motas_salto"}); var i := 0
+	var rn := RandomNumberGenerator.new(); rn.seed = 77
+	for l in L.LISTA:
+		var p: Vector3 = raiz.en_carril(l[1]); var n: Node3D
+		match l[0]:
+			"seta": p.z -= .5; n = pieza(se, g, "P%d" % i, p, l[1], 1.32); mancha(g, p + Vector3(0, .03, 0), 1.9, .6, "SombraSeta")
+			"islote":
+				n = pon(Node3D.new(), g, "P%d" % i); n.position = Vector3(l[1], l[2], p.z); pieza(raiz.get_node("Objetos/Isla").mesh, n, "Islote", Vector3(0, -.09, 0), 2.0, .5); var fi := []
+				for k in 200:
+					var an := rn.randf() * TAU; var rr := sqrt(rn.randf()) * .93; var w := 1 + .10 * sin(an * 3 + 1) + .06 * sin(an * 5 + 2)
+					fi.append([Transform3D(Basis(Vector3.UP, rn.randf() * TAU).scaled(Vector3.ONE * rn.randf_range(.26, .42)), Vector3(cos(an) * rr * w * .875, .06 - .055 * pow(rr, 4), sin(an) * rr * w * .575).rotated(Vector3.UP, 2.0) + Vector3(0, -.09, 0)), Color(rn.randf(), .055, .20, .028)])
+				multi(mallas_hierba, fi, n, "Hierba", false); halo(n, Vector3(0, -.75, .1), 1.5, Color(.35, .8, 1.0), .22)
+			_: n = pieza(me[l[0]], g, "P%d" % i, Vector3(l[1], l[2] + p.y, p.z), 0.0)
+		i += 1
+	var q: Vector3 = raiz.en_carril(L.NORIA.x) + Vector3(0, L.NORIA.y, 0); pieza(me["rueda"], g, "Rueda", q + Vector3(0, 0, -.80)); pieza(me["soporte"], g, "Soporte", q + Vector3(0, 0, -.80))
+	var z: float = raiz.en_carril(1.25).z; var tl := pieza(me["tallo"], g, "Tallo", Vector3(0, 0, z)); tl.visible = false; tl.extra_cull_margin = 1.0
+	# la semilla: un brote que brilla sobre los bloques y avisa de la sorpresa
+	var s := pieza(viste(mallas("piezas")["gema"].duplicate(), {"gema": "motas_salto"}), g, "Semilla", Vector3(.02, 4.02, zbloques()), 0, .55); halo(s, Vector3(0, .5, 0), 2.6, Color(.7, 1.0, .3), .30)
+
+var mallas_hierba: Mesh
+func zbloques() -> float: return raiz.en_carril(-1.3).z
 
 func mancha(padre: Node, pos: Vector3, tam: float, fuerza: float, nombre: String) -> MeshInstance3D:
 	var q := PlaneMesh.new(); q.size = Vector2(tam, tam); q.material = sh("sombra", {"fuerza": fuerza}, 1); return pieza(q, padre, nombre, pos, 0, 1, false)
@@ -307,6 +335,6 @@ func agua() -> void:
 
 func personajes() -> void:
 	var g := grupo("Personajes")
-	for d in [["Miko", "miko", .2, .92], ["Mariquin", "mariquin", 2.7, .95], ["Mariquin2", "mariquin", -15.5, .95]]:
+	for d in [["Miko", "miko", -19.3, .92], ["Mariquin", "mariquin", 4.2, .95], ["Mariquin2", "mariquin", -13.6, .95]]:
 		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = raiz.en_carril(d[2]); n.scale = Vector3.ONE * d[3]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, .03, 0), 1.15 if d[1] == "miko" else 1.45, .62, "Sombra" + d[0])
 	var c := Camera3D.new(); c.fov = 36; c.near = .3; c.far = 400; c.current = true; c.position = Vector3(0, 3.7, 15.2); var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 24.0; ca.dof_blur_far_transition = 30.0; ca.dof_blur_near_enabled = true; ca.dof_blur_near_distance = 9.0; ca.dof_blur_near_transition = 4.0; ca.dof_blur_amount = 0.007; c.attributes = ca; pon(c, raiz, "Camara")

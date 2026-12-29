@@ -7,6 +7,7 @@ var nodos := []            # por cosa: [nodo, halo, y del suelo del modelo]
 var bichos := []           # [nodo, sombra, animaciones, giro, escala]
 var bloques := []; var anillo: Mesh; var caidos: MultiMeshInstance3D
 var chispa: CPUParticles3D; var trozos: CPUParticles3D; var estrella: Node3D; var tela: MeshInstance3D; var tela_y := 0.0; var izada := 0.0
+var pl: Array[Node3D] = []; var rueda: Node3D; var tallo: Node3D; var pet: CPUParticles3D; var semilla: Node3D
 var gastado: StandardMaterial3D; var t := 0.0
 const BAJADA := 0.95
 
@@ -18,7 +19,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 			nodos.append([hs[i], hs[i + 1], g[2]]); j.cosas.append({"tipo": g[1], "x": hs[i].position.x, "y": hs[i].position.y + g[2], "ida": false})
 	anillo = nodos[0][0].mesh; bloques = o.get_node("Bloques").get_children()
 	for i in 3: j.bloques[i] = {"tipo": "estrella" if i == 1 else "ladrillo", "usado": false, "gema": i == 0}
-	for d in [["Mariquin", 1.9, 5.2, 2.7], ["Mariquin2", -18.9, -14.4, -15.5]]:
+	for d in [["Mariquin", 2.5, 5.4, 4.2], ["Mariquin2", -15.2, -13.95, -14.2]]:
 		var n: Node3D = c.get_node("Personajes/" + d[0]); var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
 		ap.get_animation("Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Walk"); bichos.append([n, c.get_node("Personajes/Sombra" + d[0]), ap, 0.7, n.scale.x]); j.bichos.append({"x": d[3], "dir": 1.0, "x0": d[1], "x1": d[2], "vencido": -1.0})
 	tela = o.get_node("Bandera"); tela_y = tela.position.y
@@ -30,6 +31,9 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 	trozos = c.emisor({"n": 12, "vida": 1.0, "vel": Vector2(2.5, 5.5), "tam": 1.0, "col": Color.WHITE, "g": -15.0, "abre": 70.0, "malla": mm})
 	caidos = MultiMeshInstance3D.new(); caidos.multimesh = MultiMesh.new(); caidos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; caidos.multimesh.mesh = anillo; caidos.multimesh.instance_count = 24; caidos.multimesh.visible_instance_count = 0
 	caidos.custom_aabb = AABB(Vector3(-40, -5, -10), Vector3(60, 20, 25)); add_child(caidos)
+	for i in c.plat.todas.size(): pl.append(c.get_node("Plataformas/P%d" % i))
+	rueda = c.get_node("Plataformas/Rueda"); tallo = c.get_node("Plataformas/Tallo"); semilla = c.get_node("Plataformas/Semilla")
+	pet = c.emisor({"n": 22, "vida": 1.1, "vel": Vector2(0.6, 2.4), "tam": 0.20, "col": Color(1.0, 0.62, 0.80), "g": -2.6, "abre": 180.0})
 	marcador = Marcador.new(); marcador.j = j; capa.add_child(marcador)
 
 func en(x: float, y: float) -> Vector3: var p: Vector3 = c.en_perfil(x); p.y = y; return p
@@ -45,6 +49,7 @@ func pinta(dt: float) -> void:
 			var p: Vector3 = c.en_perfil(e.x); b[3] = lerp_angle(b[3], e.dir * 0.9, 1.0 - exp(-dt * 5.0)); n.position = p; n.rotation.y = b[3]; b[1].position = p + Vector3(0, 0.035, 0); c.inclina(b[1])
 		else:
 			var k := 1.0 - smoothstep(0.75, 1.05, e.vencido); n.scale = Vector3.ONE * maxf(b[4] * k, 0.001); n.visible = k > 0.0; b[1].visible = n.visible
+	_plataformas(dt)
 	caidos.multimesh.visible_instance_count = mini(j.sueltos.size(), 24)
 	for i in mini(j.sueltos.size(), 24):
 		var s: Dictionary = j.sueltos[i]; var esc := 1.0 if s.t < 3.4 or fmod(s.t, 0.16) > 0.08 else 0.0
@@ -54,6 +59,31 @@ func pinta(dt: float) -> void:
 	c.heroe.visible = j.protegido <= 0.0 or j.muerto > 0.0 or fmod(j.protegido, 0.16) < 0.10
 	izada = move_toward(izada, 1.0 if j.activo else 0.0, dt / 1.3); var q := izada * izada * (3.0 - 2.0 * izada)
 	tela.position.y = tela_y - BAJADA * (1.0 - q); tela.mesh.surface_get_material(0).set_shader_parameter("apagada", 0.7 * (1.0 - q))
+
+func _plataformas(dt: float) -> void:
+	var q = c.plat
+	for s in q.sucesos:
+		var d = s[1]
+		match s[0]:
+			"bota": d["ap"] = 1.0; c.pon_anim("Jump", 0.03); c.aplasta = -0.16; suelta(chispa, en(d.x, d.y + 0.1))
+			"tiembla", "deshace", "florece": suelta(pet, en(d.x, d.y - 0.2))
+			"brota": semilla.visible = false; c.sacude = 0.12; suelta(chispa, semilla.position); marcador.di("¡Un tallo gigante!")
+	q.sucesos.clear()
+	rueda.rotation.z = -q.t * q.VUELTA
+	for i in pl.size():
+		var p: Dictionary = q.todas[i]; var n := pl[i]; var z: float = c.en_perfil(p.x0 if p.tipo != "cesta" else q.NORIA.x).z
+		match p.tipo:
+			"seta": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); var o := sin(a * 22.0) * a * a * 0.30; n.scale = Vector3(1 - o * 0.6, 1 + o, 1 - o * 0.6) * 1.32
+			"cesta", "islote": n.position = Vector3(p.x, p.y, z)
+			"nube":
+				var k := 1.0 if p.ida <= 0.0 else maxf(0.0, 1.0 - (q.VUELVE - p.ida) * 5.0); if p.ida > 0.0 and p.ida < 0.3: k = 1.0 - p.ida / 0.3
+				n.visible = k > 0.01; n.scale = Vector3.ONE * maxf(k, 0.01); var te: float = 0.035 if p.pisada > 0.0 and p.ida <= 0.0 else 0.0
+				n.position = Vector3(p.x + sin(t * 55.0) * te, p.y + (0.0 if te else sin(t * 1.6 + p.x) * 0.02), z)
+			"hoja":
+				var a: float = clampf((q.brote - q.BROTA * (p.y0 - 3.6) / 3.5 + 0.12) / 0.45, 0.0, 1.0) if q.brote >= 0.0 else 0.0; var k := 1.0 + 2.7 * pow(a - 1.0, 3.0) + 1.7 * pow(a - 1.0, 2.0)
+				n.visible = a > 0.0; n.scale = Vector3.ONE * maxf(k, 0.01); n.position = Vector3(p.x, p.y, z); n.rotation = Vector3(0.38, 0, sin(t * 1.3 + i) * 0.025)
+	if q.brote >= 0.0: tallo.visible = true; tallo.mesh.surface_get_material(0).set_shader_parameter("crece", clampf(q.brote / q.BROTA, 0.0, 1.0) * 7.8)
+	else: semilla.rotation.y += dt * 1.5
 
 func _suceso(que: String, x: float, y: float, d) -> void:
 	match que:

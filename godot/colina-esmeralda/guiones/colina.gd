@@ -13,14 +13,16 @@ const M := preload("res://guiones/movimiento.gd")
 const Seguimiento := preload("res://guiones/seguimiento.gd")
 const Mandos := preload("res://guiones/mandos.gd")
 const Partida := preload("res://guiones/partida.gd")
-const INICIO := 0.2
+const Plataformas := preload("res://guiones/plataformas.gd")
+const INICIO := -19.3        # se juega de izquierda a derecha
+const REFERENCIA := 0.2      # donde se ajustó el encuadre
 const LIMITES := Vector2(-20.6, 7.4)
 const ESCALA := 0.92
 @export var mat_hierba: ShaderMaterial
 @export var mata_ligera: Mesh       # las dos que usa la web, cerca y lejos
 @export var mata_fina: Mesh
 var densidad: Array = [1.0, 0.75, 0.6, 0.48, 0.38]
-var m := M.new(); var seg := Seguimiento.new(); var mandos: Control
+var m := M.new(); var plat := Plataformas.new(); var seg := Seguimiento.new(); var mandos: Control
 var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
 var perfil := PackedVector2Array()        # altura y z del camino cada 10 cm
 var polvo: CPUParticles3D; var giro_heroe := 0.62
@@ -49,7 +51,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	demo = "--demo" in OS.get_cmdline_user_args()
 	for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
-	m.terreno = alto_camino; m.solidos = solidos; m.limites = LIMITES; m.x = INICIO
+	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.limites = LIMITES; plat.prepara(m); m.x = INICIO
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--en="): m.x = float(a.substr(5))
 	m.y = m.apoyo(m.x, 99.0 if m.x != INICIO else 0.5); antes = Vector2(m.x, m.y)
 	seg.limites = Vector2(-16.8, 5.0); seg.coloca(m.x, m.y, en_perfil(m.x).z)
@@ -134,14 +136,14 @@ func levanta(p: Vector3) -> void: polvo.position = p + Vector3(0, 0.06, 0.12); p
 func mando() -> float:
 	if not demo: return mandos.objetivo()
 	if (t > 1.2 and t < 1.25) or (t > 2.6 and t < 2.65): m.pulsa_salto()
-	return M.CORRER * (-1.0 if t > 0.4 and t < 3.2 else 0.0)
+	return M.CORRER * (1.0 if t > 0.4 and t < 3.2 else 0.0)
 
 func _process(dt: float) -> void:
 	if Engine.is_editor_hint(): return
 	if OS.has_feature("web"): vigila()
 	dt = minf(dt, 0.05); t += dt
 	var d := mando(); var pulsado: bool = mandos.mantiene() or demo; acum += dt
-	while acum >= M.PASO: acum -= M.PASO; antes = Vector2(m.x, m.y); m.paso(partida.j.objetivo(d), pulsado and partida.j.muerto <= 0.0); partida.j.paso()
+	while acum >= M.PASO: acum -= M.PASO; antes = Vector2(m.x, m.y); plat.antes(); m.paso(partida.j.objetivo(d), pulsado and partida.j.muerto <= 0.0); plat.despues(); partida.j.paso()
 	var v := antes.lerp(Vector2(m.x, m.y), acum / M.PASO); var p := en_perfil(v.x); p.y = v.y
 	var vivo: bool = partida.j.muerto <= 0.0; if d and vivo and partida.j.aturdido <= 0.0: mira = signf(d)
 	if m.voltereta: m.voltereta = false; pon_anim("DoubleJump", 0.04); aplasta = -0.10; levanta(p)
@@ -164,10 +166,10 @@ func _process(dt: float) -> void:
 	if pie - alto_camino(v.x) < 0.05: inclina(s)
 	else: s.rotation = Vector3.ZERO
 	partida.pinta(dt)
-	var cer: Dictionary = partida.j.bichos[0 if v.x > -9.0 else 1]; mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", en_perfil(cer.x) if cer.vencido < 0.0 else Vector3(0, -99, 0))
+	var cer: Dictionary = partida.j.bichos[0 if v.x > -6.0 else 1]; mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", en_perfil(cer.x) if cer.vencido < 0.0 else Vector3(0, -99, 0))
 	flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
 	seg.sigue(dt, v.x, v.y, p.z, m.vx, m.suelo, M.CORRER)
-	var o := en_perfil(INICIO); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * 0.62 + minf(seg.y - o.y, 0.0)
+	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * 0.62 + minf(seg.y - o.y, 0.0)
 	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
 	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude
 	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz); camara.look_at(Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza, dz))

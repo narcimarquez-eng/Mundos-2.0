@@ -28,6 +28,7 @@ var solidos := PackedVector4Array()   # x0, x1, base, techo
 var terreno: Callable                 # x -> altura del camino
 var golpe := 0.0                      # velocidad del último aterrizaje; quien lo lee lo pone a 0
 var despega := false                  # igual, para el salto
+var soporte := -1                     # sólido que se está pisando; -1 es el camino
 var cabezazo := -1                    # sólido en el que acaba de dar con la cabeza
 var doble := false                    # con la estrella: otro salto en el aire
 var en_aire := 0; var voltereta := false
@@ -42,6 +43,12 @@ func apoyo(px: float, hasta: float) -> float:
 	for s in solidos:
 		if px + RADIO * 0.7 > s.x and px - RADIO * 0.7 < s.y and s.w <= hasta: h = maxf(h, s.w)
 	return h
+
+func _soporte() -> int:
+	for i in solidos.size():
+		var s := solidos[i]
+		if absf(s.w - y) < 0.002 and x + RADIO * 0.7 > s.x and x - RADIO * 0.7 < s.y: return i
+	return -1
 
 func paso(objetivo: float, mantiene: bool) -> void:
 	## objetivo: velocidad deseada con su signo. mantiene: el botón de salto sigue pulsado.
@@ -72,8 +79,9 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	if suelo:
 		var h := apoyo(x, y + 0.2)
 		if y - h > 0.15: suelo = false; vy = 0.0; saltando = false
-		else: y = h
+		else: y = h; soporte = _soporte()
 		return
+	soporte = -1
 	var g := GRAVEDAD
 	if vy <= 0.0: g *= CAE
 	elif saltando and not mantiene: g *= CORTE
@@ -94,5 +102,5 @@ func paso(objetivo: float, mantiene: bool) -> void:
 		ny = maxf(ny, terreno.call(x))
 	else:
 		var h := apoyo(x, y + 0.02)
-		if ny <= h: ny = h; golpe = -vy; vy = 0.0; suelo = true; saltando = false
+		if ny <= h: ny = h; golpe = -vy; vy = 0.0; suelo = true; saltando = false; y = ny; soporte = _soporte()
 	y = ny

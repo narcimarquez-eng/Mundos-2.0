@@ -1,0 +1,68 @@
+extends RefCounted
+## Plataformas con vida, sin nodos (se prueban en pruebas/plataformas.gd): seta trampolín, noria, nubes de cerezo, islote volador y tallo que brota.
+## Son sólidos de un solo sentido: se atraviesan saltando desde abajo y se pisan por arriba.
+
+const M := preload("res://guiones/movimiento.gd")
+const LEJOS := Vector4(1e6, 1e6, 1e6, -1e6)
+const SALTO_SETA := 16.6                 # sube unos 4,7 m
+const NORIA := Vector2(-8.5, 3.85); const RADIO_NORIA := 2.0; const VUELTA := 0.50   # x y altura sobre el camino; rad/s
+const AGUANTA := 0.75; const VUELVE := 2.6; const BROTA := 1.5
+# tipo, x, altura, medio ancho; la altura va sobre el camino salvo en islote y hoja (absoluta)
+const LISTA := [
+	["seta", -16.3, 0.98, 0.62], ["seta", 1.25, 0.98, 0.62],
+	["cesta", 0.0, 0.0, 0.62], ["cesta", 1.0, 0.0, 0.62], ["cesta", 2.0, 0.0, 0.62], ["cesta", 3.0, 0.0, 0.62],
+	["nube", -5.55, 4.35, 0.72], ["nube", -3.95, 4.25, 0.72],
+	["islote", 2.5, 3.35, 0.82],
+	["hoja", 1.25, 5.1, 0.70], ["hoja", 2.95, 6.2, 0.70], ["hoja", 4.65, 7.1, 0.70]]
+const VAIVEN := 1.25                     # el islote va y viene
+const TALLO := Vector4(-1.9, 1.2, 3.9, 99.0)   # pisar aquí (x0, x1, y0, y1) lo hace brotar
+
+var m: M; var t := 0.0; var brote := -1.0     # segundos desde que brotó; -1 = aún semilla
+var todas: Array[Dictionary] = []
+var sucesos: Array[Array] = []
+
+func prepara(mov: M) -> void:
+	m = mov
+	for l in LISTA:
+		var p := {"tipo": l[0], "x": l[1], "y": l[2], "w": l[3], "k": m.solidos.size(), "pisada": 0.0, "ida": 0.0, "hunde": 0.0, "fase": l[1]}
+		if l[0] in ["seta", "nube"]: p.y += m.terreno.call(l[1])
+		p.x0 = p.x; p.y0 = p.y; todas.append(p); m.solidos.append(LEJOS)
+	_coloca()
+
+func _coloca() -> void:
+	var eje: float = m.terreno.call(NORIA.x) + NORIA.y
+	for p in todas:
+		match p.tipo:
+			"cesta": var a: float = p.fase * PI / 2 - t * VUELTA; p.x = NORIA.x + cos(a) * RADIO_NORIA; p.y = eje + sin(a) * RADIO_NORIA
+			"islote": p.x = p.x0 + sin(t * 0.8) * VAIVEN; p.y = p.y0 + sin(t * 1.3) * 0.12
+			_: p.y = p.y0
+		p.y -= p.hunde
+		var hay: bool = p.ida <= 0.0 and (p.tipo != "hoja" or brote > BROTA * (p.y0 - 3.6) / 3.5)
+		m.solidos[p.k] = Vector4(p.x - p.w, p.x + p.w, 1e6, p.y) if hay else LEJOS
+
+func antes() -> void:
+	## Antes de m.paso(): mueve las plataformas y lleva consigo a quien va encima.
+	t += M.PASO
+	if brote >= 0.0: brote += M.PASO
+	var sobre := {}
+	if m.suelo and m.soporte >= 0: for p in todas: if p.k == m.soporte: sobre = p
+	var x0: float = sobre.x if sobre else 0.0
+	for p in todas:
+		var encima: bool = sobre and sobre.k == p.k
+		p.hunde = lerpf(p.hunde, 0.10 if encima and p.tipo != "seta" else 0.0, 0.07)
+		if p.tipo == "nube":
+			if p.ida > 0.0:
+				p.ida -= M.PASO
+				if p.ida <= 0.0: p.pisada = 0.0; sucesos.append(["florece", p])
+			elif encima or p.pisada > 0.0:
+				if p.pisada == 0.0: sucesos.append(["tiembla", p])
+				p.pisada += M.PASO
+				if p.pisada > AGUANTA: p.ida = VUELVE; sucesos.append(["deshace", p])
+	_coloca()
+	if sobre: m.x = clampf(m.x + sobre.x - x0, m.limites.x, m.limites.y)
+
+func despues() -> void:
+	if m.suelo and m.soporte >= 0:
+		for p in todas:
+			if p.k == m.soporte and p.tipo == "seta": m.rebota(SALTO_SETA); m.saltando = false; m.golpe = 0.0; sucesos.append(["bota", p])
+	if brote < 0.0 and m.suelo and m.x > TALLO.x and m.x < TALLO.y and m.y > TALLO.z: brote = 0.0; sucesos.append(["brota", null])
