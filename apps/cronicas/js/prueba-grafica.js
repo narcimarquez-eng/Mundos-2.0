@@ -50,6 +50,8 @@ const sirve = r => r && !r.vigilada && r.id !== 'normal' && !r.nivelDe;
 export function leerAjuste(almacen = globalThis.localStorage) {
   try { const id = almacen.getItem(CLAVE_AJUSTE), r = RONDAS.find(q => q.id === id); return sirve(r) ? r : null; } catch (e) { return null; }
 }
+// Sin prueba hecha, tras la primera caída: quitar lo que tumbó a la única gráfica que se sabe que falla. Apenas se nota
+export const AJUSTE_TRAS_CAIDA = RONDAS.find(r => r.id === 'matas');
 // Al acabar la prueba. Devuelve la ronda guardada, o null (y entonces no queda ningún ajuste)
 export function guardarAjuste(resultados, almacen = globalThis.localStorage) {
   const u = resultados[resultados.length - 1], r = u && u.ok ? RONDAS.find(q => q.id === u.id) : null;

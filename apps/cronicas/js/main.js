@@ -13,7 +13,7 @@ import { ModoNatal } from './natal-escena.js';
 import { directoDe, claveGuardado, DIRECTOS } from './directo.js';
 import { escalaPagina } from '../../../js/escala-pagina.js';
 import { PruebaGrafica, TestigoGrafico, nombreGrafica } from '../../../js/diagnostico-grafico.js';
-import { RONDAS, siguienteRonda, resumen, leerPrueba, guardarPrueba, leerAjuste, guardarAjuste } from './prueba-grafica.js';
+import { RONDAS, siguienteRonda, resumen, leerPrueba, guardarPrueba, leerAjuste, guardarAjuste, AJUSTE_TRAS_CAIDA } from './prueba-grafica.js';
 import { deserializarPartida } from './estado.js';
 
 const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
@@ -27,8 +27,8 @@ async function iniciar() {
   let juego = null, prueba = null, grafica = '', triangulos = 0, lugar = 'reino', faseCarga = '';
   const probar = new URLSearchParams(location.search).has('prueba-grafica'); // busca qué tumba la gráfica (prueba-grafica.js)
   let texturas = texturasDe(nivelCalidad, { tactil, movil: esMovil(tactil), ligero: leerLigero() });
-  let estado = null, ronda = probar ? null : leerAjuste(), cartel = null, testigo = null, seguirPrueba = null, acabarRonda = null;
-  if (ronda) { // este dispositivo necesita quitar algo: lo encontró la prueba (también vale al cambiar entre Media y Alta)
+  let estado = null, ronda = probar ? null : leerAjuste() || (leerLigero() ? AJUSTE_TRAS_CAIDA : null), cartel = null, testigo = null, seguirPrueba = null, acabarRonda = null;
+  if (ronda) { // este dispositivo necesita quitar algo: lo encontró la prueba, o ya se ha caído una vez (también vale al cambiar entre Media y Alta)
     for (const n of ['media', 'alta']) Object.assign(NIVELES[n], ronda.nivel);
     if (ronda.texturas) texturas = ronda.texturas;
   }

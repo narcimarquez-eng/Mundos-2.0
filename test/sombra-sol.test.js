@@ -49,3 +49,10 @@ test('ajustes de la gráfica: sin ninguno, el suelo lleva todo; cada uno quita l
   assert.equal(de({ sinDetalle: true }), ''); assert.equal(de({ sueloBasico: true, sueloSinSombra: true }), 'TERRENO_BAJA,SUELO_SIN_SOMBRA');
   assert.equal(de(null, true), 'TERRENO_BAJA'); assert.equal(de(null, false), 'DETALLE_ROCA,RELIEVE_SUELO,MATAS_SUELO');
 });
+
+test('una gráfica conocida se ajusta sola por su nombre, y las demás no', async () => {
+  const { ponerAjustes, ajustarPorGrafica } = await import('../js/ajustes-grafica.js'), de = n => { ponerAjustes(null); return Object.entries(ajustarPorGrafica(n)).filter(q => q[1]).map(q => q[0]).join(); };
+  assert.equal(de('ARM, Mali-G925-Immortalis MC12, OpenGL ES 3.2'), 'sinMatas');
+  for (const n of ['Qualcomm, Adreno (TM) 830, OpenGL ES 3.2', 'ARM, Mali-G710 MC10, OpenGL ES 3.2', '', undefined]) assert.equal(de(n), '');
+  ponerAjustes(null);
+});

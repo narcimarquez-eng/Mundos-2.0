@@ -16,6 +16,14 @@ export function ponerAjustes(a) {
   for (const k in AJUSTES) AJUSTES[k] = !!(a && a[k]);
   return AJUSTES;
 }
+// Gráficas que se sabe que fallan (por su nombre). Escena3D lo aplica solo, en cualquier página del motor
+const CONOCIDAS = [
+  [/Mali-G925\b/i, { sinMatas: true }] // medido en un móvil: se caía al dibujar el suelo y sin las matas aguanta todo lo demás
+];
+export function ajustarPorGrafica(nombre) {
+  for (const [cual, a] of CONOCIDAS) if (cual.test(nombre || '')) for (const k in a) AJUSTES[k] = a[k];
+  return AJUSTES;
+}
 // Definiciones para los materiales del suelo (js/suelos.js)
 export function definicionesSuelo(baja) {
   const a = AJUSTES, d = {};

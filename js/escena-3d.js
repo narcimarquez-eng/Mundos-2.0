@@ -67,7 +67,8 @@ import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { partirEnLosetas, medirLosetas } from './losetas-terreno.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
 import { escalaPagina } from './escala-pagina.js';
-import { nombrar } from './diagnostico-grafico.js';
+import { nombrar, nombreGrafica } from './diagnostico-grafico.js';
+import { ajustarPorGrafica } from './ajustes-grafica.js';
 import { muroDe, verticesDe, esFortaleza } from './pueblo-defensas.js';
 import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
@@ -2077,6 +2078,7 @@ export class Escena3D {
     this.o = Object.assign({ editor: false, calidad: 'media', etiquetas: true, mostrarAreas: true }, opts);
     this.scene = opts.scene;
     this.renderer = opts.renderer;
+    if (this.renderer) ajustarPorGrafica(nombreGrafica(this.renderer)); // antes de crear ningún material
     // Las hojas cercanas (alphaToCoverage) dejan los bordes medio transparentes en el lienzo, y el navegador les suma el
     // fondo de la página: con un fondo claro, los árboles salían con halo blanco. Sobre negro no se suma nada
     if (this.renderer && this.renderer.domElement && this.renderer.domElement.style) this.renderer.domElement.style.background = '#000';
