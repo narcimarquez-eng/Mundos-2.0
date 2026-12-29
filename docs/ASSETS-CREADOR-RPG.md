@@ -141,6 +141,23 @@ copia desplazada media baldosa): `tejados/`, `madera/` (travesaños de cabaña),
 nombres de cada una están en `CasasGLBLib.TEXTURAS` (`js/casas-glb.js`). Las de agua T-03 y T-08 y algunas de
 madera traían perspectiva en la foto, así que su costura se nota algo más.
 
+## Objetos del lago (glb/lago)
+
+Seis piezas modeladas con Blender para *El cruce de caminos*, con sus texturas dentro, en metros y con la base en Y = 0
+(lo que va clavado baja unos 30 cm). La oclusión va en el color de los vértices.
+
+| Archivo | Qué es | Triángulos |
+|---|---|---|
+| `tendedero_telas.glb` | Ocho lienzos teñidos con caída simulada, cuerdas y postes; 6,8 m de largo | 16.000 |
+| `estante_frascos.glb` | Estante con frascos de vidrio de cuatro formas y cinco colores | 12.600 |
+| `vidriera_rota.glb` | Trozo de rosetón emplomado y esquirlas sueltas | 6.600 |
+| `espejo_giratorio.glb` | Espejo de bronce en horquilla, sobre pie de piedra | 5.400 |
+| `lente_tripode.glb` | Lente grande con su trípode | 3.900 |
+| `nenufar.glb` | Hojas y una flor, para repetir | 600 |
+
+Se generan con `tools/blender/lago/` (ver el README de esa carpeta). Texturas CC0 de Poly Haven (`rough_linen` y las de madera
+y revoco) y tintes pintados por código. Los vidrios son transparentes: cada uno cuesta más que una pieza opaca.
+
 ## Casas GLB del pueblo (glb/pueblo)
 
 `tools/preparar-casas-glb.mjs` los genera a partir de los originales de `tools/datos/casas-origen/`
