@@ -381,7 +381,7 @@ export class ModoAventura {
     botones.push({ texto: 'Calidad gráfica', secundario: true, accion: () => this.mostrarCalidad() });
     if (this.ctx.directo) botones.push({ texto: 'Ir al juego completo', secundario: true, accion: () => { location.href = location.pathname; } });
     else if (this.ctx.urlEditor) botones.push({ texto: 'Editor de mundos', secundario: true, accion: () => { location.href = this.ctx.urlEditor; } });
-    this.hud.mostrarTitulo(botones);
+    this.hud.mostrarTitulo(botones, this.ctx.avisoNavegador || undefined);
   }
 
   // Partida nueva (null) o ya hecha; si es de otro mapa, hay que ir a él

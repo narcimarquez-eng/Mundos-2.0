@@ -66,6 +66,7 @@ import { unaPasada } from './una-pasada.js';
 import { ajustarRecorte, aligerarSombras } from './recorte-sombras.js';
 import { partirEnLosetas, medirLosetas } from './losetas-terreno.js';
 import { ResolucionDinamica } from './resolucion-dinamica.js';
+import { escalaPagina } from './escala-pagina.js';
 import { muroDe, verticesDe, esFortaleza } from './pueblo-defensas.js';
 import {
   crearCascadaReal, pieCascada, crearCuevaReal, crearArcoRocaReal, crearAntorchaReal, crearPuertaMonumentalReal,
@@ -3036,7 +3037,7 @@ export class Escena3D {
   async preparar(camara, opciones) {
     const maximo = (opciones && opciones.maximo) || 12000, tiempos = this.tiemposPreparar = {}; // ms de cada fase
     let tFase = performance.now();
-    const fase = n => { const t = performance.now(); tiempos[n] = Math.round(t - tFase); tFase = t; };
+    const fase = n => { const t = performance.now(); tiempos[n] = Math.round(t - tFase); tFase = t; if (this.o.alFasePreparar) this.o.alFasePreparar(n); };
     const ceder = () => new Promise(r => setTimeout(r, 0));
     camara.updateMatrixWorld();
     this.actualizar(0.05, camara);
@@ -3151,7 +3152,7 @@ export class Escena3D {
     let cambio = false;
     if (!this.resolucion || this._cfgResolucion !== cfg || this._baseResolucion !== base) {
       if (!this.resolucion) this.resolucion = new ResolucionDinamica(cfg);
-      this.resolucion.configurar(cfg, base);
+      this.resolucion.configurar(cfg, base / escalaPagina()); // `minima` va sin contar la reducción de la página
       this._cfgResolucion = cfg; this._baseResolucion = base;
       cambio = true;
     } else if (Math.abs(this.renderer.getPixelRatio() - base * this.resolucion.factor) > 0.01) {

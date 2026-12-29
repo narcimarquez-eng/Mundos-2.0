@@ -2,7 +2,7 @@
 // toda la lógica del juego vive en esta carpeta (apps/cronicas/).
 import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
-import { leerPreferencia, resolverCalidad, NIVELES, texturasDe, esMovil, leerLigero, apuntarPerdida, TEXTO_PERDIDA } from './calidad.js';
+import { leerPreferencia, resolverCalidad, NIVELES, texturasDe, esMovil, leerLigero, apuntarPerdida, TEXTO_PERDIDA, avisoSitioOrdenador } from './calidad.js';
 import { esTactil } from './tactil.js';
 import { ModoRegion } from './expedicion.js';
 import { ModoNieve } from './nieve-escena.js';
@@ -11,6 +11,7 @@ import { ModoVolcan } from './volcan-escena.js';
 import { ModoCorro } from './corro-escena.js';
 import { ModoNatal } from './natal-escena.js';
 import { directoDe, claveGuardado, DIRECTOS } from './directo.js';
+import { escalaPagina } from '../../../js/escala-pagina.js';
 import { PruebaGrafica, nombreGrafica } from '../../../js/diagnostico-grafico.js';
 import { deserializarPartida } from './estado.js';
 
@@ -22,27 +23,31 @@ async function iniciar() {
   // Calidad gráfica elegida en el menú (o automática: la que midió rendimiento.html; si no, Baja en táctil y Media en el resto)
   const nivelCalidad = resolverCalidad(leerPreferencia(), esTactil());
   const tactil = esTactil();
-  let juego = null, prueba = null, grafica = '', triangulos = 0, lugar = 'reino';
+  let juego = null, prueba = null, grafica = '', triangulos = 0, lugar = 'reino', faseCarga = '';
   const probar = new URLSearchParams(location.search).has('prueba-grafica'); // busca qué pieza tumba la gráfica
   // El dispositivo se ha quedado sin gráfica: se guarda y se vuelve a entrar gastando menos memoria (calidad.js)
   const alPerderGraficos = ({ oculta }) => {
     if (prueba) { prueba.perdido(); return; }
     try { if (juego && juego.estado !== 'titulo') juego.guardar(); } catch (e) { console.error(e); }
-    const que = apuntarPerdida(oculta), donde = juego ? (juego.estado === 'titulo' ? 'en el título' : juego.estado === 'cargando' ? 'cargando' : 'jugando') : 'al empezar';
+    const que = apuntarPerdida(oculta), donde = juego ? (juego.estado === 'titulo' ? 'en el título' : juego.estado === 'cargando' ? 'cargando' + faseCarga : 'jugando') : 'al empezar';
     // para poder ayudar con una sola captura
-    const ficha = `${grafica} · ${NIVELES[nivelCalidad].nombre} · ${lugar} · ${donde} · a los ${Math.round(performance.now() / 1000)} s · ${(triangulos / 1e6).toFixed(1)} M`;
+    const ficha = `${grafica} · ${NIVELES[nivelCalidad].nombre} · ${lienzo()} · ${lugar} · ${donde} · a los ${Math.round(performance.now() / 1000)} s · ${(triangulos / 1e6).toFixed(1)} M`;
     if (que === 'parar') { fallo(TEXTO_PERDIDA.parar, ficha, true); return; }
     try { sessionStorage.setItem('cronicas.aviso', `${TEXTO_PERDIDA[que]} (${ficha})`); } catch (e) { /* sin almacenamiento */ }
     const volver = () => setTimeout(() => location.reload(), 700);
     if (document.hidden) document.addEventListener('visibilitychange', volver, { once: true }); else volver();
   };
-  const mundo = await crearMundo({
+  let mundo = null;
+  const lienzo = () => { const c = mundo && mundo.renderer.domElement; return c ? `${c.width}×${c.height}` : '¿?'; };
+  mundo = await crearMundo({
+    antialias: !NIVELES[nivelCalidad].bloom, // con efectos la escena se dibuja en otro búfer: el suavizado del lienzo no hace nada y ocupa memoria
     contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base, alPerderGraficos,
     texturas: texturasDe(nivelCalidad, { tactil, movil: esMovil(tactil), ligero: leerLigero() })
   });
   grafica = nombreGrafica(mundo.renderer);
   // recargar soltando antes la gráfica: si no, los dos mundos comparten memoria un momento y un móvil no puede con ellos
   const recargar = () => { mundo.soltarGraficos(); setTimeout(() => location.reload(), 250); };
+  mundo.escena.o.alFasePreparar = n => { faseCarga = ` (tras ${n})`; };
   mundo.dibujar = false; // hasta el título, tras la pantalla de carga, no hay nada que ver
   // en qué mapa está la partida (regiones.js): el reino o uno de los demás
   const directo = directoDe(location.search), partida = deserializarPartida(localStorage.getItem(claveGuardado(directo))) || (directo && DIRECTOS[directo].partida());
@@ -58,6 +63,7 @@ async function iniciar() {
     directo,                           // ?cripta, ?gremios…: directo a ese sitio, con su propia partida (js/directo.js)
     preparar: () => mundo.preparar(),
     dibujar: v => { mundo.dibujar = v; },
+    avisoNavegador: avisoSitioOrdenador(tactil, escalaPagina()),
     quieto: esMovil(tactil) && !probar, // en un teléfono, detrás del título hay una foto fija: no gasta gráfica ni batería
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)
     recargar, // cambiar la calidad base exige recrear el mundo
@@ -72,7 +78,7 @@ async function iniciar() {
     const cartel = document.createElement('div'); cartel.className = 'prueba-grafica'; cartel.textContent = 'Mirando qué hay en el mapa…'; document.body.append(cartel);
     prueba = new PruebaGrafica(mundo, {
       alPaso: ({ n, total, grupo }) => { cartel.textContent = `Buscando qué falla: ${n} de ${total} · ${grupo}. No toques nada.`; },
-      alAcabar: texto => { cartel.remove(); mundo.dibujar = false; fallo(texto, `Calidad ${NIVELES[nivelCalidad].nombre} · ${lugar}. Haz una captura de esta pantalla.`); }
+      alAcabar: texto => { cartel.remove(); mundo.dibujar = false; fallo(texto, `Calidad ${NIVELES[nivelCalidad].nombre} · ${lugar} · ${lienzo()}. Haz una captura de esta pantalla.`); }
     });
     mundo.alFotograma(() => prueba.actualizar());
     window.__cronicas.prueba = prueba;

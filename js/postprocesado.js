@@ -125,7 +125,8 @@ export class PipelinePostprocesado {
       this.ssaoPass.fuenteProfundidad = () => this._profundidad;
       this.ssaoPass.enabled = !!this.o.ssao;
       this.composer.addPass(this.ssaoPass);
-      this.ssaoPass.setSize(w, h); // addPass la deja a la resolución del composer; ver sincronizarTamano
+      const fo = Math.min(1, this.renderer.getPixelRatio());
+      this.ssaoPass.setSize(Math.max(2, Math.floor(w * fo)), Math.max(2, Math.floor(h * fo))); // addPass la deja a la resolución del composer; ver sincronizarTamano
 
       // Bloom sutil para farolas, destellos del agua, cristales y horizonte en hora dorada
       // Umbral alto (0.93) e intensidad contenida para dar halo sin quemar portal ni cascada a blanco puro
@@ -215,7 +216,7 @@ export class PipelinePostprocesado {
       this.composer.setSize(w, h);
       if (this.bloomPass) this.bloomPass.resolution.set(Math.max(2, Math.floor(w / 2)), Math.max(2, Math.floor(h / 2)));
       // la oclusión va a 1× aunque la imagen vaya a 2×; con resolución dinámica baja con ella
-      const f = this.factorResolucion || 1;
+      const f = Math.min(this.factorResolucion || 1, pr); // nunca más fina que la imagen
       if (this.ssaoPass) this.ssaoPass.setSize(Math.max(2, Math.floor(w * f)), Math.max(2, Math.floor(h * f)));
     }
   }

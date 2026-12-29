@@ -101,7 +101,10 @@ test('texturas: enteras en un ordenador, más pequeñas en móviles y en Baja', 
   assert.strictEqual(C.texturasDe('alta', { tactil: true }), 0, 'una tableta en Alta las conserva');
   assert.strictEqual(C.texturasDe('media', { tactil: true }), 1024);
   assert.strictEqual(C.texturasDe('media', { tactil: true, movil: true }), 512);
-  assert.strictEqual(C.texturasDe('alta', { tactil: true, movil: true }), 1024);
+  assert.strictEqual(C.texturasDe('alta', { tactil: true, movil: true }), 512);
+  assert.strictEqual(C.avisoSitioOrdenador(true, 1), null);
+  assert.strictEqual(C.avisoSitioOrdenador(false, 0.5), null);
+  assert.match(C.avisoSitioOrdenador(true, 0.45), /Sitio de ordenador/);
   assert.strictEqual(C.texturasDe('baja'), 512);
   assert.strictEqual(C.texturasDe('alta', { ligero: true }), 512);
   assert.strictEqual(C.esMovil(true, { width: 393, height: 851 }), true);

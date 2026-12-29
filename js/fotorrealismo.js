@@ -2,6 +2,7 @@
 // y cualquier juego que cargue Escena3D + escenario-core.js.
 // Cada pilar puede activarse o desactivarse por separado, o alternar en bloque (Sin Realismo vs Fotorrealista).
 import * as THREE from 'three';
+import { escalaPagina } from './escala-pagina.js';
 import { SOL_UNICO } from './sombra-sol.js';
 import { PBR_LOCALES } from './pbr-locales.js';
 
@@ -40,11 +41,11 @@ export function normalizarPixelRatio(v) {
 
 export function resolverPixelRatio(valor, perfil) {
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
-  const norm = normalizarPixelRatio(valor);
-  if (norm === 'nativo') return Math.max(0.5, dpr);
-  if (typeof norm === 'number') return Math.min(dpr, norm);
+  const norm = normalizarPixelRatio(valor), f = escalaPagina(); // página reducida por el navegador: js/escala-pagina.js
+  if (norm === 'nativo') return Math.max(0.5, dpr) * f;
+  if (typeof norm === 'number') return Math.min(dpr, norm) * f;
   const perfilObj = PERFILES_RENDIMIENTO[perfil] || PERFILES_RENDIMIENTO.equilibrado;
-  return Math.min(dpr, perfilObj.pixelRatioMax || 2);
+  return Math.min(dpr, perfilObj.pixelRatioMax || 2) * f;
 }
 
 export const PERFILES_RENDIMIENTO = Object.freeze({

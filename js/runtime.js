@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Escena3D } from './escena-3d.js';
 import { crearMundoAPI } from './api.js';
+import { escalaPagina } from './escala-pagina.js';
 import { limitarTexturas, soltarGraficos, graficosSoltados } from './memoria-grafica.js';
 import { calidadDispositivo } from './calidad-dispositivo.js';
 
@@ -33,6 +34,7 @@ export async function crearMundo(opciones) {
     arbolesRealistas: true,
     orbita: false,           // crea unos OrbitControls (desactivados si la app controla la cámara)
     fov: 60,
+    antialias: true,         // bordes suaves al dibujar directo. Con efectos (bloom, SSAO) no actúa y gasta mucha memoria: ponlo en false
     texturas: 0,             // tamaño máximo de las fotos que se repiten, para gastar menos memoria (js/memoria-grafica.js); 0, sin límite
     alPerderGraficos: null,  // ({ oculta }) el dispositivo ha retirado la gráfica: guarda y recarga la página. Sin ella, recarga el motor
     alAviso: null,           // (texto) avisos del motor
@@ -48,9 +50,9 @@ export async function crearMundo(opciones) {
   }
   const E = window.Escenario, A = window.Almacen;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: o.antialias !== false });
   limitarTexturas(renderer, o.texturas);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, o.calidad === 'alta' ? 2 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, o.calidad === 'alta' ? 2 : 1.5) * escalaPagina());
   renderer.shadowMap.enabled = o.calidad !== 'baja';
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

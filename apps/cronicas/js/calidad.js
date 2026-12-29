@@ -102,12 +102,13 @@ export function aplicarAguaRealista(escena, activa) {
 // enteras y en su pantalla no se nota; 0, sin límite.
 export const CLAVE_LIGERO = 'cronicas-umbral-roto.ligero', CLAVE_PERDIDA = 'cronicas-umbral-roto.perdida';
 export function texturasDe(nivel, { tactil = false, movil = false, ligero = false } = {}) {
-  if (ligero || nivel === 'baja') return 512;
-  if (movil) return nivel === 'alta' ? 1024 : 512;
+  if (ligero || movil || nivel === 'baja') return 512; // en un teléfono, Alta con fotos de 1024 pasaba de 850 MB
   return tactil && nivel === 'media' ? 1024 : 0;
 }
 // Un teléfono y no una tableta, por el lado corto de su pantalla
 export const esMovil = (tactil, pantalla = globalThis.screen) => !!(tactil && pantalla && Math.min(pantalla.width, pantalla.height) <= 600);
+// Aviso cuando el navegador finge ser de ordenador y encoge la página (escala: js/escala-pagina.js)
+export const avisoSitioOrdenador = (tactil, escala) => tactil && escala < 0.7 ? 'El navegador está en modo «Sitio de ordenador» y todo sale pequeño. Quítalo en su menú (⋮) para ver bien los botones.' : null;
 export function leerLigero(almacen = globalThis.localStorage) { try { return almacen.getItem(CLAVE_LIGERO) === '1'; } catch (e) { return false; } }
 // Lo que elija el jugador empieza de cero
 export function olvidarPerdidas(almacen = globalThis.localStorage) { try { almacen.removeItem(CLAVE_LIGERO); almacen.removeItem(CLAVE_PERDIDA); } catch (e) { /* sin almacenamiento */ } }
