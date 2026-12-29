@@ -50,7 +50,9 @@ if (!C.lights_fragment_begin.includes('sombraSol')) {
     C.lights_fragment_begin = partes[0] + `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 		directionalLight = directionalLights[ 0 ];
 		getDirectionalLightInfo( directionalLight, directLight );
+		#ifndef SUELO_SIN_SOMBRA
 		directLight.color *= receiveShadow ? sombraSol() : 1.0;
+		#endif
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 	` + bucle.replace(BUCLE, 'for ( int i = 3; i < NUM_DIR_LIGHTS; i ++ ) {') + `
 	#else
@@ -59,5 +61,9 @@ if (!C.lights_fragment_begin.includes('sombraSol')) {
     C.shadowmap_pars_fragment += FUNCION;
   }
 }
+// Un mapa de sombra tiene un solo nivel: con el nivel escrito se lee lo mismo sin pedir derivadas dentro de un «if», que
+// alguna gráfica de móvil no lleva bien (js/ajustes-grafica.js, sombraLod). Hay que llamarla antes de compilar nada
+export const conLod = glsl => glsl.replace(/texture\( (shadowMap), (vec3\( shadowCoord\.xy \+ vogelDiskSample\( \d, 5, phi \) \* radius, shadowCoord\.z \)) \)/g, 'textureLod( $1, $2, 0.0 )');
+export function leerSombrasConLod() { C.shadowmap_pars_fragment = conLod(C.shadowmap_pars_fragment); }
 // Sin el cambio (otra versión de Three.js con otro bucle), el sol se reparte entre las tres luces como antes
 export const SOL_UNICO = C.lights_fragment_begin.includes('sombraSol');

@@ -2,7 +2,7 @@
 // toda la lógica del juego vive en esta carpeta (apps/cronicas/).
 import { crearMundo } from '../../../js/runtime.js';
 import { ModoAventura } from './aventura.js';
-import { leerPreferencia, resolverCalidad, NIVELES, texturasDe, esMovil, leerLigero, apuntarPerdida, TEXTO_PERDIDA, avisoSitioOrdenador } from './calidad.js';
+import { leerPreferencia, resolverCalidad, NIVELES, texturasDe, esMovil, leerLigero, apuntarPerdida, guardarPreferencia, olvidarPerdidas, TEXTO_PERDIDA, avisoSitioOrdenador } from './calidad.js';
 import { esTactil } from './tactil.js';
 import { ModoRegion } from './expedicion.js';
 import { ModoNieve } from './nieve-escena.js';
@@ -13,7 +13,7 @@ import { ModoNatal } from './natal-escena.js';
 import { directoDe, claveGuardado, DIRECTOS } from './directo.js';
 import { escalaPagina } from '../../../js/escala-pagina.js';
 import { PruebaGrafica, TestigoGrafico, nombreGrafica } from '../../../js/diagnostico-grafico.js';
-import { RONDAS, siguienteRonda, resumen, leerPrueba, guardarPrueba } from './prueba-grafica.js';
+import { RONDAS, siguienteRonda, resumen, leerPrueba, guardarPrueba, leerAjuste, guardarAjuste } from './prueba-grafica.js';
 import { deserializarPartida } from './estado.js';
 
 const URL_EDITOR = new URL('../../../editor.html', import.meta.url).href;
@@ -27,7 +27,11 @@ async function iniciar() {
   let juego = null, prueba = null, grafica = '', triangulos = 0, lugar = 'reino', faseCarga = '';
   const probar = new URLSearchParams(location.search).has('prueba-grafica'); // busca qué tumba la gráfica (prueba-grafica.js)
   let texturas = texturasDe(nivelCalidad, { tactil, movil: esMovil(tactil), ligero: leerLigero() });
-  let estado = null, ronda = null, cartel = null, testigo = null, seguirPrueba = null, acabarRonda = null;
+  let estado = null, ronda = probar ? null : leerAjuste(), cartel = null, testigo = null, seguirPrueba = null, acabarRonda = null;
+  if (ronda) { // este dispositivo necesita quitar algo: lo encontró la prueba (también vale al cambiar entre Media y Alta)
+    for (const n of ['media', 'alta']) Object.assign(NIVELES[n], ronda.nivel);
+    if (ronda.texturas) texturas = ronda.texturas;
+  }
   if (probar) {
     estado = leerPrueba() || { resultados: [], nivel: nivelCalidad === 'baja' ? 'media' : nivelCalidad };
     ronda = siguienteRonda(estado.resultados) || RONDAS[0];
@@ -46,7 +50,8 @@ async function iniciar() {
       mundo.dibujar = false; mundo.soltarGraficos();
       if (sigue) { contar(ok ? 'Aguanta.' : 'Se ha caído.'); setTimeout(() => location.reload(), 1500); return; }
       guardarPrueba(null); cartel.remove();
-      const r = resumen(estado.resultados);
+      const r = resumen(estado.resultados), queda = guardarAjuste(estado.resultados);
+      if (queda) { olvidarPerdidas(); guardarPreferencia(estado.nivel); r.titulo += ` El juego ya queda así en este dispositivo, en calidad ${NIVELES[estado.nivel].nombre}.`; }
       fallo(r.titulo, [...r.lineas, `${grafica} · ${NIVELES[estado.nivel].nombre} · ${lugar} · ${lienzo()}. Haz una captura de esta pantalla.`]);
     };
     seguirPrueba = () => {
@@ -82,14 +87,14 @@ async function iniciar() {
   mundo = await crearMundo({
     antialias: !NIVELES[nivelCalidad].bloom, // con efectos la escena se dibuja en otro búfer: el suavizado del lienzo no hace nada y ocupa memoria
     contenedor: document.getElementById('vista'), calidad: NIVELES[nivelCalidad].base, alPerderGraficos,
-    texturas
+    texturas, ajustes: ronda && ronda.ajustes
   });
   grafica = nombreGrafica(mundo.renderer);
   // recargar soltando antes la gráfica: si no, los dos mundos comparten memoria un momento y un móvil no puede con ellos
   const recargar = () => { mundo.soltarGraficos(); setTimeout(() => location.reload(), 250); };
   mundo.escena.o.alFasePreparar = n => { faseCarga = ` (tras ${n})`; };
+  if (ronda) Object.assign(mundo.escena.o, ronda.motor);
   if (probar) {
-    Object.assign(mundo.escena.o, ronda.motor);
     if (ronda.vigilada) testigo = new TestigoGrafico(mundo, { alPaso: n => { cartel.dataset.paso = n; }, alCaer: donde => acabarRonda(false, `se cae al cargar${faseCarga}, en ${donde}`) });
   }
   mundo.dibujar = false; // hasta el título, tras la pantalla de carga, no hay nada que ver
@@ -109,6 +114,7 @@ async function iniciar() {
     dibujar: v => { mundo.dibujar = v && !probar; }, // la prueba decide cuándo
     avisoNavegador: avisoSitioOrdenador(tactil, escalaPagina()),
     quieto: esMovil(tactil) && !probar, // en un teléfono, detrás del título hay una foto fija: no gasta gráfica ni batería
+    ajuste: !probar && ronda ? ronda.nombre : '', // lo que se quita en este dispositivo para que no se pare la gráfica
     nivelCalidad,                      // nivel con el que se creó el mundo (js/calidad.js)
     recargar, // cambiar la calidad base exige recrear el mundo
     alSalir: recargar   // volver al título = recargar la app (la partida ya está guardada)

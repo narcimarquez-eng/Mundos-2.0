@@ -1,6 +1,7 @@
 // Motor de los 5 pilares del fotorrealismo compartido por el Editor, el Visor, el Creador de Pueblos
 // y cualquier juego que cargue Escena3D + escenario-core.js.
 // Cada pilar puede activarse o desactivarse por separado, o alternar en bloque (Sin Realismo vs Fotorrealista).
+import { AJUSTES } from './ajustes-grafica.js';
 import * as THREE from 'three';
 import { escalaPagina } from './escala-pagina.js';
 import { SOL_UNICO } from './sombra-sol.js';
@@ -282,7 +283,7 @@ export class SistemaSombrasCascada {
     if (sombras !== undefined) this._sombrasPermitidas = !!sombras;
     if (calidad !== undefined) this.o.calidad = calidad;
     const p = PERFILES_RENDIMIENTO[perfil] || PERFILES_RENDIMIENTO.equilibrado;
-    const usarCsm = this._activo && this._sombrasPermitidas && p.csm && this.o.calidad !== 'baja';
+    const usarCsm = this._activo && this._sombrasPermitidas && p.csm && !AJUSTES.unaSombra && this.o.calidad !== 'baja';
 
     const res0 = !this._sombrasPermitidas ? 512 : (this.o.calidad === 'alta' ? 4096 : p.mapaSombra);
     const res1 = perfil === 'cinematografico' ? 2048 : 1024;

@@ -4,6 +4,7 @@
 // El terreno mezcla las capas con un «mapa de mezcla» (pesos por punto de la rejilla, filtrados para que las
 // transiciones sean suaves) y los caminos llevan su capa por vértice. Se repiten en metros y se muestrean dos veces
 // a escalas distintas para que no se note la repetición.
+import { definicionesSuelo } from './ajustes-grafica.js';
 import { cantidadDetalle, calva, bosquesConHojas, hojarasca, firmaDetalle } from './detalle-suelo.js';
 import * as THREE from 'three';
 
@@ -608,8 +609,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
     Object.assign(sh.uniforms, u);
     // sh.defines es el objeto del propio material: si se modifica, Three.js lo toma por otro y compila el programa dos veces
     if (opts && opts.montes) sh.defines = Object.assign({}, sh.defines, { BORDE_MONTES: 1 });
-    if (!baja) sh.defines = Object.assign({}, sh.defines, { DETALLE_ROCA: 1 });
-    else sh.defines = Object.assign({}, sh.defines, { TERRENO_BAJA: 1 });
+    sh.defines = Object.assign({}, sh.defines, definicionesSuelo(baja)); // js/ajustes-grafica.js
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNormMundo;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vPosMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormMundo = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = `varying vec3 vPosMundo; varying vec3 vNormMundo;
       uniform highp sampler2DArray uMezcla;
@@ -759,7 +759,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
         const float TRI_MIN = 0.02;
         const float W_MIN = 0.015;
         #endif
-        #ifdef DETALLE_ROCA
+        #ifdef RELIEVE_SUELO
         bool conRelieve = uPbrActivo > 0.5;
         #else
         const bool conRelieve = false;
@@ -921,7 +921,7 @@ export function materialTerreno(suelos, mezcla, esc, opts) {
             float frondosa = smoothstep(0.52, 0.76, nB * 0.65 + (1.0 - nA) * 0.35);
             vec3 tonoP = mix(vec3(1.0), vec3(1.62, 1.26, 0.98), seca * 0.8);
             tonoP = mix(tonoP, vec3(0.62, 0.74, 0.66), frondosa * 0.75);
-            #ifdef DETALLE_ROCA
+            #ifdef MATAS_SUELO
             vec2 solP = normalize(uDirSol.xz + vec2(0.0001));
             float fA = 1.0 - smoothstep(0.35, 1.0, huellaP * 0.42), fB = 1.0 - smoothstep(0.35, 1.0, huellaP * 0.13);
             float rA = ruidoSuelo(pP * 0.42), rB = ruidoSuelo(pP * 0.13 + 7.7);
@@ -1084,7 +1084,7 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
 
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, srcU, uForm);
-    sh.defines = Object.assign({}, sh.defines, { DETALLE_ROCA: 1 });
+    sh.defines = Object.assign({}, sh.defines, definicionesSuelo(false)); // js/ajustes-grafica.js
     sh.vertexShader = 'varying vec3 vPosMundo;\nvarying vec3 vNormMundo;\n' + sh.vertexShader.replace(
       '#include <worldpos_vertex>',
       `#include <worldpos_vertex>
@@ -1166,7 +1166,11 @@ export function materialFormacionAcantilado(terrenoMat, estilo, capaDefecto) {
         highp float wMuestras[4];
         int nActivas = 0;
 
+        #ifdef RELIEVE_SUELO
         bool conRelieve = uPbrActivo > 0.5;
+        #else
+        const bool conRelieve = false;
+        #endif
         for (int idx = 0; idx < 9; idx++) {
           float capa = idx < 8 ? rCapas[idx] : uCapaRocaDef;
           float w = (idx < 8 ? rPesos[idx] : wDef) / max(0.0001, totR);

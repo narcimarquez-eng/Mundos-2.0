@@ -619,7 +619,7 @@ export class ModoAventura {
       return `<li data-op="${op}"${op === pref ? ' class="av-sel"' : ''}><b>${op === pref ? '✓ ' : ''}${titulo}</b><br><span>${desc}</span></li>`;
     }).join('');
     // Los datos y el botón de FPS van arriba: en un móvil en horizontal el final del panel queda fuera de la vista
-    const html = `<p class="av-datos">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>${leerLigero() ? ' (texturas ligeras)' : ''}${this.fpsMedio ? ` · ${this.fpsMedio} FPS` : ''}` +
+    const html = `<p class="av-datos">Ahora: <b>${NIVELES[this.nivelCalidad].nombre}</b>${leerLigero() ? ' (texturas ligeras)' : ''}${this.ctx.ajuste ? ` (${this.ctx.ajuste})` : ''}${this.fpsMedio ? ` · ${this.fpsMedio} FPS` : ''}` +
       `<button class="av-mini av-b-fps">${this.fpsVisible ? 'Ocultar FPS' : 'Mostrar FPS'}</button><br><small>${textoCarga(this.ctx.tiempos)}</small></p>` +
       `<ul class="av-calidad">${filas}</ul><p class="av-datos">Toca una opción para aplicarla. Pasar a Baja o salir de ella reinicia el juego (la partida se guarda).<br><button class="av-mini av-b-prueba">Hacer la prueba de rendimiento</button></p>`;
     const elegir = op => {

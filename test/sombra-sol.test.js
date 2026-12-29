@@ -35,3 +35,17 @@ test('las luces que no llegan a un píxel no se calculan, y las direccionales si
   assert.equal(c.split('if ( directLight.visible ) RE_Direct(').length - 1, 2, 'puntuales y focos');
   assert.ok(c.lastIndexOf('if ( directLight.visible ) RE_Direct(') < c.indexOf('NUM_DIR_LIGHTS > 0 ) && defined'), 'el sol no lleva condición');
 });
+
+test('sombraLod cambia todas las lecturas de sombra y nada más', async () => {
+  const THREE = await import('three'), { conLod } = await import('../js/sombra-sol.js');
+  const antes = THREE.ShaderChunk.shadowmap_pars_fragment, d = conLod(antes);
+  assert.equal(d.split('textureLod( shadowMap').length - 1, 5); assert.ok(!/[^a-zA-Z]texture\( shadowMap, vec3\( shadowCoord\.xy/.test(d));
+  assert.equal(d.replace(/textureLod\((.*), 0\.0 \)/g, 'texture($1 )'), antes);
+});
+
+test('ajustes de la gráfica: sin ninguno, el suelo lleva todo; cada uno quita lo suyo', async () => {
+  const { ponerAjustes, definicionesSuelo } = await import('../js/ajustes-grafica.js'), de = (a, baja) => { ponerAjustes(a); return Object.keys(definicionesSuelo(baja)).join(); };
+  assert.equal(de({ sinMatas: true }), 'DETALLE_ROCA,RELIEVE_SUELO'); assert.equal(de({ sinRelieve: true }), 'DETALLE_ROCA,MATAS_SUELO');
+  assert.equal(de({ sinDetalle: true }), ''); assert.equal(de({ sueloBasico: true, sueloSinSombra: true }), 'TERRENO_BAJA,SUELO_SIN_SOMBRA');
+  assert.equal(de(null, true), 'TERRENO_BAJA'); assert.equal(de(null, false), 'DETALLE_ROCA,RELIEVE_SUELO,MATAS_SUELO');
+});

@@ -13,6 +13,8 @@
 //   await mundo.cargarBlueprint('mundos/mi-mundo.blueprint.json');
 //   mundo.alFotograma(dt => { /* lógica de la aplicación */ });
 import * as THREE from 'three';
+import { ponerAjustes } from './ajustes-grafica.js';
+import { leerSombrasConLod } from './sombra-sol.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Escena3D } from './escena-3d.js';
 import { crearMundoAPI } from './api.js';
@@ -36,6 +38,7 @@ export async function crearMundo(opciones) {
     fov: 60,
     antialias: true,         // bordes suaves al dibujar directo. Con efectos (bloom, SSAO) no actúa y gasta mucha memoria: ponlo en false
     texturas: 0,             // tamaño máximo de las fotos que se repiten, para gastar menos memoria (js/memoria-grafica.js); 0, sin límite
+    ajustes: null,           // { sinRelieve: true… } para una gráfica que no puede con el suelo completo (js/ajustes-grafica.js)
     alPerderGraficos: null,  // ({ oculta }) el dispositivo ha retirado la gráfica: guarda y recarga la página. Sin ella, recarga el motor
     alAviso: null,           // (texto) avisos del motor
     alCargarModelos: null    // (n) modelos .glb pendientes de cargar
@@ -50,6 +53,7 @@ export async function crearMundo(opciones) {
   }
   const E = window.Escenario, A = window.Almacen;
 
+  if (ponerAjustes(o.ajustes).sombraLod) leerSombrasConLod();
   const renderer = new THREE.WebGLRenderer({ antialias: o.antialias !== false });
   limitarTexturas(renderer, o.texturas);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, o.calidad === 'alta' ? 2 : 1.5) * escalaPagina());
