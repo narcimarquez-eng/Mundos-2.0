@@ -448,6 +448,9 @@ armaron a los Doce y, por encargo de Osric, al Guardián Colosal; la grieta ha d
 | Hondarama | Halcón: Aelis y Zuri | Leandra | Cuero curtido | Asterón, que embiste y se aturde contra las piedras |
 | Torrevela | Velo: Lyra | Isaura | Éter cuajado | Osric, que llama a sus muertos y mientras tanto es invulnerable |
 
+- **El aspecto de cada aldea** va en el `cfg` de su POI: Peñahierro lleva muralla ciclópea con torre señorial, plaza de soportales, iglesia románica
+  y paseo de setos; Hondarama, plaza triangular, arroyo con dos puentes, iglesia de madera y alameda; Torrevela, arroyo, iglesia de cúpulas y paseo de
+  flores. Los caminos del cruce entran por sus puertas. Si cambias una opción o un camino, las casas se mueven: revisa puertas, `sitios` y guardias en `valle.js`.
 - **Armaduras por grado** (`js/armaduras.js`): D → C → B → A → SR, una escala por gremio. Alistarse da el D, y todos los héroes de ese gremio se lo ponen; los demás los forja el
   armero con ecos y material, y cada uno pide un contrato más. El segundo contrato no se ofrece hasta el tercer Sello, ni el tercero hasta vencer a Orvan (`ofrece` en `js/gremios.js`), y además el C pide la lección de la nieve, el B, la de la arena, el A, la del fuego, y el SR, los doce votos del Corro (`LECCIONES` en `js/gremios.js`). Lo recién forjado se lleva puesto. Quien ya hubiera acabado la historia y vencido a los tres señores puede forjar el SR sin pasar por el Corro. Lo que mejora cada grado
   depende del gremio (`bonos` en `CLASES`) y vale también en el reino; el **aspecto** se elige aparte (menú de pausa → «Armadura») y el conjunto trae su arma, que manda en la forma de pelear.

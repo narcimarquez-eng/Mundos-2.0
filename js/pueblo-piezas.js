@@ -19,6 +19,7 @@ import { levantarPaseo } from './pueblo-paseos.js';
 import { levantarCerca, levantarSeto, cancela, arcoFlorido, bolaBoj } from './pueblo-cercas.js';
 
 const CELDA = 78, LEJOS = 125, LEJOS_CAMPO = 340;
+const MENUDO = new Set(['color', 'trim', 'madera', 'hierro', 'brillo', 'agua', 'mMadera', 'mHierro', 'mOscuro']); // de muy lejos no se distinguen: a más de LEJOS_CAMPO no se dibujan ni en lo que se ve siempre
 const CELDA_CASAS = 52, LEJOS_CASAS = 78; // las casas van en parcelas más pequeñas: sus detalles solo se dibujan alrededor de la cámara
 const TAU = Math.PI * 2;
 
@@ -123,7 +124,7 @@ export class Taller {
       g.setIndex(l.i); g.computeBoundingSphere();
       const o = new T.Mesh(g, m);
       o.castShadow = l.mat !== 'cCristal' && !(l.grande === DETALLE && l.mat === 'color') && l.mat !== 'cHoja' && l.mat !== 'labor' && l.mat !== 'follaje' && l.mat !== 'brillo' && l.mat !== 'agua'; o.receiveShadow = l.mat !== 'brillo';
-      o.name = 'villa-' + l.mat; o.userData.detalle = l.grande !== 1 && l.grande !== CUERPO; o.userData.hasta = l.grande === DETALLE ? LEJOS_CASAS : l.grande ? LEJOS_CAMPO : LEJOS; o.userData.celda = { x: l.x, z: l.z };
+      o.name = 'villa-' + l.mat; o.userData.detalle = (l.grande !== 1 && l.grande !== CUERPO) || MENUDO.has(l.mat); o.userData.hasta = l.grande === DETALLE ? LEJOS_CASAS : l.grande ? LEJOS_CAMPO : LEJOS; o.userData.celda = { x: l.x, z: l.z };
       out.push(o);
     });
     this.lotes.clear();

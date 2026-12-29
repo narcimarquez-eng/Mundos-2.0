@@ -5191,6 +5191,7 @@ export class Escena3D {
     if (fn) { try { g.add(fn(el, this._ctx(el))); if (TIPOS_UNIBLES.has(el.tipo) && this.o.unirPiezas !== false) unirPiezas(g); } catch (e) { console.error('Error dibujando', el, e); g.add(marcadorFalta('Error: ' + el.tipo)); } }
     else g.add(marcadorFalta('Tipo sin dibujo: ' + el.tipo));
     unaPasada(g);
+    if (el.tipo === 'hoguera') { const k = Number(el.escala) || 1; g.userData.recorte = { radio: 4 * k, alto: 1.5 * k, distancia: { movil: 170 * k, equilibrado: 230 * k, cinematografico: 300 * k } }; } // más lejos son dos píxeles y catorce órdenes de dibujo
     this.colocar(el, g);
     this.gElementos.add(g);
     this.objetos.set(el.id, g);

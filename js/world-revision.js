@@ -91,6 +91,9 @@ export function revisar(E, esc, bases) {
       const llega = q && [q.S[0], q.S[q.S.length - 1]].some(s => Math.hypot(s.x - el.x, s.z - el.z) < R + 3);
       if (q && !llega && cabe('POI_ON_PATH', el)) aviso('POI_ON_PATH', 'warning', `${nom} corta el camino «${q.c.nombre || q.c.id}».`, el.x, el.z, { poiId: id, path: q.c.id, fix: mover(el) });
     }
+    // Un canal en un terreno de malla gruesa: los muelles salen anchos y torcidos
+    const malla = esc.terreno.tam / (esc.terreno.res - 1), cfg = el.tipo === 'pueblo' && el.props && el.props.cfg;
+    if (cfg && cfg.trazado === 'villa' && cfg.arroyo === 'canal' && malla > 2.8) aviso('CANAL_COARSE', 'warning', `${nom} lleva un canal y el terreno de este mapa es basto (un punto cada ${r1(malla)} m): sus muelles quedarán torcidos. Pon un arroyo (stream: "brook") o sube res (detalle del terreno).`, el.x, el.z, { poiId: id, value: r1(malla), fix: { updatePois: [{ id, props: { stream: 'brook' } }] } });
     // Una esquina en el aire
     if (EDIFICIOS.has(el.tipo) && !(el.y > 0.35)) {
       let mn = Infinity, mx = -Infinity; const d = Math.min(R, 9) * 0.7;

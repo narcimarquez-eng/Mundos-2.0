@@ -2667,9 +2667,11 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
       const mallas = [];
       const vTmp = new THREE.Vector3(), nMat = new THREE.Matrix3();
       lotes.forEach(lote => {
-        let totalV = 0, totalI = 0;
+        let totalV = 0, totalI = 0, pieza = 0; // pieza: radio de la mayor; el de la malla unida es el del pueblo entero
         lote.items.forEach(o => {
           const g = o.geometry;
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          pieza = Math.max(pieza, g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis());
           if (!g.attributes.normal) g.computeVertexNormals();
           totalV += g.attributes.position.count;
           totalI += g.index ? g.index.count : g.attributes.position.count;
@@ -2722,10 +2724,13 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         const mesh = new THREE.Mesh(merged, lote.mat);
         mesh.castShadow = lote.cast;
         mesh.receiveShadow = lote.recv;
+        mesh.userData.pieza = pieza;
         mallas.push(mesh);
       });
       return mallas;
     }
+
+    const PIEZA_MENUDA = 2.6, LEJOS_MENUDAS = 330; // metros: radio de la pieza y distancia al centro del pueblo
 
     // --- 6. MOTOR GENERADOR DE PUEBLOS LINEAGE 2 ---
     class LineageVillageWorld {
@@ -2733,6 +2738,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         this.scene = scene;
         this.objects = [];
         this.repartos = [];
+        this.menudas = []; // mallas unidas de piezas pequeñas: de muy lejos no se dibujan
         this.colliders = [];
         this.animatedCrystals = [];
         this.animatedFountains = [];
@@ -2760,7 +2766,11 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         // Casas GLB: versión de cerca o de lejos según la distancia a la cámara
         if (this._casasGLB) this._casasGLB.actualizar(treeLodCam);
         this.repartos.forEach(r => r.actualizar(treeLodCam));
-        if (this.villa) this.villa.detalle(treeLodCam);
+        if (this.villa) {
+          this.villa.detalle(treeLodCam);
+          const lejos = Math.hypot(treeLodCam.x, treeLodCam.z) > LEJOS_MENUDAS; // bancos, macetas, puestos… son menos de un par de píxeles
+          if (lejos !== this.menudasLejos) { this.menudasLejos = lejos; this.menudas.forEach(m => { m.visible = !lejos; }); }
+        }
         if (!this.treeLod) return;
         const nivel = this.nivelArboles || 'cerca';
         if (this.treeLodPos && this.treeLodPos.distanceToSquared(treeLodCam) < 1 && this.treeLodNivel === nivel) return;
@@ -2825,7 +2835,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
             }
           });
         });
-        this.objects = []; this.repartos = [];
+        this.objects = []; this.repartos = []; this.menudas = []; this.menudasLejos = undefined;
         this._casasGLB = null; this._fichaGLB = null;
         if (this.villa) this.villa.liberar();
         this.villa = null; this.plano = null;
@@ -6673,6 +6683,7 @@ import { RepartoLejano, ralearHojas, ramasGruesas } from './reparto-lejano.js';
         compactarGruposEstaticos([bridgeGroup, roadsGroup, wallGroup, specialsGroup], excluidosEstaticos).forEach(m => {
           this.scene.add(m);
           this.objects.push(m);
+          if (m.userData.pieza < PIEZA_MENUDA) this.menudas.push(m);
         });
         [bridgeGroup, roadsGroup, wallGroup, specialsGroup].forEach(grp => {
           if (!grp) return;

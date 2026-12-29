@@ -113,3 +113,10 @@ test('ninguna calle va por la orilla excavada del canal sin un puente debajo', a
     assert.ok(m < 4, [size, forma, seed].join(' ') + ': ' + m.toFixed(1) + ' m de calle en la orilla');
   }
 });
+
+test('un canal en un terreno basto trae un aviso con arreglo; uno fino, o un arroyo, no', async () => {
+  const { revisar } = await cargar('js/world-revision.js');
+  const avisos = (arroyo, tam) => { const esc = E.crearVacio({ tam, res: 129 }); esc.elementos = [{ id: 'p', tipo: 'pueblo', x: 0, z: 0, y: 0, rotY: 0, escala: 1, props: { _bpId: 'villa', cfg: { ...base, trazado: 'villa', size: 2, arroyo } } }]; return revisar(E, esc).avisos.filter(w => w.code === 'CANAL_COARSE'); };
+  const a = avisos('canal', 512); assert.strictEqual(a.length, 1); assert.deepStrictEqual(a[0].fix, { updatePois: [{ id: 'villa', props: { stream: 'brook' } }] });
+  assert.strictEqual(avisos('canal', 256).length, 0); assert.strictEqual(avisos('arroyo', 512).length, 0);
+});

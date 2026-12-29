@@ -384,6 +384,12 @@
      "time": "day",
      "rotation": 0,
      "vida": false,
+     "muralla": "auto",
+     "plaza": "soportales",
+     "castillo": "torre",
+     "iglesia": "romanica",
+     "paseo": "setos",
+     "costados": true,
      "forma": "radial",
      "puestos": true,
      "streetTexture": "t01"
@@ -424,6 +430,11 @@
      "time": "day",
      "rotation": 0,
      "vida": false,
+     "plaza": "triangular",
+     "arroyo": "arroyo",
+     "iglesia": "madera",
+     "paseo": "alameda",
+     "costados": true,
      "forma": "aldea",
      "streetTexture": "t07"
     }
@@ -463,6 +474,10 @@
      "time": "day",
      "rotation": 0,
      "vida": false,
+     "arroyo": "arroyo",
+     "iglesia": "cupula",
+     "paseo": "flores",
+     "costados": true,
      "forma": "anillos",
      "streetTexture": "t09"
     }
@@ -1238,6 +1253,10 @@
     {
      "x": -110,
      "z": -63.2
+    },
+    {
+     "x": -122,
+     "z": -74.5
     }
    ]
   },
@@ -1258,6 +1277,10 @@
     {
      "x": -110,
      "z": 131
+    },
+    {
+     "x": -122,
+     "z": 140.2
     }
    ]
   },
@@ -1282,6 +1305,10 @@
     {
      "x": 120,
      "z": 26.1
+    },
+    {
+     "x": 132,
+     "z": 24.2
     }
    ]
   },
@@ -1395,6 +1422,10 @@
    "style": "tierra",
    "width": 3.4,
    "points": [
+    {
+     "x": 217.8,
+     "z": 128
+    },
     {
      "x": 214.2,
      "z": 140
