@@ -15,6 +15,23 @@ export const COLECCIONES = [
       { id: 'cruce_lente_tripode', archivo: 'lente_tripode', nombre: 'Lente grande con trípode', alto: 2.31, hunde: 0.28, radio: 0.6, tags: ['lens', 'tripod', 'puzzle', 'light', 'observatory'] },
       { id: 'cruce_nenufar', archivo: 'nenufar', nombre: 'Nenúfar', alto: 0.14, flota: true, tags: ['water lily', 'lake', 'pond', 'plant'] }
     ].map(m => Object.assign(m, { ruta: `glb/lago/${m.archivo}.glb`, mini: `glb/lago/mini/${m.archivo}.webp` }))
+  },
+  {
+    id: 'cruce_valle', nombre: 'El cruce de caminos: Valle Quieto', icono: '⏳', carpeta: 'glb/valle/',
+    modelos: [
+      { id: 'cruce_arco', archivo: 'arco', nombre: 'Arco de runas', alto: 5.15, hunde: 0.5, radio: 3, tags: ['arch', 'portal', 'gate', 'runes', 'magic'] },
+      { id: 'cruce_sello', archivo: 'sello', nombre: 'Sello de piedra con cuatro anillos', alto: 3.5, hunde: 0.4, radio: 1.5, tags: ['seal', 'rune', 'stone', 'magic', 'puzzle'] },
+      { id: 'cruce_compuerta', archivo: 'compuerta', nombre: 'Compuerta de canal con volante', alto: 4.27, hunde: 1, radio: 1.9, tags: ['sluice', 'gate', 'canal', 'water', 'wood', 'wheel'] },
+      { id: 'cruce_torre_reloj', archivo: 'torre_reloj', nombre: 'Torre del reloj', alto: 30, hunde: 1.5, radio: 4.4, tags: ['tower', 'clock', 'lighthouse', 'stone', 'medieval', 'building'] },
+      { id: 'cruce_losa_ola', archivo: 'losa_ola', nombre: 'Losa tallada: la ola', alto: 0.42, hunde: 0.3, tags: ['slab', 'carved', 'wave', 'plaza', 'puzzle'] },
+      { id: 'cruce_losa_hoja', archivo: 'losa_hoja', nombre: 'Losa tallada: la hoja', alto: 0.42, hunde: 0.3, tags: ['slab', 'carved', 'leaf', 'plaza', 'puzzle'] },
+      { id: 'cruce_losa_muralla', archivo: 'losa_muralla', nombre: 'Losa tallada: la muralla', alto: 0.42, hunde: 0.3, tags: ['slab', 'carved', 'wall', 'plaza', 'puzzle'] },
+      { id: 'cruce_losa_vidriera', archivo: 'losa_vidriera', nombre: 'Losa tallada: la vidriera', alto: 0.42, hunde: 0.3, tags: ['slab', 'carved', 'glass', 'plaza', 'puzzle'] },
+      { id: 'cruce_quemado_1', archivo: 'quemado_1', nombre: 'Árbol quemado alto', alto: 8.65, hunde: 0.39, radio: 0.45, tags: ['burnt', 'tree', 'dead', 'charred', 'forest'] },
+      { id: 'cruce_quemado_2', archivo: 'quemado_2', nombre: 'Árbol quemado partido', alto: 5.89, hunde: 0.39, radio: 0.45, tags: ['burnt', 'tree', 'broken', 'charred', 'forest'] },
+      { id: 'cruce_quemado_3', archivo: 'quemado_3', nombre: 'Tocón quemado', alto: 3.48, hunde: 0.41, radio: 0.45, tags: ['burnt', 'stump', 'charred', 'forest'] },
+      { id: 'cruce_olla', archivo: 'olla', nombre: 'Olla de sopa al fuego', alto: 1.88, hunde: 0.11, radio: 0.8, tags: ['cauldron', 'pot', 'soup', 'campfire', 'cooking'] }
+    ].map(m => Object.assign(m, { ruta: `glb/valle/${m.archivo}.glb`, mini: `glb/valle/mini/${m.archivo}.webp` }))
   }
 ];
 export const MODELOS_COLECCION = COLECCIONES.flatMap(c => c.modelos.map(m => Object.assign(m, { coleccion: c.nombre })));

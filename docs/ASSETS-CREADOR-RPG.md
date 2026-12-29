@@ -160,6 +160,21 @@ En el editor: **Colocar → Modelo GLB → Elegir modelo → Colecciones** (`js/
 Se generan con `tools/blender/lago/` (ver el README de esa carpeta). Texturas CC0 de Poly Haven (`rough_linen` y las de madera
 y revoco) y tintes pintados por código. Los vidrios son transparentes: cada uno cuesta más que una pieza opaca.
 
+## Objetos del Valle Quieto (glb/valle)
+
+Doce piezas modeladas con Blender para *El cruce de caminos*, con sus texturas dentro, en metros y con el suelo en Y = 0.
+Salen en la misma lista del editor y como `asset` (`cruce_torre_reloj`, `cruce_sello`…). Se generan con `tools/blender/lago/valle.py`.
+
+| Archivo | Qué es | Triángulos (máx.) |
+|---|---|---|
+| `arco.glb` | Arco de dovelas con runas moradas, sobre dos gradas | 6.500 |
+| `sello.glb` | Rueda de piedra con cuatro anillos de bronce y runas | 5.900 |
+| `compuerta.glb` | Compuerta de madera con volante, cerrada; el metro de abajo va dentro del canal | 5.798 |
+| `torre_reloj.glb` | Torre de 28 m con reloj, almenas y linterna | 13.030 |
+| `losa_*.glb` | Cuatro losas redondas talladas: ola, hoja, muralla y vidriera | 1.900 |
+| `quemado_1…3.glb` | Dos árboles y un tocón carbonizados, para repetir | 1.700 |
+| `olla.glb` | Olla con sopa colgada sobre unas brasas | 3.200 |
+
 ## Casas GLB del pueblo (glb/pueblo)
 
 `tools/preparar-casas-glb.mjs` los genera a partir de los originales de `tools/datos/casas-origen/`
