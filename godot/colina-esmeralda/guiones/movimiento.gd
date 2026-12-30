@@ -33,6 +33,32 @@ var moja := 0.0; var nada := false; var chapuza := 0.0; var brazada := false    
 var lianas: Array = []        # [x de la pared, pie, cima, lado de la pared (1 derecha)]
 var liana := -1; var suelta := 0.0; var trepando := 0.0
 
+const SOPLA := 7.2; const MANO := 1.74; const TIRO := 11.0
+var vientos: Array = []       # corrientes que suben: [x0, x1, pie, cima]; arriba te sostienen
+var viento := -1
+var tirolinas: Array = []     # [x0, y0, x1, y1, comba]; se cogen al vuelo y se baja hacia x1
+var tiro := -1; var colgado := false      # colgado: acaba de cogerla; quien lo lee lo apaga
+
+func alto_tiro(i: int, px: float) -> float:
+	var l: Array = tirolinas[i]; var u := clampf((px - l[0]) / (l[2] - l[0]), 0.0, 1.0); return lerpf(l[1], l[3], u) - 4.0 * l[4] * u * (1.0 - u)
+
+func _cuelga() -> bool:
+	if suelo or suelta > 0.0: return false
+	for i in tirolinas.size():
+		var l: Array = tirolinas[i]
+		if x > l[0] - 0.1 and x < l[2] - 1.5 and absf(y + MANO - alto_tiro(i, x)) < 0.26: tiro = i; vx = maxf(vx, 3.0); vy = 0.0; saltando = false; coyote = 0.0; colgado = true; return true
+	return false
+
+func _desliza(dt: float) -> void:
+	var l: Array = tirolinas[tiro]; vx = move_toward(vx, TIRO, 9.0 * dt); x += vx * dt; memoria -= dt
+	var antes_ := y; y = alto_tiro(tiro, x) - MANO; vy = (y - antes_) / dt
+	if memoria > 0.0: vy = IMPULSO * 0.9; saltando = true; despega = true; memoria = 0.0; tiro = -1; suelta = 0.35
+	elif x > l[2] - 0.5: vx *= 0.75; vy = 3.0; tiro = -1; suelta = 0.5
+
+func _sopla() -> void:
+	viento = -1
+	for i in vientos.size(): var v: Array = vientos[i]; if x > v[0] and x < v[1] and y > v[2] - 0.3 and y < v[3] + 0.4: viento = i
+
 func _moja() -> void:
 	var antes_ := moja; moja = 0.0
 	for a in aguas: if x >= a[0] and x <= a[1] and y < a[2]: moja = a[2] - y
@@ -122,12 +148,18 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	var dt := PASO
 	if rulo >= 0: _gira(dt, objetivo); return
 	suelta = maxf(suelta - dt, 0.0); _moja()
+	if tiro >= 0: _desliza(dt); return
+	if not vientos.is_empty(): _sopla()
+	if not tirolinas.is_empty() and _cuelga(): return
 	if liana >= 0: _trepa(dt, objetivo); return
 	if not lianas.is_empty() and _agarra(objetivo): return
 	if moja > 0.15:
 		objetivo = clampf(objetivo, -NADA, NADA) if nada else objetivo * VADEA
 		if absf(vx) > absf(objetivo) + 0.1: vx *= exp(-dt * 3.5)
 	coyote = COYOTE if suelo else coyote - dt
+	if viento >= 0:
+		if suelo and pista < 0: suelo = false; soporte = -1; vy = 2.5; saltando = false
+		if vientos[viento][3] - y < 0.9: coyote = COYOTE      # arriba del todo se puede saltar
 	derrapa = suelo and vx * objetivo < 0.0 and absf(vx) > 3.0
 	var a := FRENA
 	if not suelo: a = AIRE if objetivo else AIRE * 0.4
@@ -178,6 +210,10 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	if moja > 0.6 and not saltando:
 		g = FLOTA
 		if vy < -HUNDE: g = -60.0 if vy < -HUNDE - 0.6 else 0.0
+	if viento >= 0:
+		var quiere := clampf((vientos[viento][3] - y) * 3.0, -2.0, SOPLA)
+		g = 0.0 if vy <= quiere else GRAVEDAD
+		if vy < quiere: vy = move_toward(vy, quiere, 60.0 * dt)
 	var antes := vy; vy = maxf(vy - g * dt, -CAIDA_MAX)
 	var ny := y + (antes + vy) * 0.5 * dt
 	if vy > 0.0:

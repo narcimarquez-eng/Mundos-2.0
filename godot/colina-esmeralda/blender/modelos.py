@@ -397,7 +397,11 @@ if toca('plataformas'):
 if toca('pistas'):
     import pistas; pistas.haz(globals())
 if toca('cuevas') and os.environ.get('NIVEL'):
+  from relieve import N
+  if N['cuevas']:
     import cueva; cueva.losas(globals())
+if 'viento' in SOLO:
+    import viento; viento.piezas(globals())
 if 'plantilla' in SOLO:
     import cueva; cueva.piezas(globals())
 if toca('final'):

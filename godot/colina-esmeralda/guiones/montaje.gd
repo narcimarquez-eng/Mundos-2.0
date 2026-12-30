@@ -70,6 +70,7 @@ func prepara_materiales() -> void:
 func leer(n: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(ruta(n)))
 
 func mallas(archivo: String) -> Dictionary:
+	if not ResourceLoader.exists(ruta(archivo + ".glb")): return {}
 	var r := {}; var e: Node = (load(ruta(archivo + ".glb")) as PackedScene).instantiate()
 	for n in e.find_children("*", "MeshInstance3D", true, false):
 		var me: Mesh = n.mesh

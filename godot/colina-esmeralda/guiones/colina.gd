@@ -67,7 +67,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	if ficha:
 		INICIO = ficha.inicio; REFERENCIA = ficha.inicio; LIMITES = Vector2(ficha.limites[0], ficha.limites[1]); tope_cam = Vector2(LIMITES.x + 3.8, LIMITES.y - 3.6); alza_ = 1.0
-		plat.lista = ficha.plataformas; plat.turbos = ficha.turbos; plat.rios = []; m.aguas = ficha.aguas; m.lianas = ficha.lianas
+		plat.lista = ficha.plataformas; plat.turbos = ficha.turbos; plat.rios = []; m.aguas = ficha.aguas; m.lianas = ficha.lianas; m.vientos = ficha.get("vientos", []); m.tirolinas = ficha.get("tirolinas", [])
 	demo = "--demo" in OS.get_cmdline_user_args()
 	if ficha: for q in ficha.perfil: perfil.append(Vector2(q[0], q[1]))
 	else: for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
@@ -176,6 +176,7 @@ func _process(dt: float) -> void:
 	if m.chapuza > 0.0:
 		if m.chapuza > 2.5: son.toca("chapuzon", 1.15); partida.suelta(partida.salpica, Vector3(p.x, v.y + m.moja, p.z)); sacude = 0.03
 		m.chapuza = 0.0
+	if m.colgado: m.colgado = false; son.toca("tirolina"); sacude = 0.03
 	if m.brazada: m.brazada = false; son.toca("nube", 0.8); anim = ""; pon_anim("DoubleJump", 0.10, 0.8)
 	if m.despega: m.despega = false; son.toca("salto"); pon_anim("Jump", 0.05); aplasta = -0.10; levanta(p)
 	if m.golpe > 0.0:
@@ -186,6 +187,9 @@ func _process(dt: float) -> void:
 	elif partida.j.fin > 0.0 and m.suelo and r < 0.3: pon_anim("Victory", 0.15); mira = 0.35
 	elif m.liana >= 0:
 		pon_anim("Climb", 0.1); bases[heroe].speed_scale = absf(m.trepando) / 2.6
+	elif m.tiro >= 0:
+		pon_anim("Climb", 0.08); bases[heroe].speed_scale = 0.0; mira = 1.0; if fmod(t, 0.18) < dt: partida.suelta(partida.chispa, en_perfil(p.x) * Vector3(1, 0, 1) + Vector3(0, v.y + m.MANO, 0))
+	elif m.viento >= 0: pon_anim("Fall", 0.2)
 	elif m.nada and not m.suelo:
 		if anim != "DoubleJump" or m.vy < 0.5: pon_anim("Fall", 0.25)
 	elif not m.suelo:
@@ -208,6 +212,8 @@ func _process(dt: float) -> void:
 	lado = lerpf(lado, meta, 1.0 - exp(-dt * 16.0)); p.z += lado
 	if m.liana >= 0: mira = m.lianas[m.liana][3]
 	if m.nada and not m.suelo and m.rulo < 0: inclino = lerp_angle(inclino, -clampf(m.vx / 3.3, -1, 1) * 1.0, 1.0 - exp(-dt * 6.0))
+	elif m.tiro >= 0: inclino = lerp_angle(inclino, 0.30, 1.0 - exp(-dt * 7.0))
+	elif m.viento >= 0 and not m.suelo: inclino = lerp_angle(inclino, -clampf(m.vx / 7.0, -1, 1) * 0.7 + sin(t * 3.0) * 0.08, 1.0 - exp(-dt * 7.0))
 	elif m.rulo >= 0: inclino = fposmod(m.angulo + PI, TAU) - PI
 	else: inclino = lerp_angle(inclino, atan(m.cuesta) * 0.85, 1.0 - exp(-dt * 14.0))
 	heroe.position = p; aplasta = lerpf(aplasta, 0.0, 1.0 - exp(-dt * 13.0)); heroe.scale = Vector3(1 + aplasta * 0.55, 1 - aplasta, 1 + aplasta * 0.55) * ESCALA
@@ -225,7 +231,9 @@ func _process(dt: float) -> void:
 	var cerca := 0.6 * smoothstep(16.0, 2.0, absf(v.x - 7.5))
 	for q in m.aguas: cerca = maxf(cerca, smoothstep(14.0, 0.0, maxf(q[0] - v.x, v.x - q[1])))
 	for q in plat.rios: cerca = maxf(cerca, smoothstep(15.0, 0.0, absf(v.x - q[0]) - q[1]) * (0.5 if q[1] < 2.0 else 1.0))
-	son.oye(dt, cerca, partida.j.fin >= 0.0)
+	var aire := 1.0 if m.viento >= 0 else 0.0
+	for q in m.vientos: aire = maxf(aire, 0.45 * smoothstep(9.0, 1.0, absf(v.x - (q[0] + q[1]) * 0.5)))
+	son.sopla(dt, maxf(aire, 0.7 if m.tiro >= 0 else 0.0)); son.oye(dt, cerca, partida.j.fin >= 0.0)
 	flota($Objetos/Corazones, 0.09, 1.3); flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
 	if m.rulo >= 0: var c: Array = rulos[m.rulo]; seg.sigue(dt, lerpf(c[0], v.x, 0.3), lerpf(c[1], v.y, 0.35), en_perfil(c[0]).z, signf(m.vr) * 5.0, true, M.CORRER)
 	else: seg.sigue(dt, v.x, v.y, p.z - lado, m.vx, m.suelo, M.CORRER)

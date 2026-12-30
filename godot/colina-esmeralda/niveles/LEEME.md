@@ -19,6 +19,15 @@ Un nivel es una ficha corta (`niveles/n13/ficha.json`): piezas de izquierda a de
 ## Cosas (`pon`), con x desde el principio de la pieza y altura sobre el suelo
 `["anillos", x, alto, cuántos, separación]`, `["anillos_arco", x0, x1, cuántos, alto]`, `["gema", x, alto]`, `["corazon", x, alto]`, `["bicho", "orugin|saltarin|croak|mariquin", x, recorrido]`, `["bloques", x, alto]`, `["seta", x]`, `["nube", x, alto]`, `["nenufar", x]`, `["turbo", x]`, `["loop", x, radio]`, `["control", x]` (dos por nivel), `["casa", modelo, x, z, giro]`, `["meta", x]`. Sobre una cueva: `anillos_arriba` (x, cuántos, separación), `bicho_arriba`, `corazon_arriba`.
 
+Del viento (1-4): `["viento", x, ancho, alto]` corriente que sube, `["tirolina", x, alto del poste, largo, alto al llegar]`, `["molino", x, alto del eje, radio]`, `["volador", "zumbon|nimbo", x, recorrido, alto]`, y `anillos_alto` (en columna), `gema_borde`, `corazon_borde` y `nube_borde`, medidos desde el principio de la pieza y no desde el fondo. `cortado` admite `"ayuda": "viento"`, `barranco` admite `sube`, y la ficha `"luz": "atardecer"`.
+
+## Regla: cada nivel estrena algo
+| nivel | mecánica nueva | enemigo nuevo | ambiente |
+|---|---|---|---|
+| 1-2 | loops, setas, noria | Mariquín | mañana |
+| 1-3 | trepar, nadar, cueva | Orugín, Saltarín, Croak | mediodía |
+| 1-4 | corrientes de aire, tirolinas, molino | Zumbón, Nimbo | atardecer |
+
 ## De dónde sale cada cosa
 Casas: del creador de pueblos (`js/pueblo-casas.js`), con `node herramientas/casas.cjs saca herramientas/casas_medievales.json modelos/casas`; `foto` hace un muestrario para elegir estilo y semilla. Puente: `glb/puente3.glb`. Enemigos: Enemigos juveniles. Losa de cueva, liana, repisa y cristales: `blender/cueva.py`.
 

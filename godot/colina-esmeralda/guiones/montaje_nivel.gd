@@ -4,7 +4,8 @@ extends "res://guiones/montaje.gd"
 
 var N: Dictionary; var dir := ""; var DX := 0.0; var arcos := []
 const BICHOS := {   # enemigos del repositorio Enemigos juveniles: escala, alto que se pisa y si salta
-	"orugin": [0.85, 0.95, false], "saltarin": [0.62, 1.30, true], "croak": [0.66, 1.15, true], "mariquin": [0.95, 0.84, false]}
+	"orugin": [0.85, 0.95, false], "saltarin": [0.62, 1.30, true], "croak": [0.66, 1.15, true], "mariquin": [0.95, 0.84, false],
+	"zumbon": [1.25, 1.0, false, {"vuela": true}], "nimbo": [0.85, 1.35, false, {"vuela": true, "rayo": true}]}
 
 func ruta(n: String) -> String: return dir + n if FileAccess.file_exists(dir + n) or ResourceLoader.exists(dir + n) else "res://modelos/" + n
 func tex(n: String) -> Texture2D: return load(dir + n if n in ["mascara.png", "prado.png"] else T + n)
@@ -20,6 +21,7 @@ func prepara_materiales() -> void:
 	var liso := func(t: String, col: Color, rug: float) -> StandardMaterial3D: var q := pbr(col, rug); q.albedo_texture = load(t); return q
 	materiales.merge({"cMuro": liso.call("res://modelos/casas/cMuro.png", Color.WHITE, 0.93), "cPiedra": liso.call(T + "casas/piedra_t01.jpg", Color.WHITE, 0.86), "cMadera": liso.call(T + "casas/madera_t03.jpg", Color(1.55, 1.55, 1.55), 0.82),
 		"cTeja0": liso.call(T + "casas/tejados_t01.jpg", Color.WHITE, 0.8), "cTeja1": liso.call(T + "casas/tejados_t08.jpg", Color.WHITE, 0.8), "cCristal": liso.call("res://modelos/casas/cCristal.png", Color.WHITE, 0.18), "cHoja": liso.call("res://modelos/casas/cHoja.png", Color.WHITE, 0.85), "color": pbr(Color.WHITE, 0.8)})
+	var ray := StandardMaterial3D.new(); ray.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ray.albedo_color = Color(1.0, 0.95, 0.55); ray.emission_enabled = true; ray.emission = Color(1.0, 0.9, 0.4); ray.cull_mode = BaseMaterial3D.CULL_DISABLED; materiales["luz_rayo"] = ray
 	for k in ["cMuro", "cPiedra", "cMadera", "cTeja0", "cTeja1", "cCristal", "cHoja", "color"]: materiales[k].vertex_color_is_srgb = true
 	materiales["cHoja"].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; materiales["cHoja"].alpha_scissor_threshold = 0.42; materiales["cHoja"].cull_mode = BaseMaterial3D.CULL_DISABLED; materiales["cCristal"].metallic = 0.25
 
@@ -31,10 +33,12 @@ func construye() -> void:
 	raiz.carril = c; var f := N.duplicate(true); f.perfil = valle.perfil; f.bichos = []; for i in N.bichos.size():
 		var b: Array = N.bichos[i]; var d: Array = BICHOS[b[0]]; var ex := {"alto": d[1], "salta": d[2]}
 		if b.size() > 4: ex.y = b[4]
+		if d.size() > 3: ex.merge(d[3])
 		f.bichos.append(["Bicho%d" % i, b[1], b[2], b[3], ex])
 	for k in ["tramos", "casas", "anillos", "gemas", "corazones", "bloques", "rios", "muros", "avisos", "plano"]: f.erase(k)
 	f.secretos = N.corazones.size(); raiz.ficha = f
-	ambiente(); mundo(); vegetacion(); juego_(); plataformas(); pistas(); agua(); personajes()
+	ambiente(); if N.get("luz", "") == "atardecer": atardecer()
+	mundo(); vegetacion(); juego_(); plataformas(); pistas(); agua(); viento(); personajes()
 	var ps := PackedScene.new(); ps.pack(raiz); print("escena: ", error_string(ResourceSaver.save(ps, "res://escenas/%s.scn" % nivel, ResourceSaver.FLAG_COMPRESS))); raiz.free(); quit()
 
 func suelo(x: float, y: float) -> Vector3: var p: Vector3 = raiz.en_carril(x); p.y = y; return p
@@ -137,12 +141,14 @@ func juego_() -> void:
 
 func plataformas() -> void:
 	var g := grupo("Plataformas"); var me := mallas("plataformas"); for n in me: if not n.ends_with("#t"): viste(me[n], {"verde": "rabo"} if n == "hoja" else {})
+	var ces: Mesh = viste(mallas("viento")["cesto"])
 	var se: Mesh = viste(mallas("seta")["seta"].duplicate(), {"sombrero": "sombrero_salto", "motas": "motas_salto"}); var nen: Mesh = viste(mallas("final")["nenufar"]); var rep: Mesh = viste(mallas("plantilla")["repisa"]); var i := 0
 	for l in N.plataformas:
 		var p := suelo(l[1], l[2])
 		match l[0]:
 			"seta": p += Vector3(0, -0.98, -0.5); pieza(se, g, "P%d" % i, p, l[1], 1.32); mancha(g, p + Vector3(0, 0.03, 0), 1.9, 0.6, "SombraSeta")
 			"nenufar": pieza(nen, g, "P%d" % i, p, l[1])
+			"aspa": pieza(ces, g, "P%d" % i, p)
 			"repisa": pieza(rep, g, "P%d" % i, p, 0.0, 1.0)
 			_: pieza(me[l[0]], g, "P%d" % i, p)
 		i += 1
@@ -180,3 +186,43 @@ func personajes() -> void:
 	for d in l:
 		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = suelo(d[2], d[3]); n.scale = Vector3.ONE * d[4]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, 0.03, 0), 1.15 if d[1] == "miko" else 1.35, 0.62, "Sombra" + d[0])
 	var c := Camera3D.new(); c.fov = 36; c.near = 0.3; c.far = 400; c.current = true; c.position = Vector3(0, 3.7, 15.2); var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 24.0; ca.dof_blur_far_transition = 30.0; ca.dof_blur_near_enabled = true; ca.dof_blur_near_distance = 9.0; ca.dof_blur_near_transition = 4.0; ca.dof_blur_amount = 0.007; c.attributes = ca; pon(c, raiz, "Camara")
+
+func atardecer() -> void:
+	## Sol bajo y dorado, cielo malva y bruma naranja.
+	var en: Environment = raiz.get_node("Ambiente/Entorno").environment; (en.sky.sky_material as ShaderMaterial).set_shader_parameter("tarde", 1.0)
+	en.ambient_light_color = Color(0.80, 0.70, 0.96); en.ambient_light_energy = 0.46; en.fog_light_color = Color(0.98, 0.66, 0.50); en.fog_sun_scatter = 0.25
+	var sol: DirectionalLight3D = raiz.get_node("Ambiente/Sol"); sol.light_color = Color(1.0, 0.70, 0.42); sol.light_energy = 1.95; sol.look_at_from_position(Vector3.ZERO, Vector3(0.80, -0.50, -0.42))
+	raiz.get_node("Ambiente/Relleno").light_color = Color(0.70, 0.62, 1.0)
+
+func viento() -> void:
+	var g: Node3D = raiz.get_node("Pistas"); var vi := mallas("viento"); for n in vi: if not n.ends_with("#t"): viste(vi[n])
+	var rn := RandomNumberGenerator.new(); rn.seed = 77; var i := 0
+	for v in N.vientos:
+		var x: float = (v[0] + v[1]) * 0.5; var an: float = v[1] - v[0]; var al: float = v[3] - v[2] + 1.9; var z: float = raiz.en_carril(x).z
+		for k in 2:
+			var q := QuadMesh.new(); q.size = Vector2(an * [1.15, 0.8][k], al); q.material = sh("corriente", {"alto": al, "fuerza": [0.62, 0.42][k]}, 4); pieza(q, g, "Corriente%d" % i, Vector3(x, v[2] + al * 0.5, z + [-0.55, 0.5][k]), 0, 1, false)
+		var h := QuadMesh.new(); h.size = Vector2(0.17, 0.24); h.material = sh("hojas_viento", {"alto": al, "ancho": an * 0.5, "color": [Color(1.0, 0.50, 0.62), Color(1.0, 0.62, 0.25)][i % 2]}); var f := []
+		for k in int(6 + al * 1.6): f.append([Transform3D(), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
+		var mm := multi(h, f, g, "Hojas%d" % i, false); mm.position = Vector3(x, v[2], z); mm.custom_aabb = AABB(Vector3(-2, 0, -2), Vector3(4, al, 4)); i += 1
+	i = 0
+	for l in N.tirolinas:
+		for e in [0, 2]: pieza(vi["poste"], g, "PosteTiro", suelo(l[e], l[e + 1]))
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var pu: Array[Vector3] = []
+		for k in 41: var u := k / 40.0; pu.append(suelo(lerpf(l[0], l[2], u), lerpf(l[1], l[3], u) - 4.0 * l[4] * u * (1.0 - u)))
+		for k in 40:
+			for s in 5:
+				var a := [Vector3(0, cos(s * TAU / 5), sin(s * TAU / 5)), Vector3(0, cos((s + 1) * TAU / 5), sin((s + 1) * TAU / 5))]
+				for q in [[k, 0], [k, 1], [k + 1, 1], [k, 0], [k + 1, 1], [k + 1, 0]]: st.set_normal(a[q[1]]); st.add_vertex(pu[q[0]] + a[q[1]] * 0.032)
+		var ca := pbr(Color(0.42, 0.30, 0.20), 0.8); ca.cull_mode = BaseMaterial3D.CULL_DISABLED; st.set_material(ca); pieza(st.commit(), g, "Cable%d" % i, Vector3.ZERO, 0, 1); i += 1
+	if N.tirolinas: pieza(vi["polea"], g, "Polea", Vector3.ZERO)
+	pieza(vi["rayo"], raiz.get_node("Objetos"), "Rayo", Vector3(0, -40, 0), 0, 1, false)
+	var gp: Node3D = raiz.get_node("Plataformas"); i = 0
+	for m in N.molinos: molino(vi, gp, "RotorP%d" % i, suelo(m[0], m[1]), m[2], m[3] - 0.4, 0.55 * m[2]); i += 1
+	var ge: Node3D = raiz.get_node("Escenario"); i = 0
+	for m in valle.get("molinos", []): molino(vi, ge, "Rotor%d" % i, Vector3(m[0], m[1] + m[3], m[2]), m[4], m[1] - 0.4, 0.62 * m[4], i * 0.6); i += 1
+
+func molino(vi: Dictionary, g: Node3D, nombre: String, eje: Vector3, radio: float, pie: float, gordo: float, fase := 0.0) -> void:
+	var es := gordo
+	var t := pieza(vi["torre"], g, "Torre", eje); t.scale = Vector3(es, eje.y - pie, es); t.position.z += 2.1 * es - 2.6 - es * 0.95
+	var c := pieza(vi["gorro"], g, "Gorro", eje); c.scale = Vector3.ONE * es; c.position.z = t.position.z
+	var r := pieza(vi["rotor"], g, nombre, eje); r.scale = Vector3.ONE * radio; r.position.z += 0.62 * radio - 0.62; r.set_meta("fase", fase)

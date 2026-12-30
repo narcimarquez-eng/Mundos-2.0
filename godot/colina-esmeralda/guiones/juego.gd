@@ -107,6 +107,14 @@ func _premio(dt: float) -> void:
 		di("estrella", premio.x, premio.y); premio = {}; estrella = ESTRELLA; di("aviso", 0, 0, "¡Doble salto! Pulsa otra vez en el aire")
 	elif premio.t > 25.0: premio = {}; di("pierde_estrella"); _repone_estrella()
 
+func alto_de(e: Dictionary) -> float: return e.get("alto", ALTO_BICHO)
+func _rayo(e: Dictionary, dt: float) -> void:
+	## Nimbo: se para, chisporrotea y suelta un rayo debajo.
+	var r: float = e.get("reloj", 0.0); e.reloj = fmod(r + dt, 3.4)
+	if r < 2.0 and e.reloj >= 2.0: di("carga", e.x, base(e), bichos.find(e))
+	if r < 2.8 and e.reloj >= 2.8: di("rayo", e.x, base(e), bichos.find(e))
+	if e.reloj > 2.8 and e.reloj < 3.1 and absf(e.x - m.x) < 0.75 and m.y < base(e): hiere(e.x)
+
 func base(e: Dictionary) -> float: return (e.y if e.has("y") else m.terreno.call(e.x)) + e.get("h", 0.0)
 func _vence(e: Dictionary) -> void: e.vencido = 0.0; vencidos += 1; di("pisa", e.x, base(e), bichos.find(e))
 
@@ -119,12 +127,14 @@ func _bichos(dt: float) -> void:
 			e.vencido += dt
 			if e.vencido > RENACE and absf(e.x - m.x) > 9.0: e.vencido = -1.0; di("vuelve", e.x, 0, bichos.find(e))
 			continue
-		e.x += e.dir * (0.85 if not e.get("salta", false) else 2.0 if e.h > 0.0 else 0.0) * dt
+		if e.get("rayo", false): _rayo(e, dt)
+		if e.get("vuela", false) and not e.get("rayo", false): e.h = sin(tiempo * 2.2 + e.x0) * 0.45
+		e.x += e.dir * (0.0 if e.get("reloj", 0.0) > 2.0 else 1.5 if e.get("vuela", false) else 0.85 if not e.get("salta", false) else 2.0 if e.h > 0.0 else 0.0) * dt
 		if e.x > e.x1: e.dir = -1.0
 		if e.x < e.x0: e.dir = 1.0
 		var y := base(e); var dx := absf(e.x - m.x)
 		# el pisotón se mira antes que el daño
-		if not m.suelo and m.vy < 0.0 and dx < RADIO_BICHO + 0.25 and m.y < y + e.get("alto", ALTO_BICHO) and m.y > y + e.get("alto", ALTO_BICHO) * 0.35: _vence(e); m.rebota(REBOTE)
+		if not m.suelo and m.vy < 0.0 and dx < RADIO_BICHO + 0.25 and m.y < y + e.get("alto", ALTO_BICHO) and m.y > y + e.get("alto", ALTO_BICHO) * 0.35: _vence(e); m.rebota(11.5 if e.get("vuela", false) else REBOTE)
 		elif dx < RADIO_BICHO * 0.8 + M.RADIO and m.y < y + e.get("alto", ALTO_BICHO) * 0.75 and m.y + M.ALTO > y: hiere(e.x)
 
 func hiere(desde: float) -> void:
@@ -146,7 +156,7 @@ func _sueltos(dt: float) -> void:
 
 func _renace() -> void:
 	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo or activo2 else "principio"))
-	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.liana = -1; m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
+	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.liana = -1; m.tiro = -1; m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
 	if mojado: mojado = false; di("renace", m.x, m.y); return
 	_repone_estrella()
 	if not premio.is_empty(): premio = {}; di("pierde_estrella")

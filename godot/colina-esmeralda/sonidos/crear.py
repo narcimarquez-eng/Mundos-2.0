@@ -1,5 +1,5 @@
 """Música y efectos del nivel, sintetizados aquí (nada grabado ni ajeno). python sonidos/crear.py"""
-import os, subprocess, wave, numpy as np
+import os, sys, subprocess, wave, numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; AQUI = os.path.dirname(os.path.abspath(__file__)); rng = np.random.default_rng(8)
 T = lambda s: np.arange(int(s*SR))/SR
@@ -29,6 +29,14 @@ def guarda(nom, x, q=4, tope=.89):
     x = np.atleast_2d(x); x = x/np.abs(x).max()*tope; w = '/tmp/%s.wav' % nom; d = (x.T*32767).astype('<i2')
     with wave.open(w, 'wb') as f: f.setnchannels(x.shape[0]); f.setsampwidth(2); f.setframerate(SR); f.writeframes(d.tobytes())
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-c:a', 'libvorbis', '-q:a', str(q), os.path.join(AQUI, nom+'.ogg')], check=True); os.remove(w)
+
+def viento():   # bucle de aire, polea, chispas y rayo
+    n = 6*SR; r = rng.normal(size=(2, n+SR)); q = 1+.35*np.sin(2*np.pi*np.arange(n+SR)/SR*(2/6))+.15*np.sin(2*np.pi*np.arange(n+SR)/SR*(5/6)); x = np.array([(filtra(c, [260, 900], 'band')+.25*filtra(c, [1500, 2600], 'band')*q)*q for c in r])
+    k = np.linspace(0, 1, SR); y = x[:, :n].copy(); y[:, :SR] = x[:, :SR]*np.sqrt(k)+x[:, n:]*np.sqrt(1-k); guarda('viento', y, 2)
+    t = T(.9); f = 700+900*np.minimum(t/.7, 1); guarda('tirolina', cae(t, .35, .03)*(.5*np.sin(2*np.pi*np.cumsum(f)/SR)*(1+.5*np.sin(2*np.pi*38*t))+.8*filtra(rng.normal(size=t.size), [1800, 6000], 'band')))
+    t = T(.7); guarda('carga', np.minimum(t/.6, 1)*(rng.random(t.size) < .012+.05*t/.7)*rng.normal(size=t.size)*np.sign(np.sin(2*np.pi*120*t)+.4)+.12*np.sin(2*np.pi*np.cumsum(180+500*t)/SR)*np.minimum(t/.6, 1)*np.clip((.7-t)/.05, 0, 1))
+    t = T(1.3); guarda('rayo', cae(t, .06, .001)*filtra(rng.normal(size=t.size), 1500, 'high')*1.4+cae(t, .40, .01)*filtra(rng.normal(size=t.size), 240)*5)
+if sys.argv[1:] == ['viento']: viento(); sys.exit()
 
 # ---------------------------------------------------------------- música: 32 compases a 126, en re mayor
 P = 60/126; N = int(round(128*P*SR)); mez = np.zeros((2, N))

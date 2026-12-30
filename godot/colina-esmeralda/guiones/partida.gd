@@ -41,6 +41,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 	for i in c.plat.turbos.size(): turbos.append(c.get_node("Pistas/Turbo%d" % i))
 	rueda = c.get_node_or_null("Plataformas/Rueda"); tallo = c.get_node_or_null("Plataformas/Tallo"); semilla = c.get_node_or_null("Plataformas/Semilla")
 	if c.ficha: j.p1 = c.ficha.control1; j.p2 = c.ficha.control2; j.xmeta = c.ficha.meta; j.rios = []
+	if c.ficha: _viento_y_molinos()
 	pet = c.emisor({"n": 22, "vida": 1.1, "vel": Vector2(0.6, 2.4), "tam": 0.20, "col": Color(1.0, 0.62, 0.80), "g": -2.6, "abre": 180.0})
 	marcador = Marcador.new(); marcador.j = j; if c.ficha: marcador.titulo = "¡Nivel superado!"; marcador.tesoros = c.ficha.secretos
 	capa.add_child(marcador)
@@ -55,9 +56,12 @@ func pinta(dt: float) -> void:
 	for i in j.bichos.size():
 		var e: Dictionary = j.bichos[i]; var b: Array = bichos[i]; var n: Node3D = b[0]
 		if e.vencido < 0.0:
-			var p: Vector3 = c.en_perfil(e.x); var sue: float = j.base(e) - e.get("h", 0.0); p.y = sue + e.get("h", 0.0); b[3] = lerp_angle(b[3], e.dir * 0.9, 1.0 - exp(-dt * 5.0)); n.position = p; n.rotation.y = b[3]; b[1].position = Vector3(p.x, sue + 0.035, p.z); if not e.has("y"): c.inclina(b[1])
+			var p: Vector3 = c.en_perfil(e.x); var sue: float = j.base(e) - e.get("h", 0.0); p.y = sue + e.get("h", 0.0); b[3] = lerp_angle(b[3], e.dir * 0.9, 1.0 - exp(-dt * 5.0)); n.position = p; if e.get("vuela", false): sue = c.alto_camino(e.x)
+			if e.get("reloj", 0.0) > 2.0 and e.reloj < 2.8: n.position.x += sin(t * 60.0) * 0.05; n.scale = Vector3.ONE * b[4] * (1.0 + 0.18 * (e.reloj - 2.0))
+			elif e.get("rayo", false): n.scale = Vector3.ONE * b[4]
+			n.rotation.y = b[3]; b[1].position = Vector3(p.x, sue + 0.035, p.z); if not e.has("y"): c.inclina(b[1])
 		else:
-			var k := 1.0 - smoothstep(0.75, 1.05, e.vencido); n.scale = Vector3.ONE * maxf(b[4] * k, 0.001); n.visible = k > 0.0; b[1].visible = n.visible
+			var k := 1.0 - smoothstep(0.75, 1.05, e.vencido); n.scale = Vector3.ONE * maxf(b[4] * k, 0.001); n.visible = k > 0.0; b[1].visible = n.visible; if e.get("vuela", false): n.position.y -= e.vencido * 6.0 * dt
 	_plataformas(dt)
 	caidos.multimesh.visible_instance_count = mini(j.sueltos.size(), 24)
 	for i in mini(j.sueltos.size(), 24):
@@ -81,12 +85,13 @@ func _plataformas(dt: float) -> void:
 			"brota": c.son.toca("brota"); semilla.visible = false; c.sacude = 0.12; suelta(chispa, semilla.position); marcador.di("¡Un tallo gigante!")
 	q.sucesos.clear()
 	for i in turbos.size(): giro_t[i] = maxf(giro_t[i] - dt * 0.9, 0.0); turbos[i].rotate_object_local(Vector3.UP, -dt * (2.6 + giro_t[i] * 26.0)); turbos[i].scale = Vector3.ONE * (1.0 + giro_t[i] * 0.25)
+	_mueve_molinos(dt)
 	if rueda: rueda.rotation.z = -q.t * q.VUELTA
 	for i in pl.size():
 		var p: Dictionary = q.todas[i]; var n := pl[i]; var z: float = c.en_perfil(p.x0 if p.tipo != "cesta" else q.NORIA.x).z
 		match p.tipo:
 			"seta": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); var o := sin(a * 22.0) * a * a * 0.30; n.scale = Vector3(1 - o * 0.6, 1 + o, 1 - o * 0.6) * 1.32
-			"cesta", "islote", "nenufar", "repisa": n.position = Vector3(p.x, p.y, z)
+			"cesta", "islote", "nenufar", "repisa", "aspa": n.position = Vector3(p.x, p.y, z)
 			"nube":
 				var k := 1.0 if p.ida <= 0.0 else maxf(0.0, 1.0 - (q.VUELVE - p.ida) * 5.0); if p.ida > 0.0 and p.ida < 0.3: k = 1.0 - p.ida / 0.3
 				n.visible = k > 0.01; n.scale = Vector3.ONE * maxf(k, 0.01); var te: float = 0.035 if p.pisada > 0.0 and p.ida <= 0.0 else 0.0
@@ -124,6 +129,8 @@ func _suceso(que: String, x: float, y: float, d) -> void:
 		"hiere": c.pon_anim("Hit", 0.04); c.sacude = 0.12
 		"muere": c.pon_anim("Death", 0.05); c.sacude = 0.12
 		"agua": c.son.toca("chapuzon"); suelta(salpica, en(x, y)); c.sacude = 0.08
+		"carga": if absf(x - c.m.x) < 14.0: c.son.toca("carga"); suelta(chispa, en(x, y + 0.3))
+		"rayo": destella(x, y)
 		"ahogo": c.son.toca("muere")
 		"punto2": c.son.toca("punto"); suelta(chispa, tela2.position + Vector3(0.5, 2.6, 0.2))
 		"meta": suelta(chispa, en(x, y + 1.0)); suelta(pet, en(j.xmeta, y + 4.0))
@@ -134,3 +141,21 @@ func _suceso(que: String, x: float, y: float, d) -> void:
 func _apaga(n: MeshInstance3D, si: bool) -> void:
 	for i in n.mesh.get_surface_count():
 		if n.mesh.surface_get_material(i) == estrella.mesh.surface_get_material(0): n.set_surface_override_material(i, gastado if si else null)
+
+var molinos: Array[Node3D] = []; var polea: Node3D; var luz_rayo: MeshInstance3D; var apaga_rayo := 0.0
+func _viento_y_molinos() -> void:
+	for n in c.get_node("Plataformas").get_children(): if n.name.begins_with("Rotor"): molinos.append(n)
+	for n in c.get_node("Escenario").get_children(): if n.name.begins_with("Rotor"): molinos.append(n)
+	polea = c.get_node_or_null("Pistas/Polea"); luz_rayo = c.get_node_or_null("Objetos/Rayo")
+	if polea: polea.visible = false
+	if luz_rayo: luz_rayo.visible = false
+
+func destella(x: float, y: float) -> void:
+	if not luz_rayo or absf(x - c.m.x) > 16.0: return
+	var pie: float = c.alto_camino(x); luz_rayo.visible = true; apaga_rayo = 0.3; luz_rayo.position = en(x, pie); luz_rayo.scale = Vector3(1.0, (y - pie + 0.2) / 3.0, 1.0); c.son.toca("rayo"); c.sacude = 0.07; suelta(chispa, en(x, pie + 0.2))
+
+func _mueve_molinos(dt: float) -> void:
+	for n in molinos: n.rotation.z = -c.plat.t * (0.62 if n.name.begins_with("RotorP") else 0.35) + n.get_meta("fase", 0.0)
+	if polea: polea.visible = c.m.tiro >= 0; if polea.visible: polea.position = en(c.m.x, c.m.y + c.m.MANO)
+	if apaga_rayo > 0.0:
+		apaga_rayo -= dt; luz_rayo.scale.x = (1.0 if fmod(apaga_rayo, 0.1) > 0.04 else -0.7) * minf(apaga_rayo * 8.0, 1.0) + 0.001; if apaga_rayo <= 0.0: luz_rayo.visible = false

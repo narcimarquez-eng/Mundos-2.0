@@ -45,6 +45,7 @@ func prepara(mov: M) -> void:
 	for l in lista:
 		var p := {"tipo": l[0], "x": l[1], "y": l[2], "w": l[3], "k": m.solidos.size(), "pisada": 0.0, "ida": 0.0, "hunde": 0.0, "fase": l[1], "bote": l[4] if l.size() > 4 and l[4] else SALTO_SETA}
 		if l[0] in ["seta", "nube"] and not (l.size() > 5 and l[5]) and rio(l[1]) < 0: p.y += m.terreno.call(l[1])
+		if l[0] == "aspa": p.r = l[6]; p.fase = l[7]; p.molino = l[8]
 		p.x0 = p.x; p.y0 = p.y; todas.append(p); m.solidos.append(LEJOS)
 	_coloca()
 
@@ -55,6 +56,7 @@ func _coloca() -> void:
 			"cesta": var a: float = p.fase * PI / 2 - t * VUELTA; p.x = NORIA.x + cos(a) * RADIO_NORIA; p.y = eje + sin(a) * RADIO_NORIA
 			"islote": p.x = p.x0 + sin(t * 0.8) * VAIVEN; p.y = p.y0 + sin(t * 1.3) * 0.12
 			"repisa": pass
+			"aspa": var a: float = p.fase - t * 0.62; p.x = p.x0 + cos(a) * p.r; p.y = p.y0 + sin(a) * p.r
 			"nenufar": p.x = p.x0 + (sin(t * 0.7 + p.x0) * 0.35 if p.get("vaga", p.x0 > 80.0) else 0.0); p.y = p.y0 + sin(t * 1.5 + p.x0) * 0.03
 			_: p.y = p.y0
 		p.y -= p.hunde
