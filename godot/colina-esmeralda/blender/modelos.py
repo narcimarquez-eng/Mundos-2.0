@@ -45,7 +45,7 @@ def prim(op, m, suave=True, **k):
     getattr(bpy.ops.mesh, 'primitive_' + op + '_add')(**k); o = bpy.context.object; o.data.materials.append(mat(m))
     o.data.polygons.foreach_set('use_smooth', [suave] * len(o.data.polygons)); return o
 def P(x, y, z): return (x, -z, y)
-def oclusion(objs, dist=1.0, suelo=False):
+def oclusion(objs, dist=1.0, suelo=False, solas=False):   # solas: cada pieza por su cuenta, aunque estén en el mismo sitio
     """AO de Cycles a color de vértice."""
     bpy.context.scene.world.light_settings.distance = dist; pl = None
     for o in objs:
@@ -54,7 +54,10 @@ def oclusion(objs, dist=1.0, suelo=False):
         c = me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT'); me.color_attributes.active_color = c; me.color_attributes.render_color_index = 0
     if suelo: pl = prim('plane', 'tmp', size=30)
     for o in objs:
+        if solas:
+            for q in objs: q.hide_render = q is not o
         activa(o); bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+    for o in objs: o.hide_render = False
     if pl: bpy.data.objects.remove(pl)
 def exporta(n, objs):
     activa(*objs)
@@ -400,6 +403,11 @@ if toca('cuevas') and os.environ.get('NIVEL'):
   from relieve import N
   if N['cuevas']:
     import cueva; cueva.losas(globals())
+if 'pueblo' in SOLO:
+    import pueblo; pueblo.piezas(globals())
+if 'tejados' in SOLO:
+    from relieve import N
+    if N.get('tejados'): import pueblo; globals()['N'] = N; pueblo.casas(globals())
 if 'noche' in SOLO:
     import noche; noche.piezas(globals())
 if 'viento' in SOLO:

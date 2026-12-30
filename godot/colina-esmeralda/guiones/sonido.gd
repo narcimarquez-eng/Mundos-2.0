@@ -5,7 +5,7 @@ var voces: Array[AudioStreamPlayer] = []; var sig := 0; var tonos := {}
 var musica: AudioStreamPlayer; var rio: AudioStreamPlayer; var viento: AudioStreamPlayer; var racha := 0; var ult := -9.0; var t := 0.0
 
 func _ready() -> void:
-	for n in ["anillo", "salto", "gema", "corazon", "pieza", "punto", "pisa", "bota", "turbo", "golpe", "rompe", "hiere", "muere", "estrella", "brota", "chapuzon", "nube", "meta", "tirolina", "rayo", "carga", "farol", "chilla", "pisoton", "rugido", "trueno"]: tonos[n] = load("res://sonidos/%s.ogg" % n)
+	for n in ["anillo", "salto", "gema", "corazon", "pieza", "punto", "pisa", "bota", "turbo", "golpe", "rompe", "hiere", "muere", "estrella", "brota", "chapuzon", "nube", "meta", "tirolina", "rayo", "carga", "farol", "eco", "puerta", "campana", "chilla", "pisoton", "rugido", "trueno"]: tonos[n] = load("res://sonidos/%s.ogg" % n)
 	for i in 10: var v := AudioStreamPlayer.new(); add_child(v); voces.append(v)
 	musica = _bucle("musica", -15.0); rio = _bucle("rio", -60.0); viento = _bucle("viento", -60.0)
 

@@ -46,6 +46,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 	marcador = Marcador.new(); marcador.j = j; if c.ficha: marcador.titulo = "¡Nivel superado!"; marcador.tesoros = c.ficha.secretos
 	capa.add_child(marcador)
 	if c.ficha and c.ficha.get("jefe"): _prepara_jefe()
+	_prepara_eco()
 
 func en(x: float, y: float) -> Vector3: var p: Vector3 = c.en_perfil(x); p.y = y; return p
 func suelta(e: CPUParticles3D, p: Vector3) -> void: e.position = p; e.restart()
@@ -82,18 +83,22 @@ func _plataformas(dt: float) -> void:
 		match s[0]:
 			"bota": c.son.toca("bota"); d["ap"] = 1.0; c.pon_anim("Jump", 0.03); c.aplasta = -0.16; suelta(chispa, en(d.x, d.y + 0.1))
 			"turbo": c.son.toca("turbo"); giro_t[d.i] = 1.0; c.levanta(en(d.x, c.alto_camino(d.x))); suelta(chispa, en(d.x, c.alto_camino(d.x) + 0.4)); c.sacude = 0.05
+			"losa": c.son.toca("golpe", 0.8 if d.pisada else 1.1)
+			"puerta": c.son.toca("puerta"); c.sacude = 0.05
+			"heno": c.son.toca("nube", 0.7); suelta(paja, en(d.x, d.y + 0.2)); _regala(d)
 			"farol": c.son.toca("farol"); suelta(chispa, en(d.x + 0.6, d.y + 1.8)); c.sacude = 0.02
 			"tiembla", "deshace", "florece": c.son.toca("nube"); suelta(pet, en(d.x, d.y - 0.2))
 			"brota": c.son.toca("brota"); semilla.visible = false; c.sacude = 0.12; suelta(chispa, semilla.position); marcador.di("¡Un tallo gigante!")
 	q.sucesos.clear()
 	for i in turbos.size(): giro_t[i] = maxf(giro_t[i] - dt * 0.9, 0.0); turbos[i].rotate_object_local(Vector3.UP, -dt * (2.6 + giro_t[i] * 26.0)); turbos[i].scale = Vector3.ONE * (1.0 + giro_t[i] * 0.25)
-	_mueve_molinos(dt); _noche(dt); _jefe(dt)
+	_mueve_molinos(dt); _noche(dt); _jefe(dt); _eco(dt); _pueblo(dt)
 	if rueda: rueda.rotation.z = -q.t * q.VUELTA
 	for i in pl.size():
 		var p: Dictionary = q.todas[i]; var n := pl[i]; var z: float = c.en_perfil(p.x0 if p.tipo != "cesta" else q.NORIA.x).z
 		match p.tipo:
 			"seta": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); var o := sin(a * 22.0) * a * a * 0.30; n.scale = Vector3(1 - o * 0.6, 1 + o, 1 - o * 0.6) * 1.32
-			"luz": pass
+			"luz", "heno": pass
+			"tendedero": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); n.scale = Vector3(1.0, 1.0 + sin(a * 22.0) * a * a * 0.5, 1.0)
 			"cesta", "islote", "nenufar", "repisa", "aspa": n.position = Vector3(p.x, p.y, z)
 			"nube":
 				var k := 1.0 if p.ida <= 0.0 else maxf(0.0, 1.0 - (q.VUELVE - p.ida) * 5.0); if p.ida > 0.0 and p.ida < 0.3: k = 1.0 - p.ida / 0.3
@@ -140,7 +145,10 @@ func _suceso(que: String, x: float, y: float, d) -> void:
 		"jefe_duro": c.son.toca("golpe"); suelta(chispa, en(x, y))
 		"jefe_dano": c.son.toca("pisa"); c.son.toca("rugido", 1.5); suelta(chispa, en(x, y)); c.sacude = 0.12
 		"jefe_rayo": destella(x, y + 7.0)
-		"jefe_fuera": marcador.di("¡Cornelio vencido!"); c.son.toca("gema", 0.8); escampa = 0.0; suelta(pet, en(x, y + 1.0))
+		"jefe_fuera": marcador.di("¡Cornelio vencido!"); c.son.toca("gema", 0.8); escampa = 0.0; suelta(pet, en(x, y + 1.0)); if campana: t_campana = 0.0; campana.visible = true; campana.position = en(x, y + 2.0)
+		"eco": c.son.toca("eco"); suelta(humo, en(x, y + 0.8))
+		"eco_fin": c.son.toca("nube", 1.3); suelta(humo, en(x, y + 0.6))
+		"rescate": marcador.di("¡Salvado por tu vida pasada!")
 		"ahogo": c.son.toca("muere")
 		"punto2": c.son.toca("punto"); suelta(chispa, tela2.position + Vector3(0.5, 2.6, 0.2))
 		"meta": suelta(chispa, en(x, y + 1.0)); suelta(pet, en(j.xmeta, y + 4.0))
@@ -262,3 +270,81 @@ func _jefe(dt: float) -> void:
 		if int(a * 9.0) != int(escampa * 9.0) or escampa == 1.0 and a < 1.0: (env.sky.sky_material as ShaderMaterial).set_shader_parameter("tormenta", 1.0 - q)
 		sol.light_color = Color(0.72, 0.80, 1.0).lerp(Color(1.0, 0.91, 0.76), q); sol.light_energy = lerpf(sol0, 0.62, q); env.adjustment_saturation = lerpf(0.98, 1.16, q); env.ambient_light_energy = lerpf(amb0, 0.54, q); env.fog_light_color = Color(0.26, 0.32, 0.43).lerp(Color(0.60, 0.77, 0.94), q)
 	else: sol.light_energy = sol0 + rayo_luz * rayo_luz * 1.1
+
+# --- la vida pasada: el gato fantasma
+var fan: Node3D; var fan_ap: AnimationPlayer; var fan_mat: ShaderMaterial; var humo: CPUParticles3D; var paja: CPUParticles3D; var sat := 1.0
+func _prepara_eco() -> void:
+	marcador.eco = c.eco; fan = load("res://personajes/miko.glb").instantiate(); add_child(fan); fan_ap = fan.find_children("*", "AnimationPlayer", true, false)[0]; fan_mat = ShaderMaterial.new(); fan_mat.shader = preload("res://sombreadores/fantasma.gdshader")
+	for n in fan.find_children("*", "MeshInstance3D", true, false): n.material_override = fan_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for a in ["Idle", "Walk", "Run", "Fall"]: if fan_ap.has_animation(a): fan_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	fan.position = Vector3(c.m.x, c.m.y - 6.0, 0.0)     # se dibuja una vez bajo el suelo, para compilar el sombreador al cargar
+	humo = c.emisor({"n": 16, "vida": 0.7, "vel": Vector2(0.8, 2.6), "tam": 0.30, "col": Color(0.55, 0.92, 1.0, 0.8), "g": 1.2, "abre": 180.0})
+	var br := BoxMesh.new(); br.size = Vector3(0.22, 0.02, 0.02); br.material = StandardMaterial3D.new(); br.material.albedo_color = Color(0.93, 0.76, 0.32); paja = c.emisor({"n": 26, "vida": 1.0, "vel": Vector2(1.5, 4.5), "tam": 1.0, "col": Color.WHITE, "g": -7.0, "abre": 80.0, "malla": br})
+	sat = c.get_node("Ambiente/Entorno").environment.adjustment_saturation; _prepara_pueblo()
+
+func rebobina(u: float, _dt: float) -> void:
+	var en_: Environment = c.get_node("Ambiente/Entorno").environment; if sat_antes < 0.0: sat_antes = en_.adjustment_saturation
+	en_.adjustment_saturation = sat_antes * (1.0 - 0.75 * sin(PI * clampf(u, 0.0, 1.0))); fan.visible = false
+	for s in j.sucesos: _suceso(s[0], s[1], s[2], s[3])
+	j.sucesos.clear()
+	if c.rebobina <= 0.0: en_.adjustment_saturation = sat_antes; sat_antes = -1.0
+var sat_antes := -1.0
+
+func _eco(dt: float) -> void:
+	var q = c.eco
+	if not q.vivo:
+		if t > 0.5: fan.visible = false
+	else:
+		fan.visible = true; var v = q.vista; var p := en(q.x, q.y); var gi: float = v[2] if v else 1.3; var inc: float = v[1] if v else 0.0; var an: String = v[0] if v else "Idle"; var acabo: bool = q.i >= q.vida.size(); var s: Vector3 = Vector3.ONE * float(c.ESCALA)
+		if v: p.z += v[3]
+		if q.suelo:
+			if acabo: an = "Idle"; gi = 0.62; inc = 0.0
+		else: var b: float = 1.0 - (q.alto - q.BOLA) / (q.DE_PIE - q.BOLA); an = "Crouch"; s.y *= lerpf(1.0, 0.72, b); if acabo: inc = 0.0; gi = 0.62; p.y += sin(t * 2.5) * 0.04
+		if fan_ap.current_animation != an: fan_ap.play(an, 0.1)
+		fan_ap.speed_scale = v[4] if v and not acabo else 1.0; fan.position = p; fan.basis = Basis(Vector3.BACK, inc) * Basis(Vector3.UP, gi) * Basis.from_scale(s)
+		fan_mat.set_shader_parameter("viva", 1.0 if not acabo or q.queda > 1.4 or fmod(q.queda, 0.24) > 0.10 else 0.25)
+
+# --- el pueblo: puertas, losas, heno y el robo de la campana
+var losas: Array[Node3D] = []; var rejas: Array[Node3D] = []; var campana: Node3D; var t_campana := -1.0; var robo := {}; var t_robo := -1.0; var ladron: Node3D; var ladron_ap: AnimationPlayer; var pistas_vistas := {}
+func _prepara_pueblo() -> void:
+	for i in c.plat.placas.size(): losas.append(c.get_node("Pistas/Losa%d" % i))
+	for i in c.plat.puertas.size(): rejas.append(c.get_node("Pistas/Reja%d" % i))
+	campana = c.get_node_or_null("Escenario/Campana"); if not campana: campana = c.get_node_or_null("Pistas/Campana")
+	if jf and campana: campana.visible = false
+	if c.ficha and c.ficha.get("robo"): robo = c.ficha.robo; ladron = c.get_node("Personajes/Ladron"); ladron_ap = ladron.find_children("*", "AnimationPlayer", true, false)[0]; ladron.visible = false
+
+func _regala(d: Dictionary) -> void:
+	if d.has("dado"): return
+	d.dado = true
+	for i in 5: j.sueltos.append({"x": d.x, "y": d.y + 0.8, "vx": (i - 2) * 1.3, "vy": 6.5, "t": 0.0})
+
+func boton() -> String: return "Toca el fantasma azul" if c.mandos.tactil else "Pulsa C"
+func _pueblo(dt: float) -> void:
+	var q = c.plat
+	for i in losas.size(): losas[i].position.y = move_toward(losas[i].position.y, q.placas[i].y - (0.09 if q.placas[i].pisada else 0.0), dt * 1.2)
+	for i in rejas.size(): rejas[i].position.y = q.puertas[i].y + 2.75 * smoothstep(0.0, 1.0, q.puertas[i].ab)
+	if t_campana >= 0.0:   # al vencer a Cornelio cae rodando y suena
+		t_campana += dt; var y0: float = jf.suelo if jf else campana.position.y; campana.position.y = y0 + 0.72 + absf(cos(t_campana * 4.0)) * 1.6 * exp(-t_campana * 1.4); campana.rotation.z = sin(t_campana * 9.0) * 0.45 * exp(-t_campana * 0.8)
+		if t_campana - dt <= 0.4 and t_campana > 0.4: c.son.toca("campana"); marcador.di("¡La campana vuelve a casa!")
+	if robo.is_empty(): return
+	if t_robo < 0.0:
+		if c.m.x > robo.x and j.muerto <= 0.0 and j.fin < 0.0: t_robo = 0.0; ladron.visible = true; j.quieto = 1.75; j.protegido = 0.0; c.son.toca("rugido"); marcador.di("¡Es Cornelio!"); ladron_ap.play("Walk")
+	elif t_robo < 9.0: _robo(dt)
+	for g in q.puertas:   # el consejo de la primera puerta
+		if c.eco.activo and t_robo > 5.0 and not pistas_vistas.has(g.k) and absf(c.m.x - g.x) < 9.0 and c.m.x < g.x: pistas_vistas[g.k] = 1; marcador.di("Pisa la losa, y luego: " + boton().to_lower())
+
+func _robo(dt: float) -> void:
+	var a := t_robo; t_robo += dt; var cam := Vector3(robo.campana[0], robo.campana[1], robo.campana[2]); var mi: Vector3 = c.heroe.position; var p := cam
+	if t_robo < 0.9: var u := smoothstep(0.0, 1.0, t_robo / 0.9); p = cam + Vector3(-9.0 * (1.0 - u), 5.0 * (1.0 - u) - 0.5, 2.2)
+	elif t_robo < 1.7: var u := (t_robo - 0.9) / 0.8; p = (cam + Vector3(0, -0.5, 2.2)).lerp(mi + Vector3(-0.6, 0.6, 0.0), u * u)
+	else: var u := t_robo - 1.7; p = Vector3(lado_robo.x + u * 8.0, lado_robo.y + u * u * 4.5 + u * 1.0, lado_robo.z - u * 1.5)
+	if a < 0.9 and t_robo >= 0.9: c.son.toca("campana"); c.sacude = 0.1
+	if a < 1.7 and t_robo >= 1.7:
+		lado_robo = p; j.quieto = 0.0; c.m.rebota(8.0); c.m.saltando = false; c.m.vx = 5.5; j.aturdido = 0.9; j.protegido = 2.0; c.pon_anim("Hit", 0.04); c.son.toca("hiere"); c.sacude = 0.16; marcador.di("¡Se lleva la campana!"); suelta(chispa, mi + Vector3(0, 1, 0))
+	ladron.position = p; ladron.basis = Basis(Vector3.BACK, sin(t_robo * 11.0) * 0.08 - (0.35 if t_robo > 0.9 else 0.0)) * Basis(Vector3.UP, 1.25) * Basis.from_scale(Vector3.ONE * 1.22)
+	if t_robo > 0.9: campana.position = p + Vector3(0.1, -0.75, 0.3); campana.rotation.z = sin(t_robo * 9.0) * 0.3
+	if t_robo > 4.2: ladron.visible = false; campana.visible = false
+	if a < 3.4 and t_robo >= 3.4: suelta(humo, mi + Vector3(0, 0.9, 0)); c.son.toca("eco", 1.2); marcador.di("Te queda una vida pasada…")
+	if a < 5.8 and t_robo >= 5.8: c.eco.activo = true; marcador.di(boton() + ": vuelves atrás y ella repite tus pasos")
+	if t_robo >= 9.0: t_robo = 9.0
+var lado_robo := Vector3.ZERO

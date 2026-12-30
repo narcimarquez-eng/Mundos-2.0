@@ -32,7 +32,7 @@ def piezas(g):
     for k in range(9): h = .72*(1-abs(k-3)/8)*r.uniform(.8, 1.1); ps.append(prim('cone', 'piedra', suave=False, vertices=5, radius1=.20, radius2=.02, depth=h, location=P(-.55+k*.14, h/2-.06, r.uniform(-.5, .5)), rotation=(r.uniform(-.2, .2), .35, r.uniform(0, 3))))
     for k in range(7): ps.append(prim('ico_sphere', 'tierra', suave=False, subdivisions=1, radius=r.uniform(.10, .2), location=P(r.uniform(-.6, .4), .06, r.uniform(-.6, .6))))
     o = une(*ps); o.name = 'onda'; objs.append(o)
-    activa(*objs); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); oclusion(objs, .5)
+    activa(*objs); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); oclusion(objs, .5, solas=True)
     bpy.ops.export_scene.gltf(filepath=PROY+'/modelos/noche.glb', use_selection=False, export_format='GLB', export_apply=True, export_yup=True, export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_normals=True, export_animations=False)
 def torno_(perfil, n):
     V = [(p[0]*math.cos(a), p[1], p[0]*math.sin(a)) for p in perfil for a in np.linspace(0, 2*np.pi, n+1)[:-1]]

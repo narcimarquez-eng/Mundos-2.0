@@ -13,6 +13,7 @@ const M := preload("res://guiones/movimiento.gd")
 const Seguimiento := preload("res://guiones/seguimiento.gd")
 const Mandos := preload("res://guiones/mandos.gd")
 const Partida := preload("res://guiones/partida.gd")
+const Eco := preload("res://guiones/eco.gd")
 const Sonido := preload("res://guiones/sonido.gd")
 const Plataformas := preload("res://guiones/plataformas.gd")
 var INICIO := -19.3        # se juega de izquierda a derecha
@@ -31,7 +32,7 @@ var aleja := 0.0; var lado := 0.0; var inclino := 0.0     # en los loops el hér
 @export var mata_fina: Mesh
 var densidad: Array = [1.0, 0.75, 0.6, 0.48, 0.38]
 var m := M.new(); var plat := Plataformas.new(); var seg := Seguimiento.new(); var mandos: Control
-var son: Node; var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
+var eco := Eco.new(); var rebobina := 0.0; var son: Node; var acum := 0.0; var antes := Vector2.ZERO; var mira := 1.0; var aplasta := 0.0; var paso_polvo := 0.0
 var perfil := PackedVector2Array()        # altura y z del camino cada 10 cm
 var polvo: CPUParticles3D; var giro_heroe := 0.62
 var t := 0.0; var anim := ""
@@ -71,14 +72,14 @@ func _ready() -> void:
 	demo = "--demo" in OS.get_cmdline_user_args()
 	if ficha: for q in ficha.perfil: perfil.append(Vector2(q[0], q[1]))
 	else: for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
-	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.solidos.append_array(muros); m.limites = LIMITES; plat.prepara(m); m.pistas = pistas + (ficha.laderas.map(func(l): LADERA = Vector2(l[0], l[1]); return _ladera()) if ficha else [_ladera()]); m.rulos = rulos; m.x = INICIO
+	m.terreno = alto_camino; m.solidos = solidos.duplicate(); m.solidos.append_array(muros); m.limites = LIMITES; plat.prepara(m); plat.pon_puertas(ficha.get("placas", []), ficha.get("puertas", [])); m.pistas = pistas + (ficha.laderas.map(func(l): LADERA = Vector2(l[0], l[1]); return _ladera()) if ficha else [_ladera()]); m.rulos = rulos; m.x = INICIO
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--en="): m.x = float(a.substr(5))
 	m.y = m.apoyo(m.x, 99.0 if m.x != INICIO else 0.5); antes = Vector2(m.x, m.y)
 	seg.limites = tope_cam; seg.coloca(m.x, m.y, en_perfil(m.x).z)
 	son = Sonido.new(); add_child(son)
 	mandos = Mandos.new(); mandos.salto.connect(_salta); var capa := CanvasLayer.new(); add_child(capa)
 	polvo = emisor({"n": 9, "vida": 0.5, "vel": Vector2(0.5, 1.5), "tam": 0.42, "col": Color(0.93, 0.80, 0.58, 0.55), "g": -0.6, "abre": 75.0})
-	partida = Partida.new(); add_child(partida); partida.prepara(self, capa); capa.add_child(mandos)
+	eco.m = m; partida = Partida.new(); add_child(partida); eco.prepara(m, partida.j); plat.eco = eco; mandos.eco.connect(_eco); eco.activo = not ficha.get("robo"); partida.prepara(self, capa); capa.add_child(mandos)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility": ajusta_web()
 	if OS.has_feature("web") or "--como-web" in OS.get_cmdline_user_args():
 		$Ambiente/Sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; $Ambiente/Sol.directional_shadow_split_1 = 0.45
@@ -151,6 +152,17 @@ func emisor(o: Dictionary) -> CPUParticles3D:
 		var q := QuadMesh.new(); q.size = Vector2(o.tam, o.tam); q.material = ma; e.mesh = q
 	add_child(e); e.position = Vector3(0, -3, 0); e.restart(); return e   # una vez bajo el suelo, para compilar el sombreador al cargar
 
+func _eco() -> void:
+	if rebobina <= 0.0 and eco.usa(): rebobina = 0.55; antes = Vector2(m.x, m.y); acum = 0.0; aplasta = 0.0; lado = 0.0; anim = ""
+
+func _rebobina(dt: float) -> void:
+	## Todo se para y Miko vuelve sobre sus pasos a toda prisa.
+	rebobina = maxf(rebobina - dt, 0.0); var u := smoothstep(0.0, 1.0, rebobina / 0.55); var c: Array = eco.camino; var q: Array = c[clampi(int(u * (c.size() - 1)), 0, c.size() - 1)]; var p := en_perfil(q[0]); p.y = q[1]
+	if q[4]: p.z += q[4][3]; if anim != q[4][0]: pon_anim(q[4][0], 0.0)
+	heroe.position = p; heroe.visible = true; if q[4]: heroe.basis = Basis(Vector3.BACK, q[4][1]) * Basis(Vector3.UP, q[4][2]) * Basis.from_scale(Vector3.ONE * ESCALA)
+	$Personajes/SombraMiko.visible = false; seg.coloca(p.x, p.y, en_perfil(p.x).z); partida.rebobina(u, dt); encuadra(dt)
+	if rebobina <= 0.0: anim = ""; pon_anim("Idle", 0.0); giro_heroe = 0.62
+
 func renace() -> void:
 	antes = Vector2(m.x, m.y); seg.coloca(m.x, m.y, en_perfil(m.x).z); mira = 1.0; pon_anim("Idle", 0.0)
 
@@ -168,9 +180,10 @@ func mando() -> float:
 func _process(dt: float) -> void:
 	if Engine.is_editor_hint(): return
 	if OS.has_feature("web"): vigila()
-	dt = minf(dt, 0.05); t += dt
+	dt = minf(dt, 0.05); t += dt; mandos.carga = eco.carga if eco.activo else -1.0
+	if rebobina > 0.0: _rebobina(dt); return
 	var d := mando(); var pulsado: bool = mandos.mantiene() or demo; acum += dt
-	while acum >= M.PASO: acum -= M.PASO; antes = Vector2(m.x, m.y); plat.antes(); m.paso(partida.j.objetivo(d), pulsado and partida.j.muerto <= 0.0); plat.despues(); partida.j.paso()
+	while acum >= M.PASO: acum -= M.PASO; antes = Vector2(m.x, m.y); plat.antes(); eco.antes(); m.paso(partida.j.objetivo(d), pulsado and partida.j.muerto <= 0.0); plat.despues(); partida.j.paso(); eco.graba([anim, inclino, giro_heroe, lado, bases[heroe].speed_scale])
 	var v := antes.lerp(Vector2(m.x, m.y), acum / M.PASO); var p := en_perfil(v.x); p.y = v.y
 	var vivo: bool = partida.j.muerto <= 0.0; if d and vivo and partida.j.aturdido <= 0.0: mira = signf(d)
 	if m.lanzado: m.lanzado = false; anim = ""; pon_anim("DoubleJump", 0.06); levanta(p)
@@ -244,6 +257,9 @@ func _process(dt: float) -> void:
 	elif partida.j.jefe and partida.j.jefe.estado == "persigue": seg.sigue(dt, v.x - 2.6, v.y, p.z - lado, 0.0, m.suelo, M.CORRER)
 	else: seg.sigue(dt, v.x, v.y, p.z - lado, m.vx, m.suelo, M.CORRER)
 	if partida.j.jefe: aleja = lerpf(aleja, 3.6 if partida.j.jefe.dentro() else 1.2 if partida.j.jefe.estado == "persigue" else 0.0, 1.0 - exp(-dt * 1.8))
+	encuadra(dt)
+
+func encuadra(dt: float) -> void:
 	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * alza_ + minf(seg.y - o.y, 0.0)
 	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
 	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude

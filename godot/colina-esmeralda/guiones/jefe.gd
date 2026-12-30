@@ -16,6 +16,8 @@ func pasa(e: String) -> void: estado = e; t = 0.0; j.di("jefe", x, y, e)
 func dentro() -> bool: return estado not in ["oculto", "persigue", "vencido", "ido"]
 func debil() -> bool: return estado in ["mareado", "clavado"]
 
+func presa() -> float: return j.eco.x if j.eco and j.eco.vivo and j.eco.x > ruedo.x and j.eco.x < ruedo.y else m.x     # prefiere al fantasma
+
 func paso() -> void:
 	var dt := M.PASO; t += dt; intocable = maxf(intocable - dt, 0.0)
 	if j.muerto > 0.0 or j.fin >= 0.0: return
@@ -38,10 +40,11 @@ func paso() -> void:
 		"ruge":
 			if t > 1.3: _elige()
 		"avisa":
-			dir = signf(m.x - x) if m.x != x else dir
+			var a := presa(); dir = signf(a - x) if a != x else dir
 			if t > 0.95 / rapido(): vx = dir * 9.5 * rapido(); pasa("embiste")
 		"embiste":
 			x += vx * dt; _toca()
+			if j.eco and j.eco.vivo and absf(j.eco.x - x) < RADIO + 0.25 and j.eco.y < y + ALTO * 0.8 and t > 0.05: j.eco.acaba(); j.di("jefe_golpe", x, y); pasa("mareado"); return
 			if x < ruedo.x + RADIO or x > ruedo.y - RADIO: x = clampf(x, ruedo.x + RADIO, ruedo.y - RADIO); j.di("jefe_golpe", x, y); pasa("mareado")
 		"mareado", "clavado":
 			_pisa()
@@ -53,7 +56,7 @@ func paso() -> void:
 			y = move_toward(y, suelo + VUELO, 11.0 * dt); if t < 0.2: _toca()
 			if y >= suelo + VUELO: pasa("acecha")
 		"acecha":
-			x = move_toward(x, clampf(m.x, ruedo.x + 1.2, ruedo.y - 1.2), 7.5 * rapido() * dt); dir = signf(m.x - x) if absf(m.x - x) > 0.3 else dir
+			x = move_toward(x, clampf(presa(), ruedo.x + 1.2, ruedo.y - 1.2), 7.5 * rapido() * dt); dir = signf(m.x - x) if absf(m.x - x) > 0.3 else dir
 			if t > 1.7 / rapido(): pasa("apunta")
 		"apunta":
 			if t > 0.45: vy = -4.0; pasa("cae")

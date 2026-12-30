@@ -7,7 +7,8 @@ func _initialize() -> void:
 	var e = load("res://escenas/%s.scn" % OS.get_environment("NIVEL")).instantiate(); root.add_child(e); await process_frame
 	var m = e.m; var q = e.plat; var j = e.partida.j; e.set_process(false); var d := OS.get_environment("DESDE"); var h := OS.get_environment("HASTA"); var de := float(d) if d else float(e.INICIO); var a := float(h) if h else float(j.xmeta)
 	m.x = de; m.y = m.apoyo(de, e.en_perfil(de).y + 0.5); m.suelo = true; m.soporte = -1
-	var cosas: Array = j.cosas.filter(func(c): return c.x > de + 0.5 and c.x < a); var hechas := {}; var vistos := {}; var cola := {}; var tope := -INF; var pasos := 0; var ini := Time.get_ticks_msec(); var lejos := de
+	q.libre = true; var solo_eco: Array = e.ficha.get("con_eco", [])      # puertas abiertas; lo que pide la vida pasada va en su prueba
+	var cosas: Array = j.cosas.filter(func(c): return c.x > de + 0.5 and c.x < a and not solo_eco.any(func(x): return absf(x - c.x) < 0.05)); var hechas := {}; var vistos := {}; var cola := {}; var tope := -INF; var pasos := 0; var ini := Time.get_ticks_msec(); var lejos := de
 	var gira: bool = q.todas.any(func(p): return p.tipo in ["aspa", "luz"] and p.x > de - 6.0 and p.x < a + 6.0); m.memoria = 0.0; var mece: bool = m.columpios.any(func(p): return p[0] > de - 6.0 and p[0] < a + 6.0)
 	var mete := func() -> void:
 		var k := Vector4i(floori(m.x / 0.45), floori(m.y / 0.45), signi(roundi(m.vx / 3.0)), (0 if m.suelo else 1) + (2 if m.liana >= 0 else 0) + (4 if m.rulo >= 0 else 0) + 8 * clampi(roundi(m.vy / 6.0), -2, 3) + (64 if m.tiro >= 0 else 0) + (128 * (1 + int(fposmod(q.t, 2.53) / 0.42)) if gira and m.soporte >= 0 else 0) + (2048 * int(fposmod(m.reloj, 4.36) / 1.09) if mece and (m.columpio >= 0 or not m.suelo) and m.columpios.any(func(p): return absf(p[0] - m.x) < 5.0) else 0) + (1 << 15 if m.columpio >= 0 else 0) + (1 << 16) * (Array(q.enc).reduce(func(s_, v): return s_ * 3 + ceili(v / 5.0), 0) % 4096))

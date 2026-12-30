@@ -9,7 +9,7 @@ import plantilla
 rng = np.random.default_rng(N['semilla']); alt = lambda x, z: altura(np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float)))
 def pend(x, z): e = .5; return np.hypot(alt(np.add(x, e), z)-alt(np.subtract(x, e), z), alt(x, np.add(z, e))-alt(x, np.subtract(z, e)))/(2*e)
 def cueva(x, z, m=0.): return np.any([(x > c['x0']-m) & (x < c['x1']+m) & (z > z_juego(x)-2.9) for c in N['cuevas']], 0) if N['cuevas'] else np.zeros(np.shape(x), bool)
-def casa(x, z, m): return np.any([(np.abs(x-c[1]) < 4.5+m) & (np.abs(z-c[2]) < 4.4+m) for c in N['casas']], 0) if N['casas'] else np.zeros(np.shape(x), bool)
+def casa(x, z, m): return np.any([(np.abs(x-c[1]) < 4.5+m) & (np.abs(z-c[2]) < 4.4+m) for c in N['casas']]+[(np.abs(x-c[0]) < c[2]+m) & (np.abs(z-z_juego(x)-c[1]) < c[3]+m) for c in N.get('obras', [])], 0) if N['casas'] or N.get('obras') else np.zeros(np.shape(x), bool)
 def molino(x, z): return np.any([(np.abs(x-q[0]) < q[2]+.6) for q in N['molinos']], 0) if N['molinos'] else np.zeros(np.shape(x), bool)
 puentes = [(q[0], q[2]/2+1.5) for q in N['puentes']]; TODO = {t: [] for t in ('cerezo', 'roble', 'fresno', 'mata_roble', 'mata_flor', 'roca', 'seta', 'bandera', 'pinsapo')}
 def reparte(t, n, za, zb, sep, esc, pmax=.55, ag=1.0, xa=X0+2, xb=X1-2, de=None):

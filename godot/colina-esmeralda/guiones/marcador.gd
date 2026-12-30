@@ -1,8 +1,9 @@
 extends Control
 ## Marcador: vidas, anillos, gemas, piezas azules y lo que queda de estrella. Solo se redibuja cuando algo cambia.
+const Mandos := preload("res://guiones/mandos.gd")
 const LETRA := preload("res://letra/baloo2-800.woff2")
 var titulo := "¡Colina superada!"; var tesoros := 3
-var jefe; var j; var _antes := []; var salta := 0.0; var aviso := ""; var t_aviso := 0.0; var telon := 0.0
+var eco; var jefe; var j; var _antes := []; var salta := 0.0; var aviso := ""; var t_aviso := 0.0; var telon := 0.0
 
 func _ready() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 func di(t: String) -> void: aviso = t; t_aviso = 2.6
@@ -11,7 +12,7 @@ func bota() -> void: salta = 1.0
 func _process(dt: float) -> void:
 	salta = maxf(salta - dt * 5.0, 0.0); t_aviso = maxf(t_aviso - dt, 0.0)
 	var meta := 1.0 if j.muerto > 0.0 and j.muerto < 0.45 else 0.0; telon = move_toward(telon, meta, dt * 3.0)
-	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size, clampf(j.fin, 1.0, 1.8), j.fin > 2.5, jefe.vida if jefe and jefe.dentro() else -1]
+	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size, clampf(j.fin, 1.0, 1.8), j.fin > 2.5, jefe.vida if jefe and jefe.dentro() else -1, ceili(eco.carga * 24) if eco and eco.activo else -1]
 	if a != _antes: _antes = a; queue_redraw()
 
 func _texto(p: Vector2, t: String, tam: float, col := Color.WHITE) -> void:
@@ -40,7 +41,9 @@ func _draw() -> void:
 	x = 26 * e; y += 42 * e
 	for i in 3: _figura(Vector2(x + i * 31 * e, y), GEMA, 11 * e, Color(0.12, 0.80, 0.45) if i < j.gemas else Color(0, 0, 0, 0.25), i < j.gemas)
 	if not j.activo and j.piezas > 0:
-		for i in 4: _figura(Vector2(x + 116 * e + i * 20 * e, y), PIEZA, 13 * e, Color(0.16, 0.48, 1.0), i < j.piezas)
+		for i in 4: _figura(Vector2(x + 160 * e + i * 20 * e, y), PIEZA, 13 * e, Color(0.16, 0.48, 1.0), i < j.piezas)
+	if eco and eco.activo:
+		var c := Vector2(x + 116 * e, y); var lista: bool = eco.carga >= 1.0; Mandos.fantasma(self, c, 10 * e, Color(0.55, 0.92, 1.0, 1.0 if lista else 0.35)); draw_arc(c, 17 * e, -PI / 2, -PI / 2 + TAU * maxf(eco.carga, 0.02), 32, Color(0.55, 0.92, 1.0, 0.95), 3 * e, true)
 	if j.estrella > 0.0:
 		y += 42 * e; var c := Vector2(x, y); var p := []
 		for i in 10: var a := i * PI / 5; var q := 1.0 if i % 2 == 0 else 0.5; p.append([sin(a) * q, -cos(a) * q])

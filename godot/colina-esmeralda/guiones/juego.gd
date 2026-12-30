@@ -10,6 +10,8 @@ const MUERE := 1.7; const REMOJO := 0.95
 const PUNTO2 := 59.2; const META := 109.6
 
 var jefe      # jefe.gd, solo en su nivel
+var eco       # eco.gd, la vida pasada
+var deuda := [3, 0]; var quieto := 0.0     # lo que tenías antes de morir; quieto: segundos sin mando, en una escena
 var m: M; var p1 := -INF; var p2 := PUNTO2; var xmeta := META   # p1: control que se toca al pasar (si no, son las cuatro piezas)
 var anillos := 0; var gemas := 0; var vidas := 3; var piezas := 0; var vencidos := 0
 var punto := -19.3; var activo := false; var activo2 := false
@@ -27,7 +29,7 @@ func di(que: String, x := 0.0, y := 0.0, extra = null) -> void: sucesos.append([
 
 func objetivo(d: float) -> float:
 	if fin >= 0.0: return M.ANDAR if m.x < xmeta + 1.0 else 0.0
-	return 0.0 if muerto > 0.0 else (m.vx if aturdido > 0.0 else d)
+	return 0.0 if muerto > 0.0 or quieto > 0.0 else (m.vx if aturdido > 0.0 else d)
 
 func paso() -> void:
 	## Va justo detrás de m.paso().
@@ -38,7 +40,7 @@ func paso() -> void:
 		muerto -= dt
 		if muerto <= 0.0: _renace()
 		return
-	protegido = maxf(protegido - dt, 0.0); aturdido = maxf(aturdido - dt, 0.0)
+	quieto = maxf(quieto - dt, 0.0); protegido = maxf(protegido - dt, 0.0); aturdido = maxf(aturdido - dt, 0.0)
 	if estrella > 0.0:
 		estrella -= dt
 		if estrella <= 0.0: estrella = 0.0; di("sin_estrella"); _repone_estrella()
@@ -61,6 +63,7 @@ func _agua() -> void:
 		var d: float = absf(m.x - r[0]) - r[1]
 		if d < 0.0 and m.y < r[2] - 0.45:
 			mojado = true; m.vx = 0.0; di("agua", m.x, r[2])
+			deuda = [vidas, anillos]
 			if anillos > 0: var n := mini(anillos, PIERDE); anillos -= n; muerto = REMOJO
 			else: vidas -= 1; muerto = MUERE; mojado = false; di("ahogo")
 			return
@@ -131,10 +134,11 @@ func _bichos(dt: float) -> void:
 			continue
 		if e.get("rayo", false): _rayo(e, dt)
 		if e.has("pica"):   # Noctul: al tenerte cerca chilla y baja en picado
-			e.reloj2 = e.get("reloj2", 3.0) + dt; if e.reloj2 > 3.0 and absf(e.x - m.x) < 3.6 and m.y < e.y + 1.0: e.reloj2 = 0.0; e.dir = signf(m.x - e.x + 0.01); di("chilla", e.x, e.y)
+			var px: float = eco.x if cebo(e.x, e.y) else m.x; e.reloj2 = e.get("reloj2", 3.0) + dt; if e.reloj2 > 3.0 and absf(e.x - px) < 3.6 and (px != m.x or m.y < e.y + 1.0): e.reloj2 = 0.0; e.dir = signf(px - e.x + 0.01); di("chilla", e.x, e.y)
 			e.h = -e.pica * sin(PI * clampf((e.reloj2 - 0.35) / 1.3, 0.0, 1.0)) + sin(tiempo * 3.0) * 0.12
 		elif e.get("vuela", false) and not e.get("rayo", false): e.h = sin(tiempo * 2.2 + e.x0) * 0.45
 		e.x += e.dir * (0.0 if e.get("reloj", 0.0) > 2.0 else 1.5 if e.get("vuela", false) else 0.85 if not e.get("salta", false) else 2.0 if e.h > 0.0 else 0.0) * dt
+		if cebo(e.x, base(e)) and absf(eco.x - e.x) > 0.3: e.dir = signf(eco.x - e.x)     # van a por el fantasma
 		if e.x > e.x1: e.dir = -1.0
 		if e.x < e.x0: e.dir = 1.0
 		var y := base(e); var dx := absf(e.x - m.x)
@@ -146,7 +150,7 @@ func hiere(desde: float) -> void:
 	if protegido > 0.0 or muerto > 0.0: return
 	var lado := signf(m.x - desde) if m.x != desde else 1.0
 	if anillos == 0:
-		vidas -= 1; muerto = MUERE; m.vx = 0.0; di("muere", m.x, m.y); return
+		deuda = [vidas, anillos]; vidas -= 1; muerto = MUERE; m.vx = 0.0; di("muere", m.x, m.y); return
 	var n := mini(anillos, PIERDE); anillos -= n; protegido = SIN_DANO; aturdido = 0.32; m.vx = lado * 4.5; m.vy = 6.0; m.suelo = false; m.saltando = false
 	for i in mini(n, 12): sueltos.append({"x": m.x, "y": m.y + 0.9, "vx": cos(PI * (i + 0.5) / mini(n, 12)) * 4.5, "vy": 5.0 + sin(PI * (i + 0.5) / mini(n, 12)) * 3.5, "t": 0.0})
 	di("hiere", m.x, m.y, n)
@@ -159,7 +163,11 @@ func _sueltos(dt: float) -> void:
 		if s.t > 0.6 and _toca(s.x, s.y, 0.25): di("anillo", s.x, s.y, -1); _suma(); sueltos.remove_at(i)
 		elif s.t > 4.5: sueltos.remove_at(i)
 
+func rescata() -> void: vidas = deuda[0]; anillos = deuda[1]; muerto = 0.0; mojado = false; di("rescate", m.x, m.y)
+func cebo(ex: float, ey: float) -> bool: return eco != null and eco.vivo and absf(eco.x - ex) < 6.5 and absf(eco.y - ey) < 4.5
+
 func _renace() -> void:
+	if eco: eco.acaba(); eco.olvida()
 	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo or activo2 else "principio"))
 	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.liana = -1; m.tiro = -1; m.columpio = -1; if jefe: jefe.reinicia()
 	m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO

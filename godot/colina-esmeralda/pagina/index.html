@@ -24,7 +24,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
 </style>
 </head>
 <body>
-<canvas id="canvas" tabindex="0" aria-label="Escena jugable de Colina Esmeralda: flechas para andar, Mayús para correr, espacio para saltar"></canvas>
+<canvas id="canvas" tabindex="0" aria-label="Escena jugable de Colina Esmeralda: flechas para andar, Mayús para correr, espacio para saltar, C para la vida pasada"></canvas>
 <div id="carga"><video id="escena" src="escena.mp4" poster="poster.jpg" muted loop playsinline preload="auto" aria-label="Colina Esmeralda desde la cámara de juego"></video><button id="aviso"><span id="texto" role="status">Toca la escena para jugarla</span><span id="barra" hidden><i></i></span></button></div>
 <button id="sonido" hidden aria-pressed="true">Sonido: sí</button><button id="medidor" hidden>Fluidez</button><p id="teclas" hidden></p>
 <script src="colina.js"></script>
@@ -62,7 +62,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7fb2dc;font:16px/1.4 
       pide(cuadro); }; pide(cuadro); };
   medidor.addEventListener('click', () => { midiendo = !midiendo; medidor.textContent = midiendo ? 'Midiendo…' : 'Fluidez'; if (midiendo) mide(); document.getElementById('canvas').focus(); });
   const empieza = () => { carga.classList.add('fuera'); setTimeout(() => carga.remove(), 1000); medidor.hidden = false; sonido.hidden = false; teclas.hidden = false;
-    teclas.textContent = matchMedia('(pointer:coarse)').matches ? 'Izquierda: desliza para moverte, más lejos para correr. Derecha: salta, mantén para llegar más alto.' : 'Flechas para andar, Mayús para correr, espacio para saltar (mantén para llegar más alto).';
+    teclas.textContent = matchMedia('(pointer:coarse)').matches ? 'Izquierda: desliza para moverte, más lejos para correr. Derecha: salta, mantén para llegar más alto. El fantasma azul: tu vida pasada.' : 'Flechas para andar, Mayús para correr, espacio para saltar (mantén para llegar más alto) y C para tu vida pasada.';
     let n = 0; const espera = () => ++n < 10 ? requestAnimationFrame(espera) : setTimeout(() => teclas.classList.add('oculto'), 7000); espera(); };
   // En pantallas muy densas no se pinta a resolución completa: por encima de 2,3 millones de píxeles no se nota y cuesta mucho.
   const densidad = window.devicePixelRatio || 1;

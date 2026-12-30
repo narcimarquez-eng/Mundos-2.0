@@ -4,6 +4,7 @@ config_version=5
 
 config/name="Colina Esmeralda"
 run/main_scene="res://escenas/colina.scn"
+run/main_scene.n11="res://escenas/n11.scn"
 run/main_scene.n16="res://escenas/n16.scn"
 run/main_scene.n15="res://escenas/n15.scn"
 run/main_scene.n14="res://escenas/n14.scn"

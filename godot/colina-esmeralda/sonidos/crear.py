@@ -43,6 +43,11 @@ def noche():   # farol, chillido de murciélago, y los de Cornelio
     t = T(1.2); f = 95+45*np.sin(np.pi*np.minimum(t/.9, 1)); s = 2*((np.cumsum(f)/SR) % 1)-1; en = np.minimum(t/.08, 1)*np.clip((1.2-t)/.4, 0, 1)
     guarda('rugido', en*(filtra(s*(1+.6*np.sin(2*np.pi*27*t)), [150, 1500], 'band')+.35*filtra(rng.normal(size=t.size), [300, 1800], 'band')))
     t = T(3.0); guarda('trueno', filtra(rng.normal(size=t.size), 170)*(cae(t, .5, .05)+.7*cae(np.clip(t-.5, 0, None), .7, .1)*(t > .5))*4+cae(t, .05)*filtra(rng.normal(size=t.size), [600, 3000], 'band')*.3)
+def pueblo():   # rebobinar, reja que sube y campana de bronce
+    t = T(.75); f = 1500*np.exp(-t/.28)+240; ph = 2*np.pi*np.cumsum(f)/SR; en = np.minimum(t/.45, 1)**2*np.clip((.75-t)/.10, 0, 1); guarda('eco', en*(np.sin(ph)+.5*np.sin(1.5*ph+2*np.sin(2*np.pi*9*t))+.5*filtra(rng.normal(size=t.size), [900, 5000], 'band')*(1+np.sin(2*np.pi*17*t)))+sum(cae(np.clip(t-.45-d, 0, None), .10)*(t > .45+d)*np.sin(2*np.pi*hz(n)*t)*.6 for d, n in ((0, 'A5'), (.07, 'E6'))))
+    t = T(1.0); g = (np.sin(2*np.pi*13*t) > .55).astype(float); guarda('puerta', np.clip((1-t)/.2, 0, 1)*(filtra(g*rng.normal(size=t.size), [250, 1900], 'band')*1.3+.4*filtra(rng.normal(size=t.size), 200)*3)+cae(np.clip(t-.42, 0, None), .1)*(t > .42)*np.sin(2*np.pi*70*t)*.6)
+    t = T(3.2); guarda('campana', sum(a*cae(t, d, .002)*np.sin(2*np.pi*294*r*t+p) for r, a, d, p in ((.5, .5, 1.3, 0), (1, 1, .9, 1), (1.19, .7, .7, 2), (1.5, .45, .5, 0), (2, .8, .45, 1), (2.67, .35, .25, 2), (3.01, .3, .2, 0), (4.2, .2, .1, 1))))
+if sys.argv[1:] == ['pueblo']: pueblo(); sys.exit()
 if sys.argv[1:] == ['viento']: viento(); sys.exit()
 if sys.argv[1:] == ['noche']: noche(); sys.exit()
 

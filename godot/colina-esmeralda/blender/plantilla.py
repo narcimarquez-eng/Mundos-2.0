@@ -5,8 +5,10 @@ import json, os, sys, math
 import numpy as np
 ALCANCE = 2.2   # lo que se salta de sobra sin ayuda
 def ss(a, b, x): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
+def tejado(L, sube):   # perfil de un tejado que se anda: sube, llano y baja
+    x = np.linspace(0, L, int(L*8)+1); return x, sube*(ss(0, 2.0, x)-ss(L-2.0, L, x))
 def compila(f):
-    x = y = 0.; N = dict(nombre=f['nombre'], semilla=f['semilla'], inicio=3., tramos=[], muros=[], lianas=[], aguas=[], rios=[], cuevas=[], vientos=[], tirolinas=[], molinos=[], luz=f.get('luz', ''), columpios=[], faroles=[], jefe=None, laderas=[], plataformas=[], turbos=[], rulos=[], puentes=[], casas=[], bichos=[],
+    x = y = 0.; N = dict(nombre=f['nombre'], semilla=f['semilla'], inicio=3., tramos=[], muros=[], lianas=[], aguas=[], rios=[], cuevas=[], vientos=[], tirolinas=[], molinos=[], luz=f.get('luz', ''), columpios=[], faroles=[], jefe=None, tejados=[], placas=[], puertas=[], robo=None, con_eco=[], huertos=[], obras=[], ruedas=[], laderas=[], plataformas=[], turbos=[], rulos=[], puentes=[], casas=[], bichos=[],
         anillos=[], gemas=[], corazones=[], bloques=[], control1=None, control2=None, meta=None, avisos=[]); pend = []; cueva = None; control = []
     for p in f['piezas']:
         if 'abre' in p: cueva = dict(p, x0=x, ys=[y]); continue
@@ -70,6 +72,16 @@ def compila(f):
         elif t == 'ruedo': N['jefe'] = dict(N['jefe'] or {}, ruedo=[X, X+q[2]], suelo=H(X+q[2]/2))
         elif t == 'molino':   # x, altura del eje, radio: cuatro cestos que giran
             y_ = H(X)+q[2]; k = len(N['molinos']); N['molinos'].append([X, y_, q[3], H(X)]); N['plataformas'] += [['aspa', X, y_, .78, 0, True, q[3], i*math.pi/2, k] for i in range(4)]
+        elif t == 'tejado': N['tejados'].append([X, X+q[2], H(X+q[2]/2), q[3], q[4], len(N['tejados'])]); N['obras'].append([X+q[2]/2, -2.9, q[2]/2+.4, 2.4])   # x, largo, alto del alero, lo que sube
+        elif t == 'tendedero': N['plataformas'].append(['tendedero', X, H(X)+1.35, .86, q[2] if len(q) > 2 else 15.2, True])
+        elif t == 'heno': N['plataformas'].append(['heno', X, H(X)+1.3, 1.0, 0, True])
+        elif t == 'losa': N['placas'].append([X, H(X), q[2]])
+        elif t == 'puerta': N['puertas'].append([X, H(X), q[2]]); N['muros'].append([X-.45, X+.45, H(X)+3.0, H(X)+5.7]); N['obras'].append([X, -3.7, .8, 2.9])
+        elif t == 'campanario': N['robo'] = dict(x=X+q[2], campana=[X, H(X)+7.6, q[3]]); N['obras'].append([X, q[3], 2.0, 2.0])   # x, a qué distancia salta la escena, z
+        elif t == 'gema_eco': N['gemas'].append([X, s(X)+q[2]]); N['con_eco'].append(X)
+        elif t == 'huerto': N['huertos'].append([X, X+q[2]]); N['obras'].append([X+q[2]/2, -3.9, q[2]/2+.4, 1.7])
+        elif t == 'rueda':   # x, altura del eje, radio: rueda de molino con cuatro tablas que se pisan
+            y_ = bor+q[2]; N['ruedas'].append([X, y_, q[3]]); N['plataformas'] += [['aspa', X, y_, .78, 0, True, q[3], i*math.pi/2, 0] for i in range(4)]
         elif t == 'seta': N['plataformas'].append(['seta', X, s(X)+.98, .62, 0, True])
         elif t == 'nube': N['plataformas'].append(['nube', X, s(X)+q[2], .75, 0, True])
         elif t == 'nenufar': N['plataformas'].append(['nenufar', X, next(r['nivel'] for r in N['rios'] if abs(r['x']-X) < r['w'])+.10, .66, 0, True])

@@ -24,9 +24,14 @@ Del viento (1-4): `["viento", x, ancho, alto]` corriente que sube, `["tirolina",
 De la noche (1-5): `["farol", x, grupo, segundos]` y `["luz_borde", x, alto, grupo]` (seta que solo existe con su farol encendido), `["columpio", x, alto del nudo, largo, grados, fase]`; `"ayuda": "luces"` y `"luz": "noche"`.
 Del jefe (1-6): `["persecucion", x, largo]`, `["ruedo", x, ancho]` y `"luz": "tormenta"`. La pelea está en `guiones/jefe.gd` y se prueba con `pruebas/jefe.gd`.
 
+**Pueblo (1-1).** `["tejado", x, largo, alero, sube]` casa por cuyo tejado se corre; por debajo se pasa · `["tendedero", x]` lona que lanza hacia arriba · `["heno", x]` carro que se pisa · `["huerto", x, largo]` · `["rueda", x, eje, radio]` rueda de molino con cuatro tablas · `["campanario", x, disparo, z]` escena del robo.
+
+**La vida pasada.** Botón C, E, Y o el gato de la pantalla: rebobina 5 s y deja un fantasma sólido que repite lo hecho (`guiones/eco.gd`). `["losa", x, grupo]` y `["puerta", x, grupo]`: la reja solo está abierta mientras alguien pisa su losa. `["gema_eco", x, alto]`: gema a 4,75 m, que solo se alcanza desde los hombros del fantasma. El explorador se salta puertas y gemas de estas; las comprueba `pruebas/partida_n11.gd`.
+
 ## Regla: cada nivel estrena algo
 | nivel | mecánica nueva | enemigo nuevo | ambiente |
 |---|---|---|---|
+| 1-1 | la vida pasada, tejados, tendederos, losa y reja | | amanecer |
 | 1-2 | loops, setas, noria | Mariquín | mañana |
 | 1-3 | trepar, nadar, cueva | Orugín, Saltarín, Croak | mediodía |
 | 1-4 | corrientes de aire, tirolinas, molino | Zumbón, Nimbo | atardecer |
