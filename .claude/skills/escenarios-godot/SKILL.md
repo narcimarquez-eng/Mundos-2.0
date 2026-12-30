@@ -16,3 +16,6 @@ Si falta `bpy`: `pip install bpy numpy scipy scikit-image pillow` en un entorno 
 
 Lo que inventes para un escenario va a la plantilla (`blender/plantilla.py` y su línea en `niveles/LEEME.md`), nunca suelto dentro de un nivel.
 Saltos: 2,35 m de alto; las cuevas, de 4,1 m o más de alto (`"alto": 4.3`), o los saltos darán en el techo.
+
+## Desde un mapa de Mundos 2.0
+Si la persona trae un `.escenario.json` (o pide usar un mapa de su editor): `mapas/importa.sh MAPA.json ID`. Lee `mapas/LEEME.md`.

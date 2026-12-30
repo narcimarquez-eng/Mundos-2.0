@@ -1,0 +1,198 @@
+{
+ "name": "Aldea del Lago",
+ "size": 192,
+ "res": 257,
+ "biome": "templado",
+ "atmosphere": {
+  "timeOfDay": 11
+ },
+ "water": {
+  "active": true,
+  "level": 2
+ },
+ "terrain": {
+  "preset": "plains",
+  "seed": 9,
+  "zones": [
+   {
+    "mode": "heightmap",
+    "heights": [
+     [
+      24,
+      26,
+      24,
+      28,
+      26
+     ],
+     [
+      14,
+      12,
+      13,
+      15,
+      16
+     ],
+     [
+      6,
+      7,
+      6,
+      9,
+      10
+     ],
+     [
+      4,
+      5,
+      5,
+      6,
+      7
+     ],
+     [
+      -2,
+      -2,
+      -3,
+      -2,
+      -2
+     ]
+    ]
+   }
+  ]
+ },
+ "pois": [
+  {
+   "id": "pozo",
+   "type": "set",
+   "kind": "market_square",
+   "pos": [
+    -12,
+    -14
+   ]
+  },
+  {
+   "id": "granja",
+   "type": "set",
+   "kind": "farmstead",
+   "pos": [
+    52,
+    -14
+   ]
+  },
+  {
+   "id": "bosque_o",
+   "type": "forest",
+   "pos": [
+    -68,
+    -26
+   ],
+   "radius": 18,
+   "density": 0.5
+  },
+  {
+   "id": "bosque_e",
+   "type": "forest",
+   "pos": [
+    24,
+    -34
+   ],
+   "radius": 16,
+   "density": 0.5
+  },
+  {
+   "id": "inicio",
+   "type": "spawn",
+   "pos": [
+    -80,
+    4
+   ]
+  }
+ ],
+ "paths": [
+  {
+   "name": "Camino",
+   "style": "dirt",
+   "width": 3,
+   "points": [
+    [
+     -84,
+     4
+    ],
+    [
+     -50,
+     0
+    ],
+    [
+     -15,
+     5
+    ],
+    [
+     15,
+     1
+    ],
+    [
+     45,
+     4
+    ],
+    [
+     84,
+     0
+    ]
+   ]
+  },
+  {
+   "name": "Arroyo",
+   "style": "river",
+   "width": 7,
+   "depth": 1.6,
+   "points": [
+    [
+     2,
+     -70
+    ],
+    [
+     6,
+     -35
+    ],
+    [
+     2,
+     -10
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     80
+    ]
+   ]
+  }
+ ],
+ "place": [
+  {
+   "id": "casas",
+   "poi": {
+    "type": "house"
+   },
+   "along": "Camino",
+   "every": 24,
+   "side": "left",
+   "offset": 7,
+   "start": 30,
+   "end": 130
+  },
+  {
+   "id": "arboles",
+   "poi": {
+    "type": "tree",
+    "species": "roble"
+   },
+   "along": "Camino",
+   "every": 13,
+   "side": "left",
+   "offset": 5,
+   "scaleJitter": 0.3
+  }
+ ]
+}

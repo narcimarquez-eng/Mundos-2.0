@@ -1,6 +1,6 @@
 #!/bin/bash
 # Escenario nuevo: kit/nuevo.sh ID ESTILO "Nombre"   → lo da de alta y deja su ficha lista para cambiar
-# ESTILO: pueblo · cueva · viento · noche · tormenta · costa (copia la ficha de ese escenario) o base (una ficha corta para empezar)
+# ESTILO: pueblo · cueva · viento · noche · tormenta · costa (copia la ficha de ese escenario) o costa_corta (una ficha corta para empezar)
 set -e; cd "$(dirname "$0")/.."; ID=${1:?ID}; E=${2:?estilo}; N=${3:-$ID}; D=niveles/$ID; [ -e $D ] && { echo "ya existe $D"; exit 1; }
 mkdir -p $D; cp kit/fichas/$E.json $D/ficha.json
 python3 - "$ID" "$N" <<'P'
