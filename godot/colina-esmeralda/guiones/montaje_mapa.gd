@@ -22,12 +22,3 @@ func mundo() -> void:
 func agua() -> void:
 	if valle.mar: super.agua()
 	else: grupo("Agua")
-
-func plataformas() -> void:
-	super.plataformas(); var g: Node3D = raiz.get_node("Plataformas"); var me := mallas("plataformas"); for n in me: if not n.ends_with("#t"): viste(me[n], {"verde": "rabo"} if n == "hoja" else {})
-	var se: Mesh = viste(mallas("seta")["seta"].duplicate(), {"sombrero": "sombrero_salto", "motas": "motas_salto"}); var i := 0
-	for l in N.plataformas:
-		var o: Node3D = g.get_node("P%d" % i); i += 1
-		match l[0]:
-			"seta": pieza(se, o, "Seta", Vector3(0, -0.98, -0.5), l[1], 1.32)
-			"nube": pieza(me["nube"], o, "Nube")

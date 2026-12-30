@@ -21,6 +21,9 @@ Un escenario es una ficha de texto. De ella salen el relieve, la física, el agu
 
 Otra `"semilla"` da otra roca, otras plantas y otros islotes con el mismo recorrido. En los estilos de tierra tiene que quedar al menos un `agua` con `salto`.
 
+## Que se invente solo, con mucho desnivel
+`kit/inventa.py ID SEMILLA "Nombre"` escribe la ficha entera: playa, pico a 14-17 m, cueva con camino por dentro y por el techo, pilares, puente natural, lianas, corrientes de aire, setas, toboganes y tirolina, alternados. Luego `niveles/rehacer.sh ID`. Otra semilla, otro escenario (unos 200-250 m). La ficha se puede retocar a mano después.
+
 ## En un trabajo nuevo
 `kit/lleva.sh /ruta "Nombre del juego"` crea un proyecto de Godot con el kit entero (unos 60 MB) y sin los niveles de este. Dentro se trabaja igual.
 

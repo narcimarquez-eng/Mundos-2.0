@@ -11,7 +11,7 @@ import plantilla
 from plantilla import ss
 NV = os.environ['NIVEL']; N = plantilla.lee(NV); D = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'niveles', NV)+'/'
 rng = np.random.default_rng(N['semilla']); LARGO = N['largo']; E = .25
-X0, X1, Y0, Y1, Z0, Z1 = -24., float(np.ceil(LARGO+12)), -4.5, 23., -22., 8.
+X0, X1, Y0, Y1, Z0, Z1 = -24., float(np.ceil(LARGO+12)), -4.5, max(23., float(plantilla.cotas(N, np.arange(0, LARGO, .5)).max())+10.5), -22., 8.
 def z_juego(x): x = np.asarray(x, float); return .9*np.sin(x*.065)+.35*np.sin(x*.17+1)
 gx, gy, gz = np.arange(X0, X1+.01, E, 'f4'), np.arange(Y0, Y1+.01, E, 'f4'), np.arange(Z0, Z1+.01, E, 'f4'); FORMA = (len(gx), len(gy), len(gz)); print('volumen', FORMA)
 def ruido(m, sem, my=None):   # azar suave con manchas de m metros
@@ -119,6 +119,7 @@ def pon(t, n, xa, xb, sa, sb, sep, esc, ymin=3.):
     p = 0
     for _ in range(n*60):
         x = rng.uniform(xa, xb); z = float(z_juego(x))+rng.uniform(sa, sb); y = suelo(x, z)
+        if N['faro'] and t in ('pinsapo', 'mata_roble', 'roca') and abs(x-N['faro'][0]) < (5. if t == 'pinsapo' else 3.): continue   # nada tapa ni atraviesa el faro
         if y < ymin or abs(suelo(x+.5, z)-y) > .7 or abs(suelo(x-.5, z)-y) > .7 or abs(suelo(x, z-.5)-y) > .7 or any((x-q[0])**2+(z-q[2])**2 < sep*sep for u in T.values() for q in u): continue
         T[t].append([x, y-.05, z, float(rng.uniform(0, 6.28)), float(rng.uniform(*esc))]+([int(rng.integers(0, 10))] if t == 'roca' else [])); p += 1
         if p >= n: break

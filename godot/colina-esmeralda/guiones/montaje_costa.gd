@@ -55,12 +55,16 @@ func bosque() -> void: pass   # aquí el fondo es el mar
 
 func plataformas() -> void:
 	var g := grupo("Plataformas"); var bo := []; for n in ["barca_a", "barca_b", "barca_c"]: bo.append(mallas("puerto/" + n)); for k in bo[-1]: if not k.ends_with("#t"): viste(bo[-1][k])
-	var i := 0; var j := 0
+	var me := mallas("plataformas"); viste(me["nube"]); var rep: Mesh = viste(mallas("plantilla")["repisa"]); var i := 0; var j := 0
+	var se: Mesh = viste(mallas("seta")["seta"].duplicate(), {"sombrero": "sombrero_salto", "motas": "motas_salto"})
 	for l in N.plataformas:
 		var o: Node3D = pon(Node3D.new(), g, "P%d" % i); o.position = suelo(l[1], l[2]); i += 1
 		if l[0] == "barca":
 			for k in bo[j % 3]: if not k.ends_with("#t"): pieza(bo[j % 3][k], o, "Casco", Vector3(0, -0.44, 0), PI / 2, 1.0)
 			j += 1
+		elif l[0] == "seta": pieza(se, o, "Seta", Vector3(0, -0.98, -0.5), l[1], 1.32)
+		elif l[0] == "nube": pieza(me["nube"], o, "Nube")
+		elif l[0] == "repisa": pieza(rep, o, "Repisa")
 
 func pistas() -> void:
 	for a in N.arcos: var h := PackedFloat32Array(); for y in a[3]: h.append(y); arcos.append([a[1], a[2], h])
