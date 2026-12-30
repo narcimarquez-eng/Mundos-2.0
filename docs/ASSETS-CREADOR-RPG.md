@@ -211,6 +211,31 @@ De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
 | `aro_sello.glb` | Un doceavo de un aro de 21 m de radio | 1.500 |
 | `coloso.glb` | El Guardián Colosal, 9,6 m, con esqueleto y doce animaciones: `Idle`, `Walk`, `Duerme`, `Despierta`, `Attack`, `SpecialSkill`, `Llama`, `Guarda`, `Rodilla`, `Hit`, `Death` y `Rendido` | 16.988 |
 
+## Piezas de Altaguarda y Cantalba (glb/cruce)
+
+Diecisiete piezas de *El cruce de caminos*, con sus texturas dentro y en metros. Salen en la lista del editor y como `asset` (`cruce_corro`, `cruce_urraca`…).
+Se generan con `altaguarda.py` y `cantalba.py`, en `tools/blender/lago/`.
+
+| Archivo | Qué es | Triángulos |
+|---|---|---|
+| `barrera.glb` | Puesto de guardia con barrera. Dos torretas de piedra con tejadillo y el palo bajado; 11 m de ancho | 10.012 |
+| `cuartel.glb` | Cuartel en ruinas. Muros de 19 por 19 m, abiertos, con armas y estandartes | 22.000 |
+| `almenara.glb` | Almenara. Torrecilla baja con leña y cesta de hierro, para encender un fuego de aviso | 6.500 |
+| `antorcha.glb` | Antorcha. De mano o para clavar en una pared; 0,8 m | 292 |
+| `espada_1.glb` | Espada clavada con cinta azul. En un corro de piedras | 1.742 |
+| `espada_2.glb` | Espada clavada con cinta roja. En un corro de piedras | 1.674 |
+| `lapida_1.glb` | Lápida entera. Con su losa delante | 1.512 |
+| `lapida_2.glb` | Lápida desgastada. Con su losa delante | 1.612 |
+| `lapida_3.glb` | Lápida rota. Con su losa delante | 1.660 |
+| `corro.glb` | Corro de los músicos. Suelo redondo de losas, siete piedras con música grabada y un arco; 11 m | 14.000 |
+| `atril.glb` | Atril de piedra. Para dejar un libro o una hoja encima | 900 |
+| `nido.glb` | Árbol seco con el nido de la urraca. 8 m de alto; en el nido hay cucharas, monedas y trapos | 7.600 |
+| `cesta.glb` | Cesta boca abajo. Mimbre trenzado con cinta roja; 0,9 m | 3.600 |
+| `horca.glb` | Jaula colgada de un poste. Con un mirlo dentro; 4,8 m | 4.996 |
+| `polluelo.glb` | Polluelo. Medio metro, de juego: no a escala real | 1.502 |
+| `urraca.glb` | Urraca con collar. 0,66 m, cola larga | 2.600 |
+| `tocon.glb` | Tocón con raíces. Dos metros con las raíces | 1.200 |
+
 ## Casas GLB del pueblo (glb/pueblo)
 
 `tools/preparar-casas-glb.mjs` los genera a partir de los originales de `tools/datos/casas-origen/`

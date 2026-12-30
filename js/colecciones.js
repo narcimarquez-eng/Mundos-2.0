@@ -60,6 +60,28 @@ export const COLECCIONES = [
       { id: 'cruce_aro_sello', archivo: 'aro_sello', nombre: 'Trozo de un aro de doce sellos', alto: 3.47, hunde: 0, radio: 5.6, tags: ['ring', 'arch', 'segment', 'runes', 'stone'] },
       { id: 'cruce_coloso', archivo: 'coloso', nombre: 'El Guardián Colosal (animado)', alto: 9.66, hunde: 0.01, radio: 3, tags: ['colossus', 'golem', 'giant', 'boss', 'animated', 'guardian'] }
     ].map(m => Object.assign(m, { ruta: `glb/umbral/${m.archivo}.glb`, mini: `glb/umbral/mini/${m.archivo}.webp` }))
+  },
+  {
+    id: 'cruce_pueblos', nombre: 'El cruce de caminos: Altaguarda y Cantalba', icono: '🐦', carpeta: 'glb/cruce/',
+    modelos: [
+      { id: 'cruce_barrera', archivo: 'barrera', nombre: 'Puesto de guardia con barrera', alto: 7.07, hunde: 0.02, radio: 5.6, tags: ['guard', 'gate', 'barrier', 'checkpoint', 'stone'] },
+      { id: 'cruce_cuartel', archivo: 'cuartel', nombre: 'Cuartel en ruinas', alto: 4.74, hunde: 0.22, radio: 9.7, tags: ['barracks', 'ruins', 'fort', 'stone'] },
+      { id: 'cruce_almenara', archivo: 'almenara', nombre: 'Almenara', alto: 2.30, hunde: 0.13, radio: 2.4, tags: ['beacon', 'brazier', 'signal', 'stone'] },
+      { id: 'cruce_antorcha', archivo: 'antorcha', nombre: 'Antorcha', alto: 0.80, hunde: 0.28, radio: 0.1, tags: ['torch', 'light', 'handheld'] },
+      { id: 'cruce_espada_1', archivo: 'espada_1', nombre: 'Espada clavada con cinta azul', alto: 2.01, hunde: 0.28, radio: 0.5, tags: ['sword', 'memorial', 'grave', 'weapon'] },
+      { id: 'cruce_espada_2', archivo: 'espada_2', nombre: 'Espada clavada con cinta roja', alto: 2.01, hunde: 0.28, radio: 0.5, tags: ['sword', 'memorial', 'grave', 'weapon'] },
+      { id: 'cruce_lapida_1', archivo: 'lapida_1', nombre: 'Lápida entera', alto: 1.97, hunde: 0.30, radio: 1.7, tags: ['grave', 'tombstone', 'cemetery', 'stone'] },
+      { id: 'cruce_lapida_2', archivo: 'lapida_2', nombre: 'Lápida desgastada', alto: 1.78, hunde: 0.30, radio: 1.7, tags: ['grave', 'tombstone', 'cemetery', 'stone'] },
+      { id: 'cruce_lapida_3', archivo: 'lapida_3', nombre: 'Lápida rota', alto: 1.75, hunde: 0.30, radio: 1.7, tags: ['grave', 'tombstone', 'cemetery', 'stone'] },
+      { id: 'cruce_corro', archivo: 'corro', nombre: 'Corro de los músicos', alto: 6.03, hunde: 0.57, radio: 6.7, tags: ['stone', 'circle', 'arch', 'music', 'ruins'] },
+      { id: 'cruce_atril', archivo: 'atril', nombre: 'Atril de piedra', alto: 1.30, hunde: 0.06, radio: 0.5, tags: ['lectern', 'stone', 'music'] },
+      { id: 'cruce_nido', archivo: 'nido', nombre: 'Árbol seco con el nido de la urraca', alto: 8.53, hunde: 0.45, radio: 3.5, tags: ['dead', 'tree', 'nest', 'magpie'] },
+      { id: 'cruce_cesta', archivo: 'cesta', nombre: 'Cesta boca abajo', alto: 0.56, hunde: 0.01, radio: 0.5, tags: ['basket', 'wicker'] },
+      { id: 'cruce_horca', archivo: 'horca', nombre: 'Jaula colgada de un poste', alto: 5.25, hunde: 0.41, radio: 1.9, tags: ['birdcage', 'cage', 'hanging', 'bird'] },
+      { id: 'cruce_polluelo', archivo: 'polluelo', nombre: 'Polluelo', alto: 0.51, hunde: 0.00, radio: 0.2, tags: ['chick', 'bird', 'animal'] },
+      { id: 'cruce_urraca', archivo: 'urraca', nombre: 'Urraca con collar', alto: 0.67, hunde: 0.00, radio: 0.7, tags: ['magpie', 'bird', 'animal'] },
+      { id: 'cruce_tocon', archivo: 'tocon', nombre: 'Tocón con raíces', alto: 0.85, hunde: 0.20, radio: 1.1, tags: ['stump', 'tree', 'wood'] }
+    ].map(m => Object.assign(m, { ruta: `glb/cruce/${m.archivo}.glb`, mini: `glb/cruce/mini/${m.archivo}.webp` }))
   }
 ];
 export const MODELOS_COLECCION = COLECCIONES.flatMap(c => c.modelos.map(m => Object.assign(m, { coleccion: c.nombre })));
