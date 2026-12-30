@@ -58,7 +58,8 @@ func _coloca() -> void:
 		match p.tipo:
 			"cesta": var a: float = p.fase * PI / 2 - t * VUELTA; p.x = NORIA.x + cos(a) * RADIO_NORIA; p.y = eje + sin(a) * RADIO_NORIA
 			"islote": p.x = p.x0 + sin(t * 0.8) * VAIVEN; p.y = p.y0 + sin(t * 1.3) * 0.12
-			"repisa", "luz", "heno": pass
+			"repisa", "luz", "heno", "firme": pass
+			"barca": p.x = p.x0 + sin(t * 0.5 + p.x0) * 0.22; p.y = p.y0 + sin(t * 1.15 + p.x0) * 0.20
 			"aspa": var a: float = p.fase - t * 0.62; p.x = p.x0 + cos(a) * p.r; p.y = p.y0 + sin(a) * p.r
 			"nenufar": p.x = p.x0 + (sin(t * 0.7 + p.x0) * 0.35 if p.get("vaga", p.x0 > 80.0) else 0.0); p.y = p.y0 + sin(t * 1.5 + p.x0) * 0.03
 			_: p.y = p.y0
@@ -75,7 +76,7 @@ func antes() -> void:
 	var x0: float = sobre.x if sobre else 0.0
 	for p in todas:
 		var encima: bool = sobre and sobre.k == p.k
-		p.hunde = lerpf(p.hunde, (0.03 if p.tipo == "nenufar" else 0.0 if p.tipo == "repisa" else 0.10) if encima and p.tipo not in ["seta", "tendedero"] else 0.0, 0.07)
+		p.hunde = lerpf(p.hunde, (0.03 if p.tipo == "nenufar" else 0.0 if p.tipo in ["repisa", "firme"] else 0.10) if encima and p.tipo not in ["seta", "tendedero"] else 0.0, 0.07)
 		if p.has("harto"): p.harto = maxf(p.harto - M.PASO, 0.0)
 		if p.tipo == "nube":
 			if p.ida > 0.0:

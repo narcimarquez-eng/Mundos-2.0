@@ -43,3 +43,10 @@ Casas: del creador de pueblos (`js/pueblo-casas.js`), con `node herramientas/cas
 
 ## La prueba
 `pruebas/nivel.gd` explora el nivel probando todos los mandos en cada sitio y dice si se llega a la meta y qué objeto no se puede coger. Da por quietas las plataformas que se mueven y no cuenta los enemigos. Con `DESDE` y `HASTA` se prueba un tramo.
+
+## Costa (mundo 2)
+`niveles/rehacer_costa.sh n21`. La roca no se arma con piezas: `blender/costa.py` esculpe la costa entera como un volumen y el camino, los pilares, el arco, las repisas y la cueva salen de la misma piedra. El mar está en y = 0 y `"alto"` es la altura del primer suelo.
+
+`"agua"` con `"mar": true` · `["pilar", x, medio ancho, altura]` · `["arco", x, largo, sube]` roca en voladizo · `["cornisa", x, altura, medio ancho]` · `["barco", x, largo, popa, proa]` cubierta que se anda · `["barca", x]` sube y baja con las olas · `["firme", x, altura, medio ancho]` · `["vista", x, aleja, grados, alza]` encuadre de cada sitio · `["faro", x, z]` · `"mision": {"aviso", "fin"}` enciende la barra hacia el faro, la tarde que avanza y su luz al llegar (`guiones/costa.gd`). Con altura sobre el mar: `gema_alta`, `corazon_alto`, `anillos_a`.
+
+Faro, barcas y veleros: `js/geo/puerto.js`, con `node herramientas/casas.cjs puerto herramientas/puerto.json modelos/puerto`. Barco, cartel y gaviota: `python blender/modelos.py barco`.

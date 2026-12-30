@@ -97,7 +97,8 @@ func _plataformas(dt: float) -> void:
 		var p: Dictionary = q.todas[i]; var n := pl[i]; var z: float = c.en_perfil(p.x0 if p.tipo != "cesta" else q.NORIA.x).z
 		match p.tipo:
 			"seta": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); var o := sin(a * 22.0) * a * a * 0.30; n.scale = Vector3(1 - o * 0.6, 1 + o, 1 - o * 0.6) * 1.32
-			"luz", "heno": pass
+			"luz", "heno", "firme": pass
+			"barca": n.position = Vector3(p.x, p.y, z); n.rotation = Vector3(0, 0, sin(q.t * 1.15 + p.x0 + 0.9) * 0.05)
 			"tendedero": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); n.scale = Vector3(1.0, 1.0 + sin(a * 22.0) * a * a * 0.5, 1.0)
 			"cesta", "islote", "nenufar", "repisa", "aspa": n.position = Vector3(p.x, p.y, z)
 			"nube":

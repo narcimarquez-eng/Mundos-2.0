@@ -8,7 +8,7 @@ def ss(a, b, x): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 def tejado(L, sube):   # perfil de un tejado que se anda: sube, llano y baja
     x = np.linspace(0, L, int(L*8)+1); return x, sube*(ss(0, 2.0, x)-ss(L-2.0, L, x))
 def compila(f):
-    x = y = 0.; N = dict(nombre=f['nombre'], semilla=f['semilla'], inicio=3., tramos=[], muros=[], lianas=[], aguas=[], rios=[], cuevas=[], vientos=[], tirolinas=[], molinos=[], luz=f.get('luz', ''), columpios=[], faroles=[], jefe=None, tejados=[], placas=[], puertas=[], robo=None, con_eco=[], huertos=[], obras=[], ruedas=[], laderas=[], plataformas=[], turbos=[], rulos=[], puentes=[], casas=[], bichos=[],
+    x = 0.; y = float(f.get('alto', 0)); N = dict(alto=y, mision=f.get('mision'), vistas=[], arcos=[], pilares=[], barcos=[], cornisas=[], faro=None, nombre=f['nombre'], semilla=f['semilla'], inicio=3., tramos=[], muros=[], lianas=[], aguas=[], rios=[], cuevas=[], vientos=[], tirolinas=[], molinos=[], luz=f.get('luz', ''), columpios=[], faroles=[], jefe=None, tejados=[], placas=[], puertas=[], robo=None, con_eco=[], huertos=[], obras=[], ruedas=[], laderas=[], plataformas=[], turbos=[], rulos=[], puentes=[], casas=[], bichos=[],
         anillos=[], gemas=[], corazones=[], bloques=[], control1=None, control2=None, meta=None, avisos=[]); pend = []; cueva = None; control = []
     for p in f['piezas']:
         if 'abre' in p: cueva = dict(p, x0=x, ys=[y]); continue
@@ -30,11 +30,12 @@ def compila(f):
             elif abs(s) > ALCANCE and s > 0: N['avisos'].append('cortado de %.1f m sin ayuda en x=%.1f' % (s, x))
             N['muros'].append([x if s > 0 else x-1.2, x+1.2 if s > 0 else x, -60, al-.01]); y += s
         elif t in ('agua', 'barranco'):
-            h = p.get('hondo', 2.4); niv = y-p.get('baja', .12) if t == 'agua' else y-p['fondo']; w = L/2; cx = x+w; borde = 1.6 if h < 1 else .15
+            h = p.get('hondo', 2.4); niv = 0. if p.get('mar') else y-p.get('baja', .12) if t == 'agua' else y-p['fondo']; w = L/2; cx = x+w; borde = 1.6 if h < 1 else .15
             N['rios'].append(dict(x=cx, w=w, nivel=niv, hondo=h, borde=borde, salto=p.get('salto', 12 if t == 'barranco' else 0), cueva=bool(cueva))); N['aguas'].append([x, x+L, niv])
             s = p.get('sube', 0)
             if s: N['tramos'].append([cx, cx, s, 'corte'])
             if h > 1: N['muros'] += [[x-1.2, x, -60, y-.01], [x+L, x+L+1.2, -60, y+s-.01]]
+            if p.get('liana'): N['lianas'].append([x+L, niv-.6, y+s, 1])
             if t == 'barranco':
                 N['lianas'].append([x+L, niv-.6, y+s, 1])
                 if p.get('puente'): hu = p.get('hueco', 0); N['puentes'].append([cx+hu/2, y, L-hu])
@@ -82,6 +83,19 @@ def compila(f):
         elif t == 'huerto': N['huertos'].append([X, X+q[2]]); N['obras'].append([X+q[2]/2, -3.9, q[2]/2+.4, 1.7])
         elif t == 'rueda':   # x, altura del eje, radio: rueda de molino con cuatro tablas que se pisan
             y_ = bor+q[2]; N['ruedas'].append([X, y_, q[3]]); N['plataformas'] += [['aspa', X, y_, .78, 0, True, q[3], i*math.pi/2, 0] for i in range(4)]
+        elif t == 'pilar': N['pilares'].append([X, q[2], q[3]]); N['muros'].append([X-q[2], X+q[2], -60, q[3]-.01]); N['plataformas'].append(['firme', X, q[3], q[2], 0, True])   # x, medio ancho, altura absoluta: columna de roca en el mar
+        elif t == 'arco':   # puente natural de roca: x, largo, lo que sube el centro
+            u = np.linspace(0, 1, 41); N['arcos'].append(['roca', X, X+q[2], [float(v) for v in bor+q[3]*np.sin(np.pi*u)]])
+        elif t == 'barco':   # x de popa, largo, altura absoluta de popa y de proa: la cubierta se anda
+            N['arcos'].append(['barco', X, X+q[2], [q[3], q[4]]]); N['barcos'].append([X, X+q[2], q[3], q[4]])
+        elif t == 'barca': N['plataformas'].append(['barca', X, .52, 1.0, 0, True])
+        elif t == 'firme': N['plataformas'].append(['firme', X, q[2], q[3], 0, True])   # x, altura absoluta, medio ancho: algo del decorado que se pisa
+        elif t == 'cornisa': N['plataformas'].append(['firme', X, q[2], q[3], 0, True]); N['cornisas'].append([X, q[2], q[3]])
+        elif t == 'gema_alta': N['gemas'].append([X, q[2]])
+        elif t == 'corazon_alto': N['corazones'].append([X, q[2]])
+        elif t == 'anillos_a': N['anillos'] += [[X+i*q[4], q[2]] for i in range(q[3])]   # x, altura absoluta, cuántos, separación
+        elif t == 'vista': N['vistas'].append([X, *q[2:]])   # x, metros que se aleja la cámara, grados que gira a la derecha, lo que sube
+        elif t == 'faro': N['faro'] = [X, H(X), q[2]]
         elif t == 'seta': N['plataformas'].append(['seta', X, s(X)+.98, .62, 0, True])
         elif t == 'nube': N['plataformas'].append(['nube', X, s(X)+q[2], .75, 0, True])
         elif t == 'nenufar': N['plataformas'].append(['nenufar', X, next(r['nivel'] for r in N['rios'] if abs(r['x']-X) < r['w'])+.10, .66, 0, True])
@@ -93,7 +107,7 @@ def compila(f):
         else: raise SystemExit('cosa desconocida: '+t)
     N['control1'], N['control2'] = control[0], control[1]; return N
 def cotas(N, x):   # suma de cuestas y cortes, sin agua
-    h = np.zeros_like(x)
+    h = np.zeros_like(x)+N.get('alto', 0)
     for a, b, s, t in N['tramos']: h = h+(s*ss(a, b, x) if t == 'cuesta' else s*(x >= a))
     return h
 def altura(N, x):   # suelo exacto para la física

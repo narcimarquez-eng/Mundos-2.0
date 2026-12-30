@@ -1,0 +1,55 @@
+[
+ {
+  "nombre": "faro",
+  "tipo": "faro",
+  "props": {
+   "alto": 15,
+   "franja": "roja"
+  }
+ },
+ {
+  "nombre": "barca_a",
+  "tipo": "barca",
+  "props": {
+   "estilo": "remos",
+   "color": "azul",
+   "tam": 0.75
+  }
+ },
+ {
+  "nombre": "barca_b",
+  "tipo": "barca",
+  "props": {
+   "estilo": "remos",
+   "color": "roja",
+   "tam": 0.75
+  }
+ },
+ {
+  "nombre": "barca_c",
+  "tipo": "barca",
+  "props": {
+   "estilo": "remos",
+   "color": "amarilla",
+   "tam": 0.75
+  }
+ },
+ {
+  "nombre": "velero_a",
+  "tipo": "barca",
+  "props": {
+   "estilo": "vela",
+   "color": "blanca",
+   "tam": 1.3
+  }
+ },
+ {
+  "nombre": "velero_b",
+  "tipo": "barca",
+  "props": {
+   "estilo": "vela",
+   "color": "azul",
+   "tam": 1.3
+  }
+ }
+]

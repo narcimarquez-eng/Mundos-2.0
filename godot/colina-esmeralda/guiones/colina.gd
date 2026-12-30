@@ -37,7 +37,7 @@ var perfil := PackedVector2Array()        # altura y z del camino cada 10 cm
 var polvo: CPUParticles3D; var giro_heroe := 0.62
 var t := 0.0; var anim := ""
 var demo := false
-var partida: Node3D; var sacude := 0.0; var fijos := {}   # fijos: lo ya recogido, que no flota
+var costa: Node; var partida: Node3D; var sacude := 0.0; var fijos := {}   # fijos: lo ya recogido, que no flota
 var bases := {}
 @onready var heroe: Node3D = get_node_or_null("Personajes/Miko")
 @onready var camara: Camera3D = get_node_or_null("Camara")
@@ -93,6 +93,7 @@ func _ready() -> void:
 	for p in [heroe]:
 		var ap: AnimationPlayer = p.find_children("*", "AnimationPlayer", true, false)[0]; bases[p] = ap
 		for a in ["Idle", "Walk", "Run", "Fall"]: if ap.has_animation(a): ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	if ficha.get("mision"): costa = load("res://guiones/costa.gd").new(); add_child(costa); costa.prepara(self)
 	pon_anim("Idle")
 	for g in [$Objetos/PiezasAzules, $Objetos/Anillos, $Objetos/Gema, $Objetos/Corazones]: for n in g.get_children(): n.set_meta("y", n.position.y)
 
@@ -261,9 +262,19 @@ func _process(dt: float) -> void:
 
 func encuadra(dt: float) -> void:
 	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * alza_ + minf(seg.y - o.y, 0.0)
+	if costa: alza = seg.y - 0.4
 	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
-	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude
-	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz + aleja); camara.look_at(Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza + aleja * 0.16, dz))
+	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude; var vi := _vista(seg.x); alza += vi.z; vi.x += aleja
+	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz + vi.x); var a := Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza + vi.x * 0.16, dz)
+	if vi.y: camara.position = a + (camara.position - a).rotated(Vector3.UP, -vi.y); a.x += vi.y * 3.0; camara.position.x += vi.y * 3.0
+	camara.look_at(a)
+	if costa: costa.pinta(dt)
+
+func _vista(x: float) -> Vector3:
+	## Encuadre propio de cada sitio: lo que se aleja la cámara, lo que gira hacia delante y lo que sube.
+	var l: Array = ficha.get("vistas", []) if ficha else []; if l.is_empty(): return Vector3.ZERO
+	var k := 0; while k < l.size() - 2 and l[k + 1][0] < x: k += 1
+	var u := smoothstep(l[k][0], l[k + 1][0], x); return Vector3(lerpf(l[k][1], l[k + 1][1], u), deg_to_rad(lerpf(l[k][2], l[k + 1][2], u)), lerpf(l[k][3], l[k + 1][3], u))
 
 func flota(g: Node, amp: float, giro: float) -> void:
 	var i := 0

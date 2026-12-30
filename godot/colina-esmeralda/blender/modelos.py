@@ -405,6 +405,8 @@ if toca('cuevas') and os.environ.get('NIVEL'):
     import cueva; cueva.losas(globals())
 if 'pueblo' in SOLO:
     import pueblo; pueblo.piezas(globals())
+if 'barco' in SOLO:
+    import barco; barco.piezas(globals())
 if 'tejados' in SOLO:
     from relieve import N
     if N.get('tejados'): import pueblo; globals()['N'] = N; pueblo.casas(globals())
