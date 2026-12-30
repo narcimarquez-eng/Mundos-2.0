@@ -16,7 +16,7 @@ $B suelto.py /tmp/telas.glb /tmp/tex ../../../glb/lago/tendedero_telas.glb
   `$B suelto.py /tmp/torre.glb+/tmp/aguja.glb,0,15,3.34,60+/tmp/aguja.glb,0,15,3.39,-120 …`.
 - `umbral.py`: las piezas de `glb/umbral/` (`$B umbral.py muro /tmp/muro.glb`).
 - `cumbre.py`: las de La Cumbre, en la misma carpeta. `coloso.py`: el Guardián Colosal, con su esqueleto y sus animaciones (`$B coloso.py /tmp/coloso.glb`).
-- `altaguarda.py`, `cantalba.py` y `claraluz.py`: las piezas de `glb/cruce/`. Dos llevan otra unida:
+- `altaguarda.py`, `cantalba.py`, `claraluz.py` y `cruce2.py`: las piezas de `glb/cruce/`. Dos llevan otra unida:
   `$B suelto.py /tmp/horca.glb+/tmp/jaula_colgada.glb,0,4.55,1.5 …` y `$B suelto.py /tmp/barrera.glb+/tmp/barrera_palo.glb,-3,1.12,0.55 …`.
 - `taller.py`: lo común (tornos, barridos, palos de madera, UV en metros, oclusión en los vértices).
 - `suelto.py`: pone los materiales con sus texturas. La carpeta de texturas necesita además `madera_diff.jpg`, `madera_nor.jpg`,

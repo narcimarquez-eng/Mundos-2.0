@@ -75,7 +75,7 @@ export const COLECCIONES = [
     ].map(m => Object.assign(m, { ruta: `glb/umbral/${m.archivo}.glb`, mini: `glb/umbral/mini/${m.archivo}.webp` }))
   },
   {
-    id: 'cruce_pueblos', nombre: 'El cruce de caminos: Altaguarda, Cantalba, Claraluz y el Valle Quieto', icono: '🐦', carpeta: 'glb/cruce/',
+    id: 'cruce_pueblos', nombre: 'El cruce de caminos: el cruce, Altaguarda, Cantalba, Claraluz y el Valle Quieto', icono: '🐦', carpeta: 'glb/cruce/',
     modelos: [
       { id: 'cruce_barrera', archivo: 'barrera', nombre: 'Puesto de guardia con barrera', alto: 7.07, hunde: 0.02, radio: 5.6, tags: ['guard', 'gate', 'barrier', 'checkpoint', 'stone'] },
       { id: 'cruce_cuartel', archivo: 'cuartel', nombre: 'Cuartel en ruinas', alto: 4.74, hunde: 0.22, radio: 9.7, tags: ['barracks', 'ruins', 'fort', 'stone'] },
@@ -110,7 +110,15 @@ export const COLECCIONES = [
       { id: 'cruce_cometa', archivo: 'cometa', nombre: 'Cometa', alto: 2.08, hunde: 1.13, radio: 0.4, tags: ['kite', 'toy', 'cloth'] },
       { id: 'cruce_hogaza', archivo: 'hogaza', nombre: 'Hogaza de pan', alto: 0.25, hunde: 0.02, radio: 0.3, tags: ['bread', 'food', 'loaf'] },
       { id: 'cruce_sombrero', archivo: 'sombrero', nombre: 'Sombrero de paja', alto: 0.17, hunde: 0.00, radio: 0.3, tags: ['hat', 'straw', 'clothes'] },
-      { id: 'cruce_campanilla', archivo: 'campanilla', nombre: 'Campanilla de mano', alto: 0.34, hunde: 0.01, radio: 0.12, tags: ['bell', 'bronze', 'handheld'] }
+      { id: 'cruce_campanilla', archivo: 'campanilla', nombre: 'Campanilla de mano', alto: 0.34, hunde: 0.01, radio: 0.12, tags: ['bell', 'bronze', 'handheld'] },
+      { id: 'cruce_troncos', archivo: 'troncos', nombre: 'Pila de troncos atada', alto: 2.02, hunde: 0.41, radio: 2.4, tags: ['logs', 'pile', 'timber', 'wood', 'trap'] },
+      { id: 'cruce_tronco', archivo: 'tronco', nombre: 'Tronco cortado', alto: 0.81, hunde: 0.37, radio: 2.3, tags: ['log', 'timber', 'wood'] },
+      { id: 'cruce_totem', archivo: 'totem', nombre: 'Tótem con runas', alto: 3.50, hunde: 0.30, radio: 0.8, tags: ['totem', 'shaman', 'runes', 'magic', 'wood'] },
+      { id: 'cruce_garita', archivo: 'garita', nombre: 'Garita de guardia', alto: 3.48, hunde: 0.30, radio: 1.4, tags: ['guard', 'hut', 'sentry', 'wood', 'shelter'] },
+      { id: 'cruce_carreta', archivo: 'carreta', nombre: 'Carreta cargada', alto: 1.71, hunde: 0.06, radio: 2.8, tags: ['cart', 'wagon', 'cargo', 'wood', 'market'] },
+      { id: 'cruce_almiar', archivo: 'almiar', nombre: 'Almiar', alto: 3.78, hunde: 0.48, radio: 1.6, tags: ['haystack', 'straw', 'farm', 'field'] },
+      { id: 'cruce_espantapajaros', archivo: 'espantapajaros', nombre: 'Espantapájaros', alto: 2.66, hunde: 0.40, radio: 1.1, tags: ['scarecrow', 'farm', 'field', 'straw'] },
+      { id: 'cruce_cancela', archivo: 'cancela', nombre: 'Cancela de madera', alto: 1.55, hunde: 0.10, radio: 2.45, tags: ['gate', 'fence', 'farm', 'wood'] }
     ].map(m => Object.assign(m, { ruta: `glb/cruce/${m.archivo}.glb`, mini: `glb/cruce/mini/${m.archivo}.webp` }))
   }
 ];

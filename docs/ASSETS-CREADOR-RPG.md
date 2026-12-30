@@ -227,7 +227,7 @@ De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
 ## Piezas de Altaguarda, Cantalba, Claraluz y el Valle Quieto (glb/cruce)
 
 Veintiséis piezas de *El cruce de caminos*, con sus texturas dentro y en metros. Salen en la lista del editor y como `asset` (`cruce_corro`, `cruce_urraca`…).
-Se generan con `altaguarda.py`, `cantalba.py` y `claraluz.py`, en `tools/blender/lago/`.
+Se generan con `altaguarda.py`, `cantalba.py`, `claraluz.py` y `cruce2.py`, en `tools/blender/lago/`.
 
 | Archivo | Qué es | Triángulos |
 |---|---|---|
@@ -265,6 +265,14 @@ Se generan con `altaguarda.py`, `cantalba.py` y `claraluz.py`, en `tools/blender
 | `hogaza.glb` | Hogaza de pan. Con tres cortes; 0,4 m | 876 |
 | `sombrero.glb` | Sombrero de paja. Con cinta azul | 740 |
 | `campanilla.glb` | Campanilla de mano. De bronce, con mango de madera; 0,34 m | 760 |
+| `troncos.glb` | Pila de troncos atada. Con estacas y soga; 4,7 m de largo | 5.200 |
+| `tronco.glb` | Tronco cortado. Tumbado, de 4,6 m; el eje pasa por el origen, para hacerlo rodar | 620 |
+| `totem.glb` | Tótem con runas. Con cuernos y una llama tallada arriba; 3,2 m | 5.200 |
+| `garita.glb` | Garita de guardia. De tablas, con tejadillo, campana y lanza | 5.200 |
+| `carreta.glb` | Carreta cargada. De dos ruedas, con sacos, barril y varas para el animal | 6.500 |
+| `almiar.glb` | Almiar. Paja apilada alrededor de un poste | 4.600 |
+| `espantapajaros.glb` | Espantapájaros. Con camisa azul y sombrero de paja | 3.280 |
+| `cancela.glb` | Cancela de madera. 2,4 m de hoja; gira desde el origen | 1.100 |
 
 ## Casas GLB del pueblo (glb/pueblo)
 
