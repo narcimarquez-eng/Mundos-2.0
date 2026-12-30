@@ -54,3 +54,6 @@ def z_juego(x):
     """z del camino por el que se juega: el de siempre hasta x=5 y luego el ramal."""
     c = CAMINO[(CAMINO[:, 0] < 5) & (np.arange(len(CAMINO)) < 900)]; r = RAMAL[RAMAL[:, 0] >= 5]; q = np.r_[c, r]; return np.interp(x, q[:, 0], q[:, 1])
 def y_juego(x, rios=True): x = np.atleast_1d(np.asarray(x, float)); return altura(x, z_juego(x), rios)
+import os as _os
+SAL = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))+('/niveles/'+_os.environ['NIVEL']+'/' if _os.environ.get('NIVEL') else '/modelos/')   # adónde va lo propio del nivel
+if _os.environ.get('NIVEL'): import relieve_nivel; relieve_nivel.pon(globals(), _os.environ['NIVEL'])

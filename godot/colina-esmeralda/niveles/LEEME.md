@@ -1,0 +1,26 @@
+# Plantilla de niveles
+
+Un nivel es una ficha corta (`niveles/n13/ficha.json`): piezas de izquierda a derecha y lo que lleva cada una. De ahí salen solos el terreno, la física, el agua, las cuevas, la decoración, la escena y la prueba.
+
+`niveles/rehacer.sh n13` lo hace todo y `pagina/preparar.sh n13` lo exporta (hace falta su ajuste en `export_presets.cfg`, su `run/main_scene.n13` en `project.godot` y `portada.jpg`).
+
+![catálogo](catalogo.jpg)
+
+## Piezas
+| pieza | datos | qué hace |
+|---|---|---|
+| `llano` | largo | camino recto |
+| `cuesta` | largo, sube (negativo baja), resbala | con `resbala` acelera |
+| `cortado` | sube, ayuda: `liana`, `repisas` o `seta` | escalón vertical; sin ayuda, hasta 2,2 m |
+| `agua` | largo, hondo, baja, salto | menos de 1 m se vadea; más, se nada. `salto`: distancia de la cascada del fondo |
+| `barranco` | largo, fondo, puente, hueco | río abajo y liana para volver; `hueco` deja el puente roto |
+| `{"abre": "cueva"}` … `{"cierra": "cueva"}` | alto, techo | mete las piezas de en medio dentro del acantilado; el techo es otra ruta |
+
+## Cosas (`pon`), con x desde el principio de la pieza y altura sobre el suelo
+`["anillos", x, alto, cuántos, separación]`, `["anillos_arco", x0, x1, cuántos, alto]`, `["gema", x, alto]`, `["corazon", x, alto]`, `["bicho", "orugin|saltarin|croak|mariquin", x, recorrido]`, `["bloques", x, alto]`, `["seta", x]`, `["nube", x, alto]`, `["nenufar", x]`, `["turbo", x]`, `["loop", x, radio]`, `["control", x]` (dos por nivel), `["casa", modelo, x, z, giro]`, `["meta", x]`. Sobre una cueva: `anillos_arriba` (x, cuántos, separación), `bicho_arriba`, `corazon_arriba`.
+
+## De dónde sale cada cosa
+Casas: del creador de pueblos (`js/pueblo-casas.js`), con `node herramientas/casas.cjs saca herramientas/casas_medievales.json modelos/casas`; `foto` hace un muestrario para elegir estilo y semilla. Puente: `glb/puente3.glb`. Enemigos: Enemigos juveniles. Losa de cueva, liana, repisa y cristales: `blender/cueva.py`.
+
+## La prueba
+`pruebas/nivel.gd` explora el nivel probando todos los mandos en cada sitio y dice si se llega a la meta y qué objeto no se puede coger. Da por quietas las plataformas que se mueven y no cuenta los enemigos. Con `DESDE` y `HASTA` se prueba un tramo.

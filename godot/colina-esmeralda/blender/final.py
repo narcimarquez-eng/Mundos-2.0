@@ -2,6 +2,8 @@
 def haz(g):
     globals().update(g); from relieve import RIOS, eje_rio, ancho_rio, baja, desnivel; limpia(); objs = []; r = np.random.default_rng(21)
     for i, R in enumerate(RIOS):
+        if len(R) > 5 and not R[5]:   # charca sin salto de agua
+            z = np.arange(R[3], Z1+.01, .4); w = np.linspace(-1, 1, 9); W, Z = np.meshgrid(w, z); X = eje_rio(R, Z)+W*(ancho_rio(R, Z)+.45); objs.append(malla('rio%d' % i, np.c_[X.ravel(), (R[2]+baja(Z)).ravel(), Z.ravel()], rejilla(9, len(z))[:, ::-1], m='agua')); continue
         z = np.arange(R[3]-.1, Z1+.01, .4); w = np.linspace(-1, 1, 9); W, Z = np.meshgrid(w, z); X = eje_rio(R, Z)+W*(ancho_rio(R, Z)+.45)
         rio = malla('rio%d' % i, np.c_[X.ravel(), (R[2]+baja(Z)).ravel(), Z.ravel()], rejilla(9, len(z))[:, ::-1], m='agua')
         z = np.arange(-37, R[3]-.55, .4); W, Z = np.meshgrid(w, z); X = eje_rio(R, Z)+W*(R[1]*.42+.25); Y = altura(eje_rio(R, Z), Z, False)-.10
@@ -37,4 +39,4 @@ def haz(g):
     ps.append(copa([(0, 4.55, -.8, .62), (.7, 4.5, -.75, .5), (-.7, 4.5, -.75, .5)], 230, .42, 'flor', r, .5))
     ps += [rama([(-.55, 4.2, -.7), (-.35, 3.75, -.7), (0, 3.55, -.7)], .025, .02, 5, 'rabo'), rama([(.55, 4.2, -.7), (.35, 3.75, -.7), (0, 3.55, -.7)], .025, .02, 5, 'rabo')]
     m = une(*ps); m.name = 'meta'; oclusion([m], .8); objs.append(m); exporta('final', objs)
-    json.dump([[*q] for q in RIOS], open(PROY+'/modelos/rios.json', 'w'))
+    json.dump([[*map(float, q)] for q in RIOS], open(SAL+'rios.json', 'w'))

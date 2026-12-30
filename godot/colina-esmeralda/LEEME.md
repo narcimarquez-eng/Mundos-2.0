@@ -36,3 +36,6 @@ Tramo de la derecha (x 8 a 47): `blender/pistas.py` hace el tobogán, la rampa, 
 - **Sonido:** `sonidos/crear.py` sintetiza música y efectos (nada grabado ni ajeno); los toca `guiones/sonido.gd`.
 - **Pruebas:** `pruebas/final.gd` (sin pantalla), `pruebas/fotos_final.gd` y `pruebas/otra_vez.gd` (con fotos).
 - **Web:** el paquete pasa de 32 MB y `pagina/preparar.sh` lo parte en dos; la página lo une al cargar.
+
+## Plantilla de niveles
+A partir del 1-3 los niveles se hacen con fichas: ver `niveles/LEEME.md`.

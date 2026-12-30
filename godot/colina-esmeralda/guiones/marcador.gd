@@ -1,6 +1,7 @@
 extends Control
 ## Marcador: vidas, anillos, gemas, piezas azules y lo que queda de estrella. Solo se redibuja cuando algo cambia.
 const LETRA := preload("res://letra/baloo2-800.woff2")
+var titulo := "¡Colina superada!"; var tesoros := 3
 var j; var _antes := []; var salta := 0.0; var aviso := ""; var t_aviso := 0.0; var telon := 0.0
 
 func _ready() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -52,8 +53,8 @@ func _draw() -> void:
 	if j.fin > 1.2:
 		var f := smoothstep(1.2, 1.7, j.fin); var w := 330 * e; var h := 262 * e; var o := Vector2(s.x * 0.05 if s.x > s.y * 1.3 else (s.x - w) / 2, maxf((s.y - h) * (0.56 if s.x > s.y * 1.3 else 0.24), 8 * e) + (1 - f) * 24 * e)
 		var caja := StyleBoxFlat.new(); caja.bg_color = Color(0.05, 0.20, 0.15, 0.86 * f); caja.set_corner_radius_all(int(20 * e)); caja.border_color = Color(1.0, 0.82, 0.3, f); caja.set_border_width_all(int(3 * e)); draw_style_box(caja, Rect2(o, Vector2(w, h)))
-		_centro(o, w, 44 * e, "¡Colina superada!", 31 * e, Color(1, 0.92, 0.55, f)); var y1 := 84 * e
-		for q in [["Anillos", str(j.anillos)], ["Gemas", "%d de 3" % j.gemas], ["Secretos", "%d de 3" % j.secretos], ["Tiempo", "%d:%02d" % [int(j.tiempo) / 60, int(j.tiempo) % 60]]]:
+		_centro(o, w, 44 * e, titulo, 31 * e, Color(1, 0.92, 0.55, f)); var y1 := 84 * e
+		for q in [["Anillos", str(j.anillos)], ["Gemas", "%d de 3" % j.gemas], ["Secretos", "%d de %d" % [j.secretos, tesoros]], ["Tiempo", "%d:%02d" % [int(j.tiempo) / 60, int(j.tiempo) % 60]]]:
 			_texto(o + Vector2(34 * e, y1), q[0], 23 * e, Color(1, 1, 1, f)); var an := LETRA.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(23 * e)).x; _texto(o + Vector2(w - 34 * e - an, y1), q[1], 23 * e, Color(1, 0.95, 0.72, f)); y1 += 34 * e
 		if j.fin > 2.5: _centro(o, w, 240 * e, "Salta para jugar otra vez", 20 * e, Color(1, 1, 1, 0.95))
 	if telon > 0.0: draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.16, 0.14, telon))

@@ -1,0 +1,34 @@
+<!doctype html><meta charset=utf8><base href="/"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script src="js/pbr-relieve.js"></script><body style="margin:0"><script type="module">
+// Levanta casas con el creador de pueblos (js/pueblo-casas.js) y las devuelve como .glb o en foto. Lo usa herramientas/casas.cjs
+import * as THREE from 'three'; import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'; import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { disenarCasa, levantarCasa, materialesCasas } from '/js/pueblo-casas.js'; import { Taller } from '/js/pueblo-piezas.js';
+const TEJAS = { l2_fantasy: ['t02', 't08'], european: ['t01', 't08'], frontier: ['t03', 't03'], elven: ['t09', 't03'], dwarven: ['t02', 't10'], fortified: ['t02', 't10'], trade: ['t08', 't01'], andaluz: ['t01', 't01'] };
+const PIEDRA = { l2_fantasy: 't02', european: 't01', frontier: 't05' }, carga = new THREE.TextureLoader(), fotos = new Map(), mats = {};
+async function foto(r) { if (!fotos.has(r)) { const t = await carga.loadAsync(r); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; fotos.set(r, t); } return fotos.get(r); }
+async function materiales(e) {
+  if (mats[e]) return mats[e]; const p = 'assets/texturas/piedra/' + (PIEDRA[e] || 't01') + '.jpg', m = 'assets/texturas/madera/t03.jpg', tj = TEJAS[e].concat('t07').map(t => 'assets/texturas/tejados/' + t + '.jpg');
+  for (const r of [p, m, ...tj]) await foto(r); const o = materialesCasas(THREE, { foto: r => fotos.get(r), relieve: null, piedra: p, madera: m, tejas: tj });
+  o.color = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); return mats[e] = new Proxy(o, { get: (q, k) => q[k] || (typeof k === 'string' && k !== 'then' ? o.color : undefined), has: () => true });
+}
+async function casa({ estilo, semilla, w = 8, d = 7.6, zona = 'centro', plantas = 2, adosada = false }) {
+  const mt = await materiales(estilo), h = { id: 'casa' + semilla, x: 0, z: 0, rot: 0, w, d, adosada, zona }, f = disenarCasa(h, { style: estilo, seed: semilla, maxFloors: plantas, costados: true }), t = new Taller(THREE, mt, () => 0);
+  levantarCasa(t, h, f); const g = new THREE.Group(), l = t.mallas(); (Array.isArray(l) ? l : l.children || [...l]).forEach(q => { const m = q.isObject3D ? q : q.malla || q.mesh; m.visible = true; g.add(m); }); g.userData = { alto: f.altoTotal, tejado: f.cuerpos[0].tejado, cuerpos: f.cuerpos.length }; return g;
+}
+window.ficha = async o => { const g = await casa(o); let t = 0; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g); g.traverse(m => { if (m.isMesh) t += (m.geometry.index || m.geometry.attributes.position).count / 3; }); return { tris: t, tam: b.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), mallas: g.children.map(m => m.material.name || Object.keys(await0(o.estilo)).find(k => await0(o.estilo)[k] === m.material)), ...g.userData }; };
+const await0 = e => mats[e];
+window.exporta = async o => {   // junta las mallas por material y las nombra: en Godot se visten por nombre
+  const g = await casa(o), por = new Map(), mt = mats[o.estilo]; g.updateMatrixWorld(true);
+  g.traverse(m => { if (!m.isMesh) return; const k = Object.keys(mt).find(k => mt[k] === m.material); let q = m.geometry.clone().applyMatrix4(m.matrixWorld); if (q.index) q = q.toNonIndexed(); for (const a of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) q.deleteAttribute(a);
+    if (!q.attributes.uv) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); const c = q.attributes.color, n = q.attributes.position.count, C = new Float32Array(n * 3).fill(1); if (c) for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const v = c.getComponent(i, k); C[i * 3 + k] = Math.min(1, v < .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055); } } q.setAttribute('color', new THREE.BufferAttribute(C, 3)); const U = q.attributes.uv; for (let i = 0; i < U.count; i++) U.setY(i, 1 - U.getY(i)); (por.get(k) || por.set(k, []).get(k)).push(q); });
+  const s = new THREE.Scene(); for (const [k, l] of por) { const m = new THREE.Mesh(mergeGeometries(l), new THREE.MeshStandardMaterial({ name: k, vertexColors: true })); m.name = k; s.add(m); }
+  const b = await new GLTFExporter().parseAsync(s, { binary: true }); let r = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 32768) r += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(r);
+};
+window.lienzos = async e => { const m = await materiales(e), o = {}; for (const k of ['cMuro', 'cCristal', 'cHoja']) o[k] = m[k].map.image.toDataURL('image/png'); return o; };
+window.muestra = async (lista, cols) => {
+  const R = new THREE.WebGLRenderer({ antialias: true }); R.setSize(1500, 1100); document.body.append(R.domElement); R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true;
+  const s = new THREE.Scene(); s.background = new THREE.Color('#a9cdea'); s.add(new THREE.HemisphereLight('#dcebff', '#7d8a5a', 2.2)); const l = new THREE.DirectionalLight('#fff0d8', 3.2); l.position.set(-14, 22, 18); s.add(l);
+  const n = Math.ceil(lista.length / cols), P = 13; for (let i = 0; i < lista.length; i++) { const g = await casa(lista[i]); g.position.set((i % cols - (cols - 1) / 2) * P, -Math.floor(i / cols) * 11.5, 0); g.rotation.y = -.35; s.add(g); }
+  const c = new THREE.OrthographicCamera(-cols * P / 2, cols * P / 2, 0, 0, .1, 300), al = cols * P * 1100 / 1500; c.top = al / 2; c.bottom = -al / 2; const y = -(n - 1) * 11.5 / 2 + 4; c.position.set(0, y + 14, 60); c.lookAt(0, y, 0); c.updateProjectionMatrix(); R.render(s, c); R.render(s, c); };
+window.listo = true;
+</script>

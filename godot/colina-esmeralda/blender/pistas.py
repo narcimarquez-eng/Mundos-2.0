@@ -9,7 +9,8 @@ def haz(g):
         'rampa': (22.9, 26.0, lambda s, x: y_juego(x)+.05+1.75*s**1.7),
         'olas': (29.6, 38.2, lambda s, x: y_juego(x)+.07+1.9*(1-s)**1.15+.50*np.sin(4*np.pi*s)*(1-s**4)),
     }
-    RULOS = [(18.4, 2.35), (42.4, 2.9)]; SEP = 1.5   # centro x, radio; separación en z entre la entrada y la salida
+    if hasattr(relieve, "PISTAS_NIVEL"): PISTAS = {}
+    RULOS = relieve.N["rulos"] if hasattr(relieve, "N") else [(18.4, 2.35), (42.4, 2.9)]; SEP = 1.5   # centro x, radio; separación en z entre la entrada y la salida
     def tabla(p, tx, ty, ancho=1.24, giro=0.):   # tabla cruzada, con la cara de arriba en p
         o = prim('cube', 'madera', False, size=1); o.scale = (LARGO*.88, ancho, .07); activa(o); bpy.ops.object.transform_apply(scale=True); uvcaja(o, .8); modif(o, 'BEVEL', width=.014, segments=1)
         a = math.atan2(ty, tx); o.rotation_euler = (0, -a, giro); o.location = P(p[0]+math.sin(a)*.035, p[1]-math.cos(a)*.035, p[2]); activa(o); bpy.ops.object.transform_apply(); return o
@@ -85,4 +86,4 @@ def haz(g):
         for q in me.polygons:   # el horneado ennegrece las tablas finas: tono propio, una a una
             if q.material_index == mi:
                 for v in q.vertices: t = .84+.16*math.sin((v//24)*2.4); col[v].color = (t, t, t, 1)
-    json.dump(dat, open(PROY+'/modelos/pistas.json', 'w')); exporta('pistas', objs)
+    json.dump(dat, open(SAL+'pistas.json', 'w')); exporta('pistas', objs)

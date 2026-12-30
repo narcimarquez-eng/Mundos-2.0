@@ -9,7 +9,7 @@ const SIN_DANO := 1.8; const ESTRELLA := 30.0; const PIERDE := 20; const RENACE 
 const MUERE := 1.7; const REMOJO := 0.95
 const PUNTO2 := 59.2; const META := 109.6
 
-var m: M
+var m: M; var p1 := -INF; var p2 := PUNTO2; var xmeta := META   # p1: control que se toca al pasar (si no, son las cuatro piezas)
 var anillos := 0; var gemas := 0; var vidas := 3; var piezas := 0; var vencidos := 0
 var punto := -19.3; var activo := false; var activo2 := false
 var protegido := 0.0; var estrella := 0.0; var aturdido := 0.0; var muerto := 0.0
@@ -25,7 +25,7 @@ var sucesos: Array[Array] = []
 func di(que: String, x := 0.0, y := 0.0, extra = null) -> void: sucesos.append([que, x, y, extra])
 
 func objetivo(d: float) -> float:
-	if fin >= 0.0: return M.ANDAR if m.x < META + 1.0 else 0.0
+	if fin >= 0.0: return M.ANDAR if m.x < xmeta + 1.0 else 0.0
 	return 0.0 if muerto > 0.0 else (m.vx if aturdido > 0.0 else d)
 
 func paso() -> void:
@@ -46,8 +46,9 @@ func paso() -> void:
 	_agua()
 	if muerto > 0.0: return
 	_bichos(dt); _sueltos(dt); _premio(dt)
-	if m.x >= PUNTO2 and punto < PUNTO2: punto = PUNTO2; activo2 = true; di("punto2"); di("aviso", 0, 0, "¡Punto de control!")
-	if m.x >= META: fin = 0.0; protegido = 0.0; aturdido = 0.0; sueltos.clear(); di("meta", m.x, m.y); return
+	if p1 > -INF and not activo and m.x >= p1 and m.y > m.terreno.call(p1) - 1.0: activo = true; punto = p1; di("punto"); di("aviso", 0, 0, "¡Punto de control!")
+	if m.x >= p2 and punto < p2: punto = p2; activo2 = true; di("punto2"); di("aviso", 0, 0, "¡Punto de control!")
+	if m.x >= xmeta: fin = 0.0; protegido = 0.0; aturdido = 0.0; sueltos.clear(); di("meta", m.x, m.y); return
 	for i in cosas.size():
 		var c := cosas[i]
 		if not c.ida and _toca(c.x, c.y, 0.30): c.ida = true; _coge(c, i)
@@ -106,21 +107,25 @@ func _premio(dt: float) -> void:
 		di("estrella", premio.x, premio.y); premio = {}; estrella = ESTRELLA; di("aviso", 0, 0, "¡Doble salto! Pulsa otra vez en el aire")
 	elif premio.t > 25.0: premio = {}; di("pierde_estrella"); _repone_estrella()
 
-func _vence(e: Dictionary) -> void: e.vencido = 0.0; vencidos += 1; di("pisa", e.x, m.terreno.call(e.x), bichos.find(e))
+func base(e: Dictionary) -> float: return (e.y if e.has("y") else m.terreno.call(e.x)) + e.get("h", 0.0)
+func _vence(e: Dictionary) -> void: e.vencido = 0.0; vencidos += 1; di("pisa", e.x, base(e), bichos.find(e))
 
 func _bichos(dt: float) -> void:
 	for e in bichos:
+		if e.get("salta", false) and e.vencido < 0.0:
+			e.espera = e.get("espera", 1.0) - dt; e.vh = e.get("vh", 0.0) - 20.0 * dt; e.h = maxf(e.get("h", 0.0) + e.vh * dt, 0.0)
+			if e.h == 0.0: e.vh = 0.0; if e.espera < 0.0: e.vh = 8.0; e.espera = 1.9
 		if e.vencido >= 0.0:
 			e.vencido += dt
 			if e.vencido > RENACE and absf(e.x - m.x) > 9.0: e.vencido = -1.0; di("vuelve", e.x, 0, bichos.find(e))
 			continue
-		e.x += e.dir * 0.85 * dt
+		e.x += e.dir * (0.85 if not e.get("salta", false) else 2.0 if e.h > 0.0 else 0.0) * dt
 		if e.x > e.x1: e.dir = -1.0
 		if e.x < e.x0: e.dir = 1.0
-		var y: float = m.terreno.call(e.x); var dx := absf(e.x - m.x)
+		var y := base(e); var dx := absf(e.x - m.x)
 		# el pisotón se mira antes que el daño
-		if not m.suelo and m.vy < 0.0 and dx < RADIO_BICHO + 0.25 and m.y < y + ALTO_BICHO and m.y > y + ALTO_BICHO * 0.35: _vence(e); m.rebota(REBOTE)
-		elif dx < RADIO_BICHO * 0.8 + M.RADIO and m.y < y + ALTO_BICHO * 0.75: hiere(e.x)
+		if not m.suelo and m.vy < 0.0 and dx < RADIO_BICHO + 0.25 and m.y < y + e.get("alto", ALTO_BICHO) and m.y > y + e.get("alto", ALTO_BICHO) * 0.35: _vence(e); m.rebota(REBOTE)
+		elif dx < RADIO_BICHO * 0.8 + M.RADIO and m.y < y + e.get("alto", ALTO_BICHO) * 0.75 and m.y + M.ALTO > y: hiere(e.x)
 
 func hiere(desde: float) -> void:
 	if protegido > 0.0 or muerto > 0.0: return
@@ -141,7 +146,7 @@ func _sueltos(dt: float) -> void:
 
 func _renace() -> void:
 	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo or activo2 else "principio"))
-	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
+	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.liana = -1; m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
 	if mojado: mojado = false; di("renace", m.x, m.y); return
 	_repone_estrella()
 	if not premio.is_empty(): premio = {}; di("pierde_estrella")

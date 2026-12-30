@@ -25,6 +25,36 @@ const CUESTA := 18.0          # lo que empuja una bajada
 const ENTRA := 6.6            # velocidad mínima para que un loop te coja
 const PESO_LOOP := 6.5; const EMPUJA_LOOP := 4.0
 
+const HONDO := 0.95           # con el agua por el pecho se nada
+const VADEA := 0.68; const NADA := 3.3; const BRAZADA := 4.7; const FLOTA := 7.0; const HUNDE := 1.9
+const TREPA := 3.6
+var aguas: Array = []         # [x0, x1, nivel]
+var moja := 0.0; var nada := false; var chapuza := 0.0; var brazada := false     # chapuza: velocidad al entrar; quien la lee la pone a 0
+var lianas: Array = []        # [x de la pared, pie, cima, lado de la pared (1 derecha)]
+var liana := -1; var suelta := 0.0; var trepando := 0.0
+
+func _moja() -> void:
+	var antes_ := moja; moja = 0.0
+	for a in aguas: if x >= a[0] and x <= a[1] and y < a[2]: moja = a[2] - y
+	nada = moja > HONDO
+	if antes_ <= 0.0 and moja > 0.0: chapuza = maxf(absf(vy), 1.0)
+
+func _agarra(objetivo: float) -> bool:
+	if suelta > 0.0: return false
+	for i in lianas.size():
+		var l: Array = lianas[i]
+		if objetivo * l[3] > 0.0 and absf(x - l[0] + l[3] * (RADIO + 0.03)) < 0.10 and y > l[1] - 0.2 and y < l[2] - 0.15:
+			liana = i; suelo = false; saltando = false; vx = 0.0; vy = 0.0; pista = -1; soporte = -1; cuesta = 0.0; coyote = 0.0; return true
+	return false
+
+func _trepa(dt: float, objetivo: float) -> void:
+	## En una liana: hacia la pared se sube, hacia fuera se baja, y con el salto te sueltas.
+	var l: Array = lianas[liana]; x = l[0] - l[3] * (RADIO + 0.03); vx = 0.0; memoria -= dt
+	var d: float = signf(objetivo) * l[3] if absf(objetivo) > 0.3 else 0.0; trepando = d * TREPA * (1.35 if absf(objetivo) > ANDAR + 0.1 else 1.0); y += trepando * dt
+	if memoria > 0.0 and d <= 0.0: vx = -l[3] * 5.2; vy = IMPULSO * 0.85; saltando = true; despega = true; memoria = 0.0; liana = -1; suelta = 0.35
+	elif y >= l[2]: y = l[2] + 0.01; vy = 6.2; vx = l[3] * 3.0; liana = -1; suelta = 0.3; memoria = 0.0
+	elif d < 0.0 and y <= apoyo(x, l[1] + 0.3): y = apoyo(x, l[1] + 0.3); suelo = true; vy = 0.0; liana = -1; suelta = 0.3
+
 var pistas: Array = []        # toboganes y rampas: [x0, x1, alturas a paso fijo]; se atraviesan desde abajo
 var rulos: Array = []         # loops: [x del centro, y de la base, radio]
 var pista := -1; var cuesta := 0.0      # la que se pisa y su pendiente
@@ -91,6 +121,12 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	## objetivo: velocidad deseada con su signo. mantiene: el botón de salto sigue pulsado.
 	var dt := PASO
 	if rulo >= 0: _gira(dt, objetivo); return
+	suelta = maxf(suelta - dt, 0.0); _moja()
+	if liana >= 0: _trepa(dt, objetivo); return
+	if not lianas.is_empty() and _agarra(objetivo): return
+	if moja > 0.15:
+		objetivo = clampf(objetivo, -NADA, NADA) if nada else objetivo * VADEA
+		if absf(vx) > absf(objetivo) + 0.1: vx *= exp(-dt * 3.5)
 	coyote = COYOTE if suelo else coyote - dt
 	derrapa = suelo and vx * objetivo < 0.0 and absf(vx) > 3.0
 	var a := FRENA
@@ -103,7 +139,11 @@ func paso(objetivo: float, mantiene: bool) -> void:
 		if cuesta * vx <= 0.0 and absf(cuesta) > 0.15 and vx * objetivo >= 0.0 and (not objetivo or absf(vx) >= absf(objetivo) - 0.01): a = 0.0   # cuesta abajo se desliza
 		vx -= CUESTA * (1.0 if cuesta * vx <= 0.0 else 0.35) * cuesta / (1.0 + cuesta * cuesta) * dt
 	vx = clampf(move_toward(vx, objetivo, a * dt), -TOPE, TOPE)
-	if memoria > 0.0 and coyote > 0.0:
+	if memoria > 0.0 and nada:      # cerca de la superficie se sale de un salto; más hondo, una brazada
+		memoria = 0.0; coyote = 0.0; suelo = false; pista = -1; soporte = -1
+		if moja < 1.5: vy = IMPULSO; saltando = true; despega = true
+		else: vy = BRAZADA; saltando = false; brazada = true
+	elif memoria > 0.0 and coyote > 0.0:
 		vy = IMPULSO + clampf(cuesta * vx, 0.0, 9.0) * 0.45; suelo = false; saltando = true; despega = true; memoria = 0.0; coyote = 0.0
 	elif memoria > 0.0 and doble and not suelo and en_aire == 0:
 		vy = IMPULSO * 0.9; en_aire = 1; saltando = true; memoria = 0.0; voltereta = true
@@ -122,6 +162,7 @@ func paso(objetivo: float, mantiene: bool) -> void:
 			if (x < c and nx >= c) or (x > c and nx <= c): rulo = i; angulo = 0.0; vr = vx; x = c; y = rulos[i][1]; derrapa = false; return
 	x = nx
 	# vertical
+	if saltando and nada and vy < 0.0: saltando = false
 	if suelo:
 		var h := apoyo(x, y + 0.2)
 		if y - h > 0.15 + absf(vx) * dt * (1.2 if pista >= 0 else 0.0):
@@ -134,6 +175,9 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	var g := GRAVEDAD
 	if vy <= 0.0: g *= CAE
 	elif saltando and not mantiene: g *= CORTE
+	if moja > 0.6 and not saltando:
+		g = FLOTA
+		if vy < -HUNDE: g = -60.0 if vy < -HUNDE - 0.6 else 0.0
 	var antes := vy; vy = maxf(vy - g * dt, -CAIDA_MAX)
 	var ny := y + (antes + vy) * 0.5 * dt
 	if vy > 0.0:

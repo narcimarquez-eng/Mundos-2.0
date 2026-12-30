@@ -8,6 +8,8 @@ var materiales := {}
 const T := "res://texturas/"
 
 func tex(n: String) -> Texture2D: return load(T + n)
+func ruta(n: String) -> String: return "res://modelos/" + n   # montaje_nivel.gd busca antes en la carpeta del nivel
+var marco := Vector4(-46, -42, 184, 54)
 
 func sh(nombre: String, par := {}, orden := 0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -65,10 +67,10 @@ func prepara_materiales() -> void:
 	materiales["mortero"].vertex_color_use_as_albedo = true
 	for n in ["centro"]: materiales[n].vertex_color_use_as_albedo = false
 
-func leer(n: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string("res://modelos/" + n))
+func leer(n: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(ruta(n)))
 
 func mallas(archivo: String) -> Dictionary:
-	var r := {}; var e: Node = (load("res://modelos/%s.glb" % archivo) as PackedScene).instantiate()
+	var r := {}; var e: Node = (load(ruta(archivo + ".glb")) as PackedScene).instantiate()
 	for n in e.find_children("*", "MeshInstance3D", true, false):
 		var me: Mesh = n.mesh
 		me.resource_name = n.name; r[String(n.name)] = me
@@ -106,7 +108,7 @@ func multi(me: Mesh, filas: Array, padre: Node, nombre: String, sombra := true) 
 	pon(n, padre, nombre); return n
 
 func siembra(n: String) -> Array:
-	var a := FileAccess.get_file_as_bytes("res://modelos/s_%s.bin" % n).to_float32_array(); var r := []
+	var a := FileAccess.get_file_as_bytes(ruta("s_%s.bin" % n)).to_float32_array(); var r := []
 	for i in range(0, a.size(), 6):
 		var b := Basis(Vector3.UP, a[i + 3]).scaled(Vector3.ONE * a[i + 4]); r.append([Transform3D(b, Vector3(a[i], a[i + 1], a[i + 2])), Color(a[i + 5], 0, 0, 0)])
 	return r
@@ -115,7 +117,7 @@ var im_prado: Image; var im_masc: Image
 func color_prado(p: Vector3, contacto := true) -> Color:
 	# el mismo color que pinta el suelo ahí, para que hierba y suelo se fundan
 	if not im_prado: im_prado = tex("prado.png").get_image(); im_masc = tex("mascara.png").get_image(); im_prado.decompress(); im_masc.decompress()
-	var u := clampf((p.x + 46.0) / 184.0, 0, 1); var v := clampf((p.z + 42.0) / 54.0, 0, 1)
+	var u := clampf((p.x - marco.x) / marco.z, 0, 1); var v := clampf((p.z - marco.y) / marco.w, 0, 1)
 	var c := im_prado.get_pixel(int(u * (im_prado.get_width() - 1)), int(v * (im_prado.get_height() - 1)))
 	var s := lerpf(0.55, 1.0, im_masc.get_pixel(int(u * (im_masc.get_width() - 1)), int(v * (im_masc.get_height() - 1))).b) if contacto else 1.0
 	return Color(pow(c.r, 2.2) * s, pow(c.g, 2.2) * s, pow(c.b, 2.2) * s)
@@ -174,7 +176,8 @@ func trocea(me: Mesh, lado: float, padre: Node, nombre: String) -> void:
 func halo(padre: Node, pos: Vector3, tam: float, color: Color, fuerza: float) -> void:
 	var q := QuadMesh.new(); q.size = Vector2(tam, tam); q.material = sh("halo", {"color": color, "fuerza": fuerza}, 2); pieza(q, padre, "Halo", pos, 0, 1, false)
 
-func _init() -> void:
+func _init() -> void: construye()
+func construye() -> void:
 	valle = leer("valle.json"); prepara_materiales()
 	raiz = Node3D.new(); raiz.name = "ColinaEsmeralda"; raiz.set_script(load("res://guiones/colina.gd"))
 	var h := FileAccess.get_file_as_bytes("res://modelos/alturas.bin").to_float32_array()

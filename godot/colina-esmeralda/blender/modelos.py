@@ -6,7 +6,7 @@ from mathutils import Vector, noise as mn
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from relieve import *
 PROY = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); REPO = os.path.dirname(os.path.dirname(PROY))
-OUT = PROY + '/modelos/'
+OUT = SAL
 SOLO = set(sys.argv[1:])
 rng = np.random.default_rng(7)
 
@@ -82,7 +82,7 @@ if toca('terreno'):
     v = np.c_[X.ravel(), Y.ravel(), Z.ravel()]; nx, nz = len(xs), len(zs)
     ter = malla('terreno', v, rejilla(nx, nz)[:, ::-1], m='terreno')
     # acantilado
-    us = np.arange(-62, 160, .42); vs = np.linspace(-.12, 1.35, 84)
+    us = np.arange(X0-16, X1+22, .42); vs = np.linspace(-.12, 1.35, 84)
     U, V = np.meshgrid(us, vs); H = alto_pared(U); yb = -.8
     Yc = yb + np.clip(V, None, 1) * H
     zp = plano_pared(U)
@@ -103,11 +103,11 @@ if toca('terreno'):
     oclusion([ter, ac], 5.0); exporta('terreno', [ter, ac])
     # borde del labio de la cascada, para colocarla en Godot
     q = np.array([[w.co.x, w.co.z, -w.co.y] for w in ac.data.vertices]).reshape(len(vs), len(us), 3)
-    iu = int(np.argmin(abs(us-FX))); perfil = q[:, iu]; lb = q[int(np.argmin(abs(vs-.985)))]; json.dump(lb[::3].round(2).tolist(), open(PROY+'/modelos/cornisa.json', 'w'))
-    json.dump(perfil.tolist(), open('' + PROY + '/modelos/perfil.json', 'w'))
+    iu = int(np.argmin(abs(us-FX))); perfil = q[:, iu]; lb = q[int(np.argmin(abs(vs-.985)))]; json.dump(lb[::3].round(2).tolist(), open(SAL+'cornisa.json', 'w'))
+    json.dump(perfil.tolist(), open(SAL+'perfil.json', 'w'))
 
 if toca('cascada'):
-    limpia(); q = np.array(json.load(open('' + PROY + '/modelos/perfil.json'))); q = q[np.argsort(q[:, 1])]
+    limpia(); q = np.array(json.load(open(SAL+'perfil.json'))); q = q[np.argsort(q[:, 1])]
     i = np.argmax(np.where(q[:, 1] > 9, q[:, 2], -99)); lab = q[(q[:, 1] > 9)]; ylab = np.interp(-41.5, *zip(*sorted((a[2], a[1]) for a in lab if a[2] > -46))) if len(lab) else 12
     frente = q[q[:, 1] < ylab-.3]; ys = np.linspace(ylab-.2, NIVEL-.25, 44); zf = np.interp(ys, frente[:, 1], frente[:, 2])
     zf = np.maximum.accumulate(zf+.35); zf = np.convolve(np.r_[[zf[0]]*4, zf, [zf[-1]]*4], np.ones(9)/9, 'valid')
@@ -121,7 +121,7 @@ if toca('cascada'):
                 u = i/(nu-1); V.append((x+(u-.5)*(w0+(w1-w0)*t), y, z+dz*ss(.12, .3, t)+com*(1-(2*u-1)**2)*ss(.1, .3, t))); UV.append((u, d))
         return malla(n, V, rejilla(nu, len(C))[:, ::-1], uv=UV, m='cascada')
     ob = [lamina('caida', FX, 2.3, 4.0, .25, .5), lamina('velo_i', FX-1.7, .5, 1.1, .05, .1), lamina('velo_d', FX+1.9, .6, 1.2, .05, .1)]
-    print('LABIO', ylab, 'PIE', C[-1]); json.dump({'pie': [FX, NIVEL, float(C[-1][1])], 'labio': [FX, float(ylab), float(C[3][1])]}, open(PROY+'/modelos/cascada.json', 'w')); exporta('cascada', ob)
+    print('LABIO', ylab, 'PIE', C[-1]); json.dump({'pie': [FX, NIVEL, float(C[-1][1])], 'labio': [FX, float(ylab), float(C[3][1])]}, open(SAL+'cascada.json', 'w')); exporta('cascada', ob)
 
 if toca('montes'):
     limpia(); objs = []
@@ -396,5 +396,9 @@ if toca('plataformas'):
     import plataformas; plataformas.haz(globals())
 if toca('pistas'):
     import pistas; pistas.haz(globals())
+if toca('cuevas') and os.environ.get('NIVEL'):
+    import cueva; cueva.losas(globals())
+if 'plantilla' in SOLO:
+    import cueva; cueva.piezas(globals())
 if toca('final'):
     import final; final.haz(globals())
