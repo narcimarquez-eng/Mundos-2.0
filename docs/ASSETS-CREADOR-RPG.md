@@ -177,7 +177,7 @@ Salen en la misma lista del editor y como `asset` (`cruce_torre_reloj`, `cruce_s
 
 ## Objetos de la Escalera (glb/umbral)
 
-Quince piezas de ruina flotante modeladas con Blender para *El cruce de caminos*, con sus texturas dentro y en metros.
+Veintidós piezas de ruina flotante modeladas con Blender para *El cruce de caminos*, con sus texturas dentro y en metros.
 Salen en la misma lista del editor y como `asset` (`cruce_peldanos`, `cruce_portal`…). Se generan con `tools/blender/lago/umbral.py`.
 
 | Archivo | Qué es | Triángulos |
@@ -197,6 +197,13 @@ Salen en la misma lista del editor y como `asset` (`cruce_peldanos`, `cruce_port
 | `isla_2.glb` | Isla flotante alta. La misma idea, más larga hacia abajo | 970 |
 | `peana.glb` | Peana con runas. Para una estatua o una armadura | 988 |
 | `quicio.glb` | Rocas de una grieta. Rodean un hueco de 2,8 por 5,4 m | 1.360 |
+| `huella_losa.glb` | Losa con huellas de bota. 2,7 m, con dos huellas grabadas; para suelos que flotan | 620 |
+| `giro_centro.glb` | Cruce flotante con torno. Tambor de 6 m con roca debajo y un torno de cuatro barras; se pisa en Y = 0 | 3.600 |
+| `giro_brazo.glb` | Brazo de puente para el cruce. Sale del centro hacia el norte, de 2,7 a 8,5 m; con cadenas a los lados | 1.500 |
+| `piedra_flota.glb` | Piedra flotante para saltar. 3 m, plana por arriba y con runas | 826 |
+| `petate.glb` | Petate de viajero. Manta enrollada, taza y candil | 1.400 |
+| `escudo_roto.glb` | Escudo partido en dos. Una mitad de pie contra una roca y la otra en el suelo | 256 |
+| `rayas.glb` | Losa con días contados. Losa de pie con rayas de cinco en cinco; 1,8 m | 1.460 |
 
 De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
 
