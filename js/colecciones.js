@@ -62,7 +62,7 @@ export const COLECCIONES = [
     ].map(m => Object.assign(m, { ruta: `glb/umbral/${m.archivo}.glb`, mini: `glb/umbral/mini/${m.archivo}.webp` }))
   },
   {
-    id: 'cruce_pueblos', nombre: 'El cruce de caminos: Altaguarda, Cantalba y Claraluz', icono: '🐦', carpeta: 'glb/cruce/',
+    id: 'cruce_pueblos', nombre: 'El cruce de caminos: Altaguarda, Cantalba, Claraluz y el Valle Quieto', icono: '🐦', carpeta: 'glb/cruce/',
     modelos: [
       { id: 'cruce_barrera', archivo: 'barrera', nombre: 'Puesto de guardia con barrera', alto: 7.07, hunde: 0.02, radio: 5.6, tags: ['guard', 'gate', 'barrier', 'checkpoint', 'stone'] },
       { id: 'cruce_cuartel', archivo: 'cuartel', nombre: 'Cuartel en ruinas', alto: 4.74, hunde: 0.22, radio: 9.7, tags: ['barracks', 'ruins', 'fort', 'stone'] },
@@ -89,7 +89,15 @@ export const COLECCIONES = [
       { id: 'cruce_fanal', archivo: 'fanal', nombre: 'Fanal viejo', alto: 5.94, hunde: 0.16, radio: 2.9, tags: ['lighthouse', 'tower', 'beacon', 'stone', 'ruins'] },
       { id: 'cruce_frasco', archivo: 'frasco', nombre: 'Frasco con luz', alto: 0.34, hunde: 0.00, radio: 0.1, tags: ['jar', 'bottle', 'glass', 'light'] },
       { id: 'cruce_cana_vidrio', archivo: 'cana_vidrio', nombre: 'Banco del vidriero', alto: 1.19, hunde: 0.01, radio: 1.3, tags: ['glassblower', 'bench', 'table', 'craft'] },
-      { id: 'cruce_remos', archivo: 'remos', nombre: 'Dos remos', alto: 0.51, hunde: 0.00, radio: 2.7, tags: ['oars', 'boat', 'rowing'] }
+      { id: 'cruce_remos', archivo: 'remos', nombre: 'Dos remos', alto: 0.51, hunde: 0.00, radio: 2.7, tags: ['oars', 'boat', 'rowing'] },
+      { id: 'cruce_rueda_hora', archivo: 'rueda_hora', nombre: 'Rueda de la hora', alto: 2.99, hunde: 0.08, radio: 1.3, tags: ['clock', 'sundial', 'bronze', 'puzzle'] },
+      { id: 'cruce_puente_losa', archivo: 'puente_losa', nombre: 'Trozo de puente de piedra', alto: 1.07, hunde: 0.73, radio: 1.65, tags: ['bridge', 'stone', 'modular'] },
+      { id: 'cruce_estribo', archivo: 'estribo', nombre: 'Arranque de puente', alto: 5.52, hunde: 3.77, radio: 2.9, tags: ['bridge', 'stone', 'pillar', 'modular'] },
+      { id: 'cruce_farol_alto', archivo: 'farol_alto', nombre: 'Farol alto de hierro', alto: 3.78, hunde: 0.20, radio: 0.5, tags: ['lamp', 'lantern', 'street', 'iron', 'light'] },
+      { id: 'cruce_cometa', archivo: 'cometa', nombre: 'Cometa', alto: 2.08, hunde: 1.13, radio: 0.4, tags: ['kite', 'toy', 'cloth'] },
+      { id: 'cruce_hogaza', archivo: 'hogaza', nombre: 'Hogaza de pan', alto: 0.25, hunde: 0.02, radio: 0.3, tags: ['bread', 'food', 'loaf'] },
+      { id: 'cruce_sombrero', archivo: 'sombrero', nombre: 'Sombrero de paja', alto: 0.17, hunde: 0.00, radio: 0.3, tags: ['hat', 'straw', 'clothes'] },
+      { id: 'cruce_campanilla', archivo: 'campanilla', nombre: 'Campanilla de mano', alto: 0.34, hunde: 0.01, radio: 0.12, tags: ['bell', 'bronze', 'handheld'] }
     ].map(m => Object.assign(m, { ruta: `glb/cruce/${m.archivo}.glb`, mini: `glb/cruce/mini/${m.archivo}.webp` }))
   }
 ];

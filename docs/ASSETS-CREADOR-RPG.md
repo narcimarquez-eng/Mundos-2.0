@@ -211,7 +211,7 @@ De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
 | `aro_sello.glb` | Un doceavo de un aro de 21 m de radio | 1.500 |
 | `coloso.glb` | El Guardián Colosal, 9,6 m, con esqueleto y doce animaciones: `Idle`, `Walk`, `Duerme`, `Despierta`, `Attack`, `SpecialSkill`, `Llama`, `Guarda`, `Rodilla`, `Hit`, `Death` y `Rendido` | 16.988 |
 
-## Piezas de Altaguarda, Cantalba y Claraluz (glb/cruce)
+## Piezas de Altaguarda, Cantalba, Claraluz y el Valle Quieto (glb/cruce)
 
 Veintiséis piezas de *El cruce de caminos*, con sus texturas dentro y en metros. Salen en la lista del editor y como `asset` (`cruce_corro`, `cruce_urraca`…).
 Se generan con `altaguarda.py`, `cantalba.py` y `claraluz.py`, en `tools/blender/lago/`.
@@ -244,6 +244,14 @@ Se generan con `altaguarda.py`, `cantalba.py` y `claraluz.py`, en `tools/blender
 | `frasco.glb` | Frasco con luz. De vidrio, con corcho y cordel; 0,34 m | 536 |
 | `cana_vidrio.glb` | Banco del vidriero. Mesa de piedra con la caña de soplar vidrio | 1.144 |
 | `remos.glb` | Dos remos. A la medida de la barca del lago | 976 |
+| `rueda_hora.glb` | Rueda de la hora. Esfera de reloj de bronce, con números, en un pie de piedra; 2,9 m | 4.200 |
+| `puente_losa.glb` | Trozo de puente de piedra. 1,2 m de largo y 3 de ancho; se repite uno tras otro. Se pisa a ras de suelo | 700 |
+| `estribo.glb` | Arranque de puente. Apoyo de sillares con dos pilares; el puente sale por el lado derecho | 2.400 |
+| `farol_alto.glb` | Farol alto de hierro. Encendido, con pie de piedra; 3,6 m | 572 |
+| `cometa.glb` | Cometa. De tela roja y amarilla, con cola de lazos | 824 |
+| `hogaza.glb` | Hogaza de pan. Con tres cortes; 0,4 m | 876 |
+| `sombrero.glb` | Sombrero de paja. Con cinta azul | 740 |
+| `campanilla.glb` | Campanilla de mano. De bronce, con mango de madera; 0,34 m | 760 |
 
 ## Casas GLB del pueblo (glb/pueblo)
 
