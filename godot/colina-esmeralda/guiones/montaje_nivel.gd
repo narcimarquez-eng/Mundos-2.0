@@ -5,7 +5,8 @@ extends "res://guiones/montaje.gd"
 var N: Dictionary; var dir := ""; var DX := 0.0; var arcos := []
 const BICHOS := {   # enemigos del repositorio Enemigos juveniles: escala, alto que se pisa y si salta
 	"orugin": [0.85, 0.95, false], "saltarin": [0.62, 1.30, true], "croak": [0.66, 1.15, true], "mariquin": [0.95, 0.84, false],
-	"zumbon": [1.25, 1.0, false, {"vuela": true}], "nimbo": [0.85, 1.35, false, {"vuela": true, "rayo": true}]}
+	"zumbon": [1.25, 1.0, false, {"vuela": true}], "nimbo": [0.85, 1.35, false, {"vuela": true, "rayo": true}],
+	"noctul": [0.72, 1.0, false, {"vuela": true, "pica": 2.0}], "champi": [0.70, 1.35, true]}
 
 func ruta(n: String) -> String: return dir + n if FileAccess.file_exists(dir + n) or ResourceLoader.exists(dir + n) else "res://modelos/" + n
 func tex(n: String) -> Texture2D: return load(dir + n if n in ["mascara.png", "prado.png"] else T + n)
@@ -21,7 +22,12 @@ func prepara_materiales() -> void:
 	var liso := func(t: String, col: Color, rug: float) -> StandardMaterial3D: var q := pbr(col, rug); q.albedo_texture = load(t); return q
 	materiales.merge({"cMuro": liso.call("res://modelos/casas/cMuro.png", Color.WHITE, 0.93), "cPiedra": liso.call(T + "casas/piedra_t01.jpg", Color.WHITE, 0.86), "cMadera": liso.call(T + "casas/madera_t03.jpg", Color(1.55, 1.55, 1.55), 0.82),
 		"cTeja0": liso.call(T + "casas/tejados_t01.jpg", Color.WHITE, 0.8), "cTeja1": liso.call(T + "casas/tejados_t08.jpg", Color.WHITE, 0.8), "cCristal": liso.call("res://modelos/casas/cCristal.png", Color.WHITE, 0.18), "cHoja": liso.call("res://modelos/casas/cHoja.png", Color.WHITE, 0.85), "color": pbr(Color.WHITE, 0.8)})
-	var ray := StandardMaterial3D.new(); ray.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ray.albedo_color = Color(1.0, 0.95, 0.55); ray.emission_enabled = true; ray.emission = Color(1.0, 0.9, 0.4); ray.cull_mode = BaseMaterial3D.CULL_DISABLED; materiales["luz_rayo"] = ray
+	var ray := StandardMaterial3D.new(); ray.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ray.albedo_color = Color(1.0, 0.95, 0.55); ray.emission_enabled = true; ray.emission = Color(1.0, 0.9, 0.4); ray.cull_mode = BaseMaterial3D.CULL_DISABLED; materiales["luz_rayo"] = ray; materiales["luz_plat"] = sh("luz_plat", {}, 1); materiales["pua"] = pbr(Color(0.86, 0.74, 0.62), 0.6)
+	var fa := pbr(Color(1.0, 0.85, 0.5), 0.4); fa.emission_enabled = true; fa.emission = Color(1.0, 0.72, 0.25); fa.emission_energy_multiplier = 0.4; materiales["farol_luz"] = fa
+	if N.get("luz", "") in ["noche", "tormenta"]:   # ventanas y motas de las setas encendidas
+		var cr: StandardMaterial3D = materiales["cCristal"]; cr.emission_enabled = true; cr.emission = Color(1.0, 0.68, 0.25); cr.emission_energy_multiplier = 0.9
+	if N.get("luz", "") == "noche":
+		for k in ["motas", "sombrero"]: var q: StandardMaterial3D = materiales[k]; q.emission_enabled = true; q.albedo_color = Color(0.5, 1.0, 0.85) if k == "motas" else Color(0.10, 0.32, 0.55); q.emission = Color(0.25, 1.0, 0.75) if k == "motas" else Color(0.05, 0.35, 0.60); q.emission_energy_multiplier = 1.3 if k == "motas" else 0.55
 	for k in ["cMuro", "cPiedra", "cMadera", "cTeja0", "cTeja1", "cCristal", "cHoja", "color"]: materiales[k].vertex_color_is_srgb = true
 	materiales["cHoja"].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; materiales["cHoja"].alpha_scissor_threshold = 0.42; materiales["cHoja"].cull_mode = BaseMaterial3D.CULL_DISABLED; materiales["cCristal"].metallic = 0.25
 
@@ -38,7 +44,9 @@ func construye() -> void:
 	for k in ["tramos", "casas", "anillos", "gemas", "corazones", "bloques", "rios", "muros", "avisos", "plano"]: f.erase(k)
 	f.secretos = N.corazones.size(); raiz.ficha = f
 	ambiente(); if N.get("luz", "") == "atardecer": atardecer()
-	mundo(); vegetacion(); juego_(); plataformas(); pistas(); agua(); viento(); personajes()
+	if N.get("luz", "") == "noche": noche()
+	if N.get("luz", "") == "tormenta": tormenta()
+	mundo(); vegetacion(); juego_(); plataformas(); pistas(); agua(); viento(); bosque(); personajes()
 	var ps := PackedScene.new(); ps.pack(raiz); print("escena: ", error_string(ResourceSaver.save(ps, "res://escenas/%s.scn" % nivel, ResourceSaver.FLAG_COMPRESS))); raiz.free(); quit()
 
 func suelo(x: float, y: float) -> Vector3: var p: Vector3 = raiz.en_carril(x); p.y = y; return p
@@ -142,6 +150,7 @@ func juego_() -> void:
 func plataformas() -> void:
 	var g := grupo("Plataformas"); var me := mallas("plataformas"); for n in me: if not n.ends_with("#t"): viste(me[n], {"verde": "rabo"} if n == "hoja" else {})
 	var ces: Mesh = viste(mallas("viento")["cesto"])
+	var lu: Mesh = viste(mallas("noche")["luz"])
 	var se: Mesh = viste(mallas("seta")["seta"].duplicate(), {"sombrero": "sombrero_salto", "motas": "motas_salto"}); var nen: Mesh = viste(mallas("final")["nenufar"]); var rep: Mesh = viste(mallas("plantilla")["repisa"]); var i := 0
 	for l in N.plataformas:
 		var p := suelo(l[1], l[2])
@@ -149,6 +158,7 @@ func plataformas() -> void:
 			"seta": p += Vector3(0, -0.98, -0.5); pieza(se, g, "P%d" % i, p, l[1], 1.32); mancha(g, p + Vector3(0, 0.03, 0), 1.9, 0.6, "SombraSeta")
 			"nenufar": pieza(nen, g, "P%d" % i, p, l[1])
 			"aspa": pieza(ces, g, "P%d" % i, p)
+			"luz": pieza(lu, g, "P%d" % i, p, 0, 1, false)
 			"repisa": pieza(rep, g, "P%d" % i, p, 0.0, 1.0)
 			_: pieza(me[l[0]], g, "P%d" % i, p)
 		i += 1
@@ -181,7 +191,7 @@ func agua() -> void:
 		i += 1
 
 func personajes() -> void:
-	var g := grupo("Personajes"); var l := [["Miko", "miko", N.inicio, alto(N.inicio), 0.92]]; var i := 0
+	var g: Node3D = raiz.get_node("Personajes") if raiz.has_node("Personajes") else grupo("Personajes"); var l := [["Miko", "miko", N.inicio, alto(N.inicio), 0.92]]; var i := 0
 	for b in N.bichos: l.append(["Bicho%d" % i, b[0], b[3], b[4] if b.size() > 4 else alto(b[3]), BICHOS[b[0]][0]]); i += 1
 	for d in l:
 		var n: Node3D = load("res://personajes/%s.glb" % d[1]).instantiate(); n.position = suelo(d[2], d[3]); n.scale = Vector3.ONE * d[4]; pon(n, g, d[0]); mancha(g, n.position + Vector3(0, 0.03, 0), 1.15 if d[1] == "miko" else 1.35, 0.62, "Sombra" + d[0])
@@ -226,3 +236,42 @@ func molino(vi: Dictionary, g: Node3D, nombre: String, eje: Vector3, radio: floa
 	var t := pieza(vi["torre"], g, "Torre", eje); t.scale = Vector3(es, eje.y - pie, es); t.position.z += 2.1 * es - 2.6 - es * 0.95
 	var c := pieza(vi["gorro"], g, "Gorro", eje); c.scale = Vector3.ONE * es; c.position.z = t.position.z
 	var r := pieza(vi["rotor"], g, nombre, eje); r.scale = Vector3.ONE * radio; r.position.z += 0.62 * radio - 0.62; r.set_meta("fase", fase)
+
+func noche() -> void:
+	var en: Environment = raiz.get_node("Ambiente/Entorno").environment; (en.sky.sky_material as ShaderMaterial).set_shader_parameter("noche", 1.0)
+	en.ambient_light_color = Color(0.42, 0.58, 0.95); en.ambient_light_energy = 0.42; en.fog_light_color = Color(0.10, 0.20, 0.36); en.fog_sun_scatter = 0.0
+	var sol: DirectionalLight3D = raiz.get_node("Ambiente/Sol"); sol.light_color = Color(0.62, 0.76, 1.0); sol.light_energy = 0.95; raiz.get_node("Ambiente/Relleno").light_color = Color(0.4, 0.7, 1.0)
+
+func tormenta() -> void:
+	var en: Environment = raiz.get_node("Ambiente/Entorno").environment; (en.sky.sky_material as ShaderMaterial).set_shader_parameter("tormenta", 1.0)
+	en.ambient_light_color = Color(0.60, 0.70, 0.92); en.ambient_light_energy = 0.46; en.fog_light_color = Color(0.26, 0.32, 0.43); en.fog_sun_scatter = 0.0
+	var sol: DirectionalLight3D = raiz.get_node("Ambiente/Sol"); sol.light_color = Color(0.72, 0.80, 1.0); sol.light_energy = 1.0
+
+func bosque() -> void:
+	var g: Node3D = raiz.get_node("Pistas"); var no := mallas("noche"); for n in no: if not n.ends_with("#t"): viste(no[n])
+	var rn := RandomNumberGenerator.new(); rn.seed = 151; var i := 0
+	for f in N.faroles:
+		var p := suelo(f[0], f[1]); p.z -= 0.7; pieza(no["farol"], g, "Farol", p); pieza(no["llama"], g, "Llama%d" % i, p, 0, 1, false)
+		halo(g, p + Vector3(0.62, 1.74, -0.2), 3.4, Color(1.0, 0.72, 0.30), 0.6); g.get_child(-1).name = "HaloFarol%d" % i; i += 1
+	i = 0; var li: Mesh = mallas("plantilla")["liana"]; viste(li); var isl: Mesh = viste(mallas("isla_lejos")["isla_lejos"], {"roca": "isla"})
+	for q in N.columpios:   # cuelga de un islote; el nudo de abajo es donde te agarras
+		var o: Node3D = pon(Node3D.new(), g, "Cuerda%d" % i); o.position = suelo(q[0], q[1]); var k := 0.0
+		while k < q[2] - 0.02: var s := pieza(li, o, "Tramo", Vector3(0, -minf(k + 1.0, q[2]), 0), k, 1.0); s.scale.y = minf(1.0, q[2] - k); k += 1.0
+		pieza(no["nudo"], o, "Nudo", Vector3(0, -q[2], 0)); var bb := isl.get_aabb(); var e: float = 2.6 / bb.size.x
+		var ip := pieza(isl, g, "Islote%d" % i, suelo(q[0], q[1]) - Vector3(0, (bb.position.y + bb.size.y * 0.30) * e, 0.0), i * 1.7, e); ip.position.z -= 0.2; i += 1
+	if N.get("luz", "") == "noche":
+		var qm := QuadMesh.new(); qm.size = Vector2(2, 2); qm.material = sh("luciernagas", {}, 3); var x0: float = -8.0
+		while x0 < N.largo + 8.0:
+			var f := []
+			for k in 26:
+				var x := x0 + rn.randf() * 14.0; var z := rn.randf_range(-9.0, 4.0); f.append([Transform3D(Basis(), Vector3(x, raiz.altura(x, z) + rn.randf_range(0.5, 3.6), z)), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
+			multi(qm, f, g, "Luciernagas", false); x0 += 14.0
+		var ob: Node3D = raiz.get_node("Objetos"); for s in valle.sitios.seta: halo(ob, Vector3(s[0], s[1] + 0.35 * s[4], s[2] + 0.2), 2.2 * s[4], Color(0.20, 0.95, 0.75), 0.34)
+	if N.get("jefe"):
+		for k in 2: pieza(no["zarza"], g, "Zarza%d" % k, suelo(N.jefe.ruedo[k], N.jefe.suelo), k * 2.0)
+		for k in 4: pieza(no["onda"], g, "Onda%d" % k, Vector3(0, -50, 0))
+		for k in 3: halo(g, Vector3(0, -50, 0), 2.6, Color(1.0, 0.95, 0.35), 0.9); g.get_child(-1).name = "Marca%d" % k
+		var qm := QuadMesh.new(); qm.size = Vector2(1, 1); qm.material = sh("lluvia", {}, 3); var f := []
+		for k in 420: f.append([Transform3D(), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
+		var mm := multi(qm, f, g, "Lluvia", false); mm.custom_aabb = AABB(Vector3(-16, -9, -8), Vector3(32, 20, 16))
+		var co: Node3D = load("res://personajes/cornelio.glb").instantiate(); co.scale = Vector3.ONE * 1.22; pon(co, raiz.get_node("Personajes") if raiz.has_node("Personajes") else grupo("Personajes"), "Cornelio"); mancha(co.get_parent(), Vector3(0, -50, 0), 1.6, 0.7, "SombraCornelio")

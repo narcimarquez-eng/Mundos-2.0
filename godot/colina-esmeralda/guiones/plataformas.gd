@@ -39,12 +39,15 @@ var m: M; var t := 0.0; var brote := -1.0     # segundos desde que brotó; -1 = 
 var todas: Array[Dictionary] = []
 var sucesos: Array[Array] = []
 var gasta := []
+var faroles: Array = []; var enc := PackedFloat32Array()    # faroles: [x, y, grupo, segundos]; enc: lo que le queda encendido a cada grupo
+func corre_luz() -> void: for i in enc.size(): enc[i] = maxf(enc[i] - M.PASO, 0.0)
 
 func prepara(mov: M) -> void:
-	m = mov; gasta.resize(turbos.size()); gasta.fill(0.0)
+	m = mov; gasta.resize(turbos.size()); gasta.fill(0.0); for f in faroles: if f[2] >= enc.size(): enc.resize(f[2] + 1)
 	for l in lista:
 		var p := {"tipo": l[0], "x": l[1], "y": l[2], "w": l[3], "k": m.solidos.size(), "pisada": 0.0, "ida": 0.0, "hunde": 0.0, "fase": l[1], "bote": l[4] if l.size() > 4 and l[4] else SALTO_SETA}
 		if l[0] in ["seta", "nube"] and not (l.size() > 5 and l[5]) and rio(l[1]) < 0: p.y += m.terreno.call(l[1])
+		if l[0] == "luz": p.g = l[6]
 		if l[0] == "aspa": p.r = l[6]; p.fase = l[7]; p.molino = l[8]
 		p.x0 = p.x; p.y0 = p.y; todas.append(p); m.solidos.append(LEJOS)
 	_coloca()
@@ -55,17 +58,17 @@ func _coloca() -> void:
 		match p.tipo:
 			"cesta": var a: float = p.fase * PI / 2 - t * VUELTA; p.x = NORIA.x + cos(a) * RADIO_NORIA; p.y = eje + sin(a) * RADIO_NORIA
 			"islote": p.x = p.x0 + sin(t * 0.8) * VAIVEN; p.y = p.y0 + sin(t * 1.3) * 0.12
-			"repisa": pass
+			"repisa", "luz": pass
 			"aspa": var a: float = p.fase - t * 0.62; p.x = p.x0 + cos(a) * p.r; p.y = p.y0 + sin(a) * p.r
 			"nenufar": p.x = p.x0 + (sin(t * 0.7 + p.x0) * 0.35 if p.get("vaga", p.x0 > 80.0) else 0.0); p.y = p.y0 + sin(t * 1.5 + p.x0) * 0.03
 			_: p.y = p.y0
 		p.y -= p.hunde
-		var hay: bool = p.ida <= 0.0 and (p.tipo != "hoja" or brote > BROTA * (p.y0 - 3.6) / 3.5)
+		var hay: bool = p.ida <= 0.0 and (p.tipo != "luz" or enc[p.g] > 0.0) and (p.tipo != "hoja" or brote > BROTA * (p.y0 - 3.6) / 3.5)
 		m.solidos[p.k] = Vector4(p.x - p.w, p.x + p.w, 1e6, p.y) if hay else LEJOS
 
 func antes() -> void:
 	## Antes de m.paso(): mueve las plataformas y lleva consigo a quien va encima.
-	t += M.PASO
+	t += M.PASO; corre_luz()
 	if brote >= 0.0: brote += M.PASO
 	var sobre := {}
 	if m.suelo and m.soporte >= 0: for p in todas: if p.k == m.soporte: sobre = p
@@ -85,6 +88,10 @@ func antes() -> void:
 	if sobre: m.x = clampf(m.x + sobre.x - x0, m.limites.x, m.limites.y)
 
 func despues() -> void:
+	for f in faroles:
+		if absf(m.x - f[0]) < 0.8 and m.y < f[1] + 2.6 and m.y > f[1] - 1.0:
+			if enc[f[2]] < f[3] - 0.5: sucesos.append(["farol", {"x": f[0], "y": f[1], "g": f[2]}])
+			enc[f[2]] = f[3]
 	for i in turbos.size():
 		gasta[i] = maxf(gasta[i] - M.PASO, 0.0)
 		if gasta[i] == 0.0 and m.suelo and m.rulo < 0 and m.soporte < 0 and m.pista < 0 and absf(m.x - turbos[i]) < 0.5 and absf(m.vx) > 0.5:

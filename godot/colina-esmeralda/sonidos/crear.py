@@ -36,7 +36,15 @@ def viento():   # bucle de aire, polea, chispas y rayo
     t = T(.9); f = 700+900*np.minimum(t/.7, 1); guarda('tirolina', cae(t, .35, .03)*(.5*np.sin(2*np.pi*np.cumsum(f)/SR)*(1+.5*np.sin(2*np.pi*38*t))+.8*filtra(rng.normal(size=t.size), [1800, 6000], 'band')))
     t = T(.7); guarda('carga', np.minimum(t/.6, 1)*(rng.random(t.size) < .012+.05*t/.7)*rng.normal(size=t.size)*np.sign(np.sin(2*np.pi*120*t)+.4)+.12*np.sin(2*np.pi*np.cumsum(180+500*t)/SR)*np.minimum(t/.6, 1)*np.clip((.7-t)/.05, 0, 1))
     t = T(1.3); guarda('rayo', cae(t, .06, .001)*filtra(rng.normal(size=t.size), 1500, 'high')*1.4+cae(t, .40, .01)*filtra(rng.normal(size=t.size), 240)*5)
+def noche():   # farol, chillido de murciélago, y los de Cornelio
+    t = T(1.0); guarda('farol', sum(cae(t-d, .35)*(t >= d)*(np.sin(2*np.pi*hz(n)*(t-d))+.3*np.sin(2*np.pi*hz(n)*2.76*(t-d))) for d, n in ((0, 'E5'), (.07, 'B5'), (.14, 'E6'), (.21, 'G#6' if False else 'A6'))))
+    t = T(.35); f = 2600+1500*np.sin(2*np.pi*22*t)-2500*t; guarda('chilla', cae(t, .15, .01)*np.sign(np.sin(2*np.pi*np.cumsum(f)/SR))*.4+cae(t, .12)*filtra(rng.normal(size=t.size), [2500, 7000], 'band'))
+    t = T(.9); guarda('pisoton', cae(t, .16, .002)*np.sin(2*np.pi*(38*t+4.5*(1-np.exp(-t/.04))))*1.5+cae(t, .10)*filtra(rng.normal(size=t.size), 900)*1.6+cae(t, .35, .02)*filtra(rng.normal(size=t.size), [200, 1400], 'band')*.4)
+    t = T(1.2); f = 95+45*np.sin(np.pi*np.minimum(t/.9, 1)); s = 2*((np.cumsum(f)/SR) % 1)-1; en = np.minimum(t/.08, 1)*np.clip((1.2-t)/.4, 0, 1)
+    guarda('rugido', en*(filtra(s*(1+.6*np.sin(2*np.pi*27*t)), [150, 1500], 'band')+.35*filtra(rng.normal(size=t.size), [300, 1800], 'band')))
+    t = T(3.0); guarda('trueno', filtra(rng.normal(size=t.size), 170)*(cae(t, .5, .05)+.7*cae(np.clip(t-.5, 0, None), .7, .1)*(t > .5))*4+cae(t, .05)*filtra(rng.normal(size=t.size), [600, 3000], 'band')*.3)
 if sys.argv[1:] == ['viento']: viento(); sys.exit()
+if sys.argv[1:] == ['noche']: noche(); sys.exit()
 
 # ---------------------------------------------------------------- música: 32 compases a 126, en re mayor
 P = 60/126; N = int(round(128*P*SR)); mez = np.zeros((2, N))

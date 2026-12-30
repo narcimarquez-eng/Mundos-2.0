@@ -25,7 +25,7 @@ var alza_ := 0.62; var tope_cam := Vector2(-16.8, 109.4)
 @export var pistas: Array
 @export var rulos: Array
 @export var muros: PackedVector4Array
-var lado := 0.0; var inclino := 0.0     # en los loops el héroe pasa de detrás a delante
+var aleja := 0.0; var lado := 0.0; var inclino := 0.0     # en los loops el héroe pasa de detrás a delante
 @export var mat_hierba: ShaderMaterial
 @export var mata_ligera: Mesh       # las dos que usa la web, cerca y lejos
 @export var mata_fina: Mesh
@@ -67,7 +67,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint(): return
 	if ficha:
 		INICIO = ficha.inicio; REFERENCIA = ficha.inicio; LIMITES = Vector2(ficha.limites[0], ficha.limites[1]); tope_cam = Vector2(LIMITES.x + 3.8, LIMITES.y - 3.6); alza_ = 1.0
-		plat.lista = ficha.plataformas; plat.turbos = ficha.turbos; plat.rios = []; m.aguas = ficha.aguas; m.lianas = ficha.lianas; m.vientos = ficha.get("vientos", []); m.tirolinas = ficha.get("tirolinas", [])
+		plat.lista = ficha.plataformas; plat.turbos = ficha.turbos; plat.rios = []; m.aguas = ficha.aguas; m.lianas = ficha.lianas; m.vientos = ficha.get("vientos", []); m.tirolinas = ficha.get("tirolinas", []); m.columpios = ficha.get("columpios", []); plat.faroles = ficha.get("faroles", [])
 	demo = "--demo" in OS.get_cmdline_user_args()
 	if ficha: for q in ficha.perfil: perfil.append(Vector2(q[0], q[1]))
 	else: for i in roundi((LIMITES.y - LIMITES.x + 2.0) * 10.0) + 1: var q := en_carril(LIMITES.x - 1.0 + i * 0.1); perfil.append(Vector2(q.y, q.z))
@@ -107,6 +107,8 @@ func ajusta_web() -> void:
 			if o is StandardMaterial3D and o.emission_enabled and not hechos.has(o): hechos[o] = 1; o.emission_energy_multiplier *= 1.5; o.metallic *= 0.55
 	materiales_web()
 	camara.attributes = null; $Ambiente/Sol.light_energy = 0.66
+	if ficha and ficha.get("luz", "") == "noche": $Ambiente/Sol.light_energy = 0.42; en.ambient_light_energy = 0.52; en.adjustment_contrast = 1.02
+	if ficha and ficha.get("luz", "") == "tormenta": $Ambiente/Sol.light_energy = 0.24; en.ambient_light_energy = 0.40; en.adjustment_saturation = 0.98
 
 var nivel := 0; var reloj := -3.0; var lentos := 0; var holgados := 0; var techo := 0; var subio := -99.0
 func calidad() -> void:
@@ -176,7 +178,7 @@ func _process(dt: float) -> void:
 	if m.chapuza > 0.0:
 		if m.chapuza > 2.5: son.toca("chapuzon", 1.15); partida.suelta(partida.salpica, Vector3(p.x, v.y + m.moja, p.z)); sacude = 0.03
 		m.chapuza = 0.0
-	if m.colgado: m.colgado = false; son.toca("tirolina"); sacude = 0.03
+	if m.colgado: m.colgado = false; son.toca("tirolina" if m.tiro >= 0 else "nube"); sacude = 0.03
 	if m.brazada: m.brazada = false; son.toca("nube", 0.8); anim = ""; pon_anim("DoubleJump", 0.10, 0.8)
 	if m.despega: m.despega = false; son.toca("salto"); pon_anim("Jump", 0.05); aplasta = -0.10; levanta(p)
 	if m.golpe > 0.0:
@@ -189,6 +191,7 @@ func _process(dt: float) -> void:
 		pon_anim("Climb", 0.1); bases[heroe].speed_scale = absf(m.trepando) / 2.6
 	elif m.tiro >= 0:
 		pon_anim("Climb", 0.08); bases[heroe].speed_scale = 0.0; mira = 1.0; if fmod(t, 0.18) < dt: partida.suelta(partida.chispa, en_perfil(p.x) * Vector3(1, 0, 1) + Vector3(0, v.y + m.MANO, 0))
+	elif m.columpio >= 0: pon_anim("Climb", 0.08); bases[heroe].speed_scale = 0.0
 	elif m.viento >= 0: pon_anim("Fall", 0.2)
 	elif m.nada and not m.suelo:
 		if anim != "DoubleJump" or m.vy < 0.5: pon_anim("Fall", 0.25)
@@ -212,6 +215,7 @@ func _process(dt: float) -> void:
 	lado = lerpf(lado, meta, 1.0 - exp(-dt * 16.0)); p.z += lado
 	if m.liana >= 0: mira = m.lianas[m.liana][3]
 	if m.nada and not m.suelo and m.rulo < 0: inclino = lerp_angle(inclino, -clampf(m.vx / 3.3, -1, 1) * 1.0, 1.0 - exp(-dt * 6.0))
+	elif m.columpio >= 0: inclino = lerp_angle(inclino, m.angulo_col(m.columpio, m.reloj) * 1.1, 1.0 - exp(-dt * 12.0))
 	elif m.tiro >= 0: inclino = lerp_angle(inclino, 0.30, 1.0 - exp(-dt * 7.0))
 	elif m.viento >= 0 and not m.suelo: inclino = lerp_angle(inclino, -clampf(m.vx / 7.0, -1, 1) * 0.7 + sin(t * 3.0) * 0.08, 1.0 - exp(-dt * 7.0))
 	elif m.rulo >= 0: inclino = fposmod(m.angulo + PI, TAU) - PI
@@ -225,7 +229,7 @@ func _process(dt: float) -> void:
 	else: s.rotation = Vector3.ZERO
 	if m.liana >= 0 or m.moja > 0.2: s.visible = false
 	partida.pinta(dt)
-	var cer: Dictionary = partida.j.bichos[0]
+	var cer: Dictionary = partida.j.bichos[0] if partida.j.bichos else {"x": v.x, "vencido": 0.0}
 	for b in partida.j.bichos: if absf(b.x - v.x) < absf(cer.x - v.x): cer = b
 	mat_hierba.set_shader_parameter("pisada", p); mat_hierba.set_shader_parameter("pisada2", en_perfil(cer.x) if cer.vencido < 0.0 else Vector3(0, -99, 0))
 	var cerca := 0.6 * smoothstep(16.0, 2.0, absf(v.x - 7.5))
@@ -236,11 +240,14 @@ func _process(dt: float) -> void:
 	son.sopla(dt, maxf(aire, 0.7 if m.tiro >= 0 else 0.0)); son.oye(dt, cerca, partida.j.fin >= 0.0)
 	flota($Objetos/Corazones, 0.09, 1.3); flota($Objetos/PiezasAzules, 0.07, 1.4); flota($Objetos/Anillos, 0.05, 1.9); flota($Objetos/Gema, 0.08, 1.0)
 	if m.rulo >= 0: var c: Array = rulos[m.rulo]; seg.sigue(dt, lerpf(c[0], v.x, 0.3), lerpf(c[1], v.y, 0.35), en_perfil(c[0]).z, signf(m.vr) * 5.0, true, M.CORRER)
+	elif partida.j.jefe and partida.j.jefe.dentro(): var w: Vector2 = partida.j.jefe.ruedo; seg.sigue(dt, lerpf((w.x + w.y) * 0.5, v.x, 0.12), partida.j.jefe.suelo + clampf(v.y - partida.j.jefe.suelo - 3.0, 0.0, 3.0), en_perfil((w.x + w.y) * 0.5).z, 0.0, true, M.CORRER)
+	elif partida.j.jefe and partida.j.jefe.estado == "persigue": seg.sigue(dt, v.x - 2.6, v.y, p.z - lado, 0.0, m.suelo, M.CORRER)
 	else: seg.sigue(dt, v.x, v.y, p.z - lado, m.vx, m.suelo, M.CORRER)
+	if partida.j.jefe: aleja = lerpf(aleja, 3.6 if partida.j.jefe.dentro() else 1.2 if partida.j.jefe.estado == "persigue" else 0.0, 1.0 - exp(-dt * 1.8))
 	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * alza_ + minf(seg.y - o.y, 0.0)
 	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
 	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude
-	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz); camara.look_at(Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza, dz))
+	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz + aleja); camara.look_at(Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza + aleja * 0.16, dz))
 
 func flota(g: Node, amp: float, giro: float) -> void:
 	var i := 0

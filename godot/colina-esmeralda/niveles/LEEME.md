@@ -21,12 +21,17 @@ Un nivel es una ficha corta (`niveles/n13/ficha.json`): piezas de izquierda a de
 
 Del viento (1-4): `["viento", x, ancho, alto]` corriente que sube, `["tirolina", x, alto del poste, largo, alto al llegar]`, `["molino", x, alto del eje, radio]`, `["volador", "zumbon|nimbo", x, recorrido, alto]`, y `anillos_alto` (en columna), `gema_borde`, `corazon_borde` y `nube_borde`, medidos desde el principio de la pieza y no desde el fondo. `cortado` admite `"ayuda": "viento"`, `barranco` admite `sube`, y la ficha `"luz": "atardecer"`.
 
+De la noche (1-5): `["farol", x, grupo, segundos]` y `["luz_borde", x, alto, grupo]` (seta que solo existe con su farol encendido), `["columpio", x, alto del nudo, largo, grados, fase]`; `"ayuda": "luces"` y `"luz": "noche"`.
+Del jefe (1-6): `["persecucion", x, largo]`, `["ruedo", x, ancho]` y `"luz": "tormenta"`. La pelea está en `guiones/jefe.gd` y se prueba con `pruebas/jefe.gd`.
+
 ## Regla: cada nivel estrena algo
 | nivel | mecánica nueva | enemigo nuevo | ambiente |
 |---|---|---|---|
 | 1-2 | loops, setas, noria | Mariquín | mañana |
 | 1-3 | trepar, nadar, cueva | Orugín, Saltarín, Croak | mediodía |
 | 1-4 | corrientes de aire, tirolinas, molino | Zumbón, Nimbo | atardecer |
+| 1-5 | faroles y setas de luz, lianas que se balancean | Noctul, Champi | noche |
+| 1-6 | persecución y jefe en tres fases | Cornelio | tormenta que escampa |
 
 ## De dónde sale cada cosa
 Casas: del creador de pueblos (`js/pueblo-casas.js`), con `node herramientas/casas.cjs saca herramientas/casas_medievales.json modelos/casas`; `foto` hace un muestrario para elegir estilo y semilla. Puente: `glb/puente3.glb`. Enemigos: Enemigos juveniles. Losa de cueva, liana, repisa y cristales: `blender/cueva.py`.

@@ -9,6 +9,7 @@ const SIN_DANO := 1.8; const ESTRELLA := 30.0; const PIERDE := 20; const RENACE 
 const MUERE := 1.7; const REMOJO := 0.95
 const PUNTO2 := 59.2; const META := 109.6
 
+var jefe      # jefe.gd, solo en su nivel
 var m: M; var p1 := -INF; var p2 := PUNTO2; var xmeta := META   # p1: control que se toca al pasar (si no, son las cuatro piezas)
 var anillos := 0; var gemas := 0; var vidas := 3; var piezas := 0; var vencidos := 0
 var punto := -19.3; var activo := false; var activo2 := false
@@ -45,10 +46,11 @@ func paso() -> void:
 	if m.cabezazo >= 0: _cabezazo(m.cabezazo); m.cabezazo = -1
 	_agua()
 	if muerto > 0.0: return
+	if jefe: jefe.paso()
 	_bichos(dt); _sueltos(dt); _premio(dt)
 	if p1 > -INF and not activo and m.x >= p1 and m.y > m.terreno.call(p1) - 1.0: activo = true; punto = p1; di("punto"); di("aviso", 0, 0, "¡Punto de control!")
 	if m.x >= p2 and punto < p2: punto = p2; activo2 = true; di("punto2"); di("aviso", 0, 0, "¡Punto de control!")
-	if m.x >= xmeta: fin = 0.0; protegido = 0.0; aturdido = 0.0; sueltos.clear(); di("meta", m.x, m.y); return
+	if m.x >= xmeta and not (jefe and jefe.estado != "vencido"): fin = 0.0; protegido = 0.0; aturdido = 0.0; sueltos.clear(); di("meta", m.x, m.y); return
 	for i in cosas.size():
 		var c := cosas[i]
 		if not c.ida and _toca(c.x, c.y, 0.30): c.ida = true; _coge(c, i)
@@ -128,7 +130,10 @@ func _bichos(dt: float) -> void:
 			if e.vencido > RENACE and absf(e.x - m.x) > 9.0: e.vencido = -1.0; di("vuelve", e.x, 0, bichos.find(e))
 			continue
 		if e.get("rayo", false): _rayo(e, dt)
-		if e.get("vuela", false) and not e.get("rayo", false): e.h = sin(tiempo * 2.2 + e.x0) * 0.45
+		if e.has("pica"):   # Noctul: al tenerte cerca chilla y baja en picado
+			e.reloj2 = e.get("reloj2", 3.0) + dt; if e.reloj2 > 3.0 and absf(e.x - m.x) < 3.6 and m.y < e.y + 1.0: e.reloj2 = 0.0; e.dir = signf(m.x - e.x + 0.01); di("chilla", e.x, e.y)
+			e.h = -e.pica * sin(PI * clampf((e.reloj2 - 0.35) / 1.3, 0.0, 1.0)) + sin(tiempo * 3.0) * 0.12
+		elif e.get("vuela", false) and not e.get("rayo", false): e.h = sin(tiempo * 2.2 + e.x0) * 0.45
 		e.x += e.dir * (0.0 if e.get("reloj", 0.0) > 2.0 else 1.5 if e.get("vuela", false) else 0.85 if not e.get("salta", false) else 2.0 if e.h > 0.0 else 0.0) * dt
 		if e.x > e.x1: e.dir = -1.0
 		if e.x < e.x0: e.dir = 1.0
@@ -156,7 +161,8 @@ func _sueltos(dt: float) -> void:
 
 func _renace() -> void:
 	if vidas <= 0: vidas = 3; anillos = 0; di("aviso", 0, 0, "Sigues desde el " + ("punto de control" if activo or activo2 else "principio"))
-	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.liana = -1; m.tiro = -1; m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
+	sueltos.clear(); estrella = 0.0; m.rulo = -1; m.liana = -1; m.tiro = -1; m.columpio = -1; if jefe: jefe.reinicia()
+	m.angulo = 0.0; m.x = orilla if mojado else punto; m.y = m.terreno.call(m.x); m.vx = 0.0; m.vy = 0.0; m.suelo = true; m.saltando = false; m.memoria = 0.0; protegido = SIN_DANO
 	if mojado: mojado = false; di("renace", m.x, m.y); return
 	_repone_estrella()
 	if not premio.is_empty(): premio = {}; di("pierde_estrella")

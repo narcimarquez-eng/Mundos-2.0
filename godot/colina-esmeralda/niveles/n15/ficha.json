@@ -1,0 +1,22 @@
+{"nombre": "1-5 · Bosque de las Luciérnagas", "semilla": 15, "luz": "noche", "resumen": "Nivel jugable de un juego de plataformas 2.5D hecho en Godot: de noche, un gato héroe enciende faroles que hacen aparecer setas de luz, se balancea en lianas y cruza una cueva de cristales entre luciérnagas.", "piezas": [
+ {"pieza": "llano", "largo": 13, "pon": [["anillos", 5, 0.5, 3, 1.1], ["farol", 10.5, 0, 6]]},
+ {"pieza": "barranco", "largo": 14, "fondo": 8, "pon": [["luz_borde", 2.6, 0.2, 0], ["luz_borde", 5.7, 0.7, 0], ["luz_borde", 8.8, 0.7, 0], ["luz_borde", 11.7, 0.2, 0], ["anillos_arco", 2.6, 11.7, 6, 1.6]]},
+ {"pieza": "llano", "largo": 9, "pon": [["bicho", "champi", 5, 1.4]]},
+ {"pieza": "barranco", "largo": 12.5, "fondo": 9, "pon": [["columpio", 6.2, 6.0, 4.0, 48], ["gema_borde", 6.2, 0.2]]},
+ {"pieza": "llano", "largo": 8, "pon": [["control", 3.5], ["anillos", 5, 0.5, 2, 1.2]]},
+ {"pieza": "llano", "largo": 11, "pon": [["farol", 2, 1, 8], ["luz_borde", 5.4, 1.9, 1], ["luz_borde", 8.2, 3.8, 1], ["luz_borde", 5.4, 5.6, 1], ["corazon_borde", 5.4, 7.2]]},
+ {"pieza": "cortado", "sube": 5.4, "ayuda": "luces"},
+ {"pieza": "llano", "largo": 10, "pon": [["volador", "noctul", 6, 1.8, 3.2], ["anillos", 2, 0.5, 4, 1.8]]},
+ {"pieza": "barranco", "largo": 22, "fondo": 11, "pon": [["columpio", 6.2, 6.0, 4.2, 50], ["columpio", 15.4, 6.0, 4.2, 50, 1.6], ["anillos_arco", 7, 15, 6, 2.6]]},
+ {"pieza": "llano", "largo": 7, "pon": [["bicho", "champi", 3, 1.2], ["nube_borde", 4.4, 2.1], ["nube_borde", 1.9, 4.2], ["nube_borde", 4.6, 6.2]]},
+ {"abre": "cueva", "alto": 5.2, "techo": 2.2, "pon": [["anillos_arriba", 3, 7, 2.0], ["bicho_arriba", "champi", 12, 1.8], ["corazon_arriba", 24]]},
+ {"pieza": "llano", "largo": 7, "pon": [["farol", 4.5, 2, 9]]},
+ {"pieza": "agua", "largo": 14, "hondo": 3.4, "baja": 0.4, "pon": [["luz_borde", 2.6, 0.5, 2], ["luz_borde", 5.7, 1.0, 2], ["luz_borde", 8.8, 1.0, 2], ["luz_borde", 11.6, 0.5, 2], ["anillos_arco", 2.6, 11.6, 5, 1.2], ["gema", 7, 0.5]]},
+ {"pieza": "llano", "largo": 7, "pon": [["volador", "noctul", 3.5, 1.5, 3.0]]},
+ {"cierra": "cueva"},
+ {"pieza": "llano", "largo": 7, "pon": [["control", 3]]},
+ {"pieza": "cuesta", "largo": 18, "sube": -7, "resbala": true, "pon": [["anillos", 3, 0.5, 7, 2.0]]},
+ {"pieza": "llano", "largo": 15, "pon": [["turbo", 1.6], ["loop", 6.5, 2.7], ["farol", 13, 3, 10]]},
+ {"pieza": "barranco", "largo": 25, "fondo": 9, "pon": [["luz_borde", 2.6, 0.3, 3], ["luz_borde", 5.6, 1.0, 3], ["columpio", 11.4, 6.6, 4.2, 50], ["luz_borde", 17.4, 1.2, 3], ["luz_borde", 20.4, 1.4, 3], ["luz_borde", 22.8, 0.6, 3], ["gema_borde", 20.4, 4.6], ["volador", "noctul", 19, 1.5, 5.0]]},
+ {"pieza": "llano", "largo": 23, "pon": [["casa", "casa_lena", -7, -9.4, 0.2], ["casa", "casa_piedra", 3, -9.0, 0.1], ["casa", "casa_alta", 13, -9.4, -0.1], ["casa", "casa_ele", 23, -9.2, -0.2], ["anillos", 6, 0.5, 5, 1.1], ["meta", 15]]}
+]}

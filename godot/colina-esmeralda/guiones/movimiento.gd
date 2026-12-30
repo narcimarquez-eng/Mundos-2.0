@@ -59,6 +59,23 @@ func _sopla() -> void:
 	viento = -1
 	for i in vientos.size(): var v: Array = vientos[i]; if x > v[0] and x < v[1] and y > v[2] - 0.3 and y < v[3] + 0.4: viento = i
 
+const ASE := 1.5
+var columpios: Array = []     # lianas que se balancean: [x, y del nudo, largo, amplitud, fase]
+var columpio := -1; var reloj := 0.0
+func angulo_col(i: int, cuando: float) -> float: var c: Array = columpios[i]; return c[3] * sin(cuando * 2.95 / sqrt(c[2]) + c[4])
+func punta(i: int, cuando: float) -> Vector2: var c: Array = columpios[i]; var a := angulo_col(i, cuando); return Vector2(c[0] + sin(a) * c[2], c[1] - cos(a) * c[2])
+
+func _ase() -> bool:
+	if suelo or suelta > 0.0: return false
+	for i in columpios.size():
+		var p := punta(i, reloj)
+		if absf(p.x - x) < 0.55 and y + ASE > p.y - 0.5 and y + ASE < p.y + 1.3: columpio = i; saltando = false; coyote = 0.0; colgado = true; _balancea(PASO); return true
+	return false
+
+func _balancea(dt: float) -> void:
+	var p := punta(columpio, reloj); var a := punta(columpio, reloj - dt); x = p.x; y = p.y - ASE; vx = (p.x - a.x) / dt; vy = (p.y - a.y) / dt; memoria -= dt
+	if memoria > 0.0: vx *= 1.25; vy = maxf(vy * 0.5, 0.0) + IMPULSO * 0.88; saltando = true; despega = true; memoria = 0.0; columpio = -1; suelta = 0.5
+
 func _moja() -> void:
 	var antes_ := moja; moja = 0.0
 	for a in aguas: if x >= a[0] and x <= a[1] and y < a[2]: moja = a[2] - y
@@ -145,10 +162,12 @@ func _soporte() -> int:
 
 func paso(objetivo: float, mantiene: bool) -> void:
 	## objetivo: velocidad deseada con su signo. mantiene: el botón de salto sigue pulsado.
-	var dt := PASO
+	var dt := PASO; reloj += dt
 	if rulo >= 0: _gira(dt, objetivo); return
 	suelta = maxf(suelta - dt, 0.0); _moja()
 	if tiro >= 0: _desliza(dt); return
+	if columpio >= 0: _balancea(dt); return
+	if not columpios.is_empty() and _ase(): return
 	if not vientos.is_empty(): _sopla()
 	if not tirolinas.is_empty() and _cuelga(): return
 	if liana >= 0: _trepa(dt, objetivo); return

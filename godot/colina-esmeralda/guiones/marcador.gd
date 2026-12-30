@@ -2,7 +2,7 @@ extends Control
 ## Marcador: vidas, anillos, gemas, piezas azules y lo que queda de estrella. Solo se redibuja cuando algo cambia.
 const LETRA := preload("res://letra/baloo2-800.woff2")
 var titulo := "¡Colina superada!"; var tesoros := 3
-var j; var _antes := []; var salta := 0.0; var aviso := ""; var t_aviso := 0.0; var telon := 0.0
+var jefe; var j; var _antes := []; var salta := 0.0; var aviso := ""; var t_aviso := 0.0; var telon := 0.0
 
 func _ready() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 func di(t: String) -> void: aviso = t; t_aviso = 2.6
@@ -11,7 +11,7 @@ func bota() -> void: salta = 1.0
 func _process(dt: float) -> void:
 	salta = maxf(salta - dt * 5.0, 0.0); t_aviso = maxf(t_aviso - dt, 0.0)
 	var meta := 1.0 if j.muerto > 0.0 and j.muerto < 0.45 else 0.0; telon = move_toward(telon, meta, dt * 3.0)
-	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size, clampf(j.fin, 1.0, 1.8), j.fin > 2.5]
+	var a := [j.anillos, j.gemas, j.vidas, j.piezas, j.activo, ceili(j.estrella * 4), salta, ceilf(t_aviso * 30) if t_aviso < 0.4 or t_aviso > 2.4 else 9.0, telon, get_viewport_rect().size, clampf(j.fin, 1.0, 1.8), j.fin > 2.5, jefe.vida if jefe and jefe.dentro() else -1]
 	if a != _antes: _antes = a; queue_redraw()
 
 func _texto(p: Vector2, t: String, tam: float, col := Color.WHITE) -> void:
@@ -46,6 +46,10 @@ func _draw() -> void:
 		for i in 10: var a := i * PI / 5; var q := 1.0 if i % 2 == 0 else 0.5; p.append([sin(a) * q, -cos(a) * q])
 		if j.estrella > 5.0 or fmod(j.estrella, 0.5) > 0.22: _figura(c, p, 14 * e, Color(1.0, 0.82, 0.2))
 		draw_line(c + Vector2(24, 0) * e, c + Vector2(108, 0) * e, Color(0.05, 0.15, 0.14, 0.8), 12 * e); draw_line(c + Vector2(26, 0) * e, c + Vector2(26 + 80 * j.estrella / 30.0, 0) * e, Color(1.0, 0.82, 0.2), 7 * e)
+	if jefe and jefe.dentro():
+		var w := 34 * e; var x0 := s.x / 2 - w * 2.5; var yb := s.y - 34 * e; _centro(Vector2.ZERO, s.x, yb - 20 * e, "Cornelio", 24 * e, Color(1.0, 0.85, 0.5))
+		for i in 6:
+			var viva: bool = i < jefe.vida; var c := Vector2(x0 + i * w, yb); draw_circle(c, 12.5 * e, Color(0.05, 0.15, 0.14, 0.9), true, -1, true); draw_circle(c, 9 * e, Color(0.95, 0.22, 0.16) if viva else Color(0.25, 0.25, 0.28), true, -1, true)
 	if t_aviso > 0.0 and j.fin < 0.0:
 		var f := minf(1.0, t_aviso / 0.35); var tam := 34 * e; var an := LETRA.get_string_size(aviso, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tam)).x
 		if an > s.x * 0.92: tam *= s.x * 0.92 / an; an = s.x * 0.92

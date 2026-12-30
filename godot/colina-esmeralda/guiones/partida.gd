@@ -32,8 +32,8 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 	estrella = o.get_node("Premio"); estrella.visible = false
 	gastado = StandardMaterial3D.new(); gastado.albedo_color = Color(0.42, 0.30, 0.22); gastado.roughness = 0.9
 	chispa = c.emisor({"n": 14, "vida": 0.55, "vel": Vector2(1.2, 3.4), "tam": 0.17, "col": Color(1.0, 0.88, 0.45), "g": -3.0, "abre": 180.0})
-	var mm := BoxMesh.new(); mm.size = Vector3(0.3, 0.2, 0.2); var lm: Mesh = bloques[0].mesh
-	for i in lm.get_surface_count(): if lm.surface_get_material(i).albedo_texture: mm.material = lm.surface_get_material(i)   # el ladrillo, no el mortero
+	var mm := BoxMesh.new(); mm.size = Vector3(0.3, 0.2, 0.2); var lm: Mesh = bloques[0].mesh if bloques else null; if not lm: mm.material = StandardMaterial3D.new(); mm.material.albedo_color = Color(0.50, 0.36, 0.24)
+	if lm: for i in lm.get_surface_count(): if lm.surface_get_material(i).albedo_texture: mm.material = lm.surface_get_material(i)   # el ladrillo, no el mortero
 	trozos = c.emisor({"n": 12, "vida": 1.0, "vel": Vector2(2.5, 5.5), "tam": 1.0, "col": Color.WHITE, "g": -15.0, "abre": 70.0, "malla": mm})
 	caidos = MultiMeshInstance3D.new(); caidos.multimesh = MultiMesh.new(); caidos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; caidos.multimesh.mesh = anillo; caidos.multimesh.instance_count = 24; caidos.multimesh.visible_instance_count = 0
 	caidos.custom_aabb = AABB(Vector3(-40, -12, -10), Vector3(170, 30, 25)); add_child(caidos)
@@ -45,6 +45,7 @@ func prepara(colina: Node3D, capa: CanvasLayer) -> void:
 	pet = c.emisor({"n": 22, "vida": 1.1, "vel": Vector2(0.6, 2.4), "tam": 0.20, "col": Color(1.0, 0.62, 0.80), "g": -2.6, "abre": 180.0})
 	marcador = Marcador.new(); marcador.j = j; if c.ficha: marcador.titulo = "¡Nivel superado!"; marcador.tesoros = c.ficha.secretos
 	capa.add_child(marcador)
+	if c.ficha and c.ficha.get("jefe"): _prepara_jefe()
 
 func en(x: float, y: float) -> Vector3: var p: Vector3 = c.en_perfil(x); p.y = y; return p
 func suelta(e: CPUParticles3D, p: Vector3) -> void: e.position = p; e.restart()
@@ -81,16 +82,18 @@ func _plataformas(dt: float) -> void:
 		match s[0]:
 			"bota": c.son.toca("bota"); d["ap"] = 1.0; c.pon_anim("Jump", 0.03); c.aplasta = -0.16; suelta(chispa, en(d.x, d.y + 0.1))
 			"turbo": c.son.toca("turbo"); giro_t[d.i] = 1.0; c.levanta(en(d.x, c.alto_camino(d.x))); suelta(chispa, en(d.x, c.alto_camino(d.x) + 0.4)); c.sacude = 0.05
+			"farol": c.son.toca("farol"); suelta(chispa, en(d.x + 0.6, d.y + 1.8)); c.sacude = 0.02
 			"tiembla", "deshace", "florece": c.son.toca("nube"); suelta(pet, en(d.x, d.y - 0.2))
 			"brota": c.son.toca("brota"); semilla.visible = false; c.sacude = 0.12; suelta(chispa, semilla.position); marcador.di("¡Un tallo gigante!")
 	q.sucesos.clear()
 	for i in turbos.size(): giro_t[i] = maxf(giro_t[i] - dt * 0.9, 0.0); turbos[i].rotate_object_local(Vector3.UP, -dt * (2.6 + giro_t[i] * 26.0)); turbos[i].scale = Vector3.ONE * (1.0 + giro_t[i] * 0.25)
-	_mueve_molinos(dt)
+	_mueve_molinos(dt); _noche(dt); _jefe(dt)
 	if rueda: rueda.rotation.z = -q.t * q.VUELTA
 	for i in pl.size():
 		var p: Dictionary = q.todas[i]; var n := pl[i]; var z: float = c.en_perfil(p.x0 if p.tipo != "cesta" else q.NORIA.x).z
 		match p.tipo:
 			"seta": var a: float = p.get("ap", 0.0); p["ap"] = maxf(a - dt * 1.7, 0.0); var o := sin(a * 22.0) * a * a * 0.30; n.scale = Vector3(1 - o * 0.6, 1 + o, 1 - o * 0.6) * 1.32
+			"luz": pass
 			"cesta", "islote", "nenufar", "repisa", "aspa": n.position = Vector3(p.x, p.y, z)
 			"nube":
 				var k := 1.0 if p.ida <= 0.0 else maxf(0.0, 1.0 - (q.VUELVE - p.ida) * 5.0); if p.ida > 0.0 and p.ida < 0.3: k = 1.0 - p.ida / 0.3
@@ -131,6 +134,13 @@ func _suceso(que: String, x: float, y: float, d) -> void:
 		"agua": c.son.toca("chapuzon"); suelta(salpica, en(x, y)); c.sacude = 0.08
 		"carga": if absf(x - c.m.x) < 14.0: c.son.toca("carga"); suelta(chispa, en(x, y + 0.3))
 		"rayo": destella(x, y)
+		"chilla": if absf(x - c.m.x) < 14.0: c.son.toca("chilla")
+		"jefe": _jefe_estado(d)
+		"jefe_golpe": c.son.toca("pisoton"); c.sacude = 0.20; suelta(trozos, en(x, y + 0.3)); c.levanta(en(x - 1.0, y + 0.1)); c.levanta(en(x + 1.0, y + 0.1))
+		"jefe_duro": c.son.toca("golpe"); suelta(chispa, en(x, y))
+		"jefe_dano": c.son.toca("pisa"); c.son.toca("rugido", 1.5); suelta(chispa, en(x, y)); c.sacude = 0.12
+		"jefe_rayo": destella(x, y + 7.0)
+		"jefe_fuera": marcador.di("¡Cornelio vencido!"); c.son.toca("gema", 0.8); escampa = 0.0; suelta(pet, en(x, y + 1.0))
 		"ahogo": c.son.toca("muere")
 		"punto2": c.son.toca("punto"); suelta(chispa, tela2.position + Vector3(0.5, 2.6, 0.2))
 		"meta": suelta(chispa, en(x, y + 1.0)); suelta(pet, en(j.xmeta, y + 4.0))
@@ -159,3 +169,96 @@ func _mueve_molinos(dt: float) -> void:
 	if polea: polea.visible = c.m.tiro >= 0; if polea.visible: polea.position = en(c.m.x, c.m.y + c.m.MANO)
 	if apaga_rayo > 0.0:
 		apaga_rayo -= dt; luz_rayo.scale.x = (1.0 if fmod(apaga_rayo, 0.1) > 0.04 else -0.7) * minf(apaga_rayo * 8.0, 1.0) + 0.001; if apaga_rayo <= 0.0: luz_rayo.visible = false
+
+# --- bosque de noche
+var luces := []; var llamas := []; var cuerdas: Array[Node3D] = []; var lampara: OmniLight3D; var listo := false
+func _noche(dt: float) -> void:
+	if not listo:
+		listo = true
+		for i in c.plat.todas.size(): if c.plat.todas[i].tipo == "luz":
+			var ma: ShaderMaterial = pl[i].mesh.surface_get_material(0).duplicate(); pl[i].set_surface_override_material(0, ma); luces.append([pl[i], ma, c.plat.todas[i], 0.0])
+		for i in c.plat.faroles.size():
+			var n: MeshInstance3D = c.get_node("Pistas/Llama%d" % i); var ma: StandardMaterial3D = n.mesh.surface_get_material(0).duplicate(); n.set_surface_override_material(0, ma); llamas.append([ma, c.get_node("Pistas/HaloFarol%d" % i), c.plat.faroles[i][2]])
+		for i in c.m.columpios.size(): cuerdas.append(c.get_node("Pistas/Cuerda%d" % i))
+		if c.ficha and c.ficha.get("luz", "") == "noche": lampara = OmniLight3D.new(); lampara.light_color = Color(1.0, 0.80, 0.48); lampara.omni_range = 6.5; lampara.light_energy = 1.1; lampara.omni_attenuation = 1.2; add_child(lampara)
+	if lampara: lampara.position = c.heroe.position + Vector3(0.2, 1.9, 1.3)
+	for q in luces:
+		var queda: float = c.plat.enc[q[2].g]; var meta := 1.0 if queda > 1.4 or (queda > 0.0 and fmod(queda, 0.28) > 0.12) else 0.15 if queda > 0.0 else 0.0
+		q[3] = move_toward(q[3], meta, dt * 7.0); q[1].set_shader_parameter("viva", q[3]); q[0].scale = Vector3.ONE * (0.86 + 0.14 * q[3])
+	for q in llamas: var e: float = c.plat.enc[q[2]]; q[0].emission_energy_multiplier = 2.4 if e > 0.0 else 0.35; q[1].visible = e > 0.0
+	for i in cuerdas.size(): cuerdas[i].rotation.z = c.m.angulo_col(i, c.m.reloj)
+
+# --- Cornelio
+const Jefe := preload("res://guiones/jefe.gd")
+var jf; var cor: Node3D; var cor_ap: AnimationPlayer; var cor_giro := 0.0; var muros := []; var k_muros := 0; var sube := 0.0; var no: Array[Node3D] = []; var marcas: Array[Node3D] = []; var escampa := -1.0; var lluvia: MultiMeshInstance3D; var sol0 := 0.0; var amb0 := 0.0; var centella := 3.0; var estrellas: Array[MeshInstance3D] = []; var rayo_luz := 0.0
+func _prepara_jefe() -> void:
+	var d: Dictionary = c.ficha.jefe; jf = Jefe.new(); jf.m = c.m; jf.j = j; j.jefe = jf; jf.inicio = d.inicio; jf.fin = d.fin; jf.ruedo = Vector2(d.ruedo[0], d.ruedo[1]); jf.suelo = d.suelo; marcador.jefe = jf
+	jf.alturas = func(x: float) -> float:
+		var h := -1e6
+		for k in 5: h = maxf(h, c.alto_camino(x - 2.0 + k))
+		return h
+	cor = c.get_node("Personajes/Cornelio"); cor_ap = cor.find_children("*", "AnimationPlayer", true, false)[0]; for a in ["Idle", "Walk"]: cor_ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	cor.visible = false; muros = [c.get_node("Pistas/Zarza0"), c.get_node("Pistas/Zarza1")]; k_muros = c.m.solidos.size(); c.m.solidos.append(c.plat.LEJOS); c.m.solidos.append(c.plat.LEJOS)
+	for i in 4: no.append(c.get_node("Pistas/Onda%d" % i))
+	for i in 3: marcas.append(c.get_node("Pistas/Marca%d" % i))
+	lluvia = c.get_node("Pistas/Lluvia"); sol0 = c.get_node("Ambiente/Sol").light_energy; amb0 = c.get_node("Ambiente/Entorno").environment.ambient_light_energy
+
+func _jefe_estado(e: String) -> void:
+	match e:
+		"persigue": c.son.toca("rugido"); marcador.di("¡Cornelio! ¡Corre!"); c.son.apura(true)
+		"ido": marcador.di("¡Uf! ¿Adónde ha ido?"); c.son.apura(false)
+		"llega": c.son.apura(true)
+		"ruge": c.son.toca("rugido"); marcador.di(["", "Písalo cuando se maree", "¡Ahora vuela! Salta las ondas", "¡Está furioso! Ojo con los rayos"][jf.fase()]); c.sacude = 0.15
+		"avisa": c.son.toca("carga", 0.7)
+		"embiste": c.son.toca("turbo", 0.7)
+		"apunta": c.son.toca("chilla", 0.6)
+		"oculto": c.son.apura(false)
+		"vencido": c.son.apura(false)
+
+func _jefe(dt: float) -> void:
+	if not jf: return
+	var e: String = jf.estado; cor.visible = e != "oculto" and not (e == "vencido" and jf.t > 2.6) and (jf.intocable <= 0.0 or fmod(t, 0.14) > 0.05)
+	if e == "persigue" and jf.t < 0.3: cor.visible = true
+	if cor.visible:
+		var p := en(jf.x, jf.y); var meta: float = jf.dir * 1.25 if e in ["persigue", "embiste", "ido"] else jf.dir * 0.75; var an := "Idle"; var ve := 1.0; var in_ := 0.0; var es := Vector3.ONE
+		match e:
+			"persigue": an = "Walk"; ve = 2.6; in_ = -0.22; if fmod(t, 0.16) < dt: c.levanta(p); if fmod(t, 0.42) < dt: c.sacude = maxf(c.sacude, 0.035)
+			"embiste": an = "Walk"; ve = 3.4; in_ = -0.45 * jf.dir; if fmod(t, 0.08) < dt: c.levanta(p)
+			"avisa": an = "Attack"; p.x += sin(t * 50.0) * 0.04; in_ = 0.18 * jf.dir
+			"ruge", "llega": an = "SpecialSkill"
+			"sube", "acecha", "ido": an = "SpecialSkill"; p.y += sin(t * 9.0) * 0.12; in_ = sin(t * 5.0) * 0.08
+			"apunta": in_ = 0.0; es = Vector3(0.9, 1.12, 0.9); p.y += jf.t * 0.6
+			"cae": es = Vector3(0.86, 1.18, 0.86); cor_giro += dt * 14.0
+			"mareado": an = "Hit"; ve = 0.5; in_ = sin(t * 6.0) * 0.16; meta = sin(t * 3.0) * 0.8
+			"clavado": an = "Idle"; ve = 2.5; es = Vector3(1.1, 0.80, 1.1); in_ = sin(t * 22.0) * 0.06; p.y -= 0.12
+			"herido": an = "Hit"; es = Vector3(1.0, lerpf(0.55, 1.0, minf(jf.t * 2.0, 1.0)), 1.0)
+			"vencido": an = "Death"; es = Vector3.ONE * (1.0 - smoothstep(2.0, 2.5, jf.t))
+		if cor_ap.current_animation != an and not (an == "Death" and jf.t > 0.3): cor_ap.play(an, 0.12)
+		cor_ap.speed_scale = ve; cor_giro = lerp_angle(cor_giro, meta, 1.0 - exp(-dt * 10.0)) if e != "cae" else cor_giro
+		cor.position = p; cor.basis = Basis(Vector3.BACK, in_) * Basis(Vector3.UP, cor_giro) * Basis.from_scale(es.maxf(0.001) * 1.22)
+		var so: Node3D = c.get_node("Personajes/SombraCornelio"); so.visible = e != "persigue"; so.position = en(jf.x, (jf.suelo if jf.dentro() else c.alto_camino(jf.x)) + 0.05); so.scale = Vector3.ONE * (1.9 if e in ["acecha", "apunta", "cae"] else 1.3)
+	else: c.get_node("Personajes/SombraCornelio").visible = false
+	if estrellas.is_empty():
+		for i in 3: var s := MeshInstance3D.new(); s.mesh = estrella.mesh; s.scale = Vector3.ONE * 0.38; add_child(s); estrellas.append(s)
+	for i in 3:   # estrellitas: ahora se le puede pisar
+		estrellas[i].visible = jf.debil(); var a := t * 4.0 + i * TAU / 3.0; estrellas[i].position = en(jf.x, jf.y + (2.95 if e == "mareado" else 2.35)) + Vector3(cos(a) * 0.95, sin(a * 2.0) * 0.08, sin(a) * 0.6); estrellas[i].rotation.y = a
+	# muros: el de salida está hasta vencerlo; el de entrada se cierra al empezar
+	sube = move_toward(sube, 1.0 if jf.dentro() else 0.0, dt * 3.0); var ab: float = clampf(jf.t - 0.5, 0.0, 1.0) if e == "vencido" else 0.0
+	for i in 2:
+		var x: float = jf.ruedo.x - 0.5 if i == 0 else jf.ruedo.y + 0.5; var al: float = sube if i == 0 else 1.0 - ab; muros[i].position = en(x, jf.suelo - 7.2 * (1.0 - al)); muros[i].visible = al > 0.01
+		c.m.solidos[k_muros + i] = Vector4(x - 0.5, x + 0.5, jf.suelo - 1.0, jf.suelo + 40.0) if (jf.dentro() if i == 0 else e != "vencido") else c.plat.LEJOS
+	for i in no.size():
+		no[i].visible = i < jf.ondas.size()
+		if no[i].visible: var o: Dictionary = jf.ondas[i]; no[i].position = en(o.x, jf.suelo + absf(sin(t * 25.0)) * 0.08); no[i].scale = Vector3(-o.dir, 1.0, 1.0); if fmod(t, 0.1) < dt: c.levanta(no[i].position)
+	for i in marcas.size():
+		marcas[i].visible = i < jf.rayos.size() and jf.rayos[i].t < 1.0
+		if marcas[i].visible: marcas[i].position = en(jf.rayos[i].x, jf.suelo + 0.4); marcas[i].scale = Vector3.ONE * (0.6 + jf.rayos[i].t * 0.9)
+	# la tormenta: relámpagos hasta ganar; después escampa
+	var sol: DirectionalLight3D = c.get_node("Ambiente/Sol"); var env: Environment = c.get_node("Ambiente/Entorno").environment; lluvia.position = c.camara.position + Vector3(0, -1.0, -11.0)
+	centella -= dt; rayo_luz = maxf(rayo_luz - dt * 3.5, 0.0)
+	if centella < 0.0 and escampa < 0.0: centella = randf_range(4.0, 9.0); rayo_luz = 1.0; c.son.toca("trueno", randf_range(0.8, 1.1))
+	if escampa >= 0.0:
+		var a := escampa; escampa = minf(escampa + dt / 2.6, 1.0); var q := smoothstep(0.0, 1.0, escampa); (lluvia.multimesh.mesh.material as ShaderMaterial).set_shader_parameter("fuerza", 1.0 - q); lluvia.visible = q < 0.99
+		if int(a * 9.0) != int(escampa * 9.0) or escampa == 1.0 and a < 1.0: (env.sky.sky_material as ShaderMaterial).set_shader_parameter("tormenta", 1.0 - q)
+		sol.light_color = Color(0.72, 0.80, 1.0).lerp(Color(1.0, 0.91, 0.76), q); sol.light_energy = lerpf(sol0, 0.62, q); env.adjustment_saturation = lerpf(0.98, 1.16, q); env.ambient_light_energy = lerpf(amb0, 0.54, q); env.fog_light_color = Color(0.26, 0.32, 0.43).lerp(Color(0.60, 0.77, 0.94), q)
+	else: sol.light_energy = sol0 + rayo_luz * rayo_luz * 1.1

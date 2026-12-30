@@ -6,7 +6,7 @@ import numpy as np
 ALCANCE = 2.2   # lo que se salta de sobra sin ayuda
 def ss(a, b, x): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 def compila(f):
-    x = y = 0.; N = dict(nombre=f['nombre'], semilla=f['semilla'], inicio=3., tramos=[], muros=[], lianas=[], aguas=[], rios=[], cuevas=[], vientos=[], tirolinas=[], molinos=[], luz=f.get('luz', ''), laderas=[], plataformas=[], turbos=[], rulos=[], puentes=[], casas=[], bichos=[],
+    x = y = 0.; N = dict(nombre=f['nombre'], semilla=f['semilla'], inicio=3., tramos=[], muros=[], lianas=[], aguas=[], rios=[], cuevas=[], vientos=[], tirolinas=[], molinos=[], luz=f.get('luz', ''), columpios=[], faroles=[], jefe=None, laderas=[], plataformas=[], turbos=[], rulos=[], puentes=[], casas=[], bichos=[],
         anillos=[], gemas=[], corazones=[], bloques=[], control1=None, control2=None, meta=None, avisos=[]); pend = []; cueva = None; control = []
     for p in f['piezas']:
         if 'abre' in p: cueva = dict(p, x0=x, ys=[y]); continue
@@ -23,7 +23,7 @@ def compila(f):
             elif a == 'repisas':
                 for k in range(1, math.ceil(abs(s)/ALCANCE)): N['plataformas'].append(['repisa', x-lado*(1.9 if k % 2 else .75), ba+k*abs(s)/math.ceil(abs(s)/ALCANCE), .8, 0, True])
             elif a == 'viento': N['vientos'].append([x-2.7, x-.35, y, y+s+1.0])
-            elif a == 'molino': pass
+            elif a in ('molino', 'luces'): pass
             elif a == 'seta': N['plataformas'].append(['seta', x-lado*1.9, ba+.98, .62, 0, True])
             elif abs(s) > ALCANCE and s > 0: N['avisos'].append('cortado de %.1f m sin ayuda en x=%.1f' % (s, x))
             N['muros'].append([x if s > 0 else x-1.2, x+1.2 if s > 0 else x, -60, al-.01]); y += s
@@ -63,6 +63,11 @@ def compila(f):
             N['anillos'] += [[X+q[3]*a, y_(a)-1.25] for a in np.linspace(.16, .84, 9)]
             m_ = min(y_(a)-1.74-H(X+q[3]*a) for a in np.linspace(.12, .97, 60))
             if m_ < .1: N['avisos'].append('la tirolina de x=%.1f roza el suelo (%.2f)' % (X, m_))
+        elif t == 'farol': N['faroles'].append([X, H(X), q[2], q[3]])
+        elif t == 'luz_borde': N['plataformas'].append(['luz', X, bor+q[2], .85, 0, True, q[3]])
+        elif t == 'columpio': N['columpios'].append([X, bor+q[2], q[3], math.radians(q[4]), q[5] if len(q) > 5 else 0.])   # x, alto del nudo, largo, grados, fase
+        elif t == 'persecucion': N['jefe'] = dict(N['jefe'] or {}, inicio=X, fin=X+q[2])
+        elif t == 'ruedo': N['jefe'] = dict(N['jefe'] or {}, ruedo=[X, X+q[2]], suelo=H(X+q[2]/2))
         elif t == 'molino':   # x, altura del eje, radio: cuatro cestos que giran
             y_ = H(X)+q[2]; k = len(N['molinos']); N['molinos'].append([X, y_, q[3], H(X)]); N['plataformas'] += [['aspa', X, y_, .78, 0, True, q[3], i*math.pi/2, k] for i in range(4)]
         elif t == 'seta': N['plataformas'].append(['seta', X, s(X)+.98, .62, 0, True])
