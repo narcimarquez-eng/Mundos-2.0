@@ -62,7 +62,7 @@ export const COLECCIONES = [
     ].map(m => Object.assign(m, { ruta: `glb/umbral/${m.archivo}.glb`, mini: `glb/umbral/mini/${m.archivo}.webp` }))
   },
   {
-    id: 'cruce_pueblos', nombre: 'El cruce de caminos: Altaguarda y Cantalba', icono: '🐦', carpeta: 'glb/cruce/',
+    id: 'cruce_pueblos', nombre: 'El cruce de caminos: Altaguarda, Cantalba y Claraluz', icono: '🐦', carpeta: 'glb/cruce/',
     modelos: [
       { id: 'cruce_barrera', archivo: 'barrera', nombre: 'Puesto de guardia con barrera', alto: 7.07, hunde: 0.02, radio: 5.6, tags: ['guard', 'gate', 'barrier', 'checkpoint', 'stone'] },
       { id: 'cruce_cuartel', archivo: 'cuartel', nombre: 'Cuartel en ruinas', alto: 4.74, hunde: 0.22, radio: 9.7, tags: ['barracks', 'ruins', 'fort', 'stone'] },
@@ -80,7 +80,16 @@ export const COLECCIONES = [
       { id: 'cruce_horca', archivo: 'horca', nombre: 'Jaula colgada de un poste', alto: 5.25, hunde: 0.41, radio: 1.9, tags: ['birdcage', 'cage', 'hanging', 'bird'] },
       { id: 'cruce_polluelo', archivo: 'polluelo', nombre: 'Polluelo', alto: 0.51, hunde: 0.00, radio: 0.2, tags: ['chick', 'bird', 'animal'] },
       { id: 'cruce_urraca', archivo: 'urraca', nombre: 'Urraca con collar', alto: 0.67, hunde: 0.00, radio: 0.7, tags: ['magpie', 'bird', 'animal'] },
-      { id: 'cruce_tocon', archivo: 'tocon', nombre: 'Tocón con raíces', alto: 0.85, hunde: 0.20, radio: 1.1, tags: ['stump', 'tree', 'wood'] }
+      { id: 'cruce_tocon', archivo: 'tocon', nombre: 'Tocón con raíces', alto: 0.85, hunde: 0.20, radio: 1.1, tags: ['stump', 'tree', 'wood'] },
+      { id: 'cruce_tina', archivo: 'tina', nombre: 'Tina de teñir', alto: 1.58, hunde: 0.00, radio: 0.9, tags: ['dye', 'vat', 'barrel', 'wood', 'craft'] },
+      { id: 'cruce_cobertizo', archivo: 'cobertizo', nombre: 'Tintorería abierta', alto: 4.16, hunde: 0.30, radio: 4.7, tags: ['shed', 'dyer', 'workshop', 'wool', 'shelter'] },
+      { id: 'cruce_pano', archivo: 'pano', nombre: 'Tela tendida', alto: 1.75, hunde: 1.70, radio: 0.8, tags: ['cloth', 'laundry', 'fabric', 'hanging'] },
+      { id: 'cruce_hoja_gigante', archivo: 'hoja_gigante', nombre: 'Nenúfar gigante', alto: 1.83, hunde: 1.60, radio: 1.3, tags: ['lily', 'pad', 'water', 'platform', 'plant'] },
+      { id: 'cruce_boya', archivo: 'boya', nombre: 'Farol del agua', alto: 2.00, hunde: 0.11, radio: 0.9, tags: ['buoy', 'lantern', 'raft', 'water', 'light'] },
+      { id: 'cruce_fanal', archivo: 'fanal', nombre: 'Fanal viejo', alto: 5.94, hunde: 0.16, radio: 2.9, tags: ['lighthouse', 'tower', 'beacon', 'stone', 'ruins'] },
+      { id: 'cruce_frasco', archivo: 'frasco', nombre: 'Frasco con luz', alto: 0.34, hunde: 0.00, radio: 0.1, tags: ['jar', 'bottle', 'glass', 'light'] },
+      { id: 'cruce_cana_vidrio', archivo: 'cana_vidrio', nombre: 'Banco del vidriero', alto: 1.19, hunde: 0.01, radio: 1.3, tags: ['glassblower', 'bench', 'table', 'craft'] },
+      { id: 'cruce_remos', archivo: 'remos', nombre: 'Dos remos', alto: 0.51, hunde: 0.00, radio: 2.7, tags: ['oars', 'boat', 'rowing'] }
     ].map(m => Object.assign(m, { ruta: `glb/cruce/${m.archivo}.glb`, mini: `glb/cruce/mini/${m.archivo}.webp` }))
   }
 ];

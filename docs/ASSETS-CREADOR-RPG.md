@@ -211,10 +211,10 @@ De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
 | `aro_sello.glb` | Un doceavo de un aro de 21 m de radio | 1.500 |
 | `coloso.glb` | El Guardián Colosal, 9,6 m, con esqueleto y doce animaciones: `Idle`, `Walk`, `Duerme`, `Despierta`, `Attack`, `SpecialSkill`, `Llama`, `Guarda`, `Rodilla`, `Hit`, `Death` y `Rendido` | 16.988 |
 
-## Piezas de Altaguarda y Cantalba (glb/cruce)
+## Piezas de Altaguarda, Cantalba y Claraluz (glb/cruce)
 
-Diecisiete piezas de *El cruce de caminos*, con sus texturas dentro y en metros. Salen en la lista del editor y como `asset` (`cruce_corro`, `cruce_urraca`…).
-Se generan con `altaguarda.py` y `cantalba.py`, en `tools/blender/lago/`.
+Veintiséis piezas de *El cruce de caminos*, con sus texturas dentro y en metros. Salen en la lista del editor y como `asset` (`cruce_corro`, `cruce_urraca`…).
+Se generan con `altaguarda.py`, `cantalba.py` y `claraluz.py`, en `tools/blender/lago/`.
 
 | Archivo | Qué es | Triángulos |
 |---|---|---|
@@ -235,6 +235,15 @@ Se generan con `altaguarda.py` y `cantalba.py`, en `tools/blender/lago/`.
 | `polluelo.glb` | Polluelo. Medio metro, de juego: no a escala real | 1.502 |
 | `urraca.glb` | Urraca con collar. 0,66 m, cola larga | 2.600 |
 | `tocon.glb` | Tocón con raíces. Dos metros con las raíces | 1.200 |
+| `tina.glb` | Tina de teñir. Barril ancho con aros de hierro, palo de remover y tinte azul; 1,7 m | 2.400 |
+| `cobertizo.glb` | Tintorería abierta. Cobertizo de 8 por 4,6 m con tejado de pizarra, madejas colgadas y un estante de tarros | 11.000 |
+| `pano.glb` | Tela tendida. Con pliegues; cuelga de una cuerda. 1,5 por 1,7 m | 999 |
+| `hoja_gigante.glb` | Nenúfar gigante. Hoja de 2,6 m con el borde levantado, para saltar encima. El tallo baja 1,6 m | 1.066 |
+| `boya.glb` | Farol del agua. Balsa redonda de troncos con un farol encendido | 2.040 |
+| `fanal.glb` | Fanal viejo. Torre baja de piedra, algo rota, con su farol arriba; 5,8 m | 5.200 |
+| `frasco.glb` | Frasco con luz. De vidrio, con corcho y cordel; 0,34 m | 536 |
+| `cana_vidrio.glb` | Banco del vidriero. Mesa de piedra con la caña de soplar vidrio | 1.144 |
+| `remos.glb` | Dos remos. A la medida de la barca del lago | 976 |
 
 ## Casas GLB del pueblo (glb/pueblo)
 
