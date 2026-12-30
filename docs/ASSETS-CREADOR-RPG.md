@@ -209,6 +209,12 @@ De La Cumbre (se generan con `cumbre.py` y `coloso.py`, en la misma carpeta):
 
 | Archivo | Qué es | Triángulos |
 |---|---|---|
+| `ventana_umbral.glb` | Ventana mágica de arco apuntado. 4,7 m; el cristal es una pieza aparte, para ponerle una imagen | 2.921 |
+| `abrigo.glb` | Losa para resguardarse. 3 m de ancho, con dos puntales por detrás | 1.500 |
+| `nudo.glb` | Piedra con ojal. Disco de 2,3 m con runas y un aro de bronce; se pisa en Y = 0 | 868 |
+| `caracola.glb` | Caracola. Tumbada, de 86 cm, con las vueltas marcadas y la boca rosada | 2.600 |
+| `nidito.glb` | Nido con tres huevos. De un palmo, tejido de ramitas | 2.300 |
+| `pincel.glb` | Pincel cargado de pintura. 70 cm, de pie; mango de madera y virola de bronce | 800 |
 | `relicario.glb` | Estante de piedra con arcos y cosas guardadas. 3,5 m de ancho y 5 de alto | 3.800 |
 | `monton.glb` | Montón de trastos: ruedas, tarros, cascos. Unos 4 m | 5.200 |
 | `puente.glb` | Puente de piedra de 6 por 12 m; el piso, en Y = 0 | 3.000 |
