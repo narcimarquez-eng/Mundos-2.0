@@ -1,0 +1,21 @@
+{"nombre": "1-6 · La Tormenta de Cornelio", "semilla": 16, "luz": "tormenta", "resumen": "Nivel jugable de un juego de plataformas 2.5D hecho en Godot: bajo la tormenta, un gato héroe huye de Cornelio, el escarabajo rinoceronte, y se enfrenta a él en un ruedo de zarzas en tres fases.", "piezas": [
+ {"pieza": "llano", "largo": 18, "pon": [["anillos", 5, 0.5, 6, 1.1], ["persecucion", 14, 128]]},
+ {"pieza": "cuesta", "largo": 14, "sube": -4, "resbala": true, "pon": [["anillos", 2, 0.5, 5, 2.2]]},
+ {"pieza": "llano", "largo": 14, "pon": [["turbo", 1.6], ["loop", 7, 2.7]]},
+ {"pieza": "llano", "largo": 9, "pon": [["anillos", 1, 0.5, 5, 1.3]]},
+ {"pieza": "agua", "largo": 4, "hondo": 0.6},
+ {"pieza": "llano", "largo": 8, "pon": [["anillos", 2, 2.2, 4, 1.2]]},
+ {"pieza": "cortado", "sube": 1.8},
+ {"pieza": "llano", "largo": 9, "pon": [["control", 1.5], ["gema", 5, 3.4]]},
+ {"pieza": "cuesta", "largo": 12, "sube": 4, "pon": [["anillos", 2, 0.5, 5, 2.0]]},
+ {"pieza": "llano", "largo": 6},
+ {"pieza": "cortado", "sube": -2.6},
+ {"pieza": "llano", "largo": 9, "pon": [["turbo", 4], ["gema", 7, 3.2]]},
+ {"pieza": "cuesta", "largo": 16, "sube": -6, "resbala": true, "pon": [["anillos", 2, 0.5, 6, 2.2]]},
+ {"pieza": "llano", "largo": 14, "pon": [["turbo", 1.5], ["loop", 7.5, 2.9]]},
+ {"pieza": "llano", "largo": 11, "pon": [["anillos", 2, 0.5, 6, 1.3]]},
+ {"pieza": "barranco", "largo": 13.4, "fondo": 8, "puente": true, "hueco": 0},
+ {"pieza": "llano", "largo": 9, "pon": [["corazon", 6, 3.2], ["control", 4]]},
+ {"pieza": "llano", "largo": 21, "pon": [["ruedo", 2, 17]]},
+ {"pieza": "llano", "largo": 22, "pon": [["gema", 4, 3.0], ["anillos", 2, 0.5, 8, 1.1], ["casa", "casa_entramado", 5, -9.4, 0.1], ["casa", "casa_alta", 15.5, -9.2, -0.1], ["meta", 13]]}
+]}

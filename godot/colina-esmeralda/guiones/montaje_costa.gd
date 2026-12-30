@@ -17,7 +17,16 @@ func mundo() -> void:
 	var mb: StandardMaterial3D = materiales["cMadera"].duplicate(); mb.uv1_scale = mb.uv1_scale * 0.36; mb.albedo_color = Color(1.75, 1.36, 0.98); materiales["cBarco"] = mb
 	var ba := mallas("barco"); for n in ba: if not n.ends_with("#t"): viste(ba[n], {"cMadera": "cBarco"})
 	for b in N.barcos: var p := suelo(b[0], 0.0); p.z = raiz.en_carril((b[0] + b[1]) * 0.5).z; pieza(ba["barco"], g, "Barco", p)
-	var pc := suelo(5.6, alto(5.6)); pc.z -= 1.5; pieza(ba["cartel"], g, "Cartel", pc, 0.12, 1.15)
+	if N.faro: var pc := suelo(5.6, alto(5.6)); pc.z -= 1.5; pieza(ba["cartel"], g, "Cartel", pc, 0.12, 1.15)
+	if N.faro: faro(g, r)
+	var rn := RandomNumberGenerator.new(); rn.seed = 9; var fi := []
+	for k in 16: fi.append([Transform3D(Basis.from_scale(Vector3.ONE * rn.randf_range(0.9, 1.3)), Vector3(rn.randf_range(0.0, N.largo), rn.randf_range(9.0, 13.0), rn.randf_range(-26.0, -8.0))), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
+	ba["gaviota"].surface_set_material(0, sh("gaviota")); if ba["gaviota"].get_surface_count() > 1: ba["gaviota"].surface_set_material(1, sh("gaviota"))
+	var gm := multi(ba["gaviota"], fi, g, "Gaviotas", false); gm.custom_aabb = AABB(Vector3(-20, 0, -45), Vector3(N.largo + 40.0, 35, 50))
+	var ve: Array = (N.costa if N.get("costa") else {}).get("veleros", [["velero_a", N.largo * 0.2, -74.0, 0.5], ["velero_b", N.largo * 0.7, -92.0, -0.6]])
+	for v in ve: var m := mallas("puerto/" + v[0]); for n in m: if not n.ends_with("#t"): pieza(viste(m[n]), g, "Velero", Vector3(v[1], -0.2, v[2]), v[3] + PI / 2, 1.2, false)
+
+func faro(g: Node3D, r: Dictionary) -> void:
 	# el faro del creador de mundos, sobre el islote del final
 	var fa := mallas("puerto/faro"); for n in fa: if not n.ends_with("#t"): viste(fa[n])
 	var f: Array = N.faro; var pf := Vector3(f[0], f[1] - 0.1, raiz.en_carril(f[0]).z + f[2])
@@ -29,12 +38,6 @@ func mundo() -> void:
 	var le: Node3D = pon(Node3D.new(), g, "FaroLejos")
 	for q in [[0, Vector3(0, -3.0, 0), 13.0, 0.4], [3, Vector3(-11, -4.0, -3), 9.0, 2.0], [5, Vector3(12, -3.0, 2), 7.0, 4.0]]: var rm: Mesh = r["roca%d" % q[0]].duplicate(); rm.surface_set_material(0, materiales["risco_lejos"]); var bb := rm.get_aabb(); var o := pieza(rm, le, "Penon", q[1], q[3], 1.0, false); o.scale = Vector3(q[2], q[2] * 0.75, q[2]) / maxf(bb.size.x, bb.size.z) * 2.0
 	for n in fa: if not n.ends_with("#t") and n not in ["pLente", "pCristal"]: pieza(fa[n], le, "FaroL", Vector3(0, 5.0, 0), 0.4, 1.35, false)
-	var rn := RandomNumberGenerator.new(); rn.seed = 9; var fi := []
-	for k in 16: fi.append([Transform3D(Basis.from_scale(Vector3.ONE * rn.randf_range(0.9, 1.3)), Vector3(rn.randf_range(0.0, N.largo), rn.randf_range(9.0, 13.0), rn.randf_range(-26.0, -8.0))), Color(rn.randf(), rn.randf(), rn.randf(), rn.randf())])
-	ba["gaviota"].surface_set_material(0, sh("gaviota")); if ba["gaviota"].get_surface_count() > 1: ba["gaviota"].surface_set_material(1, sh("gaviota"))
-	var gm := multi(ba["gaviota"], fi, g, "Gaviotas", false); gm.custom_aabb = AABB(Vector3(-20, 0, -45), Vector3(N.largo + 40.0, 35, 50))
-	var ve := [["velero_a", 26.0, -74.0, 0.5], ["velero_b", 118.0, -96.0, -0.6], ["velero_a", 150.0, -60.0, 2.4]]
-	for v in ve: var m := mallas("puerto/" + v[0]); for n in m: if not n.ends_with("#t"): pieza(viste(m[n]), g, "Velero", Vector3(v[1], -0.2, v[2]), v[3] + PI / 2, 1.2, false)
 
 func agua() -> void:
 	## Una sola lámina, con más malla cerca, donde se ven las olas.

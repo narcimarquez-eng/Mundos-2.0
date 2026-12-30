@@ -1,7 +1,7 @@
 extends SceneTree
 ## Explora solo un nivel de la plantilla, como quien prueba todos los mandos en cada sitio, y dice hasta dónde se llega y qué no se alcanza.
 ## NIVEL=n13 [DESDE=x HASTA=x] godot --headless --path . -s pruebas/nivel.gd    (las nubes y los nenúfares se dan por quietos)
-const GUARDA := ["x", "y", "vx", "vy", "suelo", "saltando", "coyote", "memoria", "soporte", "pista", "cuesta", "rulo", "angulo", "vr", "lanzado", "liana", "suelta", "moja", "nada", "tiro", "columpio", "reloj"]
+const GUARDA := ["x", "y", "vx", "vy", "suelo", "saltando", "coyote", "memoria", "soporte", "pista", "cuesta", "rulo", "angulo", "vr", "lanzado", "liana", "suelta", "inercia", "moja", "nada", "tiro", "columpio", "reloj"]
 const MANDOS := [[7.4, false, false], [7.4, true, true], [4.4, true, true], [0.0, true, true], [-4.4, false, false], [-4.4, true, true], [1.5, false, false], [0.0, false, false]]   # rumbo, pulsa salto, lo mantiene
 func _initialize() -> void:
 	var e = load("res://escenas/%s.scn" % OS.get_environment("NIVEL")).instantiate(); root.add_child(e); await process_frame

@@ -5,7 +5,7 @@ var e; var n := 0
 func pasa(s: float) -> void: for i in roundi(s * 60): await process_frame
 func foto() -> void:
 	RenderingServer.render_loop_enabled = true
-	for i in 2: await process_frame
+	for i in (9 if n == 0 else 2): await process_frame      # antes de la primera, el juego se dibuja entero bajo un telón
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/p%d.png" % [OS.get_environment("SAL"), n]); n += 1
 	RenderingServer.render_loop_enabled = false
 func lleva(x: float, y := -99.0) -> void: e.m.x = x; e.m.y = e.m.apoyo(x, 99.0 if y < -50 else y); e.m.vx = 0; e.m.vy = 0; e.m.suelo = true; e.seg.coloca(x, e.m.y, e.en_perfil(x).z)

@@ -1,5 +1,7 @@
 # Plantilla de niveles
 
+**Para empezar un escenario o un trabajo nuevo: [kit/LEEME.md](../kit/LEEME.md).**
+
 Un nivel es una ficha corta (`niveles/n13/ficha.json`): piezas de izquierda a derecha y lo que lleva cada una. De ahí salen solos el terreno, la física, el agua, las cuevas, la decoración, la escena y la prueba.
 
 `niveles/rehacer.sh n13` lo hace todo y `pagina/preparar.sh n13` lo exporta (hace falta su ajuste en `export_presets.cfg`, su `run/main_scene.n13` en `project.godot` y `portada.jpg`).
@@ -50,3 +52,5 @@ Casas: del creador de pueblos (`js/pueblo-casas.js`), con `node herramientas/cas
 `"agua"` con `"mar": true` · `["pilar", x, medio ancho, altura]` · `["arco", x, largo, sube]` roca en voladizo · `["cornisa", x, altura, medio ancho]` · `["barco", x, largo, popa, proa]` cubierta que se anda · `["barca", x]` sube y baja con las olas · `["firme", x, altura, medio ancho]` · `["vista", x, aleja, grados, alza]` encuadre de cada sitio · `["faro", x, z]` · `"mision": {"aviso", "fin"}` enciende la barra hacia el faro, la tarde que avanza y su luz al llegar (`guiones/costa.gd`). Con altura sobre el mar: `gema_alta`, `corazon_alto`, `anillos_a`.
 
 Faro, barcas y veleros: `js/geo/puerto.js`, con `node herramientas/casas.cjs puerto herramientas/puerto.json modelos/puerto`. Barco, cartel y gaviota: `python blender/modelos.py barco`.
+
+`"costa"` (opcional) fija el relieve: `pared`, `fondo`, `playa`, `islotes`, `rocas`, `plantas`, `veleros`; lo que falte lo inventa `inventa()` en `blender/costa.py` según el recorrido y la semilla.

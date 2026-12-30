@@ -29,10 +29,19 @@ grieta = np.clip(1-np.abs(ruido(3.4, 5, 14.))*7, 0, 1)
 TALLA = .62*grande+.26*medio+.09*fino+.26*(est-.5)-.45*grieta
 def cot(x): return plantilla.cotas(N, np.asarray(x, float))
 def en(x, t): t = np.array(t, float); return np.interp(x, t[:, 0], t[:, 1])
-# lo que sube la pared por detrás del camino (-9: abierto al mar) y hasta dónde llega la tierra hacia el fondo
-PARED = [(-24, 6), (-6, 5), (1, -9), (13, -9), (18, 5.5), (27, 8), (30, 7), (43.9, 4.5), (47, 3.5), (50, 1), (61, 1.5), (64, 5.5), (71, 8.5), (77, 8), (82, 4.5), (85, 2), (87.5, -9), (89, 4), (92, 8), (99, 10), (117, 10), (119, 4), (121, -9), (300, -9)]
-FONDO = [(-24, 21), (0, 19), (14, 15), (22, 9), (30, 6.5), (44, 5), (50, 4.5), (61, 5.5), (68, 9), (74, 13), (84, 10), (90, 8), (100, 6.4), (116, 6.4), (120, 4.2), (126, 3.2), (151, 5), (160, 10), (173, 10), (180, 7), (300, 6)]
-playa = [70.5, 90.]
+# relieve: lo dice la ficha en "costa"; lo que falte se inventa a partir del recorrido y la semilla
+def inventa():
+    """pared: [x, lo que sube por detrás del camino; -9 = abierto al mar] · fondo: [x, hasta dónde llega la tierra] · playa: [x0, x1] o nada · islotes: [x, z, radio, alto] · rocas: [x, s, radio] · plantas: [cuál, cuántas, x0, x1, s0, s1, separación, tamaño menor, mayor, altura mínima]"""
+    r = np.random.default_rng(N['semilla']+7); ag = [(a, b) for a, b, _ in N['aguas']]; cu = [(c['x0'], c['x1']) for c in N['cuevas']]; en_ = lambda x, l, m=0.: any(a-m < x < b+m for a, b in l)
+    pared, fondo, x, abre = [], [], X0, True
+    while x < X1:   # se alternan miradores abiertos al mar y paredes altas
+        w = float(r.uniform(9, 17)); h = 9. if en_(x+w/2, cu, 5) else -9. if en_(x+w/2, ag) or abre else float(r.uniform(4, 9)); pared += [[x+1.5, h], [x+w-1.5, h]]; fondo += [[x+w/2, 6.4 if en_(x+w/2, cu, 5) else float(r.uniform(5, 14))]]; abre = h > -9; x += w
+    for a, b in cu: pared = [q for q in pared if not a-3 < q[0] < b+3]+[[a-2, 8.], [a+1, 10.], [b-1, 10.], [b+2, 4.]]
+    bajo = [x for x in np.arange(0, LARGO, .5) if cot(np.array([x]))[0] < 1.7 and not en_(x, ag, .5)]; playa = [bajo[0], bajo[-1]] if len(bajo) > 8 and bajo[-1]-bajo[0] < len(bajo)*.5+1 else None
+    k = max(2, int(LARGO/22)); xs = lambda n: np.linspace(6, LARGO-6, n)+r.uniform(-4, 4, n)
+    return dict(pared=sorted(pared), fondo=fondo, playa=playa, islotes=[[float(x), float(r.uniform(-19, -13)), float(r.uniform(1.2, 2.4)), float(r.uniform(3.5, 9))] for x in xs(k)], rocas=[[float(x), float(r.uniform(5, 6.5)), float(r.uniform(.5, 1.1))] for x in xs(k+3)],
+        plantas=[['pinsapo', int(LARGO/9), -20, LARGO, -15, -4, 3.0, .32, .62, 4.], ['mata_roble', int(LARGO/8), -8, LARGO, -9, -2.6, 2.2, .45, .85, 3.], ['mata_flor', int(LARGO/13), -4, LARGO, -7, -2.6, 2.4, .4, .7, 3.]])
+R = {**inventa(), **(N.get('costa') or {})}; PARED, FONDO, playa = R['pared'], R['fondo'], R['playa'] or [-900., -899.]
 pw = en(gx, PARED).astype('f4')[:, None, None]; fo = en(gx, FONDO).astype('f4')[:, None, None]
 def macizo(h, zf=1.75, zb=None, pared=None):
     """Tierra firme con la cima en h(x): por delante cae al mar, por detrás sube la pared."""
@@ -49,7 +58,7 @@ tierras.append((a, LARGO+4)); d = np.full(FORMA, 50., 'f4')
 for a, b in tierras:
     cor = [q[0] for q in N['tramos'] if q[3] == 'corte' and a < q[0] < b and abs(q[2]) > .3]; bs = [a, *cor, b]
     for i in range(len(bs)-1):
-        u, v = bs[i], bs[i+1]; h = cot(np.clip(gx, u+.01, v-.01)); w = v+1.2 if v in cor else v; m = macizo(h, pared=pw, zf=1.75 if u < 149 else 2.6); m = tramo(u, w, m); d = np.minimum(d, m) if i else np.minimum(d, m)
+        u, v = bs[i], bs[i+1]; h = cot(np.clip(gx, u+.01, v-.01)); w = v+1.2 if v in cor else v; m = macizo(h, pared=pw, zf=1.75 if u < 149 else 2.6); m = tramo(u, w, m); d = np.minimum(d, m)
 for x, w, h in N['pilares']:   # pilares de mar: anchos al pie, con cintura
     hon = np.clip(h-Y, 0, 30); r = 1+.10*hon-.35*np.exp(-((hon-3.2)/1.3)**2); c = (np.sqrt(((X-x)/(w*1.02))**2+((S+.25)/1.75)**2)-1)*w; c = c-(r-1)*w*.9-.75*TALLA*ss(.15, 1.2, hon); d = np.minimum(d, smax(c, Y-h, .22))
 for t, x0_, x1_, hs in N['arcos']:
@@ -64,9 +73,9 @@ for c in N['cuevas']:   # techo volado; por delante queda abierta
 for x, y, w in N['cornisas']:   # repisas de la propia pared
     hon = np.clip(y-Y, 0, 9); c = np.maximum(np.maximum(Y-y, np.abs(X-x)-w+.45*hon-.12*fino), S-.75+.95*hon-.3*TALLA*ss(.1, .5, hon)); c = np.maximum(c, y-2.2-Y); c = np.maximum(c, -S-5); d = smin(d, c, .3)
 # islotes y agujas del fondo, y rocas que asoman junto a la costa
-for x, z, r, h in ((36, -15, 2.4, 9.5), (41.5, -19, 1.7, 6), (54.5, -17, 2.0, 7.5), (88.5, -18, 1.5, 5.), (134, -14, 1.6, 6.), (143, -18.5, 2.3, 8.5), (150, -13, 1.2, 3.4)):
+for x, z, r, h in R['islotes']:
     hon = np.clip(h-Y, 0, 30); d = np.minimum(d, smax((np.sqrt((X-x)**2+(Z-z)**2)-r-.15*hon-1.1*TALLA), Y-h-.7*medio, .5))
-for x, s, r in ((20, 5.2, .9), (26.4, 6.2, .6), (48, 5.6, .8), (57.5, 4.6, .5), (64.5, 5.4, 1.0), (95, 5.6, .9), (105, 6.3, .7), (112.5, 5.6, 1.1), (130, 3.6, .7), (139.5, 4.4, .9), (157, 6.3, .8), (170, 6.2, 1.1)):
+for x, s, r in R['rocas']:
     d = np.minimum(d, np.sqrt((X-x)**2+((Y+.6)*.8)**2+(S-s)**2)-r*1.5-.5*TALLA)
 # fondo del mar: playa que baja hacia la cámara
 pl = (ss(playa[0]-3, playa[0]+2, gx)*ss(playa[1]+6, playa[1]-1, gx)).astype('f4')[:, None, None]; fon = -3.4+.5*lar+pl*(3.4+.9-.22*np.clip(S-1.2, 0, 20)-.25*np.clip(-S-8, 0, 9)); d = smin(d, Y-fon, .5)
@@ -113,7 +122,8 @@ def pon(t, n, xa, xb, sa, sb, sep, esc, ymin=3.):
         if y < ymin or abs(suelo(x+.5, z)-y) > .7 or abs(suelo(x-.5, z)-y) > .7 or abs(suelo(x, z-.5)-y) > .7 or any((x-q[0])**2+(z-q[2])**2 < sep*sep for u in T.values() for q in u): continue
         T[t].append([x, y-.05, z, float(rng.uniform(0, 6.28)), float(rng.uniform(*esc))]+([int(rng.integers(0, 10))] if t == 'roca' else [])); p += 1
         if p >= n: break
-pon('pinsapo', 7, -20, 3, -17, -6, 3.0, (.45, .7)); pon('pinsapo', 16, 16, 120, -14, -3.6, 2.6, (.32, .55), 7.); pon('mata_roble', 22, -8, 176, -9, -2.6, 2.2, (.45, .85)); pon('mata_flor', 14, -4, 176, -7, -2.6, 2.4, (.4, .7)); pon('roca', 16, -4, 176, -7, -2.2, 2.5, (.35, .8)); pon('pinsapo', 4, 153, 163, -9, -5, 2.6, (.35, .5))
+for t, n, xa, xb, sa, sb, sep, e0, e1, ym in R['plantas']: pon(t, n, xa, xb, sa, sb, sep, (e0, e1), ym)
+pon('roca', int(LARGO/11), -4, LARGO-4, -7, -2.2, 2.5, (.35, .8))
 json.dump({'x0': X0, 'z0': Z0, 'ancho': X1-X0, 'fondo': Z1-Z0, 'paso': E, 'nx': len(gx), 'nz': len(gz), 'nivel': 0, 'fx': 7.5, 'carril': np.c_[cx, z_juego(cx)].round(3).tolist(), 'perfil': np.c_[plantilla.altura(N, px), z_juego(px)].round(4).tolist(), 'sitios': dict(T, bandera=B), 'molinos': []}, open(D+'valle.json', 'w'))
 json.dump([], open(D+'cornisa.json', 'w'))
 json.dump({'rulos': [], 'muros': [], 'hierba': []}, open(D+'pistas.json', 'w'))

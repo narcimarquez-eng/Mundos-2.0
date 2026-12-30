@@ -1,0 +1,22 @@
+{"nombre": "1-4 · Desfiladero del Viento", "semilla": 14, "luz": "atardecer", "resumen": "Nivel jugable de un juego de plataformas 2.5D hecho en Godot: al atardecer, un gato héroe vuela en corrientes de aire, sube a un molino que gira, se desliza en tirolinas sobre el desfiladero y esquiva nubes con rayos.", "piezas": [
+ {"pieza": "llano", "largo": 13, "pon": [["anillos", 5, 0.5, 4, 1.0]]},
+ {"pieza": "cortado", "sube": 5, "ayuda": "viento", "pon": [["anillos_alto", -1.5, 1.6, 4, 1.2]]},
+ {"pieza": "llano", "largo": 11, "pon": [["anillos", 2, 0.5, 3, 1.2], ["volador", "zumbon", 7, 2, 1.0]]},
+ {"pieza": "barranco", "largo": 16, "fondo": 10, "pon": [["viento", 4.4, 2.6, 2.4], ["viento", 11.2, 2.6, 3.4], ["anillos_alto", 4.4, -1.5, 4, 1.3], ["anillos_alto", 11.2, -0.5, 4, 1.3], ["gema_borde", 11.2, 7.0], ["volador", "zumbon", 7.8, 1.2, 0.4]]},
+ {"pieza": "llano", "largo": 7, "pon": [["control", 3.5]]},
+ {"pieza": "llano", "largo": 13.2, "pon": [["molino", 7, 4.5, 3.4], ["corazon_borde", 7, 9.9], ["anillos", 1, 0.5, 2, 1.2]]},
+ {"pieza": "cortado", "sube": 6.2, "ayuda": "molino"},
+ {"pieza": "llano", "largo": 10, "pon": [["volador", "nimbo", 5.5, 2.2, 2.6], ["anillos", 2, 0.5, 5, 1.6]]},
+ {"pieza": "llano", "largo": 4, "pon": [["tirolina", 2.4, 3.2, 36, 2.3]]},
+ {"pieza": "barranco", "largo": 26, "fondo": 14, "sube": -8, "pon": [["gema", 7, 0.6]]},
+ {"pieza": "llano", "largo": 13, "pon": [["control", 10.5]]},
+ {"pieza": "cuesta", "largo": 15, "sube": -4.5, "resbala": true, "pon": [["anillos", 2, 0.5, 6, 2.0]]},
+ {"pieza": "llano", "largo": 14, "pon": [["turbo", 1.6], ["loop", 6.5, 2.6]]},
+ {"pieza": "llano", "largo": 13, "pon": [["bloques", 4.5, 3.0], ["volador", "nimbo", 3.5, 1.5, 6.0], ["volador", "nimbo", 9.5, 1.8, 2.7]]},
+ {"pieza": "barranco", "largo": 17, "fondo": 9, "pon": [["nube_borde", 3.4, 0.5], ["nube_borde", 7.4, 1.5], ["nube_borde", 11.4, 1.5], ["nube_borde", 14.6, 0.6], ["volador", "zumbon", 5.4, 1.2, 1.4], ["volador", "zumbon", 9.4, 1.2, 2.6], ["corazon_borde", 9.4, 5.2], ["anillos_arco", 2, 15, 7, 2.4]]},
+ {"pieza": "llano", "largo": 8, "pon": [["bicho", "saltarin", 3, 1.2]]},
+ {"pieza": "cortado", "sube": 13, "ayuda": "viento", "pon": [["anillos_alto", -1.5, 2, 9, 1.35]]},
+ {"pieza": "llano", "largo": 6, "pon": [["gema", 1.6, 4.4], ["tirolina", 3.4, 3.2, 29, 2.3]]},
+ {"pieza": "barranco", "largo": 20, "fondo": 16, "sube": -4},
+ {"pieza": "llano", "largo": 24, "pon": [["casa", "casa_piedra", -6, -9.4, 0.2], ["casa", "casa_ele", 3.5, -9.2, 0.1], ["casa", "casa_entramado", 13, -9.4, -0.1], ["casa", "casa_alta", 23, -9.2, -0.3], ["anillos", 10.5, 0.5, 4, 1.1], ["meta", 17.5]]}
+]}

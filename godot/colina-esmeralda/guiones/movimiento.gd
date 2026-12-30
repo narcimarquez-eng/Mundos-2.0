@@ -16,6 +16,8 @@ const CORTE := 2.8            # al soltar el salto antes de tiempo
 const CAIDA_MAX := 18.0
 const COYOTE := 0.10          # aún se puede saltar tras salir de un borde
 const MEMORIA := 0.12         # un salto pulsado justo antes de caer no se pierde
+const BORDE := 0.55           # si faltan estos metros para llegar arriba, se sube
+const TECHO := 2.5            # desde este ancho, un sólido es techo: frena poco a poco en vez de cortar el salto
 const RADIO := 0.28
 const ALTO := 1.62
 const ESQUINA := 0.24         # si la cabeza roza un canto, se aparta en vez de frenar
@@ -31,7 +33,7 @@ const TREPA := 3.6
 var aguas: Array = []         # [x0, x1, nivel]
 var moja := 0.0; var nada := false; var chapuza := 0.0; var brazada := false     # chapuza: velocidad al entrar; quien la lee la pone a 0
 var lianas: Array = []        # [x de la pared, pie, cima, lado de la pared (1 derecha)]
-var liana := -1; var suelta := 0.0; var trepando := 0.0
+var liana := -1; var suelta := 0.0; var trepando := 0.0; var inercia := 0.0      # inercia: lo que aún sube al coger una liana de un salto
 
 const SOPLA := 7.2; const MANO := 1.74; const TIRO := 11.0
 var vientos: Array = []       # corrientes que suben: [x0, x1, pie, cima]; arriba te sostienen
@@ -87,13 +89,13 @@ func _agarra(objetivo: float) -> bool:
 	for i in lianas.size():
 		var l: Array = lianas[i]
 		if objetivo * l[3] > 0.0 and absf(x - l[0] + l[3] * (RADIO + 0.03)) < 0.10 and y > l[1] - 0.2 and y < l[2] - 0.15:
-			liana = i; suelo = false; saltando = false; vx = 0.0; vy = 0.0; pista = -1; soporte = -1; cuesta = 0.0; coyote = 0.0; return true
+			liana = i; inercia = maxf(vy, 0.0); suelo = false; saltando = false; vx = 0.0; vy = 0.0; pista = -1; soporte = -1; cuesta = 0.0; coyote = 0.0; return true
 	return false
 
 func _trepa(dt: float, objetivo: float) -> void:
 	## En una liana: hacia la pared se sube, hacia fuera se baja, y con el salto te sueltas.
 	var l: Array = lianas[liana]; x = l[0] - l[3] * (RADIO + 0.03); vx = 0.0; memoria -= dt
-	var d: float = signf(objetivo) * l[3] if absf(objetivo) > 0.3 else 0.0; trepando = d * TREPA * (1.35 if absf(objetivo) > ANDAR + 0.1 else 1.0); y += trepando * dt
+	var d: float = signf(objetivo) * l[3] if absf(objetivo) > 0.3 else 0.0; trepando = d * TREPA * (1.35 if absf(objetivo) > ANDAR + 0.1 else 1.0); inercia = maxf(inercia - GRAVEDAD * dt, 0.0); y += maxf(trepando, inercia) * dt
 	if memoria > 0.0 and d <= 0.0: vx = -l[3] * 5.2; vy = IMPULSO * 0.85; saltando = true; despega = true; memoria = 0.0; liana = -1; suelta = 0.35
 	elif y >= l[2]: y = l[2] + 0.01; vy = 6.2; vx = l[3] * 3.0; liana = -1; suelta = 0.3; memoria = 0.0
 	elif d < 0.0 and y <= apoyo(x, l[1] + 0.3): y = apoyo(x, l[1] + 0.3); suelo = true; vy = 0.0; liana = -1; suelta = 0.3
@@ -139,6 +141,10 @@ var soporte := -1                     # sólido que se está pisando; -1 es el c
 var cabezazo := -1                    # sólido en el que acaba de dar con la cabeza
 var doble := false                    # con la estrella: otro salto en el aire
 var en_aire := 0; var voltereta := false
+
+func _tapado(s: Vector4, falta: float) -> bool:   # ¿hay algo encima del borde que impida subir?
+	for q in solidos: if q != s and q.z < 1e5 and q.z < s.w + ALTO and q.w > s.w + 0.05 and q.x < x + 0.9 and q.y > x - 0.9 and y + ALTO + falta > q.z: return true
+	return false
 
 func rebota(v: float) -> void: vy = v; suelo = false; saltando = true; coyote = 0.0; en_aire = 0
 
@@ -205,8 +211,11 @@ func paso(objetivo: float, mantiene: bool) -> void:
 	if nx == limites.x or nx == limites.y: vx = 0.0
 	for s in solidos:
 		if y < s.w - 0.06 and y + ALTO > s.z + 0.02 and nx + RADIO > s.x and nx - RADIO < s.y:
-			if x <= s.x and vx > 0.0: nx = s.x - RADIO; vx = 0.0
-			elif x >= s.y and vx < 0.0: nx = s.y + RADIO; vx = 0.0
+			var falta := s.w - y
+			var encima: bool = not suelo and vx * objetivo > 0.0 and falta < BORDE and vy > -9.0 and not _tapado(s, falta)      # por poco: se encarama sin perder la marcha
+			if encima: vy = maxf(vy, sqrt(2.0 * GRAVEDAD * (falta + 0.04))); saltando = false
+			if x <= s.x and vx > 0.0: nx = s.x - RADIO; vx = vx if encima else 0.0
+			elif x >= s.y and vx < 0.0: nx = s.y + RADIO; vx = vx if encima else 0.0
 	if suelo and pista < 0 and soporte < 0 and absf(vx) >= ENTRA:
 		for i in rulos.size():
 			var c: float = rulos[i][0]
@@ -233,6 +242,9 @@ func paso(objetivo: float, mantiene: bool) -> void:
 		var quiere := clampf((vientos[viento][3] - y) * 3.0, -2.0, SOPLA)
 		g = 0.0 if vy <= quiere else GRAVEDAD
 		if vy < quiere: vy = move_toward(vy, quiere, 60.0 * dt)
+	if vy > 0.0:
+		for s in solidos:
+			if s.y - s.x > TECHO and s.z < 1e5 and y + ALTO <= s.z + 0.02 and x + RADIO > s.x and x - RADIO < s.y: vy = minf(vy, sqrt(2.0 * GRAVEDAD * 1.6 * maxf(s.z - y - ALTO, 0.0)) + 0.2)
 	var antes := vy; vy = maxf(vy - g * dt, -CAIDA_MAX)
 	var ny := y + (antes + vy) * 0.5 * dt
 	if vy > 0.0:

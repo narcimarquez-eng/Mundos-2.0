@@ -94,8 +94,26 @@ func _ready() -> void:
 		var ap: AnimationPlayer = p.find_children("*", "AnimationPlayer", true, false)[0]; bases[p] = ap
 		for a in ["Idle", "Walk", "Run", "Fall"]: if ap.has_animation(a): ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	if ficha.get("mision"): costa = load("res://guiones/costa.gd").new(); add_child(costa); costa.prepara(self)
+	calienta()
 	pon_anim("Idle")
 	for g in [$Objetos/PiezasAzules, $Objetos/Anillos, $Objetos/Gema, $Objetos/Corazones]: for n in g.get_children(): n.set_meta("y", n.position.y)
+
+static var caliente := false
+func calienta() -> void:
+	## Dibuja una vez todo el nivel bajo un telón, para que nada se prepare a mitad de un salto.
+	if caliente or DisplayServer.get_name() == "headless": return
+	caliente = true; var telon := CanvasLayer.new(); telon.layer = 90; var co := ColorRect.new(); co.color = Color(0.55, 0.78, 0.90); co.set_anchors_preset(Control.PRESET_FULL_RECT); telon.add_child(co); add_child(telon)
+	var l := []
+	for n in find_children("*", "Node3D", true, false):
+		var g := n as GeometryInstance3D; l.append([n, n.visible, g.extra_cull_margin if g else 0.0]); n.visible = true
+		if g: g.extra_cull_margin = 16384.0
+	set_process(false)
+	for i in 3: await RenderingServer.frame_post_draw
+	for q in l:
+		if not is_instance_valid(q[0]): continue
+		q[0].visible = q[1]
+		if q[0] is GeometryInstance3D: q[0].extra_cull_margin = q[2]
+	set_process(true); await get_tree().process_frame; telon.queue_free()
 
 static var hechos := {}     # los materiales se comparten al volver a empezar
 func ajusta_web() -> void:
@@ -262,7 +280,7 @@ func _process(dt: float) -> void:
 
 func encuadra(dt: float) -> void:
 	var o := en_perfil(REFERENCIA); var dz := maxf(seg.z - o.z, 0.0) + minf(seg.z - o.z, 0.0) * 0.3; var alza := maxf(seg.y - o.y, 0.0) * alza_ + minf(seg.y - o.y, 0.0)
-	if costa: alza = seg.y - 0.4
+	if ficha and ficha.get("alto"): alza = seg.y - 0.4      # el nivel no empieza a ras del suelo
 	var vert := get_viewport().get_visible_rect().size; var asp := vert.x / vert.y; camara.fov = (36.0 if asp > 1.5 else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * minf(1.5 / asp, 1.55)))) + seg.abre * 2.5
 	sacude = maxf(sacude - dt * 0.4, 0.0); alza += sin(t * 70.0) * sacude; var vi := _vista(seg.x); alza += vi.z; vi.x += aleja
 	camara.position = Vector3(seg.x, 3.7 + alza + sin(t * 0.5) * 0.02, 15.2 + dz + vi.x); var a := Vector3(seg.x - clampf(seg.x, -5, 5) * 0.06, 2.72 + alza + vi.x * 0.16, dz)
