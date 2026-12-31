@@ -18,7 +18,7 @@ const deCasa = k => ({ mide: 2.05, centrarCadera: true, capa: false, arma: ROPA[
 // lanza: clip con el que arroja el arma y fracción en que la suelta. marcha: m/s de sus clips de andar y correr, y desde cuándo corre.
 // altura: metros en el juego. golpe: fracción del clip de ataque en la que el arma impacta (medida sobre los clips).
 export const MODELOS = {
-  esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
+  esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, mide: 2.02, centrarCadera: true, ataque: 'Attack', golpe: 0.55, marcha: { andar: 1.39, correr: 4.0, corre: 2.3 }, nombre: 'Centinela Caído' },
   // Los orcos salen todos de Gromak, del estudio de Armaduras-glb (herramientas/heroes/). mide: la persona, sin cuernos ni arma
   orco: { url: base + 'orco_saqueador.glb', altura: 2.35, mide: 2.06, centrarCadera: true, ataque: 'Attack', golpe: 0.47, lanza: { clip: 'AxeThrow', golpe: 0.4 }, marcha: { andar: 1.2, correr: 6.47, corre: 2.9 }, nombre: 'Saqueador del Umbral' },
   gromak: { url: base + 'gromak.glb', altura: 3.1, mide: 2.06, centrarCadera: true, nombre: 'Gromak' },
