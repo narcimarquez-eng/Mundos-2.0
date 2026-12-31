@@ -805,7 +805,7 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | `modelos/gromak.glb` | Gromak, jefe del Sello del Bastión | Igual: 38.000 triángulos, 0,9 MB |
 | `modelos/velador.glb` | Orvan, jefe de la Cripta | Igual, receta `velador` de `herramientas/heroes/heroes.mjs`: 0,9 MB. Solo se descarga al bajar a la Cripta |
 | `modelos/bestia_acorazada.glb` | Bestia Acorazada (cuenca y bosque) | `lobo_acorazado/lobo_acorazado_animado.glb` |
-| `modelos/lobo.glb` | Lobo del Umbral | Lobo de Salón 3D: una malla, 8.000 triángulos, 0,3 MB. Ver [`herramientas/fauna/`](herramientas/fauna/preparar.mjs) |
+| `modelos/lobo.glb` | Lobo del Umbral | Lobo de Salón 3D: una malla, 10.500 triángulos, 0,4 MB. Esqueleto y animaciones rehechos: ver [`herramientas/fauna/lobo/`](herramientas/fauna/lobo/hacer.sh). Sin patinar, a escala 1: `Walk` 0,85 m/s, `Trot` 1,37 y `Run` 4,21 |
 | `modelos/dragon.glb` | Brasa, la última dragona | Dragón de Salón 3D, igual: 8.200 triángulos, 0,5 MB |
 | `modelos/poni.glb` | Poni | Poni de Salón 3D con el esqueleto recolocado (`preparar.mjs --poni`): 5.300 triángulos, 0,3 MB |
 | `modelos/jabali.glb`, `oso.glb`, `ciervoEspectral.glb` | Fieras corrompidas | Jabalí, oso pardo y ciervo rojo de [animaJS](https://github.com/maxliebscher/animaJS) (MIT, © 2026 maxliebscher; `modelos/LICENCIA-animaJS.txt`), mutados y horneados con [`tools/animales/`](../../tools/animales/hornear.mjs): 8.000 triángulos, 0,3 MB cada uno |
