@@ -798,7 +798,7 @@ El jugador y los enemigos comunes usan modelos creados con [salon-3d-mejoras](ht
 | Archivo | Enemigo | Origen en Salón 3D |
 |---|---|---|
 | `modelos/esqueleto_guerrero.glb` | Centinela Caído (Bastión de las Ruinas, cumbre) | `esqueleto_guerrero/esqueleto_guerrero_ligero_animado.glb` |
-| `modelos/orco_saqueador.glb` | Saqueador del Umbral (valle, bosque, cascada) y Grom | Del estudio de Armaduras-glb, como los héroes: Gromak con otras pieles y armas. 18.000 triángulos, una malla, 0,4 MB. Ver [`herramientas/heroes/`](herramientas/heroes/README.md) |
+| `modelos/orco_saqueador.glb` | Saqueador del Umbral (valle, bosque, cascada) y Grom | Del estudio de Armaduras-glb, como los héroes: Gromak con otras pieles y armas. 18.000 triángulos, una malla, 0,5 MB. Ver [`herramientas/heroes/`](herramientas/heroes/README.md). Pesos y animaciones rehechos después en [`herramientas/humanoides/saqueador/`](herramientas/humanoides/saqueador/hacer.sh): telas y escudo con hueso propio y clip `run`. Sin patinar, a escala 1: `Walk` 1,05 u/s y `run` 5,67 u/s; el golpe de `Attack` cae entre 0,79 y 0,87 s |
 | `modelos/orco_brujo.glb` | Chamán del Umbral (lanza orbes) | Igual: 17.000 triángulos, 0,4 MB |
 | `modelos/esqueleto_arquero.glb` | Arquero Caído (arco de los titanes, Bastión) | `esqueleto_arquero/esqueleto_arquero_animado.glb`: piezas unidas (16 → 3 órdenes de dibujo), de 45.000 a 18.000 triángulos y de 2,8 a 0,6 MB. Ver [`herramientas/arqueros/`](herramientas/arqueros/unir-piezas.mjs) |
 | `modelos/orco_flechero.glb` | Arquero del Umbral (bosque, cascada, agujas) | Igual: 18.000 triángulos, 0,4 MB |
