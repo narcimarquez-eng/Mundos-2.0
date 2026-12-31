@@ -727,7 +727,9 @@ export class GestorEnemigos {
   _lanzarOrbe(e, objetivoPos, dano) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 1.8, 2.6), toneMapped: false }));
     const ud = e.modelo.userData;
-    m.position.set(e.pos.x, e.pos.y + (ud.altura || 2) * 0.65, e.pos.z);
+    const cristal = ud.anim && ud.anim.huesos.Cristal; // el orbe nace en el bastón, salvo que tenga a su presa encima
+    if (cristal && Math.hypot(objetivoPos.x - e.pos.x, objetivoPos.z - e.pos.z) > 3) cristal.getWorldPosition(m.position);
+    else m.position.set(e.pos.x, e.pos.y + (ud.altura || 2) * 0.65, e.pos.z);
     const dir = this._tmp.set(objetivoPos.x - m.position.x, objetivoPos.y + 1.1 - m.position.y, objetivoPos.z - m.position.z).normalize();
     this.grupo.add(m);
     this.orbes.push({ m, vel: dir.clone().multiplyScalar(13), vida: 4.5, origen: e, dano: dano || 15, reflejado: false, objetivo: null });
@@ -1298,10 +1300,13 @@ export class GestorEnemigos {
           ud.luz.intensity = 6;
           this._lanzarOrbe(e, jugador.pos, 15);
           if (this.audio) this.audio.lanza();
-          e.estado = 'persigue'; e.tEstado = 0;
+          e.estado = 'recupera'; e.tEstado = 0;
         }
         break;
       }
+      case 'recupera': // acaba el gesto antes de echar a andar; la cadencia es la de siempre
+        if (e.tEstado > 0.6) e.estado = 'persigue';
+        break;
       case 'aturdido': {
         for (const m of ud.manos) m.scale.setScalar(1);
         ud.luz.intensity = 3;

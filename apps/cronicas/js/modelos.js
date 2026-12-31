@@ -23,7 +23,7 @@ export const MODELOS = {
   orco: { url: base + 'orco_saqueador.glb', altura: 2.35, mide: 2.06, centrarCadera: true, ataque: 'Attack', golpe: 0.47, lanza: { clip: 'AxeThrow', golpe: 0.4 }, marcha: { andar: 1.2, correr: 6.47, corre: 2.9 }, nombre: 'Saqueador del Umbral' },
   gromak: { url: base + 'gromak.glb', altura: 3.1, mide: 2.06, centrarCadera: true, nombre: 'Gromak' },
   velador: { url: base + 'velador.glb', altura: 2.9, mide: 2.06, centrarCadera: true, aparte: true, nombre: 'Orvan' }, // jefe de la Cripta: se carga al bajar
-  chaman: { url: base + 'orco_brujo.glb', altura: 2.3, mide: 2.06, centrarCadera: true, ataque: 'ElementalShot', golpe: 0.45, nombre: 'Chamán del Umbral' },
+  chaman: { url: base + 'orco_brujo.glb', altura: 2.3, mide: 2.06, centrarCadera: true, ataque: 'ElementalShot', golpe: 0.417, marcha: { andar: 1.17, correr: 4.13, corre: 2.2 }, nombre: 'Chamán del Umbral' },
   // Arqueros. Esqueleto: su clip Attack trae dos tiros (la flecha sale a los 0,55 s); el juego usa el primero y lanza su propia flecha.
   // Preparados con herramientas/arqueros/unir-piezas.mjs
   esqueletoArquero: { url: base + 'esqueleto_arquero.glb', altura: 2.2, ataque: 'Attack', golpe: 0.219, nombre: 'Arquero Caído' },
