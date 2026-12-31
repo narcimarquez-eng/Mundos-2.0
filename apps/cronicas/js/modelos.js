@@ -15,11 +15,12 @@ const base = new URL('../modelos/', import.meta.url).href;
 const gente = new URL('../../../assets/models/habitantes/', import.meta.url).href;
 
 const deCasa = k => ({ mide: 2.05, centrarCadera: true, capa: false, arma: ROPA[k].arma, animacion: { ...ANIMACION[ROPA[k].arma], marcha: MARCHA } });
+// lanza: clip con el que arroja el arma y fracción en que la suelta. marcha: m/s de sus clips de andar y correr, y desde cuándo corre.
 // altura: metros en el juego. golpe: fracción del clip de ataque en la que el arma impacta (medida sobre los clips).
 export const MODELOS = {
   esqueleto: { url: base + 'esqueleto_guerrero.glb', altura: 2.25, ataque: 'Attack', golpe: 0.55, nombre: 'Centinela Caído' },
   // Los orcos salen todos de Gromak, del estudio de Armaduras-glb (herramientas/heroes/). mide: la persona, sin cuernos ni arma
-  orco: { url: base + 'orco_saqueador.glb', altura: 2.35, mide: 2.06, centrarCadera: true, ataque: 'Attack', golpe: 0.45, nombre: 'Saqueador del Umbral' },
+  orco: { url: base + 'orco_saqueador.glb', altura: 2.35, mide: 2.06, centrarCadera: true, ataque: 'Attack', golpe: 0.47, lanza: { clip: 'AxeThrow', golpe: 0.4 }, marcha: { andar: 1.2, correr: 6.47, corre: 2.9 }, nombre: 'Saqueador del Umbral' },
   gromak: { url: base + 'gromak.glb', altura: 3.1, mide: 2.06, centrarCadera: true, nombre: 'Gromak' },
   velador: { url: base + 'velador.glb', altura: 2.9, mide: 2.06, centrarCadera: true, aparte: true, nombre: 'Orvan' }, // jefe de la Cripta: se carga al bajar
   chaman: { url: base + 'orco_brujo.glb', altura: 2.3, mide: 2.06, centrarCadera: true, ataque: 'ElementalShot', golpe: 0.45, nombre: 'Chamán del Umbral' },

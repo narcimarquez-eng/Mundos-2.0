@@ -18,7 +18,7 @@ for t in inv[np.array(p0['idx']).reshape(-1,3)]:
   for b in t[1:]:q[f_(b)]=f_(t[0])
 isla=np.array([f_(i) for i in range(len(u))])[inv];P=P0.copy()
 NUEVOS={'Falda_F1':('Hips',(-.214,.07,-.02)),'Falda_F2':('Falda_F1',(-.214,-.20,.0)),'Falda_L1':('Hips',(-.02,.05,-.24)),'Falda_L2':('Falda_L1',(.03,-.34,-.27)),
- 'Falda_R1':('Hips',(-.408,.05,-.24)),'Falda_R2':('Falda_R1',(-.45,-.34,-.27)),'Escudo':('LeftHand',(.32,.22,.155))}
+ 'Falda_R1':('Hips',(-.408,.05,-.24)),'Falda_R2':('Falda_R1',(-.45,-.34,-.27)),'Escudo':('LeftHand',(.32,.22,.155)),'Hacha':('RightHand',(-.461,-.061,-.054))}
 for n,(p,c) in NUEVOS.items():nm.append(n);BR.append(np.eye(3));Q.append(X(c));PAR[n]=p
 Q=np.array(Q);NB=len(nm);par=[ix(PAR[n]) if PAR[n] else -1 for n in nm];REL=np.array([Q[i]-(Q[par[i]] if par[i]>=0 else 0) for i in range(NB)])
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
@@ -44,7 +44,7 @@ for c in np.unique(isla):
     if m.sum()!=30 and not(m.sum()==20 and hi[0]<.38):P[m]-=np.array([.7071,0,.7071])*.075   # el plato, pegado a su empuñadura
   if h=='RightHand' and (hi[1]>.1 or hi[1]<-.12):ARMA|=m
 setw(ESC,{'Escudo':np.ones(len(P))})
-m=ARMA&(P0[:,1]>.80)&np.isin(isla,[c for c in np.unique(isla) if P0[isla==c][:,1].min()>.80]);P[m]-=np.array([.012,.075,.016]);print('punta',m.sum(),'escudo',ESC.sum(),'arma',ARMA.sum())
+P[ARMA]=B[ix('RightHand')][:3,3];VIEJA=ARMA.copy()   # el arma antigua se quita
 js=np.argsort(-w,1)[:,:4];ws=np.take_along_axis(w,js,1);ws/=ws.sum(1,keepdims=True);XV=X(P);TELA=FF|FL|FR
 def rx(a):c,s=np.cos(a),np.sin(a);return np.array([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(a):c,s=np.cos(a),np.sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]])
@@ -54,7 +54,12 @@ un=lambda v:np.asarray(v,float)/np.linalg.norm(v)
 def bis(d,h):d=un(d);h=un(h-d*(np.asarray(h)@d));return np.stack([d,h,np.cross(d,h)],1)
 def mix(A,C,k):return A@Ro.from_rotvec(Ro.from_matrix(A.T@C).as_rotvec()*k).as_matrix()
 U0=un(X((-.36,.80,.17))-X((-.475,-.18,-.085)));E0=un(np.array([-1,0,0])-U0*(-U0[0]))      # asta y filo del hacha en el enlace
-AX0=np.stack([U0,E0,np.cross(U0,E0)],1);N0=np.array([.7071,0,.7071]);SH0=bis(N0,[0,1,0])
+AX0=np.stack([U0,E0,np.cross(U0,E0)],1)
+HV=np.array(json.load(open('hacha.json'))['P']).reshape(-1,3);HM=np.stack([E0,U0,np.cross(E0,U0)],1);HX=HV@HM.T+Q[ix('Hacha')]   # vértices del hacha nueva, en metros, en la mano
+BR[ix('Hacha')]=HM   # el hueso del hacha: X hacia el filo, Y a lo largo del asta
+NP=len(XV);XV=np.r_[XV,HX];u_=len(HX);js=np.r_[js,np.full((u_,4),ix('Hacha'))];ws=np.r_[ws,np.tile([1.,0,0,0],(u_,1))];w=np.r_[w,np.eye(NB)[np.full(u_,ix('Hacha'))]];dom=np.r_[dom,np.full(u_,ix('Hacha'))]
+TELA,ESC=(np.r_[a,np.zeros(u_,bool)] for a in(TELA,ESC));ARMA=np.r_[np.zeros(NP,bool),np.ones(u_,bool)]
+N0=np.array([.7071,0,.7071]);SH0=bis(N0,[0,1,0])
 def hacha(u,e):return bis(u,e)@AX0.T
 def escudo(n,up=(0,1,0)):return bis(n,up)@SH0.T
 def nodo(n):return Ro.from_quat(next(k for k in N if k['n']==n)['r']).as_matrix()
@@ -93,7 +98,7 @@ def solve(f,nota=None,st=None):
     if nota is not None:nota[s+'Muñeca']=max(nota.get(s+'Muñeca',0),an/D)
     if an>mx:r=r*mx/an
     T[c]=w_;G[c]=Fo@Ro.from_rotvec(r).as_matrix()@NEU[s]
-  put('Escudo',f['hands']['Left'].get('E',f['hands']['Left']['R']))
+  put('Escudo',f['hands']['Left'].get('E',f['hands']['Left']['R']));put('Hacha',G[ix('RightHand')])
   tl=f.get('tela',{});g0=G[0]
   for k in 'FLR':
     a1,b1,a2=tl.get(k,(0,0,0));base=ry(0) if f.get('telaLocal') else ry(np.arctan2(g0[0,2],g0[2,2]))
@@ -176,13 +181,21 @@ def walk(ph):
    hands=dict(Left=dict(p=(.05,-.33+.012*S(ph,2,.2),.33-.03*y_),codo=(.75,-.7,-.3),R=escudo((.42,-.08,.9)),E=escudo((.42,-.05+.04*S(ph,2,.2),.9),(-.05,1,.03*S(ph,1)))),
      Right=dict(p=(-.13,-.52+.015*S(ph,2,.3),.05+.15*S(ph,1,.17)),codo=(-.5,-.2,-.9),R=hacha((-.14,.34+.16*S(ph,1,.12),.92),(0,-.92,.34)))))
 CL['Walk']=lazo(1.1,walk,viento=3)
+def carrera(s,ph,d,Ls,x,yw):
+  """pie de quien corre: empuja hasta estirar la pierna atrás, sube el talón, lleva la rodilla delante y alarga la zancada"""
+  ph%=1;zc=-.21
+  if ph<d:q_=ph/d;return pie(s,x,zc+Ls*(.5-q_),0,-7*(1-ss(0,.25,q_))+48*ss(.45,1,q_)**1.2,yw)
+  q_=(ph-d)/(1-d);a,b=zc-Ls/2,zc+Ls/2;k=Ls*(1-d)/d
+  zz=curva(q_,[(0,a),(.03,a-.03*k),(.17,a-.33),(.36,a-.10),(.56,.0),(.76,b+.44),(.88,b+.42),(.97,b+.03*k),(1,b)])
+  h=curva(q_,[(0,0),(.03,.025),(.17,.40),(.36,.66),(.56,.46),(.76,.30),(.88,.17),(1,0)]);p=curva(q_,[(0,48),(.17,84),(.36,96),(.56,42),(.76,4),(.90,-14),(1,-7)]);return pie(s,x,zz,h,p,yw)
 def run(ph):
-  T,d=.46,.27;Ls=V['run']*T*d;y_=S(ph,1,.18);b=np.cos(4*np.pi*(ph-.135))
-  return dict(hips=(np.array([.018*S(ph,1,0),-.105-.036*b,0]),R(12,-11*y_,-3*S(ph))),chest=R(21-2*b,12*y_-4,2*S(ph)),head=R(7+1.5*b,2*y_,0),
-   feet=dict(Left=zancada('Left',ph,d,Ls,XL*.62,.02,.42,50,3,-5),Right=zancada('Right',ph+.5,d,Ls,XR*.62,.02,.42,50,-5,-5)),
-   hands=dict(Left=dict(p=(.03,-.27-.02*b,.36-.04*y_),codo=(.8,-.6,-.3),R=escudo((.38,.02,.92)),E=escudo((.38,.02-.05*b,.92),(-.10,1,.04*y_))),
-     Right=dict(p=(-.17,-.36-.02*b,-.02+.24*S(ph,1,.10)),codo=(-.5,.0,-1),R=hacha((-.22,.62+.25*S(ph,1,.08),.72),(0,-.75,.62)))))
-CL['run']=lazo(.46,run,viento=20)
+  T,d=.50,.29;Ls=V['run']*T*d;y_=S(ph,1,.27);b=np.cos(4*np.pi*(ph-.145));a=.5+.5*y_;c_=1-a      # a: brazo derecho delante (con la pierna izquierda)
+  A=(18+58*a)*D
+  return dict(hips=(np.array([.014*S(ph),-.056-.052*b,0]),R(13,-13*y_,-3*S(ph))),chest=R(19-2.5*b,17*y_,2*S(ph)),head=R(5+1.5*b,2*y_,0),
+   feet=dict(Left=carrera('Left',ph,d,Ls,XL*.55,3),Right=carrera('Right',ph+.5,d,Ls,XR*.55,-5)),
+   hands=dict(Left=dict(p=(.15-.10*c_,-.36+.16*c_,-.02+.38*c_),codo=(.55,-.45,-.8),R=escudo((.75-.35*c_,-.10+.14*c_,.55+.4*c_)),E=escudo((.75-.35*c_,-.16+.20*c_,.55+.4*c_),(-.12,1,.10))),
+     Right=dict(p=(-.17+.05*a,-.43+.20*a,-.24+.58*a),codo=(-.40,-.35,-1),R=hacha((-.16,np.sin(A),np.cos(A)),(0,-np.cos(A),np.sin(A))))))
+CL['run']=lazo(.50,run,viento=20)
 g0=guardia();mR=g0['hands']['Right'];mL=g0['hands']['Left']
 def attack(t):
   """tajo en diagonal: carga por encima del hombro, paso con la derecha y golpe entre 0,79 y 0,87 s"""
@@ -203,6 +216,24 @@ def attack(t):
   return dict(hips=(hp,hr),chest=ch,head=hd,feet=dict(Left=pie('Left',.13,.13,0,pL,12),Right=pie('Right',xR,zR,hR,pR,yR)),
    hands=dict(Left=dict(p=lh,codo=(.45,-.8,-.5),R=sh,E=sh),Right=dict(p=hand,codo=cod,R=axe)))
 CL['Attack']=una(1.75,attack)
+SUELTA=.80;SACA=1.42
+def lanza(t):
+  """lanzamiento de hacha: apunta con el escudo, carga el peso atrás, da un paso, la suelta por encima del hombro a los 0,80 s y saca otra de la espalda"""
+  c=lambda *k:curva(t,k)
+  hp=c((0,(0,-.060,-.01)),(.28,(-.03,-.09,-.13)),(.52,(-.04,-.10,-.19)),(.74,(0,-.10,.10)),(.92,(.02,-.15,.20)),(1.12,(.02,-.14,.18)),(1.55,(0,-.075,.04)),(2.0,(0,-.060,-.01)))
+  hr=rcurva(t,[(0,R(3,-13,0)),(.30,R(-3,-40,-3)),(.54,R(-6,-48,-4)),(.72,R(4,-6,1)),(.84,R(12,20,2)),(1.0,R(13,26,2)),(1.35,R(6,-2,0)),(2.0,R(3,-13,0))])
+  ch=rcurva(t,[(0,R(7,-15,0)),(.30,R(-8,-54,-6)),(.56,R(-19,-68,-10)),(.70,R(-10,-24,-3)),(.80,R(16,14,4)),(.94,R(36,40,8)),(1.10,R(31,38,6)),(1.42,R(8,-26,-2)),(1.65,R(5,-24,0)),(2.0,R(7,-15,0))])
+  hd=rcurva(t,[(0,R(5,2,0)),(.30,R(0,0,3)),(.56,R(-4,0,5)),(.82,R(10,2,-2)),(1.0,R(16,4,-3)),(1.4,R(4,0,0)),(2.0,R(5,2,0))])
+  zL=c((0,.13),(.42,.13),(.66,.40),(1.45,.40),(1.75,.13),(2.0,.13));hL=.13*np.sin(np.pi*np.clip((t-.42)/.24,0,1))+.05*np.sin(np.pi*np.clip((t-1.45)/.30,0,1));pL=-14*bump(t,.50,.62,.64,.71)
+  pR=c((0,0),(.60,0),(.80,34),(.95,46),(1.15,40),(1.40,8),(1.52,0),(2.0,0))
+  a0=np.array(mR['p']);hand=c((0,a0),(.20,(-.24,-.20,.08)),(.38,(-.26,.14,-.08)),(.56,(-.16,.24,-.24)),(.68,(-.16,.36,-.02)),(.76,(-.10,.42,.30)),(.80,(-.05,.33,.46)),(.88,(.05,.02,.54)),(1.0,(.20,-.38,.34)),(1.12,(.14,-.44,.22)),(1.28,(-.18,-.42,-.02)),(1.42,(-.05,-.40,-.27)),(1.56,(-.22,-.40,-.14)),(1.75,(-.20,-.36,.14)),(2.0,a0))
+  cod=c((0,(-.6,-.3,-.8)),(.36,(-.9,-.1,-.4)),(.58,(-.9,.2,.1)),(.80,(-.8,-.4,.1)),(1.0,(-.8,-.4,-.1)),(1.3,(-.9,.1,-.6)),(1.45,(-.9,.1,-.6)),(2.0,(-.6,-.3,-.8)))
+  axe=rcurva(t,[(0,mR['R']),(.22,hacha((-.30,.90,.30),(0,-.3,.95))),(.40,hacha((-.12,.86,-.50),(0,.5,.86))),(.58,hacha((.05,.15,-.99),(0,.99,.15))),(.70,hacha((-.02,.70,-.71),(0,.71,.70))),(.80,hacha((-.05,.93,.36),(0,-.36,.93))),(.88,hacha((0,.1,1),(0,-1,.1))),(1.0,hacha((.35,-.6,.7),(.2,-.7,-.6))),(1.14,hacha((.2,-.5,.8),(0,-.8,-.5))),(1.30,hacha((-.3,-.8,.3),(0,-.3,-.9))),(1.42,hacha((.25,-.95,-.10),(-.9,-.2,0))),(1.56,hacha((-.45,-.75,.45),(-.3,-.4,-.8))),(1.76,hacha((-.35,.05,.93),(0,-1,.05))),(2.0,mR['R'])])
+  l0=np.array(mL['p']);lh=c((0,l0),(.32,(-.03,-.06,.47)),(.58,(-.03,-.02,.49)),(.80,(.13,-.34,.24)),(.95,(.15,-.41,.12)),(1.12,(.15,-.40,.14)),(1.45,(.02,-.22,.38)),(2.0,l0))
+  sh=rcurva(t,[(0,mL['E']),(.34,escudo((.0,.06,1),(-.10,1,0))),(.60,escudo((.0,.10,1),(-.10,1,0))),(.84,escudo((.86,0,.5),(-.1,1,.1))),(1.12,escudo((.84,0,.54),(-.1,1,.1))),(1.48,escudo((.12,0,1))),(2.0,mL['E'])])
+  return dict(hips=(hp,hr),chest=ch,head=hd,feet=dict(Left=pie('Left',.13,zL,hL,pL,12-6*bump(t,.45,.65,1.45,1.75)),Right=pie('Right',-.17,-.17,0,pR,-32+10*bump(t,.62,.85,1.15,1.5))),
+   hands=dict(Left=dict(p=lh,codo=(.45,-.8,-.5),R=sh,E=sh),Right=dict(p=hand,codo=cod,R=axe)),hacha=0 if SUELTA+1e-6<t<SACA else 1)
+CL['AxeThrow']=una(2.0,lanza)
 def hit(t):
   c=lambda *k:curva(t,k);k=c((0,0),(.08,1),(.20,.95),(.42,.35),(.72,.06),(1.1,0))
   hp=c((0,(0,-.060,-.01)),(.10,(-.02,-.085,-.11)),(.24,(-.02,-.13,-.19)),(.50,(0,-.09,-.11)),(.85,(0,-.063,-.015)),(1.1,(0,-.060,-.01)))
@@ -263,7 +294,7 @@ out=[]
 orden=[n['n'] for n in N]
 tN={n['n']:n for n in N};RB=[BR[i] for i in range(NB)];raiz=np.array(N[0]['t'])
 ONLY=sys.argv[1:] 
-for name in ['Idle','Walk','Attack','Hit','Death','run']:
+for name in ['Idle','Walk','run','Attack','AxeThrow','Hit','Death']:
   T_,fr=CL[name];nota={};st={}
   from scipy.ndimage import gaussian_filter1d as gf
   h=[]          # el giro del antebrazo se reparte en el tiempo: sin latigazos
@@ -290,6 +321,6 @@ for name in ['Idle','Walk','Attack','Hit','Death','run']:
   for i in range(1,len(q_)):s_=np.sign((q_[i]*q_[i-1]).sum(-1));s_[s_==0]=1;q_[i]*=s_[:,None]
   dq=2*np.arccos(np.clip(np.abs((q_[1:]*q_[:-1]).sum(-1)),0,1))/D;j=np.unravel_index(dq.argmax(),dq.shape);ts=np.linspace(0,T_,len(fr))
   print(name,T_,'min',{k:round(float(min(x)),3) for k,x in lo.items()},{k:round(float(x),3) for k,x in nota.items()},'giro',nm[j[1]],round(dq.max()/(ts[1])),'°/s en',round(ts[j[0]],2))
-  out.append(dict(name=name,t=ts.tolist(),rot=q_.transpose(1,0,2).reshape(NB,-1).tolist(),pos=np.array(pos).ravel().tolist()))
+  out.append(dict(name=name,t=ts.tolist(),rot=q_.transpose(1,0,2).reshape(NB,-1).tolist(),pos=np.array(pos).ravel().tolist(),hacha=[f.get('hacha',1) for f in fr]))
 WP=[RB[i] for i in range(NB)]
-json.dump(dict(nm=nm,nuevos=[dict(n=n,p=NUEVOS[n][0],t=(BR[ix(NUEVOS[n][0])].T@REL[ix(n)]).tolist(),q=NUEVOS[n][1],r=Ro.from_matrix(BR[ix(NUEVOS[n][0])].T).as_quat().tolist()) for n in NUEVOS],sc=float(sc),P=P.ravel().tolist(),J=js.ravel().tolist(),W=ws.ravel().tolist(),anims=out),open('nuevo.json','w'))
+json.dump(dict(nm=nm,nuevos=[dict(n=n,p=NUEVOS[n][0],t=(BR[ix(NUEVOS[n][0])].T@REL[ix(n)]).tolist(),q=NUEVOS[n][1],r=Ro.from_matrix(BR[ix(NUEVOS[n][0])].T@BR[ix(n)]).as_quat().tolist(),m=BR[ix(n)].tolist()) for n in NUEVOS],sc=float(sc),P=P.ravel().tolist(),J=js[:NP].ravel().tolist(),W=ws[:NP].ravel().tolist(),idx=np.array(p0['idx']).reshape(-1,3)[~VIEJA[np.array(p0['idx']).reshape(-1,3)[:,0]]].ravel().tolist(),HP=(HX*sc+OR).ravel().tolist(),HR=HM.tolist(),ih=ix('Hacha'),sueloY=float(H0-raiz[1]),anims=out),open('nuevo.json','w'))

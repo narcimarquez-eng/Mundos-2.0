@@ -1,6 +1,8 @@
 // Enemigos del Modo Aventura con ataques telegrafiados y justos:
 //  · Centinela Caído (cuerpo a cuerpo): carga el arma proyectando un sector ámbar en el suelo, golpea y queda
 //    expuesto (ventana de castigo).
+//    El Saqueador del Umbral, además, lanza su hacha si estás a media distancia (HACHA): línea y aro de aviso, y va recta y
+//    girando: se esquiva de lado, se corta con la espada o la para una roca. Un golpe fuerte antes de soltarla se la baja.
 //  · Acólito de Cristal (distancia): flota, canaliza un orbe con un aro de aviso; la Lanza Arcana interrumpe el
 //    casteo y un tajo de espada devuelve el orbe.
 //  · Arquero (larga distancia): mantiene las distancias y tensa el arco con una línea y un aro que siguen al jugador y se
@@ -222,6 +224,10 @@ export const DRAGON = { altura: 8.5, cubil: 24, abandona: 58, bolas: 4 };
 
 export const TIRO = { carga: 1.35, fija: 0.4, vel: 34, dano: 14, alcance: 55 };
 
+// Lanzamiento de hacha del Saqueador: solo con el modelo que trae el clip (`lanza` en modelos.js). Entre `desde` y `hasta` m, cada
+// `cada` s; los últimos `fija` s ya no corrige la puntería
+export const HACHA = { carga: 0.95, fija: 0.3, vel: 17, dano: 16, desde: 6, hasta: 16, cada: [6, 10], alcance: 26, giro: 15, ancho: 0.65 };
+
 // Distancia en planta de p al tramo a→b: a 34 m/s la flecha avanza más de un metro por fotograma
 export function distanciaTramo(p, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
@@ -240,6 +246,27 @@ export function crearFlecha() {
   const g = new THREE.Group(), estela = new THREE.Mesh(P.estela, P.luz);
   g.add(new THREE.Mesh(P.asta, P.madera), new THREE.Mesh(P.punta, P.hierro), new THREE.Mesh(P.plumas, P.madera), estela);
   g.userData.estela = estela;
+  return g;
+}
+
+// El hacha que vuela es la misma que lleva en la mano (hueso Hacha: X hacia el filo, Y a lo largo del asta), con su malla y su material
+let _aroHacha = null;
+export function crearHacha(modelo) {
+  let malla = null; modelo.traverse(o => { if (o.isSkinnedMesh && o.material.name === 'Hacha') malla = o; });
+  if (!malla) return null;
+  if (!_aroHacha) { // estela de brasa detrás del filo, que se apaga a lo largo del arco
+    const geo = new THREE.RingGeometry(0.3, 0.6, 30, 1, Math.PI / 2, Math.PI * 1.1), n = geo.attributes.position, c = new Float32Array(n.count * 3);
+    for (let k = 0; k < n.count; k++) { const u = (Math.atan2(n.getY(k), n.getX(k)) - Math.PI / 2 + Math.PI * 4.001) % (Math.PI * 2) / (Math.PI * 1.1), f = Math.max(0, 1 - u) ** 2 * (k > 30 ? 0.25 : 1); c.set([f, f * 0.26, f * 0.07], k * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.rotateY(-Math.PI / 2);
+    _aroHacha = { geo, mat: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }) };
+  }
+  const A = _aroHacha;
+  const i = malla.skeleton.bones.findIndex(b => b.name === 'Hacha'), g = new THREE.Group(), gira = new THREE.Group(), centra = new THREE.Group(), pieza = new THREE.Mesh(malla.geometry, malla.material), estela = new THREE.Mesh(A.geo, A.mat);
+  pieza.matrixAutoUpdate = false; pieza.matrix.multiplyMatrices(malla.skeleton.boneInverses[i], malla.bindMatrix); pieza.castShadow = true; pieza.frustumCulled = false;
+  centra.add(pieza); centra.position.y = -0.4; // gira por donde pesa, cerca de la hoja
+  const lado = new THREE.Group(); lado.rotation.y = -Math.PI / 2; lado.add(centra); // el filo, hacia donde vuela
+  gira.add(lado, estela); g.add(gira);
+  g.scale.setScalar(malla.getWorldScale(new THREE.Vector3()).x); g.userData.estela = estela; g.userData.gira = gira;
   return g;
 }
 
@@ -455,7 +482,7 @@ export class GestorEnemigos {
     this.vfx.chispas(this._tmp.set(e.pos.x, e.pos.y + alto * 0.55, e.pos.z), fuente === 'lanza' ? '#8fe8ff' : '#ffd27a', fuente === 'onda' ? 30 : 18);
     if (this.audio) { if (e.tipo === 'acolito') this.audio.cristal(2); else this.audio.impactoMetal(dano > 25); }
     // Interrupciones: la lanza corta el casteo del acólito; los golpes fuertes aturden al centinela fuera de su carga
-    if ((e.tipo === 'acolito' || e.tipo === 'arquero') && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
+    if ((e.tipo === 'acolito' || e.tipo === 'arquero' || (e.ataqueActual && e.ataqueActual.tipo === 'hacha')) && e.estado === 'prepara' && (fuente === 'lanza' || dano >= 20)) {
       this._cancelarTelegrafo(e); e.estado = 'aturdido'; e.tEstado = 0;
     } else if ((e.tipo === 'centinela' || e.tipo === 'bestia') && e.estado !== 'prepara' && e.estado !== 'ataca' && dano >= (e.campeon ? AGUANTE_CAMPEON : 16)) {
       e.estado = 'aturdido'; e.tEstado = 0;
@@ -568,7 +595,17 @@ export class GestorEnemigos {
     m.lookAt(m.position.x + vel.x, m.position.y + vel.y, m.position.z + vel.z);
     this.grupo.add(m);
     const tope = this._obstaculo(m.position, vel.clone().multiplyScalar(1 / TIRO.vel), TIRO.alcance); // dónde se clavará
-    this.flechas.push({ m, vel, vida: TIRO.alcance / TIRO.vel, tope, origen: e, clavada: false, evitada: false });
+    this.flechas.push({ m, vel, vida: TIRO.alcance / TIRO.vel, tope, origen: e, clavada: false, evitada: false, v: TIRO.vel, dano: TIRO.dano, ancho: 0.55 });
+  }
+
+  // El hacha sale de la mano, con la IA de las flechas: más lenta, más ancha y girando
+  _lanzarHacha(e, apunta) {
+    const an = e.modelo.userData.anim, m = crearHacha(an.obj); if (!m) return;
+    const mano = an.huesos.RightHand; if (mano) mano.getWorldPosition(m.position); else m.position.set(e.pos.x, e.pos.y + 1.9, e.pos.z);
+    const vel = new THREE.Vector3(apunta.x - m.position.x, apunta.y - m.position.y, apunta.z - m.position.z).normalize().multiplyScalar(HACHA.vel);
+    m.lookAt(m.position.x + vel.x, m.position.y + vel.y, m.position.z + vel.z); this.grupo.add(m);
+    const tope = this._obstaculo(m.position, vel.clone().multiplyScalar(1 / HACHA.vel), HACHA.alcance);
+    this.flechas.push({ m, vel, vida: HACHA.alcance / HACHA.vel, tope, origen: e, clavada: false, evitada: false, v: HACHA.vel, dano: Math.round(HACHA.dano * (e.def.dano || 18) / 18), ancho: HACHA.ancho, giro: HACHA.giro });
   }
 
   _actualizarFlechas(dt, jugador) {
@@ -577,20 +614,20 @@ export class GestorEnemigos {
       f.vida -= dt;
       if (f.vida > 0 && !f.clavada) {
         const ax = p.x, ay = p.y, az = p.z, jp = jugador.pos;
-        const choca = f.tope <= TIRO.vel * dt;
-        p.addScaledVector(f.vel, choca ? Math.max(0, f.tope) / TIRO.vel : dt);
-        f.tope -= TIRO.vel * dt;
+        const choca = f.tope <= f.v * dt;
+        p.addScaledVector(f.vel, choca ? Math.max(0, f.tope) / f.v : dt);
+        f.tope -= f.v * dt; if (f.giro) f.m.userData.gira.rotation.x += f.giro * dt;
         // altura de la flecha al pasar junto al jugador
         const l = Math.hypot(p.x - ax, p.z - az) || 1, k = Math.max(0, Math.min(1, ((jp.x - ax) * (p.x - ax) + (jp.z - az) * (p.z - az)) / (l * l))), y = ay + (p.y - ay) * k;
-        if (distanciaTramo(jp, ax, az, p.x, p.z) < 0.55 && y > jp.y - 0.1 && y < jp.y + 1.95) {
-          this.al.danarJugador(TIRO.dano, f.origen.pos, 'flecha');
+        if (distanciaTramo(jp, ax, az, p.x, p.z) < f.ancho && y > jp.y - 0.1 && y < jp.y + 1.95) {
+          this.al.danarJugador(f.dano, f.origen.pos, 'flecha');
           this.vfx.chispas(p.set(jp.x, y, jp.z), '#ffb27a', 12);
           f.vida = 0;
         } else {
           // si iba a donde estaba el jugador al empezar la esquiva en curso, la esquiva ha sido perfecta
-          if (!f.evitada && jugador.esquiva && this.al.esquivado && distanciaTramo(jugador.esquiva, ax, az, p.x, p.z) < 0.7) { f.evitada = true; this.al.esquivado(); }
+          if (!f.evitada && jugador.esquiva && this.al.esquivado && distanciaTramo(jugador.esquiva, ax, az, p.x, p.z) < f.ancho + 0.15) { f.evitada = true; this.al.esquivado(); }
           const suelo = this.alturaEn(p.x, p.z);
-          if (choca || p.y < suelo) { if (p.y < suelo) p.y = suelo + 0.05; f.clavada = true; f.vida = 3; f.m.userData.estela.visible = false; this.vfx.chispas(p, '#c9a27a', 8); }
+          if (choca || p.y < suelo) { if (p.y < suelo) p.y = suelo + 0.05; f.clavada = true; f.vida = 3; f.m.userData.estela.visible = false; if (f.giro) f.m.userData.gira.rotation.x = 1.9; this.vfx.chispas(p, '#c9a27a', 8); }
         }
       }
       if (f.vida <= 0) { this.grupo.remove(f.m); this.flechas.splice(i, 1); }
@@ -863,10 +900,10 @@ export class GestorEnemigos {
     e._animEstado = e.estado;
     if (e.estado === 'prepara') {
       if (nuevo && e.ataqueActual) {
-        const D = an.duracion(def.ataque), tGolpe = D * def.golpe, dur = e.ataqueActual.dur;
+        const { clip, golpe } = e.ataqueActual.tipo === 'hacha' ? def.lanza : { clip: def.ataque, golpe: def.golpe }, tGolpe = an.duracion(clip) * golpe, dur = e.ataqueActual.dur;
         let vel = 1, desde = tGolpe - dur;
         if (desde < 0) { vel = tGolpe / dur; desde = 0; }
-        an.reproducir(def.ataque, { unaVez: true, reiniciar: true, desde, velocidad: vel, fundido: 0.12 });
+        an.reproducir(clip, { unaVez: true, reiniciar: true, desde, velocidad: vel, fundido: 0.12 });
         e._animBloqueo = 0;
       }
     } else if (e.estado === 'ataca' || e.estado === 'recupera') {
@@ -876,7 +913,10 @@ export class GestorEnemigos {
     } else if (!(e._animBloqueo > 0)) {
       const v = e._vel || 0;
       if (def.cuadrupedo && v > 4.2) an.reproducir('Run', { velocidad: THREE.MathUtils.clamp(v / 7, 0.7, 1.5) });
-      else if (v > 0.35) an.reproducir('Walk', { velocidad: THREE.MathUtils.clamp(v / (def.cuadrupedo ? 2.4 : 2.0), 0.6, 2.2) });
+      else if (def.marcha && v > 0.35) { // m/s a los que sus pies no patinan
+        const M = def.marcha, k = e.modelo.scale.x || 1, corre = v / k > (an.nombre === 'run' ? M.corre * 0.85 : M.corre);
+        an.reproducir(corre ? 'run' : 'Walk', { velocidad: THREE.MathUtils.clamp(v / k / (corre ? M.correr : M.andar), 0.45, 2.2) });
+      } else if (v > 0.35) an.reproducir('Walk', { velocidad: THREE.MathUtils.clamp(v / (def.cuadrupedo ? 2.4 : 2.0), 0.6, 2.2) });
       else an.reproducir('Idle', { velocidad: 1 });
     }
     an.actualizar(dt);
@@ -1131,6 +1171,12 @@ export class GestorEnemigos {
         const tapado = dist < def.rango * 1.5 && this._tapado(e, jugador.pos);
         if (dist > def.rango * 0.85 || tapado) { this._mover(e, dt, jugador.pos.x, jugador.pos.z, def.velPersigue); velMov = def.velPersigue; }
         else this._girarHacia(e, Math.atan2(dx, dz), dt, 8);
+        if (ud.anim && ud.anim.def.lanza && dist > HACHA.desde && dist < HACHA.hasta && e.t > (e.tHacha ?? (e.tHacha = e.t + 0.6 + Math.random() * 2)) && this._tiroLibre(e, jugador.pos)) {
+          const jp = jugador.pos; e.estado = 'prepara'; e.tEstado = 0; velMov = 0; e.tHacha = e.t + HACHA.cada[0] + Math.random() * (HACHA.cada[1] - HACHA.cada[0]);
+          e.ataqueActual = { tipo: 'hacha', dur: HACHA.carga, x: jp.x, y: jp.y + 1.1, z: jp.z };
+          e.telegrafo = this.vfx.telegrafo(jp.x, jp.z, { radio: 0.95, dur: HACHA.carga, color: '#ff5a2e' }); e.mira = this.vfx.mira(HACHA.carga);
+          break;
+        }
         if (dist < def.rango && !tapado && e.tEstado > 0.35) {
           e.estado = 'prepara'; e.tEstado = 0;
           const dur = def.carga || 0.95;
@@ -1141,6 +1187,14 @@ export class GestorEnemigos {
         break;
       }
       case 'prepara': {
+        if (e.ataqueActual.tipo === 'hacha') {
+          const a = e.ataqueActual, fijada = e.tEstado > a.dur - HACHA.fija, jp = jugador.pos;
+          if (!fijada) { a.x = jp.x; a.y = jp.y + 1.1; a.z = jp.z; this._girarHacia(e, Math.atan2(dx, dz), dt, 10); }
+          if (e.telegrafo) e.telegrafo.obj.position.set(a.x, this.alturaEn(a.x, a.z) + 0.14, a.z);
+          if (e.mira) e.mira.apuntar(e.pos.x, e.pos.y + ud.altura * 0.8, e.pos.z, a.x, a.y, a.z, fijada);
+          if (e.tEstado >= a.dur) { this._cancelarTelegrafo(e); this._lanzarHacha(e, a); if (this.audio) this.audio.flecha(); e.estado = 'recupera'; e.tEstado = 0; }
+          break;
+        }
         // carga el arma hacia atrás (alzada) mientras el sector se llena
         const k = Math.min(1, e.tEstado / e.ataqueActual.dur);
         ud.brazo.rotation.x = -k * 2.6;
